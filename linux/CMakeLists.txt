@@ -14,6 +14,7 @@ add_library(fl-linux-platform SHARED
   src/win32_memory.cpp
   src/winpr_bridge.cpp)
 target_include_directories(fl-linux-platform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(fl-linux-platform SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/directx-headers")
 target_link_libraries(fl-linux-platform PRIVATE Threads::Threads PkgConfig::WINPR ${CMAKE_DL_LIBS})
 set_target_properties(fl-linux-platform PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")

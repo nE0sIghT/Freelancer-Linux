@@ -38,6 +38,7 @@ def main():
                    "-I" + str(root / "linux/include"), "-I" + str(root / "src/include"),
                    "-I" + str(root / "src/IVP")]
         command += ["-I" + str(directory) for directory in sorted(includes)] + [str(source)]
+        command[1:1] = ["-isystem", str(root / "third_party/directx-headers")]
         result = subprocess.run(command, text=True, capture_output=True, cwd=root)
         return {"source": str(source.relative_to(root)), "command": command,
                 "exit_code": result.returncode, "diagnostics": result.stderr}

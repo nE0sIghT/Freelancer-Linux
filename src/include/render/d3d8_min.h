@@ -6,6 +6,10 @@
 
 #pragma once
 
+#if defined(__linux__)
+#include "linux_port/win32_dx_macros.h"
+#endif
+
 #if defined(RP_DIRECT3D9)
 
 // RP9.dll (src/RP9) only: the public render interfaces speak the Direct3D 8 "language"
@@ -54,7 +58,17 @@ static_assert(sizeof(D3DRENDERSTATETYPE) == 4, "D3DRENDERSTATETYPE is one dword"
 #include <stddef.h>
 #include <windows.h>
 
+#if defined(__linux__)
+// DXVK Native exports a C entry point; keep the platform's stdcall facade local
+// to the other Win32 interfaces rather than applying it to this SDK declaration.
+#pragma push_macro("WINAPI")
+#undef WINAPI
+#define WINAPI
+#endif
 #include "d3d8.h"
+#if defined(__linux__)
+#pragma pop_macro("WINAPI")
+#endif
 
 
 static_assert(sizeof(D3DPRESENT_PARAMETERS) == 0x34, "D3DPRESENT_PARAMETERS");
@@ -65,6 +79,10 @@ static_assert(offsetof(D3DCAPS8, TextureCaps) == 0x3C, "TextureCaps");
 static_assert(offsetof(D3DCAPS8, MaxTextureWidth) == 0x58, "MaxTextureWidth");
 static_assert(offsetof(D3DCAPS8, MaxTextureHeight) == 0x5C, "MaxTextureHeight");
 
+#if defined(__linux__)
+typedef IDirect3D8* (*FnDirect3DCreate8)(UINT SdkVersion);
+#else
 typedef IDirect3D8*(WINAPI* FnDirect3DCreate8)(UINT SdkVersion);
+#endif
 
 #endif
