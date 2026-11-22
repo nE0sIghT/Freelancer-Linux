@@ -9,6 +9,7 @@
 
 #include "common_text.h"
 #include "common_text_internal.h"
+#include <new>
 #include "dacom.h"
 
 #include <cstdio>
@@ -91,6 +92,15 @@ namespace CmnText
     void InsertRdlCloneBefore(RenderDisplayList& Rdl, FRdlListNode* Where, RDLNode* const& Value)
     {
         FRdlListNode* const NewEntry = (FRdlListNode*)malloc(sizeof(FRdlListNode));
+#if defined(__linux__)
+        if (!NewEntry) throw std::bad_alloc();
+        // Clone before linking: a failed allocation must leave a destructible list.
+        try {
+            NewEntry->Node = Value->Clone();
+            if (!NewEntry->Node) throw std::bad_alloc();
+        }
+        catch (...) { free(NewEntry); throw; }
+#endif
         FRdlListNode* Prev = Where->Prev;
         NewEntry->Next = Where;
         if (Prev == nullptr)
@@ -100,7 +110,9 @@ namespace CmnText
         NewEntry->Prev = Prev;
         Where->Prev = NewEntry;
         NewEntry->Prev->Next = NewEntry;
+#if !defined(__linux__)
         NewEntry->Node = Value->Clone();
+#endif
         ++Rdl.Count;
     }
 }

@@ -26,6 +26,16 @@ if(FL_BUILD_LINUX_CORE)
   if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "The native core currently requires i686; use the linux-core preset")
   endif()
+  pkg_check_modules(EXPAT REQUIRED IMPORTED_TARGET expat)
+  add_library(fl-common-rdl OBJECT
+    "${PROJECT_SOURCE_DIR}/src/Common/common_rdlio.cpp"
+    "${PROJECT_SOURCE_DIR}/src/Common/common_rdlnodes.cpp"
+    "${PROJECT_SOURCE_DIR}/src/Common/common_renderdisplaylist.cpp"
+    "${PROJECT_SOURCE_DIR}/src/Common/common_textrender.cpp")
+  target_include_directories(fl-common-rdl PUBLIC "${PROJECT_SOURCE_DIR}/src/include")
+  target_compile_definitions(fl-common-rdl PRIVATE COMMON_EXPORTS)
+  target_compile_options(fl-common-rdl PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(fl-common-rdl PUBLIC fl-linux-platform PkgConfig::EXPAT)
   function(fl_native_module name)
     add_library(${name} SHARED ${ARGN} src/module_entry.cpp)
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/src/include")

@@ -264,6 +264,7 @@
     <ClCompile Include="common_rect.cpp" />
     <ClCompile Include="common_fmtstr.cpp" />
     <ClCompile Include="common_textrender.cpp" />
+    <ClCompile Include="common_textrender_devicetr.cpp" />
     <ClCompile Include="common_rdlnodes.cpp" />
     <ClCompile Include="common_renderdisplaylist.cpp" />
     <ClCompile Include="common_rdlio.cpp" />

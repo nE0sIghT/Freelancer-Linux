@@ -23,18 +23,29 @@
 #include <list>
 #include <vector>
 #include <windows.h>
+#ifdef __linux__
+// Feed the shared RDLX handlers through native Expat callbacks.
+#include <expat.h>
+#include <memory>
+#include "linux_port/path_util.h"
+#include <filesystem>
+#include <fstream>
+#else
 #include <objbase.h>   // CoCreateInstance, IUnknown -- for the XMLReader::read_buffer/read_file
 #include <oleauto.h>   // BSTR/VARIANT, SysAllocStringByteLen family -- same purpose
 #include <comdef.h>    // _bstr_t / _com_issue_error (XMLReader::read_buffer); links comsuppw(d).lib
+#endif
 
 // sax2.h/msxml2.h (Microsoft's real SAX2 COM headers) are NOT present anywhere under this
 // toolchain's Windows SDK (checked: no sax2.h under any "Windows Kits" install on this machine),
 // so XMLReader::read_buffer/read_file below hand-declare the tiny slice of MSXML2's SAX2 COM
 // surface they actually need, following the same EXTERN_C const CLSID/IID pattern already
 // established for the movie GUIDs in src/movie/MoviePlay.cpp.
+#if !defined(__linux__)
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "oleaut32.lib")
 #pragma comment(lib, "uuid.lib")   // IID_IUnknown's definition lives here
+#endif
 
 // DAT_063ed98c / PTR_u_gray_063ed9ac — named colors recognized by the RDLX text-markup
 // "color=" attribute of the TRA tag (ParseRdlxTag's wcsncmp loop against these 8 names;
@@ -62,6 +73,51 @@ static const FRdlxNamedColor GRdlxNamedColors[8] = {
 // this toolchain, so the slice that is needed is hand-declared from Microsoft's public SAX2 IDL
 // (method order and signatures are the documented ones, not guessed). Retail calls them as COM
 // methods: `this` pushed on the stack, callee pops (__stdcall), through the object's vtable.
+#ifdef __linux__
+    // ParseRdlxTag's attribute list on the native path: a plain typed view over
+    // the libexpat atts array -- the same accessors ParseRdlxTag uses against
+    // the COM ISAXAttributes (getLength / getLocalName / getValue). Wide names
+    // and values are prepared before the call; local names are namespace-split
+    // exactly like the COM SAX layer does.
+    class FRdlxSaxAttributes
+    {
+    public:
+        const std::vector<std::wstring>* Names;
+        const std::vector<std::wstring>* Values;
+
+        long getLength(int* pnLength) const
+        {
+            *pnLength = Names != nullptr ? (int)Names->size() : 0;
+            return 0;
+        }
+
+        long getLocalName(int nIndex, const wchar_t** ppwchLocalName, int* pcchLocalName) const
+        {
+            if (Names == nullptr || nIndex < 0 || (std::size_t)nIndex >= Names->size())
+            {
+                *ppwchLocalName = L"";
+                *pcchLocalName = 0;
+                return -1;
+            }
+            *ppwchLocalName = Names->data()[nIndex].c_str();
+            *pcchLocalName = (int)Names->data()[nIndex].size();
+            return 0;
+        }
+
+        long getValue(int nIndex, const wchar_t** ppwchValue, int* pcchValue) const
+        {
+            if (Values == nullptr || nIndex < 0 || (std::size_t)nIndex >= Values->size())
+            {
+                *ppwchValue = L"";
+                *pcchValue = 0;
+                return -1;
+            }
+            *ppwchValue = Values->data()[nIndex].c_str();
+            *pcchValue = (int)Values->data()[nIndex].size();
+            return 0;
+        }
+    };
+#else
 namespace
 {
     // {079AA557-4A18-424A-8EEE-E39F0A8D41B9} CLSID_SAXXMLReader and
@@ -153,12 +209,19 @@ namespace
     };
 }
 
+    typedef ISAXAttributesRdlx FRdlxSaxAttributes;
+#endif
+
 // The parser state retail's SAX sink carries behind its vtable (RDLXParser below; layout read off
 // XMLReader::read_buffer's stack initialisation .text:0632ac5a-0632ac6a). The three content
 // callbacks get the sink as their stack-passed `this`.
 struct RdlxParseContext
 {
+#ifdef __linux__
+    void* Reader;                 // +0x04 -- native: no COM interface object (always null)
+#else
     ISAXXMLReaderRdlx* Reader;    // +0x04 -- created straight into this slot by CoCreateInstance
+#endif
     unsigned char bSkipParse;     // +0x08 -- zeroed and never written again; read_buffer / read_file
                                   //          skip the parse and fail when it is set
     RenderDisplayList* Rdl;       // +0x0C -- target list new nodes are appended to
@@ -180,7 +243,7 @@ struct RdlxParseContext
 // startElement: RDL returns at once; TRA, TEXT, PARA, POS, STYLE, JUST, PUSH and POP each append
 // one node to Ctx.Rdl; any other tag name does nothing.
 static void __cdecl ParseRdlxTag(RdlxParseContext& Ctx, wchar_t const* TagName,
-                                 unsigned int TagNameLen, ISAXAttributesRdlx* Attributes);
+                                 unsigned int TagNameLen, FRdlxSaxAttributes* Attributes);
 
 // endElement: only a "TEXT" end tag has an effect (clears Ctx.bTextNodeOpen).
 static void __cdecl ParseRdlxEndElement(RdlxParseContext& Ctx, wchar_t const* TagName,
@@ -208,9 +271,15 @@ namespace CmnText
     // scalar deleting dtor with 1).
     void RdlxAppendNode(RenderDisplayList& Rdl, RDLNode const& Node)
     {
+#if defined(__linux__)
+        std::unique_ptr<RDLNode> FirstClone(Node.Clone());
+        if (!FirstClone) throw std::bad_alloc();
+        InsertRdlCloneBefore(Rdl, Rdl.NodeList, FirstClone.get());
+#else
         RDLNode* FirstClone = Node.Clone();
         InsertRdlCloneBefore(Rdl, Rdl.NodeList, FirstClone);
         delete FirstClone;
+#endif
     }
 }
 
@@ -264,7 +333,7 @@ namespace
 }
 
 void __cdecl ParseRdlxTag(RdlxParseContext& Ctx, wchar_t const* TagName, unsigned int TagNameLen,
-                          ISAXAttributesRdlx* Attributes)
+                          FRdlxSaxAttributes* Attributes)
 {
     if (wcsncmp(TagName, L"RDL", TagNameLen) == 0)
     {
@@ -1015,6 +1084,239 @@ bool BinaryRDLWriter::write_file(const RenderDisplayList&, const char*)
 XMLReader::XMLReader() {}
 XMLReader::XMLReader(const XMLReader&) {}
 
+#ifdef __linux__
+// Native XML decoding uses local namespace names and host-wide text. Windows
+// retains the MSXML sink below; both paths share the RDL node handlers.
+namespace
+{
+    static const char kRdlxNsSep = '\x1F'; // never valid in XML names or practical URIs
+
+    static bool RdlxDecodeUtf8(const char* Src, unsigned int Len, std::wstring& Out)
+    {
+        Out.clear();
+        const unsigned char* P = reinterpret_cast<const unsigned char*>(Src);
+        const unsigned char* const End = P + Len;
+        while (P < End)
+        {
+            const unsigned C = *P++;
+            unsigned Cp = 0;
+            unsigned Need = 0;
+            unsigned Min = 0;
+            if (C < 0x80u)
+            {
+                Cp = C;
+            }
+            else if (C >= 0xC2u && C <= 0xDFu)
+            {
+                Cp = C & 0x1Fu;
+                Need = 1;
+                Min = 0x80u;
+            }
+            else if (C >= 0xE0u && C <= 0xEFu)
+            {
+                Cp = C & 0x0Fu;
+                Need = 2;
+                Min = 0x800u;
+            }
+            else if (C >= 0xF0u && C <= 0xF4u)
+            {
+                Cp = C & 0x07u;
+                Need = 3;
+                Min = 0x10000u;
+            }
+            else
+            {
+                return false;
+            }
+            for (; Need; --Need)
+            {
+                if (P >= End)
+                    return false;
+                const unsigned B = *P++;
+                if ((B & 0xC0u) != 0x80u)
+                    return false;
+                Cp = (Cp << 6) | (B & 0x3Fu);
+            }
+            if (Cp < Min || (Cp >= 0xD800u && Cp <= 0xDFFFu) || Cp > 0x10FFFFu)
+                return false;
+            Out.push_back(static_cast<wchar_t>(Cp));
+        }
+        return true;
+    }
+
+    static const char* RdlxLocalName(const char* Expanded)
+    {
+        const char* Local = Expanded;
+        for (const char* P = Expanded; *P != '\0'; ++P)
+            if (*P == kRdlxNsSep)
+                Local = P + 1;
+        return Local;
+    }
+
+    struct FRdlxNativeSink
+    {
+        RdlxParseContext* Ctx;
+        bool bFailed;
+        XML_Parser Parser;
+        std::vector<std::wstring> Names;
+        std::vector<std::wstring> Values;
+
+        void Fail()
+        {
+            bFailed = true;
+            XML_StopParser(Parser, XML_FALSE);
+        }
+    };
+
+    static void XMLCALL RdlxStartHandler(void* UserData, const char* Element, const char** Atts)
+    {
+        FRdlxNativeSink* Sink = static_cast<FRdlxNativeSink*>(UserData);
+        if (Sink->bFailed) return;
+        try
+        {
+            std::wstring Tag;
+            const char* Local = RdlxLocalName(Element);
+            if (!RdlxDecodeUtf8(Local, (unsigned)std::strlen(Local), Tag))
+            {
+                Sink->Fail();
+                return;
+            }
+            Sink->Names.clear();
+            Sink->Values.clear();
+            for (int i = 0; Atts[i] != nullptr; i += 2)
+            {
+                std::wstring Name, Value;
+                const char* AttrLocal = RdlxLocalName(Atts[i]);
+                if (!RdlxDecodeUtf8(AttrLocal, (unsigned)std::strlen(AttrLocal), Name) ||
+                    !RdlxDecodeUtf8(Atts[i + 1], (unsigned)std::strlen(Atts[i + 1]), Value))
+                {
+                    Sink->Fail();
+                    return;
+                }
+                Sink->Names.push_back(std::move(Name));
+                Sink->Values.push_back(std::move(Value));
+            }
+            FRdlxSaxAttributes View;
+            View.Names = &Sink->Names;
+            View.Values = &Sink->Values;
+            ParseRdlxTag(*Sink->Ctx, Tag.c_str(), (unsigned)Tag.size(), &View);
+        }
+        catch (...)
+        {
+            // The RDL handlers can throw (node allocation); a C callback frame
+            // must never unwind -- record it and fail the parse explicitly.
+            Sink->Fail();
+        }
+    }
+
+    static void XMLCALL RdlxEndHandler(void* UserData, const char* Element)
+    {
+        FRdlxNativeSink* Sink = static_cast<FRdlxNativeSink*>(UserData);
+        if (Sink->bFailed) return;
+        try
+        {
+            std::wstring Tag;
+            const char* Local = RdlxLocalName(Element);
+            if (!RdlxDecodeUtf8(Local, (unsigned)std::strlen(Local), Tag))
+            {
+                Sink->Fail();
+                return;
+            }
+            ParseRdlxEndElement(*Sink->Ctx, Tag.c_str(), (unsigned)Tag.size());
+        }
+        catch (...)
+        {
+            Sink->Fail();
+        }
+    }
+
+    static void XMLCALL RdlxCharacterHandler(void* UserData, const char* Text, int Len)
+    {
+        FRdlxNativeSink* Sink = static_cast<FRdlxNativeSink*>(UserData);
+        if (Sink->bFailed) return;
+        try
+        {
+            if (Len <= 0)
+                return;
+            std::wstring Wide;
+            if (!RdlxDecodeUtf8(Text, (unsigned)Len, Wide))
+            {
+                Sink->Fail();
+                return;
+            }
+            ParseRdlxCharacters(*Sink->Ctx, Wide.c_str(), (unsigned)Wide.size());
+        }
+        catch (...)
+        {
+            Sink->Fail();
+        }
+    }
+
+    static bool ParseRdlxXmlBuffer(RenderDisplayList& Rdl, const char* Buffer, unsigned int Size)
+    {
+        RdlxParseContext Ctx;
+        Ctx.Reader = nullptr;
+        Ctx.bSkipParse = 0;
+        Ctx.Rdl = &Rdl;
+        Ctx.bTextNodeOpen = false;
+        if (Ctx.bSkipParse != 0)
+            return false; // parity with the COM sink's (never-set) skip byte
+
+        if (!Buffer || Size > 0x7FFFFFFFu)
+            return false; // int-limited XML input length
+
+        XML_Parser Parser = XML_ParserCreateNS(nullptr, kRdlxNsSep);
+        if (Parser == nullptr)
+            return false;
+
+        FRdlxNativeSink Sink;
+        Sink.Ctx = &Ctx;
+        Sink.bFailed = false;
+        Sink.Parser = Parser;
+
+        XML_SetUserData(Parser, &Sink);
+        XML_SetStartElementHandler(Parser, RdlxStartHandler);
+        XML_SetEndElementHandler(Parser, RdlxEndHandler);
+        XML_SetCharacterDataHandler(Parser, RdlxCharacterHandler);
+
+        const int St = XML_Parse(Parser, Buffer, (int)Size, XML_TRUE);
+        XML_ParserFree(Parser);
+        return St == XML_STATUS_OK && Sink.bFailed == false;
+    }
+}
+
+bool XMLReader::read_file(RenderDisplayList& Rdl, const char* Filename)
+{
+    if (Filename == nullptr)
+        return false;
+    const std::string Normalized = fl_port::normalize_path_separators(Filename);
+    std::error_code Ec;
+    const std::filesystem::path P(Normalized);
+    const std::filesystem::path Base = P.is_absolute() ? P.root_path() : std::filesystem::current_path(Ec);
+    if (Ec)
+        return false;
+    const std::string Rel = P.is_absolute() ? std::string(P.relative_path()) : Normalized;
+    fl_port::ResolveOptions Opt;
+    Opt.allow_missing_tail = false;
+    const std::optional<std::filesystem::path> Resolved = fl_port::resolve_path_case_insensitive(Base, Rel, Opt);
+    if (!Resolved)
+        return false; // untranslated/missing game path: explicit failure like a COM parseURL miss
+
+    std::ifstream In(Resolved->string(), std::ios::binary);
+    if (!In)
+        return false;
+    In.seekg(0, std::ios::end);
+    const std::streampos Length = In.tellg();
+    In.seekg(0, std::ios::beg);
+    if (Length < 0 || (unsigned long long)Length > 0x7FFFFFFFULL)
+        return false;
+    std::vector<char> Data((std::size_t)Length);
+    if (Length > 0 && !In.read(Data.data(), (std::streamsize)Length))
+        return false;
+    In.close();
+    return ParseRdlxXmlBuffer(Rdl, Data.empty() ? "" : Data.data(), (unsigned int)Data.size());
+}
+#else
 // ============================================================================
 // XMLReader::read_buffer / read_file (0632ac30 / 0632bf80):
 //  - retail CoCreateInstance()s Microsoft's real MSXML2 SAXXMLReader COM object, not a DOM
@@ -1225,6 +1527,7 @@ bool XMLReader::read_file(RenderDisplayList& Rdl, const char* Filename)
     // parseURL (vtbl+0x50); `CMP EAX,EBX; SETZ` -- the result is exactly S_OK.
     return Handler.Ctx.Reader->parseURL(WideFilename) == S_OK;
 }
+#endif
 
 // Common.dll.txt 0xcc0a0 / item 73130: retail default is `XOR AL,AL; RET 0x14` — always false.
 // Same five parameters as BinaryRDLReader's (retail mangling ..._NPAGIAAIPBDI@Z).
@@ -1235,6 +1538,14 @@ bool XMLReader::extract_text_from_buffer(wchar_t* /*Dest*/, unsigned int /*MaxSi
     return false;
 }
 
+#ifdef __linux__
+bool XMLReader::read_buffer(RenderDisplayList& Rdl, const char* Buffer, unsigned int Size)
+{
+    // Length-delimited XML bytes; encoding/BOM detection and explicit
+    // malformed/truncated failure live in ParseRdlxXmlBuffer.
+    return ParseRdlxXmlBuffer(Rdl, Buffer, Size);
+}
+#else
 bool XMLReader::read_buffer(RenderDisplayList& Rdl, const char* Buffer, unsigned int Size)
 {
     // .text:0632ac30-0632ae10. Same sink / reader ownership as read_file: the sink is zeroed
@@ -1295,6 +1606,7 @@ bool XMLReader::read_buffer(RenderDisplayList& Rdl, const char* Buffer, unsigned
     // `TEST EDI,EDI; SETZ` -- exactly S_OK. Raw is released next (FUN_0632aed0), then the sink.
     return ParseHr == S_OK;
 }
+#endif
 
 // Common.dll.c 0xc5ec0
 XMLWriter::XMLWriter() {}
