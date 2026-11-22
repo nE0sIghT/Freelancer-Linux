@@ -87,7 +87,7 @@ BOOL WINAPI ExtTextOutW(HDC hdc, int X, int Y, UINT fuOptions, const RECT* lprc,
 BOOL WINAPI GetTextMetricsA(HDC hdc, LPTEXTMETRIC lptm);
 BOOL WINAPI GetCharWidthW(HDC hdc, UINT iFirstChar, UINT iLastChar, LPINT lpBuffer);
 BOOL WINAPI GetTextExtentPointW(HDC hdc, LPCWSTR lpString, int cbString, LPSIZE lpSize);
-HDC WINAPI ReleaseDC(HWND hWnd, HDC hDC);
+int WINAPI ReleaseDC(HWND hWnd, HDC hDC);
 HFONT WINAPI CreateFontIndirectA(const void* lplf);
 HDC WINAPI GetDC(HWND hWnd);
 HDC WINAPI CreateCompatibleDC(HDC hdc);

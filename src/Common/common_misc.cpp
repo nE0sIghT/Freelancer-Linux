@@ -753,15 +753,6 @@ Vector __cdecl random_sphere_constrained_2(Vector const& Dir, float MinAngle, fl
     return Result;
 }
 
-char* __cdecl safe_strcpy(char* Dest, int Size, char const* Src)
-{
-    // Common.dll.txt 063047d0-063047f1: strncpy with the full Size (zero padding included),
-    // then the last byte forced to NUL. No argument checks; the result is strncpy's (Dest).
-    char* const Result = strncpy(Dest, Src, (size_t)Size);
-    Dest[Size - 1] = '\0';
-    return Result;
-}
-
 char* __cdecl safe_strcat(char* Dest, int Size, char const* Src)
 {
     // Common.dll.txt 06304800-06304838: signed compare of strlen(Dest) against Size; when the

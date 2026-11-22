@@ -29,7 +29,8 @@ jobs:
         run: |
           dpkg --add-architecture i386
           apt-get update
-          apt-get install -y git ca-certificates cmake ninja-build clang libclang-rt-dev g++-multilib pkg-config libwinpr3-dev:i386
+          apt-get install -y git ca-certificates cmake ninja-build clang libclang-rt-dev g++-multilib pkg-config libwinpr3-dev:i386 libexpat1-dev:i386 \
+            libfreetype-dev:i386 libfontconfig-dev:i386 fonts-dejavu-core
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - run: cmake --preset linux-core-asan
       - run: cmake --build --preset linux-core-asan --parallel 4

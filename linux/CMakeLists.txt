@@ -1,6 +1,8 @@
 find_package(Threads REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WINPR REQUIRED IMPORTED_TARGET winpr3)
+pkg_check_modules(FREETYPE REQUIRED IMPORTED_TARGET freetype2)
+pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
 
 add_library(fl-linux-platform SHARED
   src/path_util.cpp
@@ -8,6 +10,7 @@ add_library(fl-linux-platform SHARED
   src/module_loader.cpp
   src/win32_file_shim.cpp
   src/win32_user.cpp
+  src/win32_gdi.cpp
   src/xdg_config.cpp
   src/crash.cpp
   src/win32_sync.cpp
@@ -17,7 +20,7 @@ add_library(fl-linux-platform SHARED
   src/winpr_bridge.cpp)
 target_include_directories(fl-linux-platform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_include_directories(fl-linux-platform SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/directx-headers")
-target_link_libraries(fl-linux-platform PRIVATE Threads::Threads PkgConfig::WINPR ${CMAKE_DL_LIBS})
+target_link_libraries(fl-linux-platform PRIVATE Threads::Threads PkgConfig::WINPR PkgConfig::FREETYPE PkgConfig::FONTCONFIG ${CMAKE_DL_LIBS})
 set_target_properties(fl-linux-platform PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
 
@@ -31,7 +34,9 @@ if(FL_BUILD_LINUX_CORE)
     "${PROJECT_SOURCE_DIR}/src/Common/common_rdlio.cpp"
     "${PROJECT_SOURCE_DIR}/src/Common/common_rdlnodes.cpp"
     "${PROJECT_SOURCE_DIR}/src/Common/common_renderdisplaylist.cpp"
-    "${PROJECT_SOURCE_DIR}/src/Common/common_textrender.cpp")
+    "${PROJECT_SOURCE_DIR}/src/Common/common_textrender.cpp"
+    "${PROJECT_SOURCE_DIR}/src/Common/common_textrender_devicetr.cpp"
+    "${PROJECT_SOURCE_DIR}/src/Common/common_string_copy.cpp")
   target_include_directories(fl-common-rdl PUBLIC "${PROJECT_SOURCE_DIR}/src/include")
   target_compile_definitions(fl-common-rdl PRIVATE COMMON_EXPORTS)
   target_compile_options(fl-common-rdl PRIVATE -fms-extensions -fdeclspec)

@@ -301,6 +301,7 @@
     <ClCompile Include="common_repairmanager.cpp" />
     <ClCompile Include="common_thrustmanager.cpp" />
     <ClCompile Include="common_misc.cpp" />
+    <ClCompile Include="common_string_copy.cpp" />
     <ClCompile Include="common_file.cpp" />
     <ClCompile Include="common_heap.cpp" />
     <ClCompile Include="common_damagelist.cpp" />

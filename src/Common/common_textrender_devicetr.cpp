@@ -27,7 +27,7 @@
 #include <windows.h>
 // ============================================================================
 // DeviceTRC — GDI-based text rendering context.
-// Most methods require actual HDC/font state; stubbed where GDI calls needed.
+// Uses the platform font, bitmap and clipping implementations through HDC.
 // ============================================================================
 
 // .data:063ed670 / .data:063ed674, both statically initialised to 2.
