@@ -8,6 +8,7 @@ add_library(fl-linux-platform SHARED
   src/path_util.cpp
   src/platform.cpp
   src/module_loader.cpp
+  src/native_com.cpp
   src/win32_file_shim.cpp
   src/win32_user.cpp
   src/win32_gdi.cpp
@@ -30,17 +31,6 @@ if(FL_BUILD_LINUX_CORE)
     message(FATAL_ERROR "The native core currently requires i686; use the linux-core preset")
   endif()
   pkg_check_modules(EXPAT REQUIRED IMPORTED_TARGET expat)
-  add_library(fl-common-rdl OBJECT
-    "${PROJECT_SOURCE_DIR}/src/Common/common_rdlio.cpp"
-    "${PROJECT_SOURCE_DIR}/src/Common/common_rdlnodes.cpp"
-    "${PROJECT_SOURCE_DIR}/src/Common/common_renderdisplaylist.cpp"
-    "${PROJECT_SOURCE_DIR}/src/Common/common_textrender.cpp"
-    "${PROJECT_SOURCE_DIR}/src/Common/common_textrender_devicetr.cpp"
-    "${PROJECT_SOURCE_DIR}/src/Common/common_string_copy.cpp")
-  target_include_directories(fl-common-rdl PUBLIC "${PROJECT_SOURCE_DIR}/src/include")
-  target_compile_definitions(fl-common-rdl PRIVATE COMMON_EXPORTS)
-  target_compile_options(fl-common-rdl PRIVATE -fms-extensions -fdeclspec)
-  target_link_libraries(fl-common-rdl PUBLIC fl-linux-platform PkgConfig::EXPAT)
   function(fl_native_module name)
     add_library(${name} SHARED ${ARGN} src/module_entry.cpp)
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
@@ -61,6 +51,30 @@ if(FL_BUILD_LINUX_CORE)
   fl_native_module(EngBase "${PROJECT_SOURCE_DIR}/src/EngBase/EngBase.cpp"
     "${PROJECT_SOURCE_DIR}/src/EngBase/EngBaseMixer.cpp")
   fl_native_module(system "${PROJECT_SOURCE_DIR}/src/system/system.cpp")
+  include(cmake/MSBuildSources.cmake)
+  fl_msbuild_sources(zlib_sources "${PROJECT_SOURCE_DIR}/src/zlib/zlib.vcxproj")
+  add_library(fl-zlib SHARED ${zlib_sources})
+  target_include_directories(fl-zlib PUBLIC "${PROJECT_SOURCE_DIR}/src/zlib/vendor"
+    PRIVATE "${PROJECT_SOURCE_DIR}/src/zlib/vendor/minizip")
+  target_compile_options(fl-zlib PRIVATE -fms-extensions)
+  target_compile_definitions(fl-zlib PRIVATE Z_HAVE_UNISTD_H)
+  target_link_options(fl-zlib PRIVATE -Wl,--no-undefined)
+  set_target_properties(fl-zlib PROPERTIES OUTPUT_NAME zlib LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
+  fl_msbuild_sources(dalib_sources "${PROJECT_SOURCE_DIR}/src/DALib/DALib.vcxproj")
+  fl_native_module(DALib ${dalib_sources})
+  target_compile_definitions(DALib PRIVATE DALIB_EXPORTS)
+  target_link_libraries(DALib PRIVATE dacom fl-zlib)
+  fl_msbuild_sources(common_sources "${PROJECT_SOURCE_DIR}/src/Common/Common.vcxproj")
+  add_library(fl-common-objects OBJECT ${common_sources})
+  target_include_directories(fl-common-objects PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/src/include" "${PROJECT_SOURCE_DIR}/src/IVP"
+    "${PROJECT_SOURCE_DIR}/src/qhull/vendor")
+  target_compile_definitions(fl-common-objects PRIVATE COMMON_EXPORTS DllMain=FlCommonDllMain)
+  target_compile_options(fl-common-objects PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(fl-common-objects PRIVATE fl-linux-platform PkgConfig::EXPAT)
+  fl_native_module(Common $<TARGET_OBJECTS:fl-common-objects>)
+  target_include_directories(Common PUBLIC "${PROJECT_SOURCE_DIR}/src/include")
+  target_link_libraries(Common PUBLIC fl-linux-platform PRIVATE dacom DALib qhull PkgConfig::EXPAT)
   foreach(name ReadFile x86math EngBase system)
     target_link_libraries(${name} PRIVATE dacom)
   endforeach()

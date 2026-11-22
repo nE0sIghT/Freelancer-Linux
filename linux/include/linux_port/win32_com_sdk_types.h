@@ -21,11 +21,10 @@ using LPUNKNOWN = IUnknown*;  // SDK ole2.h binding (COM base already declared b
 #ifndef __LONG32
 #define __LONG32 int
 #endif
-// GCC has no MS __thiscall spelling; the vendored wine/mingw dsound.h
-// references it. Scope a narrow preprocessor alias for non-clang compilers
-// only (clang accepts the -fms-extensions keyword form).
+// Existing client headers use the MS spelling. GCC needs the explicit native
+// i686 attribute; Clang accepts the keyword with -fms-extensions.
 #if defined(__GNUC__) && !defined(__clang__) && !defined(__thiscall)
-#define __thiscall
+#define __thiscall THISCALL
 #endif
 // SDK windef.h alias for 32-bit integer literals in macro definitions.
 #ifndef __MSABI_LONG

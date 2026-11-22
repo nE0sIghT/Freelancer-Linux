@@ -41,6 +41,7 @@ static_assert(sizeof(WAVEFORMATEX) == 18, "WAVEFORMATEX via facade mmreg shim");
 template <typename T, typename = void> struct has_pHostAddress : std::false_type {};
 template <typename T>
 struct has_pHostAddress<T, std::void_t<decltype(std::declval<T &>().pHostAddress)>> : std::true_type {};
+static_assert(!has_pHostAddress<DPN_APPLICATION_DESC>::value, "SDK has no host-address extension");
 
 // --- slot signatures (generated, see tests/sdk_sig_asserts.inc) -----------
 #include "legacy_dx_signatures.inc"

@@ -1,0 +1,65 @@
+// Links actual Common/IVP, DALib and bundled zlib shared libraries.
+#include "common_id.h"
+#include "common_misc.h"
+#include "md5hash.h"
+#include "CDPNetCodec.h"
+
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <string>
+#include <unistd.h>
+
+static int Checks, Failures;
+#define CHECK(expr) do { ++Checks; if (!(expr)) { \
+    std::fprintf(stderr,"line %d: %s\n",__LINE__,#expr); ++Failures; } } while (0)
+int main()
+{
+    CHECK(CreateID("li01") != 0);
+    CHECK(CreateID("li01") == CreateID("Li01"));
+    CHECK(GetSphereIntersectVol(10.f,1.f,1.f) == 0.f);
+    CHECK(std::fabs(GetSphereIntersectVol(0.f,0.5f,1.f) - 0.5235988f) < 0.00001f);
+    MD5Hash empty;
+    CHECK(empty.CalcValue());
+    CHECK(std::strcmp(empty.AsString(),"d98c1dd4-04b2008f-980980e9-7e42f8ec") == 0);
+    MD5Hash abc;
+    char input[] = "abc";
+    CHECK(abc.AddData(input,3));
+    CHECK(abc.CalcValue());
+    CHECK(std::strcmp(abc.AsString(),"98500190-b04fd23c-7d3f96d6-727fe128") == 0);
+    MD5Hash parsed;
+    parsed.FromString("98500190-b04fd23c-7d3f96d6-727fe128");
+    CHECK(parsed.Compare(abc) && !parsed.Compare(empty));
+    CHECK(std::strcmp(zlibVersion(),ZLIB_VERSION) == 0);
+    CHECK(crc32(0,reinterpret_cast<const Bytef*>(input),3) == 0x352441c2ul);
+
+    CDPNetCodec codec;
+    std::array<unsigned char, 4096> original{}, compressed{}, decoded{};
+    for (unsigned i = 0; i < original.size(); ++i) original[i] = i % 17;
+    for (int pass = 0; pass < 3; ++pass)
+    {
+        CHECK(codec.Compress(original.data(),original.size(),compressed.data(),compressed.size()));
+        const auto size = codec.GetLastCompressedSize();
+        CHECK(size > 0 && size < original.size());
+        CHECK(codec.Decompress(compressed.data(),size,decoded.data(),decoded.size()));
+        CHECK(codec.GetLastDecompressedSize() == original.size() && decoded == original);
+        CHECK(!codec.Decompress(compressed.data(),size,decoded.data(),1));
+    }
+    compressed.fill(0);
+    CHECK(!codec.Decompress(compressed.data(),16,decoded.data(),decoded.size()));
+    CHECK(!codec.Compress(original.data(),16,compressed.data(),compressed.size()));
+
+    char temporary[] = "/tmp/fl-common-XXXXXX";
+    CHECK(mkdtemp(temporary));
+    CHECK(setenv("XDG_STATE_HOME",temporary,1) == 0);
+    char path[260]{};
+    CHECK(GetUserDataPath(path));
+    CHECK(std::filesystem::path(path) == std::filesystem::path(temporary)/"freelancer");
+    CHECK(std::filesystem::is_directory(path));
+    std::filesystem::remove_all(temporary);
+    std::printf("checks=%d failures=%d\n",Checks,Failures);
+    return Failures ? 1 : 0;
+}

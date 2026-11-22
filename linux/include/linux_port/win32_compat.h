@@ -924,10 +924,10 @@ typedef struct tagBITMAPINFO {
 
 #define BI_RGB 0
 // DirectSound speaker config
-#define DSSPEAKER_MONO 0x00000001
-#define DSSPEAKER_HEADPHONE 0x00000002
-#define DSSPEAKER_STEREO 0x00000003
-#define DSSPEAKER_QUAD 0x00000004
+#define DSSPEAKER_MONO 0x00000002
+#define DSSPEAKER_HEADPHONE 0x00000001
+#define DSSPEAKER_STEREO 0x00000004
+#define DSSPEAKER_QUAD 0x00000003
 #define DSSPEAKER_SURROUND 0x00000005
 #define DSSPEAKER_5POINT1 0x00000006
 #define DSSPEAKER_COMBINED(c, g) ((DWORD)(((BYTE)(c)) | ((DWORD)((BYTE)(g)) << 16)))
@@ -1048,35 +1048,9 @@ LRESULT WINAPI SendMessageW(HWND, UINT, WPARAM, LPARAM);
 // COM stubs for Linux bring-up.
 inline HRESULT CoInitialize(void* pvReserved) { (void)pvReserved; return 0; /* S_OK */ }
 inline void CoUninitialize() {}
-// Forward declare for COM adapter.
-inline void* g_render_pipeline_instance = nullptr;
-HRESULT fl_port_create_directsound(const GUID& iid, void** out);
-HRESULT fl_port_create_directplay(const GUID& clsid, const GUID& iid, void** out);
-
-// CLSID for the native RenderPipeline COM adapter.
-// Matches the IRenderPipeline interface used by the engine.
-struct CLSID_RenderPipeline { static constexpr unsigned long Data1 = 0x52503800; static constexpr unsigned short Data2 = 0x0001; static constexpr unsigned short Data3 = 0x0001; };
-
-inline bool IsRenderPipelineCLSID(const GUID& rclsid) {
-  // Accept only the well-known RenderPipeline CLSID.
-  return (rclsid.Data1 == 0x52503800 && rclsid.Data2 == 0x0001 && rclsid.Data3 == 0x0001);
-}
-
-inline HRESULT CoCreateInstance(const GUID& rclsid, void* pUnkOuter, DWORD dwClsContext, const GUID& riid, void** ppv) {
-  (void)pUnkOuter; (void)dwClsContext;
-  if (ppv) *ppv = nullptr;
-  if (ppv && rclsid.Data1 == 0x47D4D946 && rclsid.Data2 == 0x62E8 && rclsid.Data3 == 0x11CF)
-    return fl_port_create_directsound(riid, ppv);
-  // DirectPlay 8 client/address/server: return implementation when available, else fail closed.
-  if (ppv && (rclsid.Data1 == 0x743B5D60 || rclsid.Data1 == 0x934A9523 || rclsid.Data1 == 0xDA825E1B))
-    return fl_port_create_directplay(rclsid, riid, ppv);
-  // Only return the registered RenderPipeline for matching CLSIDs.
-  if (g_render_pipeline_instance && ppv && IsRenderPipelineCLSID(rclsid)) {
-    *ppv = g_render_pipeline_instance;
-    return 0; // S_OK
-  }
-  return -2147467259; // E_NOINTERFACE
-}
+// Native in-process activation dispatches registered class factories. Optional
+// audio/network providers register explicitly; unknown classes fail activation.
+HRESULT WINAPI CoCreateInstance(REFCLSID clsid, void* outer, DWORD context, REFIID iid, void** output);
 
 // Resource shims
 inline HBITMAP LoadBitmapA(HINSTANCE, LPCSTR) { return nullptr; }
