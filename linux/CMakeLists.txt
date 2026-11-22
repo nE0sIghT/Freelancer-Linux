@@ -102,6 +102,12 @@ if(FL_BUILD_LINUX_CORE)
     fl_native_module(${name} ${component_sources})
     target_link_libraries(${name} PRIVATE dacom)
   endforeach()
+  pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)
+  fl_msbuild_sources(rp8_sources "${PROJECT_SOURCE_DIR}/src/RP8/RP8.vcxproj")
+  add_library(fl-rp8-objects OBJECT EXCLUDE_FROM_ALL ${rp8_sources})
+  target_include_directories(fl-rp8-objects PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+  target_compile_options(fl-rp8-objects PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(fl-rp8-objects PRIVATE fl-linux-platform PkgConfig::SDL3)
   # Keep the actual client source order available while the final input/resource
   # boundaries are brought up. This object target is explicitly opt-in until
   # the complete native executable can be linked without substitute globals.

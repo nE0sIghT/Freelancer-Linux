@@ -8,7 +8,9 @@
 #include "msvcrt_compat.h"
 
 #include <windows.h>
+#if defined(_WIN32)
 #include <winver.h>
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -208,6 +210,7 @@ bool FMgsdbDatabase::Load(const char* Path, const D3DADAPTER_IDENTIFIER8* Ident,
     memcpy(&Caps_, Caps, sizeof(Caps_));
     bError_ = false;
 
+#if defined(_WIN32)
     if ((Ident_.DriverVersion.HighPart | Ident_.DriverVersion.LowPart) == 0)
     {
         DWORD Handle = 0;
@@ -232,6 +235,8 @@ bool FMgsdbDatabase::Load(const char* Path, const D3DADAPTER_IDENTIFIER8* Ident,
             delete[] Block;
         }
     }
+
+#endif
 
     const HANDLE File = CreateFileA(Path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                     0, nullptr);

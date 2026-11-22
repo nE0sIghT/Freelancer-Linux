@@ -17,7 +17,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if defined(_WIN32)
 #include <ddraw.h>
+#else
+#include <SDL3/SDL_video.h>
+#endif
 #include <map>
 #include <new>
 #include <string>
@@ -1208,6 +1212,11 @@ void FDirectX8::EnumAdapters()
 
 unsigned long FDirectX8::QueryVidMem()
 {
+#if defined(__linux__)
+    // DirectDraw driver objects do not exist in the native backend. Zero is
+    // unknown before device creation; afterward use the real D3D8 estimate.
+    return Device_ ? Device_->GetAvailableTextureMem() : 0;
+#else
     static const GUID kIidDirectDraw7 = {
         0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
     static const GUID Direct3D7Iid = {
@@ -1249,6 +1258,7 @@ unsigned long FDirectX8::QueryVidMem()
     if (Draw != nullptr)
         Draw->Release();
     return Best;
+#endif
 }
 
 // FUN_06d020ab 06d02490..06d035c3, after the database's Load succeeded: the "found d3d
@@ -1978,7 +1988,9 @@ unsigned long FRp8DeviceStateCaches::ReadTextureStageState(IDirect3DDevice8* Dev
     FRp8TextureStageState& Entry = TextureStates[Stage][Type];
     if (Entry.bValid == 0)
     {
-        const HRESULT Hr = Device->GetTextureStageState(Stage, Type, &Entry.Value);
+        DWORD Value = 0;
+        const HRESULT Hr = Device->GetTextureStageState(Stage, Type, &Value);
+        Entry.Value = Value;
         Entry.bValid = Hr >= 0 ? 1 : 0;
         if (Entry.bValid == 0)
             Entry.Value = 0;
@@ -3029,7 +3041,14 @@ GENRESULT DACOM_API FDirectX8::CreateBuffers(HWND Hwnd, int* Mode, int* OutMode)
         // 06d08fb8: focus = GetAncestor(hwnd, GA_ROOT); CreateDevice (+0x3c)(adapter, type,
         // focus, +0x124, &pp, &+0x130); failure while a HARDWARE/MIXED bit (0xc0) is set ->
         // swap it for SOFTWARE_VERTEXPROCESSING (0x20) and retry (JMP 06d08fca).
+#if defined(__linux__)
+        auto* RootWindow = reinterpret_cast<SDL_Window*>(Hwnd);
+        while (SDL_Window* Parent = SDL_GetWindowParent(RootWindow))
+            RootWindow = Parent;
+        HWND Focus = reinterpret_cast<HWND>(RootWindow);
+#else
         HWND Focus = GetAncestor(Hwnd, GA_ROOT);
+#endif
         for (;;)
         {
             Hr = D3d_->CreateDevice(AdapterIndex_, (D3DDEVTYPE)(DeviceType_), Focus,
@@ -3052,6 +3071,9 @@ GENRESULT DACOM_API FDirectX8::CreateBuffers(HWND Hwnd, int* Mode, int* OutMode)
             FdumpHr("create_device_caps: %s", Hr, 2281);
             return (GENRESULT)(Hr);
         }
+#if defined(__linux__)
+        VidMem_ = QueryVidMem();
+#endif
         ApplyDeviceCaps(&Caps);
     }
     else
@@ -6302,7 +6324,15 @@ GENRESULT DACOM_API FDirectX8::PrintScreen(void* ParentFileSystem, const char* F
             SetRect(&ClientRect, WindowX_, WindowY_, WindowX_ + WindowW_, WindowY_ + WindowH_);
         }
         GetClientRect(Window, SourceRect);
+#if defined(__linux__)
+        POINT Upper{SourceRect->left, SourceRect->top};
+        POINT Lower{SourceRect->right, SourceRect->bottom};
+        ClientToScreen(Window, &Upper);
+        ClientToScreen(Window, &Lower);
+        *SourceRect = RECT{Upper.x, Upper.y, Lower.x, Lower.y};
+#else
         MapWindowPoints(Window, nullptr, (POINT*)(SourceRect), 2);
+#endif
     }
     Hr = D3DXSaveSurfaceToFileA(FileName,
                                 (D3DXIMAGE_FILEFORMAT)(Formats[FormatIndex].Format),

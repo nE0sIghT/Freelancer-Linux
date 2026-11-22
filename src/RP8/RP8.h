@@ -14,6 +14,7 @@
 #include <stddef.h>
 
 #include <map>
+#include <memory>
 #include <vector>
 
 static const unsigned long kRp8ObjectSize = 0x230C;
@@ -73,11 +74,33 @@ struct TRp8SlotPad<0>
 {
 };
 
+#if defined(__linux__)
+// The native control block can exceed the retail slot. All consumers use
+// Value as a typed container; none serializes or indexes its control bytes.
+// Keep that reference bound to separately owned native storage and preserve
+// the surrounding RP8 layout without unsigned padding underflow.
+template <typename T, unsigned int Size>
+struct TRp8Slot
+{
+private:
+    static_assert(Size > sizeof(std::unique_ptr<T>) + sizeof(T*), "container slot capacity");
+    std::unique_ptr<T> Storage;
+    unsigned char Padding[Size - sizeof(std::unique_ptr<T>) - sizeof(T*)]{};
+public:
+    T& Value;
+    TRp8Slot() : Storage(std::make_unique<T>()), Value(*Storage) {}
+    TRp8Slot(const TRp8Slot& other) : Storage(std::make_unique<T>(other.Value)), Value(*Storage) {}
+    TRp8Slot& operator=(const TRp8Slot& other) { Value = other.Value; return *this; }
+};
+static_assert(sizeof(TRp8Slot<std::map<int,int>, 0x14>) == 0x14, "native map slot footprint");
+static_assert(sizeof(TRp8Slot<std::vector<int>, 0x10>) == 0x10, "native vector slot footprint");
+#else
 template <typename T, unsigned int Size>
 struct TRp8Slot : TRp8SlotPad<(unsigned int)(Size - sizeof(T))>
 {
     T Value;
 };
+#endif
 
 // FUN_06d15bf0: one display-mode record of an adapter (0x1C bytes). The constructor only sets
 // +0x10 and +0x14 (FUN_06d5cc30(0), the pf index of format 0); nothing in rp8.dll fills the rest.
