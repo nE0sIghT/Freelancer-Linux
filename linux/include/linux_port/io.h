@@ -55,7 +55,6 @@ inline int _access(const char* path, int mode) {
   if (mode == 0) amode = F_OK;
   return ::access(resolved.c_str(), amode);
 }
-inline int access(const char* path, int mode) { return _access(path, mode); }
 
 inline int _mkdir(const char* path) {
   if (!path || !*path) { errno = EINVAL; return -1; }

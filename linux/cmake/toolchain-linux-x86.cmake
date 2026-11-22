@@ -24,3 +24,13 @@ set(CMAKE_MODULE_LINKER_FLAGS_INIT "-m32")
 
 # Improve diagnostics for 32-bit portability issues.
 set(FL_LINUX_PORT_WARNING_FLAGS "-Wall -Wextra -Wconversion -Wno-unused-parameter" CACHE STRING "Default warning flags for Linux port targets")
+
+# Resolve target dev packages rather than accidentally linking host x86_64 libs.
+set(FL_PKG_CONFIG_LIBDIR "" CACHE STRING "Override pkg-config search dirs for the i686 target")
+if(FL_PKG_CONFIG_LIBDIR)
+  set(ENV{PKG_CONFIG_LIBDIR} "${FL_PKG_CONFIG_LIBDIR}")
+elseif(EXISTS "/usr/lib/i386-linux-gnu/pkgconfig")
+  set(ENV{PKG_CONFIG_LIBDIR} "/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig")
+elseif(EXISTS "/usr/lib32/pkgconfig")
+  set(ENV{PKG_CONFIG_LIBDIR} "/usr/lib32/pkgconfig:/usr/share/pkgconfig")
+endif()

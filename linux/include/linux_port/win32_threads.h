@@ -52,66 +52,14 @@ using LPTHREAD_START_ROUTINE = DWORD (WINAPI*)(LPVOID);
 #ifndef CREATE_SUSPENDED
 #define CREATE_SUSPENDED 0x00000004
 #endif
-struct FL_PORT_THREAD_STATE {
-  std::mutex mutex;
-  std::condition_variable cv;
-  bool done{false};
-  DWORD exit_code{0};
-};
-namespace fl_port_detail {
-inline std::mutex& thread_registry_mutex() { static std::mutex m; return m; }
-inline std::unordered_map<void*, std::shared_ptr<FL_PORT_THREAD_STATE>>& thread_registry() {
-  static std::unordered_map<void*, std::shared_ptr<FL_PORT_THREAD_STATE>> r;
-  return r;
-}
-inline std::shared_ptr<FL_PORT_THREAD_STATE> find_thread(HANDLE h) {
-  std::lock_guard<std::mutex> lock(thread_registry_mutex());
-  auto it = thread_registry().find(h);
-  return it == thread_registry().end() ? nullptr : it->second;
-}
-inline bool close_thread(HANDLE h) {
-  std::lock_guard<std::mutex> lock(thread_registry_mutex());
-  return thread_registry().erase(h) != 0;
-}
-}
-inline HANDLE CreateThread(void*, SIZE_T, LPTHREAD_START_ROUTINE start, LPVOID param,
-                           DWORD, DWORD* thread_id) {
-  if (!start) return nullptr;
-  auto state = std::make_shared<FL_PORT_THREAD_STATE>();
-  void* token = state.get();
-  {
-    std::lock_guard<std::mutex> lock(fl_port_detail::thread_registry_mutex());
-    fl_port_detail::thread_registry().emplace(token, state);
-  }
-  try {
-    std::thread([state, start, param]() {
-      const DWORD result = start(param);
-      {
-        std::lock_guard<std::mutex> lock(state->mutex);
-        state->exit_code = result;
-        state->done = true;
-      }
-      state->cv.notify_all();
-    }).detach();
-  } catch (...) {
-    fl_port_detail::close_thread(token);
-    return nullptr;
-  }
-  if (thread_id) *thread_id = static_cast<DWORD>(reinterpret_cast<std::uintptr_t>(token));
-  return token;
-}
-inline HANDLE CreateThread(void* attrs, SIZE_T stack_size, LPTHREAD_START_ROUTINE start,
-                           LPVOID param, DWORD flags, unsigned long* thread_id) {
-  DWORD id = 0;
-  HANDLE handle = CreateThread(attrs, stack_size, start, param, flags, &id);
-  if (thread_id) *thread_id = id;
-  return handle;
-}
-inline BOOL fl_port_close_handle_if_thread(HANDLE h) {
-  return fl_port_detail::close_thread(h) ? TRUE : FALSE;
-}
-inline DWORD ResumeThread(HANDLE hThread) {
-  return fl_port_detail::find_thread(hThread) ? 1u : 0xFFFFFFFFu;
-}
-
+HANDLE CreateThread(void*, SIZE_T, LPTHREAD_START_ROUTINE, LPVOID, DWORD, DWORD*);
+HANDLE CreateThread(void*, SIZE_T, LPTHREAD_START_ROUTINE, LPVOID, DWORD, unsigned long*);
+HANDLE CreateThread(void*, SIZE_T, LPTHREAD_START_ROUTINE, LPVOID, DWORD, std::nullptr_t);
+DWORD ResumeThread(HANDLE);
+BOOL SetThreadPriority(HANDLE, int);
+BOOL fl_port_close_handle_if_thread(HANDLE);
+DWORD TlsAlloc();
+BOOL TlsFree(DWORD);
+LPVOID TlsGetValue(DWORD);
+BOOL TlsSetValue(DWORD, LPVOID);
 #endif // !_WIN32

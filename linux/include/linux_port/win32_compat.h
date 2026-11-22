@@ -128,7 +128,7 @@ using HMODULE = void*;
 using HINSTANCE = void*;
 using HWND = void*; // Opaque placeholder; engine-facing adapters must provide required behavior, not just an integer handle.
 using LPVOID = void*;
-using FOURCC = unsigned long;
+using FOURCC = std::uint32_t;
 using HKEY = void*;
 using LPDWORD = DWORD*;
 using COLORREF = DWORD;
@@ -587,8 +587,8 @@ inline BOOL VerQueryValueA(const void*, const char*, void**, UINT*) { return 0; 
 #  define PAGE_READWRITE 0x04
 #endif
 
-inline LPVOID VirtualAlloc(LPVOID, SIZE_T, DWORD, DWORD) { return nullptr; }
-inline BOOL VirtualFree(LPVOID, SIZE_T, DWORD) { return 0; }
+LPVOID VirtualAlloc(LPVOID, SIZE_T, DWORD, DWORD);
+BOOL VirtualFree(LPVOID, SIZE_T, DWORD);
 
 #ifndef TRUE
 #  define TRUE 1
@@ -714,16 +714,6 @@ inline void* InterlockedCompareExchangePointer(void* volatile* destination, void
 inline void* InterlockedExchangePointer(void* volatile* target, void* value) { void* old = *target; *target = value; return old; }
 #endif
 
-// SEH placeholders for non-Windows bring-up (no structured exception semantics).
-#ifndef _WIN32
-#  ifndef __try
-#    define __try
-#  endif
-#  ifndef __except
-#    define __except(x) if (0)
-#  endif
-#endif
-
 #ifndef interface
 #  define interface struct
 #endif
@@ -791,10 +781,10 @@ inline DWORD GetTempPathA(DWORD nBufferLength, LPSTR lpBuffer) {
   return (DWORD)strlen(lpBuffer);
 }
 inline HANDLE GetCurrentProcess() { return (HANDLE)(intptr_t)-1; }
-inline DWORD GetCurrentProcessId() { return 1; }
-inline DWORD GetCurrentThreadId() { return 1; }
+inline DWORD GetCurrentProcessId() { return static_cast<DWORD>(::getpid()); }
+DWORD GetCurrentThreadId();
 inline BOOL DuplicateHandle(HANDLE, HANDLE, HANDLE, HANDLE*, DWORD, BOOL, DWORD) { return FALSE; }
-inline HANDLE CreateMutexA(void*, BOOL, LPCSTR) { return nullptr; }
+HANDLE CreateMutexA(void*, BOOL, LPCSTR);
 #ifndef wsprintfA
 #define wsprintfA sprintf
 #endif
@@ -1214,4 +1204,4 @@ inline BOOL CreateProcessA(LPCSTR, LPSTR, void*, void*, BOOL, DWORD, void*, LPCS
 
 #define WAIT_ABANDONED 0x00000080
 
-inline BOOL ReleaseMutex(void*) { return TRUE; }
+BOOL ReleaseMutex(HANDLE);

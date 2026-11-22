@@ -9,3 +9,10 @@ target_include_directories(portable-lua-numbers PRIVATE "${PROJECT_SOURCE_DIR}/s
 target_compile_options(portable-lua-numbers PRIVATE -frounding-math -ffp-contract=off)
 target_link_libraries(portable-lua-numbers PRIVATE m)
 add_test(NAME portable-lua-numbers COMMAND portable-lua-numbers)
+
+if(TARGET fl-linux-platform)
+  add_executable(platform-contracts platform_contracts.cpp)
+  target_link_libraries(platform-contracts PRIVATE fl-linux-platform)
+  add_test(NAME platform-contracts COMMAND platform-contracts)
+  set_tests_properties(platform-contracts PROPERTIES TIMEOUT 20)
+endif()

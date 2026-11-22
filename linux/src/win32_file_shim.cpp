@@ -33,6 +33,8 @@ struct FileHandleState {
   int fd = -1;
   std::string path;
   bool writable = false;
+  bool readable = false;
+  DWORD sharing = 0;
 };
 
 struct FindHandleState {
@@ -61,6 +63,7 @@ struct HandleState {
 };
 
 std::mutex g_handles_mutex;
+std::mutex g_file_open_mutex;
 std::unordered_map<void*, HandleState*> g_handles;
 uintptr_t g_next_handle_id = 0x1000;
 
@@ -175,39 +178,60 @@ DWORD errno_to_win32(int e) {
 void SetLastError(DWORD err) { g_last_error = err; }
 DWORD GetLastError() { return g_last_error; }
 
-HANDLE CreateFileA(const char* lpFileName, DWORD dwDesiredAccess, DWORD /*dwShareMode*/,
+HANDLE CreateFileA(const char* lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
                    void* /*lpSecurityAttributes*/, DWORD dwCreationDisposition,
                    DWORD /*dwFlagsAndAttributes*/, void* /*hTemplateFile*/) {
   if (!lpFileName || !*lpFileName) { SetLastError(87); return INVALID_HANDLE_VALUE; }
 
   const bool want_write = (dwDesiredAccess & GENERIC_WRITE) != 0;
-  const bool want_read = (dwDesiredAccess & GENERIC_READ) != 0 || !want_write;
-
-  std::filesystem::path resolved;
-  int flags = 0;
-  if (dwCreationDisposition == CREATE_ALWAYS) {
-    resolved = resolve_input_path(lpFileName, true);
-    flags = O_CREAT | O_TRUNC | (want_write && want_read ? O_RDWR : (want_write ? O_WRONLY : O_RDONLY));
-  } else if (dwCreationDisposition == 4u /* OPEN_ALWAYS */) {
-    resolved = resolve_input_path(lpFileName, true);
-    flags = O_CREAT | (want_write && want_read ? O_RDWR : (want_write ? O_WRONLY : O_RDONLY));
-  } else { // OPEN_EXISTING and others treated as open-existing for bring-up
-    resolved = resolve_input_path(lpFileName, false);
-    flags = want_write && want_read ? O_RDWR : (want_write ? O_WRONLY : O_RDONLY);
+  const bool want_read = (dwDesiredAccess & GENERIC_READ) != 0;
+  if (dwCreationDisposition < 1 || dwCreationDisposition > 5 || (dwShareMode & ~7u))
+  { SetLastError(87); return INVALID_HANDLE_VALUE; }
+  if ((dwCreationDisposition == 2 || dwCreationDisposition == 5) && !want_write)
+  { SetLastError(5); return INVALID_HANDLE_VALUE; }
+  std::lock_guard<std::mutex> openLock(g_file_open_mutex);
+  const bool can_create = dwCreationDisposition == 1 || dwCreationDisposition == 2 || dwCreationDisposition == 4;
+  const auto resolved = resolve_input_path(lpFileName, can_create);
+  std::error_code pathError;
+  const std::string path = std::filesystem::weakly_canonical(resolved, pathError).string();
+  if (pathError) { SetLastError(errno_to_win32(pathError.value())); return INVALID_HANDLE_VALUE; }
+  {
+    std::lock_guard<std::mutex> lock(g_handles_mutex);
+    for (const auto& item : g_handles)
+    {
+      const auto* current = item.second;
+      if (current->kind != HandleKind::File || current->file.path != path) continue;
+      const auto& opened = current->file;
+      if ((want_read && !(opened.sharing & 1)) || (want_write && !(opened.sharing & 2)) ||
+          (opened.readable && !(dwShareMode & 1)) || (opened.writable && !(dwShareMode & 2)))
+      { SetLastError(32); return INVALID_HANDLE_VALUE; }
+    }
   }
-
+  const bool existed = std::filesystem::exists(resolved, pathError);
+  int flags = want_read && want_write ? O_RDWR : want_write ? O_WRONLY : O_RDONLY;
+  switch (dwCreationDisposition)
+  {
+  case 1: flags |= O_CREAT | O_EXCL; break;
+  case 2: flags |= O_CREAT | O_TRUNC; break;
+  case 4: flags |= O_CREAT; break;
+  case 5: flags |= O_TRUNC; break;
+  default: break;
+  }
   const int fd = ::open(resolved.string().c_str(), flags, 0666);
   if (fd < 0) {
-    SetLastError(errno_to_win32(errno));
+    SetLastError(dwCreationDisposition == 1 && errno == EEXIST ? 80 : errno_to_win32(errno));
     return INVALID_HANDLE_VALUE;
   }
 
   auto* st = new HandleState();
   st->kind = HandleKind::File;
   st->file.fd = fd;
-  st->file.path = resolved.string();
+  st->file.path = path;
+  st->file.readable = want_read;
+  st->file.sharing = dwShareMode;
   st->file.writable = want_write;
-  SetLastError(0);
+  SetLastError(existed && (dwCreationDisposition == 2 || dwCreationDisposition == 4) ? 183 : 0);
+  if (can_create) fl_port::clear_path_resolve_cache();
   return new_handle(st);
 }
 
@@ -219,6 +243,7 @@ BOOL ReadFile(HANDLE hFile, void* lpBuffer, DWORD nNumberOfBytesToRead,
     SetLastError(6); // ERROR_INVALID_HANDLE
     return FALSE;
   }
+  if (!st->file.readable) { SetLastError(5); return FALSE; }
   ssize_t n = ::read(st->file.fd, lpBuffer, nNumberOfBytesToRead);
   if (n < 0) {
     SetLastError(errno_to_win32(errno));
@@ -234,6 +259,7 @@ BOOL WriteFile(HANDLE hFile, const void* lpBuffer, DWORD nNumberOfBytesToWrite,
   if (lpNumberOfBytesWritten) *lpNumberOfBytesWritten = 0;
   HandleState* st = get_handle(hFile, HandleKind::File);
   if (!st || st->file.fd < 0) { SetLastError(6); return FALSE; }
+  if (!st->file.writable) { SetLastError(5); return FALSE; }
   ssize_t n = ::write(st->file.fd, lpBuffer, nNumberOfBytesToWrite);
   if (n < 0) { SetLastError(errno_to_win32(errno)); return FALSE; }
   if (lpNumberOfBytesWritten) *lpNumberOfBytesWritten = static_cast<DWORD>(n);

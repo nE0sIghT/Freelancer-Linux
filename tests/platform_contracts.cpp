@@ -1,0 +1,191 @@
+#include "linux_port/windows.h"
+#include "linux_port/crash.h"
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <csignal>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+namespace
+{
+    int failures = 0;
+    void Check(bool condition, const char* name)
+    {
+        if (!condition) { std::fprintf(stderr, "%s\n", name); ++failures; }
+    }
+    struct Work { HANDLE event; std::atomic<int> entered{0}, completed{0}; };
+    DWORD WINAPI Waiter(void* argument)
+    {
+        auto& work = *static_cast<Work*>(argument);
+        work.entered.fetch_add(1);
+        if (WaitForSingleObject(work.event, 5000) == WAIT_OBJECT_0) work.completed.fetch_add(1);
+        return 0;
+    }
+    struct TlsWork { DWORD slot; void* value; bool isolated = false; };
+    DWORD WINAPI CheckTls(void* argument)
+    {
+        auto& work = *static_cast<TlsWork*>(argument);
+        work.isolated = TlsGetValue(work.slot) == nullptr;
+        TlsSetValue(work.slot, work.value);
+        return 0;
+    }
+    void EventAndThreadFixtures()
+    {
+        HANDLE pair[] = {CreateEventA(nullptr, FALSE, TRUE, nullptr), CreateEventA(nullptr, FALSE, FALSE, nullptr)};
+        Check(WaitForMultipleObjects(2, pair, TRUE, 0) == WAIT_TIMEOUT, "WaitAll with one missing signal");
+        Check(WaitForSingleObject(pair[0], 0) == WAIT_OBJECT_0, "failed WaitAll must not consume auto-reset signal");
+        SetEvent(pair[0]); SetEvent(pair[1]);
+        Check(WaitForMultipleObjects(2, pair, TRUE, 0) == WAIT_OBJECT_0, "WaitAll ready pair");
+        Check(WaitForMultipleObjects(2, pair, FALSE, 0) == WAIT_TIMEOUT, "successful WaitAll consumes both signals");
+        SetEvent(pair[1]);
+        Check(WaitForMultipleObjects(2, pair, FALSE, 0) == WAIT_OBJECT_0 + 1, "WaitAny returns signalled index");
+        CloseHandle(pair[0]); CloseHandle(pair[1]);
+
+        Work work{CreateEventA(nullptr, FALSE, FALSE, nullptr)};
+        DWORD id = 0;
+        HANDLE first = CreateThread(nullptr, 0, Waiter, &work, CREATE_SUSPENDED, &id);
+        Check(first != nullptr && work.entered.load() == 0, "suspended thread must not execute callback");
+        Check(WaitForSingleObject(first, 0) == WAIT_TIMEOUT, "suspended thread has not completed");
+        Check(ResumeThread(first) == 1, "ResumeThread returns previous suspend count");
+        HANDLE second = CreateThread(nullptr, 0, Waiter, &work, 0, nullptr);
+        for (int i = 0; i < 1000 && work.entered.load() != 2; ++i) Sleep(1);
+        Check(work.entered.load() == 2, "both waiters started");
+        SetEvent(work.event);
+        for (int i = 0; i < 1000 && work.completed.load() != 1; ++i) Sleep(1);
+        Sleep(10);
+        Check(work.completed.load() == 1, "one auto-reset signal releases exactly one waiter");
+        SetEvent(work.event);
+        HANDLE threads[] = {first, second};
+        Check(WaitForMultipleObjects(2, threads, TRUE, 5000) == WAIT_OBJECT_0, "thread completion wait");
+        Check(work.completed.load() == 2, "second signal releases remaining waiter");
+        CloseHandle(first); CloseHandle(second); CloseHandle(work.event);
+
+        HANDLE cancelled = CreateThread(nullptr, 0, Waiter, &work, CREATE_SUSPENDED, nullptr);
+        Check(CloseHandle(cancelled), "close never-started thread without leaking its context");
+        const auto invalid = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(0x1234));
+        Check(WaitForSingleObject(invalid, 0) == WAIT_FAILED && GetLastError() == 6, "invalid wait handle fails with error");
+    }
+    void MutexAndTlsFixtures()
+    {
+        HANDLE mutex = CreateMutexA(nullptr, FALSE, nullptr);
+        Check(mutex != nullptr, "create mutex");
+        Check(WaitForSingleObject(mutex, 0) == WAIT_OBJECT_0, "acquire mutex");
+        Check(WaitForSingleObject(mutex, 0) == WAIT_OBJECT_0, "recursive mutex acquire");
+        Check(ReleaseMutex(mutex) && ReleaseMutex(mutex), "recursive mutex release");
+        Check(CloseHandle(mutex), "close mutex through common CloseHandle");
+        const DWORD slot = TlsAlloc();
+        int mainValue = 1, threadValue = 2;
+        Check(slot != 0xffffffffu && TlsSetValue(slot, &mainValue), "allocate/set TLS");
+        TlsWork work{slot, &threadValue};
+        HANDLE thread = CreateThread(nullptr, 0, CheckTls, &work, 0, nullptr);
+        Check(WaitForSingleObject(thread, 5000) == WAIT_OBJECT_0, "TLS worker completes");
+        Check(work.isolated && TlsGetValue(slot) == &mainValue, "TLS values are isolated per thread");
+        CloseHandle(thread); TlsFree(slot);
+    }
+    void MemoryFixtures()
+    {
+        const auto page = static_cast<SIZE_T>(::sysconf(_SC_PAGESIZE));
+        auto* base = static_cast<unsigned char*>(VirtualAlloc(nullptr, page * 2, MEM_RESERVE, PAGE_READWRITE));
+        Check(base != nullptr, "reserve virtual region");
+        if (!base) return;
+        void* address = base + page;
+        Check(VirtualAlloc(address, page, MEM_COMMIT, PAGE_READWRITE) == address, "commit reserved second page");
+        base[page] = 42;
+        Check(base[page] == 42, "committed memory is writable");
+        Check(VirtualFree(address, page, 0x4000), "decommit page");
+        Check(VirtualAlloc(address, page, MEM_COMMIT, PAGE_READWRITE) == address && base[page] == 0, "recommit clears contents");
+        Check(VirtualFree(base, 0, MEM_RELEASE), "release region");
+        Check(!VirtualFree(base, 0, MEM_RELEASE), "double release is rejected");
+    }
+    void SettingsFixtures()
+    {
+        char path[] = "/tmp/freelancer-settings-XXXXXX";
+        char* directory = ::mkdtemp(path);
+        Check(directory != nullptr, "isolated settings directory");
+        if (!directory) return;
+        ::setenv("XDG_CONFIG_HOME", directory, 1);
+        HKEY key = nullptr;
+        Check(RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\Freelancer", 0, nullptr, 0,
+                             0, nullptr, &key, nullptr) == ERROR_SUCCESS, "create settings key");
+        const DWORD first = 100, second = 200, replacement = 300;
+        Check(RegSetValueExA(key, "first", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&first), 4) == ERROR_SUCCESS,
+              "persist first typed setting");
+        Check(RegSetValueExA(key, "second", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&second), 4) == ERROR_SUCCESS,
+              "persist second typed setting");
+        RegSetValueExA(key, "first", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&replacement), 4);
+        DWORD value = 0, type = 0, bytes = sizeof(value);
+        Check(RegQueryValueExA(key, "second", nullptr, &type, reinterpret_cast<BYTE*>(&value), &bytes) == ERROR_SUCCESS &&
+              value == second && type == REG_DWORD, "updating one setting preserves another");
+        RegCloseKey(key);
+        std::filesystem::remove_all(directory);
+    }
+    void CrashFixture()
+    {
+        int descriptors[2];
+        if (::pipe(descriptors) != 0) { Check(false, "crash fixture pipe"); return; }
+        const auto child = ::fork();
+        if (child == 0)
+        {
+            ::close(descriptors[0]);
+            ::dup2(descriptors[1], STDERR_FILENO);
+            ::close(descriptors[1]);
+            struct rlimit limit{0, 0};
+            ::setrlimit(RLIMIT_CORE, &limit);
+            if (!fl_port::install_crash_handlers()) ::_exit(98);
+            ::raise(SIGABRT);
+            ::_exit(99);
+        }
+        ::close(descriptors[1]);
+        if (child < 0) { ::close(descriptors[0]); Check(false, "crash fixture fork"); return; }
+        char message[256]{};
+        const auto bytes = ::read(descriptors[0], message, sizeof(message) - 1);
+        ::close(descriptors[0]);
+        int status = 0;
+        ::waitpid(child, &status, 0);
+        Check(bytes > 0 && std::strstr(message, "fatal native signal"), "native crash diagnostic");
+        Check(WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT, "native crash stays fatal");
+    }
+    void FileCreationFixtures()
+    {
+        char path[] = "/tmp/freelancer-files-XXXXXX";
+        char* directory = ::mkdtemp(path);
+        Check(directory != nullptr, "isolated file directory");
+        if (!directory) return;
+        const auto file = std::filesystem::path(directory) / "Created.INI";
+        const auto missing = std::filesystem::path(directory) / "created.ini";
+        GetFileAttributesA(missing.c_str()); // populate the case-lookup cache before creation
+        HANDLE output = CreateFileA(file.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, 1, 0, nullptr);
+        Check(output != INVALID_HANDLE_VALUE, "CREATE_NEW creates missing file");
+        DWORD written = 0;
+        Check(WriteFile(output, "test", 4, &written, nullptr) && written == 4, "write fixture payload");
+        HANDLE shared = CreateFileA(file.c_str(), GENERIC_READ, 3, nullptr, 3, 0, nullptr);
+        Check(shared == INVALID_HANDLE_VALUE && GetLastError() == 32, "reject sharing violation");
+        CloseHandle(output);
+        Check(CreateFileA(file.c_str(), GENERIC_WRITE, 3, nullptr, 1, 0, nullptr) == INVALID_HANDLE_VALUE,
+              "CREATE_NEW rejects existing file");
+        HANDLE input = CreateFileA(missing.c_str(), GENERIC_READ, 3, nullptr, 3, 0, nullptr);
+        Check(input != INVALID_HANDLE_VALUE && GetFileSize(input, nullptr) == 4,
+              "new file is found without stale case cache");
+        CloseHandle(input);
+        HANDLE truncated = CreateFileA(file.c_str(), GENERIC_WRITE, 3, nullptr, 5, 0, nullptr);
+        Check(truncated != INVALID_HANDLE_VALUE && GetFileSize(truncated, nullptr) == 0, "TRUNCATE_EXISTING clears file");
+        CloseHandle(truncated);
+        std::filesystem::remove_all(directory);
+    }
+}
+
+int main()
+{
+    EventAndThreadFixtures();
+    MutexAndTlsFixtures();
+    MemoryFixtures();
+    SettingsFixtures();
+    CrashFixture();
+    FileCreationFixtures();
+    if (failures) return 1;
+    std::puts("Platform wait/thread/TLS/memory contracts passed");
+    return 0;
+}

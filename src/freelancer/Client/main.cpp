@@ -10,6 +10,9 @@
 #include "client_ime_focus.h" // ReleaseClientIMEFocus (FUN_005641d0)
 #include "client_state.h"
 #include "intro_connect.h"
+#if defined(__linux__)
+#include "linux_port/crash.h"
+#endif
 
 #include "common_ini.h"
 #include "common_id.h"
@@ -78,6 +81,7 @@ namespace
     // where G_CrashAppName begins in retail's .data.
     wchar_t G_CrashReportFiles[0x410];
 
+#if defined(_WIN32)
     // FUN_005a5390 (.text:005a5390-005a54dd): run "dxdiag.exe <temp>\dxdiag.txt", wait up to 60 s
     // and, unless it timed out, append the report path to G_CrashReportFiles.
     void AppendDxDiagReport()
@@ -294,6 +298,12 @@ namespace
         G_CrashAppName[0x7f] = L'\0';
         SetUnhandledExceptionFilter(ClientCrashFilter);
     }
+#else
+    void InstallClientCrashFilter(const wchar_t*)
+    {
+        fl_port::install_crash_handlers();
+    }
+#endif
 
     // DAT_005b08a0 -- installed into DALib::FatalErrorFn by WinMain (0x005b30e8). Ghidra left it
     // as data; disassembled from the PE bytes. Loads caption 0xd1 and the message Id from the
@@ -689,7 +699,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
 
     // The whole body runs under a frame handler (scope table .rdata:005e6de0) whose filter
     // (0x005b33a9) drops the render device and shows the cursor, then lets the exception go on.
+#if defined(_WIN32)
     __try
+#endif
     {
         // 0x005b2f87..0x005b2fac: the retail single-instance guard (named mutex; null handle or
         // ERROR_ALREADY_EXISTS 0xb7 -> return 1). DEVIATION (deviations.md "Client: single-instance
@@ -811,10 +823,12 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
             }
         }
     }
+#if defined(_WIN32)
     __except (ClientWinMainFilter())
     {
         // 0x005b33c7: unreachable, the filter never accepts.
     }
+#endif
 
     // Retail WinMain returns straight away; the mutex is left to process exit and the teardown
     // runs from atexit (ClientAtExitTeardown).

@@ -43,6 +43,22 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "FL_SANITIZE": "ON"
       }
+    },
+    {
+      "name": "linux-platform",
+      "inherits": "linux-x86",
+      "displayName": "Linux i686 platform and contract tests",
+      "cacheVariables": {
+        "FL_BUILD_LINUX_PLATFORM": "ON"
+      }
+    },
+    {
+      "name": "linux-platform-asan",
+      "inherits": "linux-platform",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FL_SANITIZE": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -61,6 +77,14 @@
     {
       "name": "linux-x86-asan",
       "configurePreset": "linux-x86-asan"
+    },
+    {
+      "name": "linux-platform",
+      "configurePreset": "linux-platform"
+    },
+    {
+      "name": "linux-platform-asan",
+      "configurePreset": "linux-platform-asan"
     }
   ],
   "testPresets": [
@@ -88,6 +112,20 @@
     {
       "name": "linux-x86-asan",
       "configurePreset": "linux-x86-asan",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-platform",
+      "configurePreset": "linux-platform",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-platform-asan",
+      "configurePreset": "linux-platform-asan",
       "output": {
         "outputOnFailure": true
       }
