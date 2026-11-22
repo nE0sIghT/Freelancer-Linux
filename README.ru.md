@@ -1,15 +1,13 @@
-# Freelancer Decomp
+# Freelancer Decomp для Linux
 
-Восстановленная реверс-инжинирингом реализация игрового клиента **Freelancer** (2003) и его
-движковых DLL, собираемая из исходников современной Visual Studio. Каждый модуль, который
-загружает игра, собирается из `src/`; retail-бинарники игры не загружаются, кроме двух сторонних
-DLL, перечисленных ниже.
+Linux-порт восстановленных реверс-инжинирингом клиента и движка **Freelancer** (2003).
+Наша цель — полнофункциональная нативная сборка и работа игры на Linux с адаптацией под **amd64**.
 
 Нужна собственная копия Freelancer: игровых данных (`DATA`) в репозитории нет.
 
 English: [README.md](README.md). Документация: [docs/ru/README.md](docs/ru/README.md).
 
-## Сборка и запуск
+## Исходная Windows-сборка и запуск
 
 1. **Склонировать** репозиторий.
 2. **Добавить данные игры:** скопировать папку `DATA` установленного Freelancer (или мода) в
@@ -74,7 +72,23 @@ docs\         документация (английская; русский п�
 лицензиями, а retail-файлы (`EBUEula.dll`, `EULA.RTF`, `EXE\gundll.dll`) и данные игры
 принадлежат их правообладателям.
 
-## Поддержать проект
+## Благодарности
+
+- [FreelancerDecomp/Freelancer-Decomp](https://github.com/FreelancerDecomp/Freelancer-Decomp)
+  — оригинальный проект восстановления игры и движка.
+- [Maclay74/freelancer-remaster](https://github.com/Maclay74/freelancer-remaster)
+  ([PR #5 в оригинальный проект](https://github.com/FreelancerDecomp/Freelancer-Decomp/pull/5))
+  — переносимые замены ассемблерного кода.
+- [darkoned12000/Freelancer-Native-Linux](https://github.com/darkoned12000/Freelancer-Native-Linux)
+  — наработки платформенного слоя и сборки под Linux.
+- [Cellcote/Freelancer-Decomp](https://github.com/Cellcote/Freelancer-Decomp)
+  — улучшения сборки, переносимые библиотеки и адаптации под amd64.
+- [Librelancer](https://github.com/Librelancer/Librelancer) — архитектурный ориентир.
+
+Заголовки [MinGW DirectX](third_party/directx-headers) сохраняют исходные copyright notices
+и лицензию LGPL-2.1-or-later; тексты лицензий находятся в том же каталоге.
+
+## Поддержать оригинальный проект
 
 Если хотите поддержать работу над Freelancer Decomp, буду рад донату:
 
@@ -87,7 +101,7 @@ docs\         документация (английская; русский п�
 
 Отправляйте только указанную в строке валюту и только через указанную рядом сеть.
 
-## Контакты
+## Контакты оригинального проекта
 
 - Discord: `@Giperion`
 - Email: [gipdereline@gmail.com](mailto:gipdereline@gmail.com)

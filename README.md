@@ -1,14 +1,13 @@
-# Freelancer Decomp
+# Freelancer Decomp for Linux
 
-A reverse-engineered reimplementation of the **Freelancer** (2003) game client and its engine
-DLLs, built from source with a modern Visual Studio. Every module the game loads is built from
-`src/`; no retail binary of the game is loaded except the two third-party DLLs listed below.
+A Linux port of the reverse-engineered **Freelancer** (2003) game client and engine.
+Our goal is a fully functional native Linux build and runtime, adapted for **amd64**.
 
 You need your own copy of Freelancer: the game data (`DATA`) is not part of this repository.
 
 Russian: [README.ru.md](README.ru.md). Documentation: [docs/README.md](docs/README.md).
 
-## Building and running
+## Upstream Windows build and running instructions
 
 1. **Clone** this repository.
 2. **Add the game data:** copy the `DATA` folder of an installed Freelancer (or of a mod) into
@@ -72,7 +71,23 @@ the vendored libraries under `src\` (`src\zlib\vendor`, `src\qhull\vendor`) keep
 licenses, and the retail files (`EBUEula.dll`, `EULA.RTF`, `EXE\gundll.dll`) and the game data
 remain the property of their respective owners.
 
-## Support the project
+The bundled [MinGW DirectX headers](third_party/directx-headers) retain their original
+copyright notices and LGPL-2.1-or-later license; see the license files in that directory.
+
+## Credits
+
+- [FreelancerDecomp/Freelancer-Decomp](https://github.com/FreelancerDecomp/Freelancer-Decomp)
+  — the original reverse-engineered game and engine.
+- [Maclay74/freelancer-remaster](https://github.com/Maclay74/freelancer-remaster)
+  ([upstream PR #5](https://github.com/FreelancerDecomp/Freelancer-Decomp/pull/5))
+  — portable replacements for assembly code.
+- [darkoned12000/Freelancer-Native-Linux](https://github.com/darkoned12000/Freelancer-Native-Linux)
+  — Linux platform and build work.
+- [Cellcote/Freelancer-Decomp](https://github.com/Cellcote/Freelancer-Decomp)
+  — build improvements, portable libraries and amd64 adaptations.
+- [Librelancer](https://github.com/Librelancer/Librelancer) — architectural reference.
+
+## Support the upstream project
 
 If you would like to support the work on Freelancer Decomp, donations are welcome:
 
@@ -85,7 +100,7 @@ If you would like to support the work on Freelancer Decomp, donations are welcom
 
 Send only the currency listed on a line, over the network listed next to it.
 
-## Contacts
+## Upstream contacts
 
 - Discord: `@Giperion`
 - Email: [gipdereline@gmail.com](mailto:gipdereline@gmail.com)
