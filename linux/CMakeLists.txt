@@ -1,3 +1,5 @@
+include(cmake/PEResources.cmake)
+
 find_package(Threads REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WINPR REQUIRED IMPORTED_TARGET winpr3)

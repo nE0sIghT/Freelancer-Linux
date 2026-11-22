@@ -40,6 +40,21 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 if(TARGET fl-linux-platform)
+  find_program(FL_LLVM_RC NAMES llvm-rc-19 llvm-rc REQUIRED)
+  find_program(FL_LLD_LINK NAMES lld-link-19 lld-link REQUIRED)
+  set(pe_fixture "${CMAKE_CURRENT_BINARY_DIR}/resource-fixture.dll")
+  add_custom_command(OUTPUT "${pe_fixture}"
+    COMMAND "${FL_LLVM_RC}" /c 65001 /fo "${CMAKE_CURRENT_BINARY_DIR}/resource-fixture.res"
+      "${CMAKE_CURRENT_SOURCE_DIR}/resources/pe_resources.rc"
+    COMMAND "${FL_LLD_LINK}" /dll /noentry /machine:x86 /timestamp:0
+      "/out:${pe_fixture}" "${CMAKE_CURRENT_BINARY_DIR}/resource-fixture.res"
+    DEPENDS resources/pe_resources.rc resources/resource_text.bin
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/resources" VERBATIM)
+  add_custom_target(pe-resource-fixture DEPENDS "${pe_fixture}")
+  add_executable(native-pe-resources native_pe_resources.cpp)
+  target_link_libraries(native-pe-resources PRIVATE fl-pe-resources)
+  add_dependencies(native-pe-resources pe-resource-fixture)
+  add_test(NAME native-pe-resources COMMAND native-pe-resources "${pe_fixture}")
   add_executable(platform-contracts platform_contracts.cpp)
   target_link_libraries(platform-contracts PRIVATE fl-linux-platform)
   add_test(NAME platform-contracts COMMAND platform-contracts)

@@ -1,0 +1,19 @@
+#pragma code_page(65001)
+LANGUAGE 9, 1
+STRINGTABLE
+BEGIN
+  1 L"Alpha"
+  19 L"Sparse \x03a9"
+  4095 L"Last \xd83d\xde80"
+END
+77 23 "resource_text.bin"
+LANGUAGE 9, 1
+NamedPayload 10
+BEGIN
+  0x1234, 0xabcd
+END
+LANGUAGE 25, 1
+STRINGTABLE
+BEGIN
+  1 L"Привет"
+END
