@@ -60,6 +60,9 @@
 #include "rpc_payloads.h"
 
 #include <new>
+#if defined(__linux__)
+#include "portable_utf16.h"
+#endif
 #include <cstring>
 #include <cwchar>
 
@@ -538,7 +541,15 @@ unsigned int RpcEncodeClientCreateNewChar(FPacketBase& Packet, unsigned char** B
 
     FRpcMarshalStream Stream(Packet, *BufferHolder, Capacity);
     Stream.PutHeaderUnchecked(RpcPacketHeaderWord(Packet.PacketId));      // 06daf441
-    if (!Stream.PutWideString(Wire->Name)) {                              // 06daf465 FUN_06da14f0
+#if defined(__linux__)
+    std::size_t length = 0;
+    while (length < 64 && Wire->Name[length]) ++length;
+    if (length == 64) return FRpcMarshalStream::kEncodeOverflow;
+    const auto name = PortableUtf16::Decode(std::u16string_view(Wire->Name, length));
+    if (!Stream.PutWideString(name.c_str())) {
+#else
+    if (!Stream.PutWideString(Wire->Name)) {
+#endif                              // 06daf465 FUN_06da14f0
         return FRpcMarshalStream::kEncodeOverflow;                        // 06daf46e
     }
     Stream.PutDword(Wire->Field_0x80);                                    // 06daf4a4
@@ -573,7 +584,17 @@ unsigned int RpcDecodeClientCreateNewChar(FPacketBase& Packet, const unsigned ch
         // 06daf621 CALL MSVCRT wcscpy, unbounded, as retail's: the wire length is a word,
         // so a name longer than the 0x40-wchar_t field runs over Field_0x80..Field_0x8c
         // (which the reads below then overwrite) and on past the end of the packet.
+#if defined(__linux__)
+        const auto units = PortableUtf16::Encode(Name);
+        if (units.size() >= 64) {
+            ::operator delete(Name);
+            return FRpcMarshalStream::kDecodeOverrun;
+        }
+        std::copy(units.begin(), units.end(), Wire->Name);
+        Wire->Name[units.size()] = 0;
+#else
         wcscpy(Wire->Name, Name);
+#endif
         // 06daf62c CALL FUN_06db1dc2 -- the CRT free of the temporary FUN_06da1580
         // allocated with operator new.
         ::operator delete(Name);

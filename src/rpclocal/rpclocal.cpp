@@ -1159,7 +1159,11 @@ IServerImpl& IServerImpl::operator=(const IServerImpl& Other) = default;
 // retail .data:Server (0x06dbbd28), export ordinal 113, built by LAB_06d8f1a0: the same
 // three stores as the default constructor, inlined (06d8f1a0 MOV [DAT_06dbbd30],0 --
 // Server+0x08 -- then the IServer and IChatServer vptrs).
+#if defined(__linux__)
+namespace FlLocalRpc { IServerImpl Server; }
+#else
 IServerImpl Server;
+#endif
 
 // ============================================================================
 // Exported functions

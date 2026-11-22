@@ -1933,7 +1933,11 @@ static_assert(sizeof(FPayloadClientRequestCancel) == 0x10, "REQUEST_CANCEL paylo
 // a 0x80-byte stack buffer). The marshal below copies only the 0x30 bytes the struct
 // actually owns and zeroes the rest, which is the one place we are tidier than retail.
 struct FPayloadClientCreateNewChar {
+#if defined(__linux__)
+    char16_t Name[0x40];          // UTF-16 units, independent of native wchar_t
+#else
     wchar_t Name[0x40];           // +0x00 .. +0x7f
+#endif
     unsigned int Field_0x80;      // +0x80  <- SCreateCharacterInfo+0x30
     unsigned int Field_0x84;      // +0x84  <- +0x34
     unsigned int Field_0x88;      // +0x88  <- +0x38

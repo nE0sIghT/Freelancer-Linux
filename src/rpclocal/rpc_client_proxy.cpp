@@ -39,7 +39,9 @@
 
 #include <cstdint>
 #include <cstring>
+#if defined(_WIN32)
 #include <intrin.h>     // _ReturnAddress, the SENDCOMM frame image
+#endif
 
 // ---------------------------------------------------------------------------
 // IClient's special members. src/include/rpc_iclient.h declares them out of line
@@ -754,7 +756,11 @@ public:
         Args[21] = RpcArgFloatBits(Duration);
         // The sender keeps one byte of this slot (06d890db); a bool argument is 0 or 1.
         Args[22] = bReceiverIsOwnShip ? 1u : 0u;
+#if defined(__linux__)
+        Args[23] = (unsigned int)(uintptr_t)__builtin_return_address(0);
+#else
         Args[23] = (unsigned int)(uintptr_t)_ReturnAddress();
+#endif
         SendPacket(2, 0x4f, Args, 24);
     }
 

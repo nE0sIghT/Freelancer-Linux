@@ -15,6 +15,9 @@
 #include "common_server_types.h"
 
 #include <new>
+#if defined(__linux__)
+#include "portable_utf16.h"
+#endif
 #include <ostream>
 #include <cstring>
 #include <cstdio>
@@ -218,12 +221,17 @@ bool FRpcMarshalStream::PutWideString(const wchar_t* Text) {
     if (!AdvanceStrict(2u, kEncodeOverflow)) {                         // 06da1504..06da150d
         return false;
     }
+#if defined(__linux__)
+    const auto units = PortableUtf16::Encode(Text ? std::wstring_view(Text) : std::wstring_view{});
+    const auto Length = units.size();
+#else
     unsigned int Length = 0;                                           // 06da1520 wcslen
     if (Text != nullptr) {
         while (Text[Length] != 0) {
             ++Length;
         }
     }
+#endif
     const unsigned short Count = (unsigned short)(Length & 0xffffu);   // 06da1526 MOV word
     unsigned char* Ptr = reinterpret_cast<unsigned char*>(Packet.MarshalPtr);
     memcpy(Ptr, &Count, 2u);
@@ -237,7 +245,11 @@ bool FRpcMarshalStream::PutWideString(const wchar_t* Text) {
         return false;
     }
     if (Bytes != 0 && Text != nullptr) {
+#if defined(__linux__)
+        PortableUtf16::WriteLE(Local, std::u16string_view(units.data(), Count));
+#else
         memcpy(Local, Text, Bytes);                                    // 06da1557
+#endif
     }
     Packet.MarshalPtr = reinterpret_cast<unsigned int>(Local + Bytes); // 06da1565/06da1569
     return true;
@@ -263,10 +275,19 @@ bool FRpcMarshalStream::GetWideString(wchar_t*& OutText) {
         // not taken off the pointer. Reproduced: MarshalPtr is deliberately left alone.
         return true;
     }
+#if defined(__linux__)
+    const auto text = PortableUtf16::Decode(PortableUtf16::ReadLE(After, Count));
+    wchar_t* Block = static_cast<wchar_t*>(
+        ::operator new((text.size() + 1) * sizeof(wchar_t), std::nothrow));
+    if (!Block) return false;
+    std::copy(text.begin(), text.end(), Block);
+    Block[text.size()] = 0;
+#else
     wchar_t* Block = static_cast<wchar_t*>(
         ::operator new(Bytes + 2u, std::nothrow));                     // 06da15dd/06da15e2, bare
     memcpy(Block, After, Bytes);                                       // 06da15f8
     Block[Count] = 0;                                                  // 06da1607
+#endif
     OutText = Block;
     Packet.MarshalPtr = reinterpret_cast<unsigned int>(After + Bytes); // 06da1610/06da1612
     return true;

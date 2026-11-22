@@ -1,0 +1,108 @@
+#include "rpc_payloads.h"
+#include "portable_utf16.h"
+#include "common_server.h"
+#include "linux_port/module_loader.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <typeinfo>
+
+static unsigned checks;
+static void require(bool condition, const char* message)
+{
+    ++checks;
+    if (!condition) { std::fprintf(stderr, "%s\n", message); std::abort(); }
+}
+int main(int argc, char** argv)
+{
+    require(argc == 2, "module directory");
+    // Both concrete classes used the same PE name. Keep the real implementations
+    // distinct in the ELF process, even when both module factories are exported.
+    const std::filesystem::path directory(argv[1]);
+    auto proxyModule = fl_port::load_module(directory/"librpclocal.so");
+    auto serverModule = fl_port::load_module(directory/"libServer.so");
+    require(proxyModule && serverModule, "actual modules load");
+    using Getter = IServer* (*)();
+    auto proxyGetter = reinterpret_cast<Getter>(fl_port::get_module_symbol(*proxyModule,"GetServerInterface"));
+    auto serverGetter = reinterpret_cast<Getter>(fl_port::get_module_symbol(*serverModule,"GetServerInterface"));
+    require(proxyGetter && serverGetter, "both real factory symbols");
+    auto* proxy = proxyGetter(); auto* server = serverGetter();
+    require(proxy && server && proxy != server, "distinct real Server objects");
+    require(std::strcmp(typeid(*proxy).name(),typeid(*server).name()) != 0,
+            "distinct native proxy/server concrete types");
+    require(dynamic_cast<IChatServer*>(proxy) && dynamic_cast<IChatServer*>(server), "real chat facets");
+
+    FPacketSerializer serializer;
+    require(RpcRegisterChannel3Types(&serializer) == 0, "actual packet registry");
+    FPacketBase *packet = nullptr, *decoded = nullptr;
+    require(serializer.Allocate(3,0x39,&packet) == 0 && packet, "create actual outgoing packet");
+    require(serializer.Allocate(3,0x39,&decoded) == 0 && decoded, "create actual incoming packet");
+    const auto name = PortableUtf16::Encode(L"A\u0416\U0001f680");
+    auto* payload = reinterpret_cast<FPayloadClientCreateNewChar*>(packet->Payload());
+    std::fill(std::begin(payload->Name),std::end(payload->Name),char16_t{});
+    std::copy(name.begin(),name.end(),payload->Name);
+    payload->Field_0x80 = 0x12345678; payload->Field_0x84 = 0x87654321;
+    payload->Field_0x88 = 0x01020304; payload->Field_0x8c = 0xaabbccdd;
+    const auto* codec = RpcFindServerCodec(3,0x39);
+    require(codec && codec->Marshal && codec->Deliver,"actual typed create-character codec");
+    SCreateCharacterInfo info{};
+    PortableUtf16::CopyHost(info.Name,24,L"A\u0416\U0001f680",24);
+    info.Field_0x30 = 0x12345678; info.Field_0x34 = 0x87654321;
+    info.Field_0x38 = 0x01020304; info.Field_0x3c = 0xaabbccdd;
+    unsigned args[] = {static_cast<unsigned>(reinterpret_cast<uintptr_t>(&info))};
+    require(codec->Marshal(packet,args,1),"actual native host-to-payload marshal");
+    require(std::u16string(payload->Name) == name,"typed marshal preserves supplementary character");
+    std::fill(std::begin(info.Name),std::end(info.Name),L'x');
+    require(!codec->Marshal(packet,args,1),"unterminated native name rejected");
+    info.Name[23] = 0; info.Name[22] = L'\U0001f680';
+    require(!codec->Marshal(packet,args,1),"retail UTF-16 unit budget enforced");
+    unsigned char storage[1024]{}; auto* buffer = storage; unsigned length = 0;
+    require(packet->Encode(&buffer,sizeof(storage),&length) == 0,"real packet encoder");
+    require(length == 2+2+name.size()*2+16,"retail UTF-16 packet size");
+    require(storage[0] == 0x39 && storage[1] == 3 && storage[2] == 4 && storage[3] == 0,
+            "golden packet routing and UTF-16 unit count");
+    require(std::memcmp(storage+4,"A\0\x16\x04\x3d\xd8\x80\xde",8) == 0,"golden UTF-16LE bytes");
+    unsigned used = 0;
+    require(decoded->Decode(storage+2,length-2,&used) == 0 && used == length-2,"actual decoder");
+    auto* result = reinterpret_cast<FPayloadClientCreateNewChar*>(decoded->Payload());
+    require(std::u16string(result->Name) == name,"native UTF-16 payload roundtrip");
+    require(result->Field_0x80 == 0x12345678 && result->Field_0x84 == 0x87654321 &&
+            result->Field_0x88 == 0x01020304 && result->Field_0x8c == 0xaabbccdd,"four retail dwords");
+    for (unsigned size = 0; size < length-2; ++size)
+        require(decoded->Decode(storage+2,size,&used) == FRpcMarshalStream::kDecodeOverrun,"every truncated body rejected");
+
+    std::fill(std::begin(payload->Name),std::end(payload->Name),u'x');
+    require(packet->Encode(&buffer,sizeof(storage),&used) == FRpcMarshalStream::kEncodeOverflow,
+            "unterminated wire name rejected");
+    payload->Name[63] = 0;
+    require(!codec->Deliver(packet,server,1),"oversized wire name rejected before real server call");
+    // A valid network string can still exceed the fixed payload name field.
+    // The native decoder rejects it rather than overwriting the packet.
+    storage[0] = 64; storage[1] = 0;
+    for (unsigned i=0; i<64; ++i) { storage[2+2*i]='x'; storage[3+2*i]=0; }
+    require(decoded->Decode(storage,147,&used) == FRpcMarshalStream::kDecodeOverrun,
+            "oversized network name rejected without packet overflow");
+
+    FPacketBase base(0);
+    FRpcMarshalStream out(base,storage,sizeof(storage));
+    require(out.PutWideString(L"\u0416\U0001f680"),"native wide stream encoder");
+    const unsigned bytes = out.Length();
+    FRpcMarshalStream in(base,storage,bytes+1);
+    wchar_t* text = nullptr;
+    require(in.GetWideString(text) && text && std::wstring(text) == L"\u0416\U0001f680","native host stream roundtrip");
+    ::operator delete(text);
+    FRpcMarshalStream exact(base,storage,bytes);
+    require(!exact.GetWideString(text),"retail strict end-of-buffer rejection");
+    storage[0] = storage[1] = 0;
+    FRpcMarshalStream empty(base,storage,4);
+    const unsigned pointer = base.MarshalPtr;
+    text = reinterpret_cast<wchar_t*>(1);
+    require(empty.GetWideString(text) && !text && base.MarshalPtr == pointer && empty.Length() == 2,
+            "retail empty-string pointer/cursor asymmetry");
+
+    packet->Release(); decoded->Release();
+    fl_port::unload_module(*serverModule); fl_port::unload_module(*proxyModule);
+    std::printf("native rpclocal: %u checks passed\n",checks);
+}

@@ -52,6 +52,11 @@ class FPacketSerializer;
 // (??_7IServerImpl@@6BIChatServer@@@, 0x06db3448), serializer pointer at +0x08 -- the
 // static initializer LAB_06d8f1a0 writes exactly those three dwords.
 // ===========================================================================
+#if defined(__linux__)
+// Server and rpclocal export different concrete classes with the same retail
+// name. ELF shares one C++ symbol namespace, unlike PE module imports.
+namespace FlLocalRpc {
+#endif
 struct RPCLOCAL_API IServerImpl : public IServer, public IChatServer {
     // Retail exports ??0IServerImpl@@QAE@XZ (0x1110), ??0IServerImpl@@QAE@ABU0@@Z (0x1130)
     // and ??4IServerImpl@@QAEAAU0@ABU0@@Z (0x1160). User-declared so the compiler does not
@@ -181,6 +186,10 @@ struct RPCLOCAL_API IServerImpl : public IServer, public IChatServer {
     // constructor and operator= copy the pointer as it is (06d81143 / 06d81166), no AddRef.
     FPacketSerializer* Serializer;
 };
+#if defined(__linux__)
+} // namespace FlLocalRpc
+using IServerImpl = FlLocalRpc::IServerImpl;
+#endif
 
 #pragma warning(pop)
 
@@ -196,7 +205,12 @@ struct RPCLOCAL_API IServerImpl : public IServer, public IChatServer {
 // RemoteServer defines its concrete network subclass in its owning translation unit.
 // Other consumers need only the IServerImpl prefix of this C data export.
 #if !defined(REMOTESERVER_INSTANCE_DEFINITION)
+#if defined(__linux__)
+namespace FlLocalRpc { extern RPCLOCAL_API IServerImpl Server; }
+using FlLocalRpc::Server;
+#else
 extern "C" RPCLOCAL_API IServerImpl Server;
+#endif
 #endif
 
 // ===========================================================================

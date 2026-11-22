@@ -48,6 +48,9 @@
 // docs/re/deviations.md).
 
 #include "rpc_payloads.h"
+#if defined(__linux__)
+#include "portable_utf16.h"
+#endif
 #include "rpc_containers.h"
 #include "common_server.h"
 // EquipDesc and its setters, imported by retail rpclocal at .rdata:06db3004 and
@@ -779,7 +782,18 @@ static bool MarshalCreateNewCharacter(FPacketBase* Packet, const unsigned int* A
     // the four dwords (06d8ce25..06d8ce4d), window+0x7e = 0 (06d8ce54), and 0x24 dwords
     // into the payload (06d8ce67). Every one of the 0x90 bytes is written.
     FPayloadClientCreateNewChar Wire;
+#if defined(__linux__)
+    if (!Info) return false;
+    const auto length = PortableUtf16::Length(Info->Name, 24);
+    const auto name = PortableUtf16::Encode(std::wstring_view(Info->Name, length));
+    // Native host storage is larger; the retail name budget remains 24 UTF-16
+    // units including the terminator. Reject malformed host records.
+    if (length == 24 || name.size() >= 24) return false;
+    std::fill(std::begin(Wire.Name), std::end(Wire.Name), char16_t{});
+    std::copy(name.begin(), name.end(), Wire.Name);
+#else
     wcsncpy(Wire.Name, Info->Name, 0x40);
+#endif
     Wire.Field_0x80 = Info->Field_0x30;
     Wire.Field_0x84 = Info->Field_0x34;
     Wire.Field_0x88 = Info->Field_0x38;
@@ -793,7 +807,15 @@ static bool DeliverCreateNewCharacter(const FPacketBase* Packet, IServer* Server
     // caseD_39 of FUN_06d86a70: an unbounded MSVCRT wcscpy straight into the static's
     // Name (06d86e9a), no clearing first, then the four dwords (06d86ea0..06d86ed3), which
     // land after the string and so overwrite whatever a long name spilled into them.
+#if defined(__linux__)
+    std::size_t length = 0;
+    while (length < 64 && Wire.Name[length]) ++length;
+    if (length >= 24) return false;
+    const auto name = PortableUtf16::Decode(std::u16string_view(Wire.Name, length));
+    PortableUtf16::CopyHost(GStaticCreateCharacterInfo.Name, 24, name, 24);
+#else
     wcscpy(GStaticCreateCharacterInfo.Name, Wire.Name);
+#endif
     GStaticCreateCharacterInfo.Field_0x30 = Wire.Field_0x80;
     GStaticCreateCharacterInfo.Field_0x34 = Wire.Field_0x84;
     GStaticCreateCharacterInfo.Field_0x38 = Wire.Field_0x88;
