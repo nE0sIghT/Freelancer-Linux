@@ -242,7 +242,7 @@ FShapeDB::FShapeDB() : LastFound(nullptr)
 
 unsigned FShapeDB::Count() const
 {
-    return static_cast<unsigned>(Shapes.size());
+    return static_cast<unsigned>(ShapesSlot.Handle().size());
 }
 
 // -------------------------------------------------------------------- FUN_00426e20
@@ -253,8 +253,9 @@ FTexShape* FShapeDB::FindOrCreate(TString<24> const& Key)
     // chain at 00426e76), inserts it (FUN_00427250), destroys the temporaries and returns
     // node + 0x28. Its value is a stack local with only the record cleared; the port's value
     // is FTexShape() -- record null, Field04 -1 (FTextureRef's constructor), the rest zero.
+    FShapeMap& Map = ShapesSlot.Handle();
     FShapeMap::value_type Entry(Key, FTexShape());
-    std::pair<FShapeMap::iterator, bool> const Result = Shapes.insert(Entry);
+    std::pair<FShapeMap::iterator, bool> const Result = Map.insert(Entry);
     return &Result.first->second;
 }
 
@@ -270,8 +271,9 @@ FTexShape* FShapeDB::Find(char const* Name, char const* SourceFile)
     }
     else
     {
-        FShapeMap::iterator const It = Shapes.find(Key);
-        Hit = (It == Shapes.end()) ? nullptr : &*It;
+        FShapeMap& Map = ShapesSlot.Handle();
+        FShapeMap::iterator const It = Map.find(Key);
+        Hit = (It == Map.end()) ? nullptr : &*It;
         LastFound = Hit;
     }
 
@@ -288,7 +290,9 @@ FTexShape* FShapeDB::Find(char const* Name, char const* SourceFile)
 
 void FShapeDB::Clear()
 {
-    for (FShapeMap::iterator It = Shapes.begin(); It != Shapes.end(); ++It)
+    // Release semantics unchanged: every record is released before the map empties.
+    FShapeMap& Map = ShapesSlot.Handle();
+    for (FShapeMap::iterator It = Map.begin(); It != Map.end(); ++It)
     {
         if (It->second.Texture != nullptr)
         {
@@ -296,7 +300,7 @@ void FShapeDB::Clear()
             It->second.Texture = nullptr;
         }
     }
-    Shapes.clear();
+    Map.clear();
     LastFound = nullptr;
 }
 

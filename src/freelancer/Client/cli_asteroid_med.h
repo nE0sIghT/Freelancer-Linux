@@ -19,6 +19,7 @@
 // Slots other than 91, 104, 107, 108 and the new 111 are GameObject's (vtable 005de7ec).
 
 #include "client_gameobj.h"
+#include "texture_shapes.h" // FOwningSlot for the cube-map slot
 #include "common_casteroid.h"
 #include "common_csys.h" // Matrix, Vector
 
@@ -93,7 +94,9 @@ struct FCliAsteroidCube
 
 // FCliAsteroid +0x08 -- retail VC6 std::map<unsigned long (cube id), value 0x50>, head at
 // +0x0c, size at +0x18 (FUN_005274a0 builds it in FUN_005201e0, FUN_00520500 / FUN_00527310
-// destroy it in FUN_005205d0). The port constructs a std::map in the same 0x14 bytes.
+// destroy it in FUN_005205d0). Windows keeps the inline std::map in those 0x14 bytes; on Linux
+// the 0x18 native header cannot fit, so the slot owns the map through FOwningSlot (positive
+// padding, typed handle) placed in the same bytes.
 typedef std::map<unsigned long, FCliAsteroidCube> FCliAsteroidCubeMap;
 
 // The map in FCliAsteroid::MapAt08.

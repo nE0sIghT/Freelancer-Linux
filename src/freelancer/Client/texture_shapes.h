@@ -35,6 +35,7 @@
 #include "common_tstring.h"
 
 #include <map>
+#include <new>
 #include <stddef.h>
 
 struct IFileSystem;
@@ -108,6 +109,35 @@ struct FShapeKeyLess
     bool operator()(TString<24> const& A, TString<24> const& B) const;
 };
 
+// Keep the owners' reserved slots independent of native STL size. Linux owns a
+// heap map; Windows retains the inline map's size/alignment. Construction failures
+// propagate, and destruction/unwinding release the owned container.
+template <class T>
+class FOwningSlot
+{
+public:
+#ifdef __linux__
+    FOwningSlot() : Ptr(new T) {}
+    ~FOwningSlot() { delete Ptr; }
+    T& Handle() { return *Ptr; }
+    T const& Handle() const { return *Ptr; }
+#else
+    FOwningSlot() = default;
+    ~FOwningSlot() = default;
+    T& Handle() { return Map; }
+    T const& Handle() const { return Map; }
+#endif
+    FOwningSlot(FOwningSlot const&) = delete;
+    FOwningSlot& operator=(FOwningSlot const&) = delete;
+
+private:
+#ifdef __linux__
+    T* Ptr;
+#else
+    T Map;
+#endif
+};
+
 class FShapeDB
 {
 public:
@@ -137,7 +167,7 @@ public:
     unsigned Count() const;
 
 private:
-    FShapeMap Shapes;
+    FOwningSlot<FShapeMap> ShapesSlot;
     // Retail +0x14, an iterator whose end() means "no cache"; null plays end() here.
     FShapeMap::value_type* LastFound;
 };

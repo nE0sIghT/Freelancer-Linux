@@ -679,6 +679,19 @@ namespace
         // 0x005201f8..0x0052021a: the allocator bytes (+0x08, +0x09), byte +0x14 and
         // FUN_005274a0 -- the cube map at +0x08.
         CliAsteroidCubeMapConstruct(This);
+#if defined(__linux__)
+        // These are placement-built subobjects of a raw allocation, so ordinary
+        // C++ member unwinding does not cover a later construction failure.
+        struct ConstructionGuard {
+            FCliAsteroid* Object;
+            bool ShapesReady;
+            ~ConstructionGuard() {
+                if (!Object) return;
+                if (ShapesReady) ShapeDBDestructAt(Object->ShapeDbE0);
+                CliAsteroidCubeMapDestruct(Object);
+            }
+        } Guard{This, false};
+#endif
 
         // 0x0052021f..0x00520256: +0xb4..+0xc8 = 1.0.
         This->TintB4 = 1.0f;
@@ -691,6 +704,9 @@ namespace
         // 0x0052025c..0x00520267: FUN_004a2f10 -- the field's ShapeDB at +0xE0 (its tail store
         // +0xf4 = +0xe4 is part of the container's own construction).
         ShapeDBConstructAt(This->ShapeDbE0);
+#if defined(__linux__)
+        Guard.ShapesReady = true;
+#endif
 
         // 0x00520278: FUN_0054c580 on +0xfc.
         InitBandBlob(This->BandBlob);
@@ -795,6 +811,9 @@ namespace
         This->Flag234 = 1;
         This->Flag21C = 1;
 
+#if defined(__linux__)
+        Guard.Object = nullptr;
+#endif
         return This;
     }
 
@@ -1188,8 +1207,17 @@ bool CliAsteroidCreateAndLoad(char const* FieldIniRel, char const* ZoneNickname)
     // pushed onto DAT_006753c0 (FUN_0042a7e0 / FUN_005999b0, count DAT_006753c8) before
     // anything can fail -- a field whose zone is missing stays on the list.
     FCliAsteroid* Obj = static_cast<FCliAsteroid*>(operator new(sizeof(FCliAsteroid)));
+#if defined(__linux__)
+    try {
+        if (Obj != nullptr) CliAsteroidConstruct(Obj);
+    } catch (...) {
+        operator delete(Obj);
+        throw;
+    }
+#else
     if (Obj != nullptr)
         CliAsteroidConstruct(Obj);
+#endif
     Registry().push_back(Obj);
 
     // 0x0051ffeb..0x0051fff2: Universe::get_non_const_zone(FUN_00554e90(), zone).

@@ -77,7 +77,12 @@ struct FNebulaCloudsListStorage
 static_assert(sizeof(FNebulaEffectCompanion) == 0x10, "Nebula companion size");
 static_assert(sizeof(FNebulaCloudsListStorage) == 0xc, "Nebula clouds list size");
 static_assert(sizeof(FShapeDB) < 0x18, "ShapeDB fits reserved storage");
+#ifdef __linux__
+static_assert(sizeof(FOwningSlot<FNebulaZoneShellMap>) < 0x14,
+              "the owned zone-shell slot keeps positive padding in the 0x14 bytes");
+#else
 static_assert(sizeof(FNebulaZoneShellMap) < 0x14, "zone shell map fits reserved storage");
+#endif
 
 struct INebula
 {
@@ -144,8 +149,8 @@ struct FNebulaEffect : INebula
     unsigned char Pad2D[3];
     unsigned Field30;                                // +0x30 TODO: exclusion state
     Exclusion::NebulaExclusionZoneMgr* ExclusionMgr;  // +0x34
-    FNebulaZoneShellMap ZoneShells;                  // +0x38
-    unsigned char MapPadding[0x14 - sizeof(FNebulaZoneShellMap)];
+    FOwningSlot<FNebulaZoneShellMap> ZoneShells;     // +0x38
+    unsigned char MapPadding[0x14 - sizeof(FOwningSlot<FNebulaZoneShellMap>)];
     unsigned char Pad4C[0x98];                       // +0x4c
     FNebulaEffectCompanion Companion;                // +0xe4
     FNebulaCloudsListStorage Clouds;                  // +0xf4

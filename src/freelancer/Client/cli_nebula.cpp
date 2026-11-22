@@ -107,12 +107,12 @@ namespace
     // map (FUN_004e7f60 ctor, lower_bound FUN_0052c7a0 / FUN_0041bd10, insert FUN_004b68b0,
     // erase FUN_00509d60); the port keeps a real std::map in the same bytes.
     typedef std::map<unsigned, FNebulaZoneShell*> FNebulaZoneShellMap;
-    static_assert(sizeof(FNebulaZoneShellMap) < 0x14,
-                  "std::map must fit in the retail tree's 0x14 bytes");
+    static_assert(sizeof(FOwningSlot<FNebulaZoneShellMap>) < 0x14,
+                  "the owned slot keeps positive padding in the retail tree's 0x14 bytes");
 
     FNebulaZoneShellMap& NebulaZoneShells(FNebulaEffect* Nebula)
     {
-        return Nebula->ZoneShells;
+        return Nebula->ZoneShells.Handle();
     }
 
     // The two-step find every reader inlines (0x00505c38..0x00505c65, 0x005071f6..0x0050721b):

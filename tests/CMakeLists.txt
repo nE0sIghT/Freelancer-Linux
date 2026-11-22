@@ -48,6 +48,13 @@ if(TARGET fl-linux-platform)
   target_link_libraries(platform-crt PRIVATE fl-linux-platform)
   add_test(NAME platform-crt COMMAND platform-crt)
   if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    add_executable(ui-owned-storage ui_owned_storage.cpp)
+    target_include_directories(ui-owned-storage PRIVATE
+      "${PROJECT_SOURCE_DIR}/src/include" "${PROJECT_SOURCE_DIR}/src/IVP"
+      "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+    target_link_libraries(ui-owned-storage PRIVATE fl-linux-platform)
+    target_compile_options(ui-owned-storage PRIVATE -fms-extensions -fdeclspec -Wno-invalid-offsetof)
+    add_test(NAME ui-owned-storage COMMAND ui-owned-storage)
     add_executable(core-abi core_abi.cpp)
     target_include_directories(core-abi PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
     target_link_libraries(core-abi PRIVATE fl-linux-platform)

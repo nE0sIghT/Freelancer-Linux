@@ -495,6 +495,9 @@ public:
     unsigned char Field_0x87e;          // +0x87e ctor 0; forces every universe item shown. TODO
     unsigned char Pad87f;
     FShapeDB Shapes;                    // +0x880 NavMapTextures.ini (retail 0x18 bytes)
+#ifdef __linux__
+    unsigned char ShapesPad888[0x18 - sizeof(FShapeDB)];  // positive pad keeps +0x898 pins
+#endif
     unsigned char bDrawZoneOutlines;    // +0x898 ctor 0 (0x0048e337), its only writer in the
                                         //        exe; FUN_0049aa30 draws only with it set
     unsigned char Pad899[3];

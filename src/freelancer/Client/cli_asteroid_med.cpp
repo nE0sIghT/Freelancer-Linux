@@ -24,9 +24,14 @@ namespace
     // .rdata:005dc47c -- CliAsteroid.cpp's FDUMP file argument.
     char const kCliAsteroidSourceFile[] = "E:\\FL\\Scratch\\Source\\Client\\Space\\CliAsteroid.cpp";
 
+#ifdef __linux__
+    static_assert(sizeof(FOwningSlot<FCliAsteroidCubeMap>) < sizeof(FCliAsteroid::MapAt08),
+                  "the owned cube-map slot keeps positive padding in the retail 0x14 bytes");
+#else
     static_assert(sizeof(FCliAsteroidCubeMap) <= sizeof(FCliAsteroid::MapAt08),
                   "the cube map must fit the retail 0x14 bytes at FCliAsteroid+0x08");
-    static_assert(alignof(FCliAsteroidCubeMap) <= 8, "FCliAsteroid+0x08 is 8-aligned");
+#endif
+    static_assert(alignof(FOwningSlot<FCliAsteroidCubeMap>) <= 8, "FCliAsteroid+0x08 is 8-aligned");
 }
 
 // ===========================================================================
@@ -234,14 +239,24 @@ void FCliAsteroidCube::ApplyEvent(CmnAsteroid::asteroid_marker const* Event)
 
 FCliAsteroidCubeMap& CliAsteroidCubeMap(FCliAsteroid* Field)
 {
+#ifdef __linux__
+    // The slot object at MapAt08 owns the heap map; typed reference out.
+    return reinterpret_cast<FOwningSlot<FCliAsteroidCubeMap>*>(Field->MapAt08)->Handle();
+#else
     return *reinterpret_cast<FCliAsteroidCubeMap*>(Field->MapAt08);
+#endif
 }
 
 void CliAsteroidCubeMapConstruct(FCliAsteroid* Field)
 {
     // FUN_005201e0 0x00520201..0x0052021a: the allocator bytes (+0x08, +0x09), the byte at
-    // +0x14 and FUN_005274a0's head node -- one std::map here.
+    // +0x14 and FUN_005274a0's head node -- Windows one std::map here; Linux the slot owns
+    // one heap std::map (its eager throwing allocation matches the previous failure policy).
+#ifdef __linux__
+    new (Field->MapAt08) FOwningSlot<FCliAsteroidCubeMap>();
+#else
     new (Field->MapAt08) FCliAsteroidCubeMap();
+#endif
 }
 
 void CliAsteroidCubeMapDestruct(FCliAsteroid* Field)
@@ -249,6 +264,11 @@ void CliAsteroidCubeMapDestruct(FCliAsteroid* Field)
     // FUN_005205d0 0x005207f6..0x00520834: FUN_00527310 (erase(begin, end); each pair's
     // destructor FUN_00522480 runs the value's FUN_00524af0), then the head node and the
     // allocator block freed inline (FUN_00520500's body; FUN_00520500 itself is the EH unwind
-    // copy, XREFs 0x005bff96 / 0x005bfff6).
+    // copy, XREFs 0x005bff96 / 0x005bfff6). On Linux the owned slot's destructor deletes the
+    // heap map after its own erase + value destructors, same observable teardown.
+#ifdef __linux__
+    reinterpret_cast<FOwningSlot<FCliAsteroidCubeMap>*>(Field->MapAt08)->~FOwningSlot();
+#else
     CliAsteroidCubeMap(Field).~FCliAsteroidCubeMap();
+#endif
 }
