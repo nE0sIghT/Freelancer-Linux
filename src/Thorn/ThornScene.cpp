@@ -5,6 +5,9 @@
 // Author: Giperion.
 
 #include "ThornScene.h"
+#if defined(__linux__)
+#include "linux_port/msvcrt_memory.h"
+#endif
 #include "readfile.h"
 #include "ThornModernAdapters.h"
 #include "ThornControlCalls.h"

@@ -97,6 +97,22 @@ if(FL_BUILD_LINUX_CORE)
   target_compile_definitions(rpclocal PRIVATE RPCLOCAL_EXPORTS)
   target_include_directories(rpclocal PRIVATE "${PROJECT_SOURCE_DIR}/src/IVP")
   target_link_libraries(rpclocal PRIVATE Common DALib dacom)
+  # The two recovered Lua 3.2 runtimes have separate globals and implementations.
+  # Hide their C symbols so ELF cannot interpose one VM into the other module.
+  foreach(name luaprofile Thorn)
+    fl_msbuild_sources(script_sources "${PROJECT_SOURCE_DIR}/src/${name}/${name}.vcxproj")
+    set(vm_sources ${script_sources})
+    list(FILTER vm_sources INCLUDE REGEX "[.]c$")
+    list(FILTER script_sources EXCLUDE REGEX "[.]c$")
+    add_library(fl-${name}-vm OBJECT ${vm_sources})
+    target_include_directories(fl-${name}-vm PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/src/include"
+      "${PROJECT_SOURCE_DIR}/src/${name}/lua32/include" "${PROJECT_SOURCE_DIR}/src/${name}/lua32/src")
+    target_compile_options(fl-${name}-vm PRIVATE -fvisibility=hidden -fms-extensions)
+    fl_native_module(${name} ${script_sources} $<TARGET_OBJECTS:fl-${name}-vm>)
+    target_include_directories(${name} PRIVATE
+      "${PROJECT_SOURCE_DIR}/src/${name}/lua32/include" "${PROJECT_SOURCE_DIR}/src/${name}/lua32/src")
+    target_link_libraries(${name} PRIVATE dacom)
+  endforeach()
   add_executable(native-world-data tools/world_data_probe.cpp)
   target_compile_options(native-world-data PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(native-world-data PRIVATE Common DALib dacom)

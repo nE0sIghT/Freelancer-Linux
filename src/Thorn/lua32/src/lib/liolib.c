@@ -413,7 +413,11 @@ static void io_getenv (void) {
 
 static void io_clock (void) {
   clock_t Ticks = clock();
+#if defined(__linux__)
+  double Seconds = (double)Ticks / CLOCKS_PER_SEC;
+#else
   double Seconds = (double)Ticks * 0.001;
+#endif
   lua_pushnumber(Seconds);
 }
 
@@ -422,9 +426,15 @@ static void io_date (void) {
   char Buffer[256];
   char *Format = luaL_opt_string(1, "%c");
   struct tm *LocalTime;
+#if defined(__linux__)
+  time_t Time;
+  time(&Time);
+  LocalTime = localtime(&Time);
+#else
   __time32_t Time;
   _time32(&Time);
   LocalTime = _localtime32(&Time);
+#endif
   if (strftime(Buffer, sizeof(Buffer), Format, LocalTime))
     lua_pushstring(Buffer);
   else

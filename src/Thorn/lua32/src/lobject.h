@@ -75,7 +75,11 @@ typedef union {
   struct Closure *cl;  /* LUA_T_CLOSURE, LUA_T_CLMARK */
   struct Hash *a;  /* LUA_T_ARRAY */
   int i;  /* LUA_T_LINE */
+#if defined(__linux__)
+} __attribute__((aligned(8))) Value;
+#else
 } Value;
+#endif
 
 
 typedef struct TObject {

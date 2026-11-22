@@ -119,7 +119,11 @@ static void skipspace (LexState *LS) {
 static int thorn_condition_name_char (int c) {
   /* Retail FUN_06f52140 uses the CRT ctype mask 0x103 (with the
   ** multibyte and single-byte CRT paths converging on this predicate). */
+#if defined(__linux__)
+  return isalpha((unsigned char)c) != 0;
+#else
   return _isctype((unsigned char)c, 0x103) != 0;
+#endif
 }
 
 static int checkcond (LexState *LS, char *buff) {

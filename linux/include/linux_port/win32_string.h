@@ -118,13 +118,9 @@ inline errno_t strcpy_s(char (&dest)[N], const char* source) {
 
 #endif // !_WIN32
 
-inline errno_t _ecvt_s(char* buffer, size_t sizeInBytes, double value, int count, int* dec, int* sign) {
-  (void)value;(void)count;
-  if (buffer && sizeInBytes) buffer[0]='\0';
-  if (dec) *dec=0;
-  if (sign) *sign=0;
-  return 0;
-}
+#if defined(__linux__)
+#include "linux_port/msvcrt_numeric.h"
+#endif
 
 inline int _swprintf(wchar_t* buffer, const wchar_t* format, ...) {
   va_list args;

@@ -13,16 +13,23 @@
 #include <string.h>
 #include <stdarg.h>
 #include <locale.h>
+#if defined(__linux__)
+#include "linux_port/msvcrt_numeric.h"
+#endif
 
 /* Selected VC6 numeric contracts used by Lua and NumberStringChild.
  * Keep options local: changing the module-wide UCRT policy affects other users. */
 static int MsvcrtLegacyVsnprintf(char* Buffer, size_t Count, char const* Format, va_list Args)
 {
+#if defined(__linux__)
+    return vsnprintf(Buffer, Count, Format, Args);
+#else
     return __stdio_common_vsprintf(
         _CRT_INTERNAL_PRINTF_LEGACY_VSPRINTF_NULL_TERMINATION |
         _CRT_INTERNAL_PRINTF_LEGACY_MSVCRT_COMPATIBILITY |
         _CRT_INTERNAL_PRINTF_LEGACY_THREE_DIGIT_EXPONENTS,
         Buffer, Count, Format, NULL, Args);
+#endif
 }
 
 static int MsvcrtLegacySnprintf(char* Buffer, size_t Count, char const* Format, ...)
@@ -69,7 +76,14 @@ static void MsvcrtFormatLuaNumber(char* Buffer, double Value)
     char Decimal = localeconv()->decimal_point[0];
     if (MsvcrtIsSpecial(Value))
     {
+#if defined(__linux__)
+        uint64_t Bits;
+        memcpy(&Bits, &Value, sizeof(Bits));
+        strcpy(Buffer, (Bits >> 63) ? "-" : "");
+        strcat(Buffer, (Bits & UINT64_C(0x000fffffffffffff)) ? "1.#QNAN" : "1.#INF");
+#else
         MsvcrtLegacySnprintf(Buffer, 32, "%.16g", Value);
+#endif
         return;
     }
     _ecvt_s(Digits, sizeof(Digits), Value, 17, &Point, &Sign);
