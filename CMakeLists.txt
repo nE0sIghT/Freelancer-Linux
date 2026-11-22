@@ -20,6 +20,9 @@ include(CTest)
 add_subdirectory(src/qhull)
 add_subdirectory(src/TexConvert)
 add_subdirectory(src/DPNet)
+if(BUILD_TESTING)
+  add_subdirectory(tests)
+endif()
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_custom_target(dependency-graph

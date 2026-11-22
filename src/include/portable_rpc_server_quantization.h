@@ -1,6 +1,7 @@
 #pragma once
 
 #include "portable_integer_conversion.h"
+#include "portable_fp_environment.h"
 #include <cmath>
 #if defined(_WIN32) && defined(_M_IX86)
 #include <float.h>
@@ -10,34 +11,8 @@ namespace PortableRpcServerQuantization
 {
     static_assert(sizeof(int) == 4 && sizeof(float) == 4 &&
                   std::numeric_limits<float>::is_iec559, "32-bit RPC integers and IEEE floats required");
-    inline bool ExtendedPrecision()
-    {
-#if defined(_WIN32) && defined(_M_IX86)
-        unsigned int control;
-        _controlfp_s(&control, 0, 0);
-        return (control & _MCW_PC) == _PC_64;
-#else
-        return false; // Other targets use their ordinary binary64 arithmetic.
-#endif
-    }
-
-    inline int Rounding()
-    {
-#if defined(_WIN32) && defined(_M_IX86)
-        // Read x87 specifically: the caller may have left SSE rounding unchanged.
-        unsigned int x87, sse;
-        __control87_2(0, 0, &x87, &sse);
-        switch (x87 & _MCW_RC)
-        {
-        case _RC_DOWN: return FE_DOWNWARD;
-        case _RC_UP: return FE_UPWARD;
-        case _RC_CHOP: return FE_TOWARDZERO;
-        default: return FE_TONEAREST;
-        }
-#else
-        return std::fegetround();
-#endif
-    }
+    inline bool ExtendedPrecision() { return PortableFpEnvironment::Precision() == 64; }
+    inline int Rounding() { return PortableFpEnvironment::Rounding(); }
 
     inline std::uint64_t Chop(std::uint64_t significand, int power, bool negative)
     {

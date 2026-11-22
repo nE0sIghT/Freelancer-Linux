@@ -1,0 +1,11 @@
+add_executable(portable-numerics portable_numerics.cpp)
+target_include_directories(portable-numerics PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_compile_options(portable-numerics PRIVATE -frounding-math -ffp-contract=off)
+target_link_libraries(portable-numerics PRIVATE m)
+add_test(NAME portable-numerics COMMAND portable-numerics)
+
+add_executable(portable-lua-numbers portable_lua_numbers.c)
+target_include_directories(portable-lua-numbers PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+target_compile_options(portable-lua-numbers PRIVATE -frounding-math -ffp-contract=off)
+target_link_libraries(portable-lua-numbers PRIVATE m)
+add_test(NAME portable-lua-numbers COMMAND portable-lua-numbers)
