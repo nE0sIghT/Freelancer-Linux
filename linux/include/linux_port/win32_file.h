@@ -25,6 +25,10 @@
 #  define MAX_PATH 260
 #endif
 
+#ifndef FILE_FLAG_SEQUENTIAL_SCAN
+#define FILE_FLAG_SEQUENTIAL_SCAN 0x08000000u
+#endif
+
 // Access/share/create/flags (subset; values match Win32 for ABI/data compat where needed)
 #ifndef GENERIC_READ
 #  define GENERIC_READ 0x80000000u

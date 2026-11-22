@@ -224,6 +224,13 @@ typedef struct tagRECT {
   LONG right;
   LONG bottom;
 } RECT, *PRECT, *LPRECT;
+inline BOOL WINAPI SetRect(LPRECT rectangle, int left, int top, int right, int bottom)
+{
+    if (!rectangle) return 0;
+    *rectangle = RECT{left, top, right, bottom};
+    return 1;
+}
+
 
 typedef struct tagMSG {
   HWND hwnd;

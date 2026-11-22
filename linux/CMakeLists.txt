@@ -97,6 +97,11 @@ if(FL_BUILD_LINUX_CORE)
   target_compile_definitions(rpclocal PRIVATE RPCLOCAL_EXPORTS)
   target_include_directories(rpclocal PRIVATE "${PROJECT_SOURCE_DIR}/src/IVP")
   target_link_libraries(rpclocal PRIVATE Common DALib dacom)
+  foreach(name RendComp Shading flmaterials alchemy ximage Deformable2)
+    fl_msbuild_sources(component_sources "${PROJECT_SOURCE_DIR}/src/${name}/${name}.vcxproj")
+    fl_native_module(${name} ${component_sources})
+    target_link_libraries(${name} PRIVATE dacom)
+  endforeach()
   # The two recovered Lua 3.2 runtimes have separate globals and implementations.
   # Hide their C symbols so ELF cannot interpose one VM into the other module.
   foreach(name luaprofile Thorn)

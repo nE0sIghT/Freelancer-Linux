@@ -86,6 +86,13 @@ if(TARGET fl-linux-platform)
 endif()
 
 if(TARGET dacom)
+  add_executable(native-render-components native_render_components.cpp)
+  target_compile_options(native-render-components PRIVATE -fms-extensions -fdeclspec -frounding-math)
+  target_include_directories(native-render-components PRIVATE "${PROJECT_SOURCE_DIR}/src/include" "${PROJECT_SOURCE_DIR}/src/alchemy")
+  target_link_libraries(native-render-components PRIVATE alchemy dacom fl-linux-platform)
+  add_dependencies(native-render-components ReadFile x86math EngBase system luaprofile Thorn
+    RendComp Shading flmaterials ximage Deformable2)
+  add_test(NAME native-render-components COMMAND native-render-components "$<TARGET_FILE_DIR:alchemy>")
   add_executable(native-scripts native_scripts.cpp)
   target_compile_options(native-scripts PRIVATE -fms-extensions -fdeclspec)
   target_include_directories(native-scripts PRIVATE "${PROJECT_SOURCE_DIR}/src/include")

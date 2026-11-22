@@ -8,6 +8,9 @@
 
 #include <cmath>
 #include <float.h>
+#if defined(__linux__)
+#include "linux_port/win32_fp.h"
+#endif
 
 // These private numeric kernels use /O2 /Oi /fp:fast in every configuration.
 // The actual MSVC output must inherit the caller's x87 control word: the three
@@ -58,6 +61,17 @@ namespace AlchemyImpl
     // __ftol2 alone inherits the old RC on its unmasked exception path.
     __declspec(noinline) std::int64_t ConvertAlchemyFpuInteger(const double& Value)
     {
+#if defined(__linux__)
+        const unsigned int SavedControl = _control87(0, 0);
+        _control87(_RC_CHOP, _MCW_RC);
+        std::int64_t Converted;
+        // Keep the x87 integer-indefinite result and exception flags without
+        // an undefined out-of-range C++ cast.
+        __asm__ __volatile__("fldl %1; fistpll %0"
+                             : "=m"(Converted) : "m"(Value) : "st");
+        _control87(SavedControl, _MCW_RC);
+        return Converted;
+#else
         unsigned int SavedControl;
         unsigned int CurrentControl;
         __control87_2(0, 0, &SavedControl, nullptr);
@@ -65,5 +79,6 @@ namespace AlchemyImpl
         const std::int64_t Converted = static_cast<std::int64_t>(Value);
         __control87_2(SavedControl, _MCW_RC, &CurrentControl, nullptr);
         return Converted;
+#endif
     }
 }

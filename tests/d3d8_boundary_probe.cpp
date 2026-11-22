@@ -6,6 +6,7 @@
 #include <windows.h> // full facade before the LP64 HWND stand-in below
 static_assert(sizeof(void*) == 4, "engine header bring-up targets actual i686");
 #include "render/d3d8_min.h"
+#include "d3dx8tex.h"
 #include <cstdio>
 #include <type_traits>
 using NativeCreate8 = IDirect3D8* (*)(UINT);

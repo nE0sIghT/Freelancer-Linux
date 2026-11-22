@@ -10,7 +10,11 @@
 #include "alchemy_appearances.h"
 #include "alchemy_math.h"
 
+#if defined(_WIN32)
 #include <intrin.h>
+#else
+#include <cpuid.h>
+#endif
 #include <xmmintrin.h>
 
 #include <cmath>
@@ -35,15 +39,27 @@ namespace AlchemyImpl
     // precision control (exe DAT_00610848 = 0x35), so the port passes a double.
     static long RampFtol(double Value)
     {
+#if defined(__linux__)
+        const std::uint32_t Low = static_cast<std::uint32_t>(ConvertAlchemyFpuInteger(Value));
+        std::int32_t Signed;
+        std::memcpy(&Signed, &Low, sizeof(Signed));
+        return Signed;
+#else
         return static_cast<long>(static_cast<long long>(Value));
+#endif
     }
 
     // SetMode's CPUID test (06242930 / 06241c0a): `MOV EAX,1; CPUID; TEST EDX,0x2000000`
     // -- bit 25, SSE. Executed on every SetMode call, as retail does.
     static bool RampCpuHasSse()
     {
+#if defined(__linux__)
+        unsigned int Registers[4]{};
+        __get_cpuid(1, &Registers[0], &Registers[1], &Registers[2], &Registers[3]);
+#else
         int Registers[4] = {0, 0, 0, 0};
         __cpuid(Registers, 1);
+#endif
         return (Registers[3] & 0x2000000) != 0;
     }
 
@@ -215,6 +231,9 @@ namespace AlchemyImpl
     // per word (b * W) and (a * (255 - W)) keep their low 16 bits (PMULLW), shift right 8
     // (PSRLW), add with signed saturation (PADDSW), pack with unsigned saturation
     // (PACKUSWB). The alpha word has both weights 0, so the top byte comes out 0.
+#if defined(__linux__)
+    __attribute__((target("sse")))
+#endif
     static unsigned long RampColorSmoothMmx(unsigned long A, unsigned long B, float T)
     {
         const float Weight = (T * -2.0f + 3.0f) * T * T * kRamp255;

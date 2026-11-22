@@ -28,7 +28,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#if defined(_WIN32)
 #include <intrin.h>
+#else
+#include <cpuid.h>
+#endif
 #include <xmmintrin.h>
 
 // alchemy.dll — DACOM particle FX scaffolding.
@@ -1427,6 +1431,9 @@ namespace AlchemyImpl
 
     // FUN_0623f590. Scalar SSE intrinsics preserve each MULSS/ADDSS store
     // precision and CVTTSS2SI's indefinite result, without C++ conversion UB.
+#if defined(__linux__)
+    __attribute__((target("sse")))
+#endif
     static void ComputeSinCosSse(float AngleRadians, float* Out)
     {
         unsigned long AngleBits;
@@ -1493,8 +1500,13 @@ namespace AlchemyImpl
 
     void SelectAlchemyMathImplementation()
     {
+#if defined(__linux__)
+        unsigned int CpuInfo[4]{};
+        __get_cpuid(1, &CpuInfo[0], &CpuInfo[1], &CpuInfo[2], &CpuInfo[3]);
+#else
         int CpuInfo[4];
         __cpuid(CpuInfo, 1);
+#endif
         if ((CpuInfo[3] & 0x02000000) != 0)
             G_AlchemySinCos = ComputeSinCosSse;
     }
