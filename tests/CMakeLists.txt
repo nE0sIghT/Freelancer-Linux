@@ -181,3 +181,15 @@ if(TARGET dacom)
   add_test(NAME core-modules COMMAND core-modules "$<TARGET_FILE_DIR:dacom>")
   set_tests_properties(core-modules PROPERTIES TIMEOUT 20)
 endif()
+
+if(TARGET fl-resource-data)
+  add_executable(native-project-resources native_project_resources.cpp
+    "${PROJECT_SOURCE_DIR}/src/freelancer/Client/ids_resources.cpp")
+  target_include_directories(native-project-resources PRIVATE
+    "${PROJECT_SOURCE_DIR}/src/include" "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+  target_compile_options(native-project-resources PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-project-resources PRIVATE fl-linux-platform fl-pe-resources)
+  add_dependencies(native-project-resources fl-resource-data)
+  add_test(NAME native-project-resources COMMAND native-project-resources
+    "${FL_BIN_DIR}" "${PROJECT_SOURCE_DIR}/src/Resources/InfoCards/HTML3_1.txt")
+endif()
