@@ -20,6 +20,7 @@ add_library(DPNet STATIC
     dpnet_session.cpp
 )
 target_include_directories(DPNet PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(DPNet PUBLIC cxx_std_20)
 
 if(MSVC)
     target_compile_options(DPNet PRIVATE /W4 /permissive-)

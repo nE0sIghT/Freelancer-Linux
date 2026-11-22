@@ -17,8 +17,8 @@ if(NOT DEFINED CMAKE_CXX_COMPILER)
 endif()
 
 # Native x86_64 build flags (no -m32). SSE2 is baseline on x86_64.
-set(CMAKE_C_FLAGS_INIT "-msse2 -mfpmath=sse")
-set(CMAKE_CXX_FLAGS_INIT "-msse2 -mfpmath=sse")
+set(CMAKE_C_FLAGS_INIT "")
+set(CMAKE_CXX_FLAGS_INIT "")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "")
