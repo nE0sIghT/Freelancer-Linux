@@ -681,7 +681,15 @@ void UiFastTable::SetTipMode(int Mode)
         // resize(Count, prototype): FUN_00590500 inserts copies at the end, FUN_005908a0 erases
         // the tail. The vector is empty here, so only the insert can run.
         FUiFastTableTip const Prototype;
+#if defined(__linux__)
+        // libstdc++ instantiates assignment paths in resize(n, value) even
+        // though this vector is empty and the record only supports copying.
+        Tips.reserve(Count);
+        for (unsigned index = 0; index < Count; ++index)
+            Tips.push_back(Prototype);
+#else
         Tips.resize(Count, Prototype);
+#endif
     }
 
     // 0x0058d896..0x0058d8c8: every record reset, keyed this + 1 + index, IdsAlt 0.

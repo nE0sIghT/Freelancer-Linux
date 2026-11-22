@@ -30,6 +30,8 @@ public:
     template<class Key> auto find(const Key& key) { return value->find(key); }
     template<class Key> auto find(const Key& key) const { return value->find(key); }
     template<class Value> auto insert(Value&& item) { return value->insert(std::forward<Value>(item)); }
+    template<class Key> decltype(auto) operator[](Key&& key)
+    { return (*value)[std::forward<Key>(key)]; }
     auto size() const { return value->size(); }
     bool empty() const { return value->empty(); }
     void clear() { value->clear(); }

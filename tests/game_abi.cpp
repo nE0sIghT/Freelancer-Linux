@@ -4,6 +4,12 @@
 #include "common_server.h"
 #include "rpc_iclient_args.h"
 #include "font.h"
+// Keep real client host-layout assertions active before the client link is ready.
+#include "loading_screen.h"
+#include "type_select.h"
+#include "nn_news.h"
+#include "hud_cruise_progress.h"
+#include "client_gameobj.h"
 #include <type_traits>
 #include <cstdio>
 #include <cwchar>

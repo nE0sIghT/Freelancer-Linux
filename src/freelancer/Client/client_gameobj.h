@@ -532,11 +532,19 @@ public:
     // the value at +0x10) -- the target each gun hardpoint was last told to track, written by
     // slot 106 (FUN_005356c0) and applied by FUN_005357f0. The port keeps a std::map of its own
     // in the same 0x14 bytes (no retail ABI).
+#if defined(__linux__)
+    NativeContainerSlot<std::map<unsigned short, FEquipSubTarget>, 0x14> SubTargets;
+#else
     std::map<unsigned short, FEquipSubTarget> SubTargets; // +0xcc
     unsigned char PadSubTargets[0x14 - sizeof(std::map<unsigned short, FEquipSubTarget>)];
+#endif
     unsigned char Field_0xe0;          // +0xe0
     unsigned char Pade1[3];
 };
+static_assert(offsetof(FClientEquippedObj, SubTargets) +
+              sizeof(decltype(FClientEquippedObj::SubTargets)) <=
+              offsetof(FClientEquippedObj, Field_0xe0),
+              "subtarget container cannot overlap the following object flag");
 static_assert(offsetof(FClientEquippedObj, EquipFlags) == 0xb0, "EquippedObj +0xb0");
 static_assert(offsetof(FClientEquippedObj, EquipFx) == 0xb4, "EquippedObj equip-FX list +0xb4");
 static_assert(offsetof(FClientEquippedObj, Fuses) == 0xc0, "EquippedObj fuse list +0xc0");

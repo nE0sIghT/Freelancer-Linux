@@ -90,7 +90,7 @@ public:
     unsigned PollIntervalMs;          // +0x554 -- 1000 (Create)
     unsigned LastPollMs;              // +0x558 -- timeGetTime of the last probe
     unsigned Pad55c;                  // +0x55c -- never written
-    double AnimTime;                  // +0x560 -- DAT_0067bce0
+    alignas(8) double AnimTime;                  // +0x560 -- DAT_0067bce0
     int PendingCommand;               // +0x568 -- DAT_0067bce8
     unsigned char bAnimating;         // +0x56c -- DAT_0067bcec
     unsigned char Pad56d[3];

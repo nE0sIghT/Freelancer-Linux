@@ -459,7 +459,14 @@ namespace
         unsigned char bHasName;            // +0x0d
         wchar_t Name[0x40];                // +0x0e
     };
+#if defined(__linux__)
+    // Local sort storage only: the vector, swaps and name comparison use typed
+    // records. It is never sent or accessed through the retail byte stride.
+    static_assert(offsetof(FInventorySortRecord, Name) == 0x10, "native wide name alignment");
+    static_assert(sizeof(FInventorySortRecord) == 0x110, "native inventory sort record");
+#else
     static_assert(sizeof(FInventorySortRecord) == 0x90, "FUN_004c6b80 record stride 0x90");
+#endif
 }
 
 void FInventoryShipModel::SortFrom(EquipDescList const* Source)

@@ -40,7 +40,11 @@
 #include <new>
 #include <utility>
 #include <windows.h>
+#if defined(_WIN32)
 #include <wrl/client.h>
+#else
+#include <memory>
+#endif
 
 namespace
 {
@@ -1225,8 +1229,17 @@ namespace
         if (ArchId == -1)
             return 0;
 
+#if defined(__linux__)
+        struct ReleaseArchetype {
+            void operator()(ISoundArchetype* value) const { if (value) value->Release(); }
+        };
+        ISoundArchetype* raw = nullptr;
+        DALib::Sound->QueryArchetype(ArchId, reinterpret_cast<void**>(&raw));
+        std::unique_ptr<ISoundArchetype, ReleaseArchetype> Archetype(raw);
+#else
         Microsoft::WRL::ComPtr<ISoundArchetype> Archetype;
         DALib::Sound->QueryArchetype(ArchId, reinterpret_cast<void**>(Archetype.GetAddressOf()));
+#endif
         if (Archetype == nullptr)
             return 0;
         unsigned long Result = Archetype->GetDurationMs();

@@ -102,6 +102,16 @@ if(FL_BUILD_LINUX_CORE)
     fl_native_module(${name} ${component_sources})
     target_link_libraries(${name} PRIVATE dacom)
   endforeach()
+  # Keep the actual client source order available while the final input/resource
+  # boundaries are brought up. This object target is explicitly opt-in until
+  # the complete native executable can be linked without substitute globals.
+  fl_msbuild_sources(client_sources "${PROJECT_SOURCE_DIR}/src/freelancer/freelancer.vcxproj")
+  add_library(fl-client-objects OBJECT EXCLUDE_FROM_ALL ${client_sources})
+  target_include_directories(fl-client-objects PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
+    "${PROJECT_SOURCE_DIR}/src/IVP" "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+  target_compile_definitions(fl-client-objects PRIVATE FREELANCER_EXPORTS)
+  target_compile_options(fl-client-objects PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(fl-client-objects PRIVATE fl-linux-platform)
   # The two recovered Lua 3.2 runtimes have separate globals and implementations.
   # Hide their C symbols so ELF cannot interpose one VM into the other module.
   foreach(name luaprofile Thorn)

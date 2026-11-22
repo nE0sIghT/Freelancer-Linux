@@ -22,7 +22,7 @@
 #include <stdint.h>
 #include <wchar.h>
 
-static_assert(sizeof(HUD_CruiseProgress) == 0x42c, "retail HUD_CruiseProgress is 0x42c bytes");
+static_assert(sizeof(HUD_CruiseProgress) == 0x36c + sizeof(wchar_t) * 0x60, "cruise progress host layout follows its native caption buffers");
 
 HUD_CruiseProgress::HUD_CruiseProgress(INI_Reader& /*Reader*/)
     : CruiseProgressText(nullptr)
