@@ -25,7 +25,7 @@ static int __cdecl count_factory(IDAComponent*, const char*, void*, void* contex
 
 int main(int argc, char** argv)
 {
-    require(argc == 2, "module directory argument required");
+    require(argc == 2 || argc == 3, "usage: core-modules <module-directory> [game-data-file]");
     require(FL_ModuleInitialize(nullptr) == 1, "DACOM initialization");
     auto* manager = DACOM_Acquire();
     require(manager != nullptr, "DACOM manager");
@@ -78,6 +78,23 @@ int main(int argc, char** argv)
             std::strcmp(data, "native core fixture") == 0, "DOS file contents");
     file->Release();
     std::filesystem::remove_all(temp);
+
+    if (argc == 3)
+    {
+        file_desc.Path = argv[2];
+        file = nullptr;
+        require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&file_desc),
+                                       reinterpret_cast<void**>(&file)) >= 0 && file,
+                "user DATA file factory");
+        const unsigned long size = file->GetSize(0, nullptr);
+        require(size != 0xffffffff && size > 0, "user DATA file size");
+        const unsigned long amount = size < sizeof(data) ? size : sizeof(data);
+        read = 0;
+        require(file->Read(0, data, amount, &read, 0) == 1 && read == amount,
+                "user DATA file read");
+        file->Release();
+        std::printf("User DATA read passed: %s (%lu bytes; read %lu)\n", argv[2], size, read);
+    }
 
     require(manager->RemoveLibrary("x86math.dll") >= 0, "configured module identity on removal");
     int count = 0;
