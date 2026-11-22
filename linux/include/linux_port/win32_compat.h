@@ -1025,9 +1025,7 @@ LRESULT WINAPI SendMessageW(HWND, UINT, WPARAM, LPARAM);
 #define MAKEINTRESOURCEW(i) ((wchar_t*)((ULONG_PTR)((WORD)(i))))
 #define MAKEINTRESOURCE MAKEINTRESOURCEA
 #endif
-#ifndef _control87
-inline unsigned int _control87(unsigned int, unsigned int) { return 0; }
-#endif
+#include "linux_port/win32_fp.h"
 #ifndef _CRT_INTERNAL_PRINTF_LEGACY_VSPRINTF_NULL_TERMINATION
 #define _CRT_INTERNAL_PRINTF_LEGACY_VSPRINTF_NULL_TERMINATION 0
 #define _CRT_INTERNAL_PRINTF_LEGACY_MSVCRT_COMPATIBILITY 0
@@ -1117,8 +1115,6 @@ struct IDirectPlay8Client;
 #endif
 
 // CRT math stubs
-inline void _clearfp() {}
-inline unsigned int _controlfp(unsigned int, unsigned int) { return 0; }
 
 inline void* SetUnhandledExceptionFilter(void* filter) { (void)filter; return nullptr; }
 // Overload for typed function pointer
