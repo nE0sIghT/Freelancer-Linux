@@ -57,7 +57,7 @@ std::u16string table_string(const fl_port::PEResource& block, unsigned index) {
 int main(int argc, char** argv) try {
   check(argc == 2, "resource image argument");
   const auto entries = fl_port::read_pe_resources(argv[1]);
-  check(entries.size() == 6, "resource leaf count");
+  check(entries.size() == 7, "resource leaf count");
   auto string = [&](unsigned id, unsigned lang) {
     auto* block = find(entries, std::uint32_t(6), std::uint32_t(id/16+1), lang);
     check(block != nullptr, "missing string block");
@@ -74,6 +74,14 @@ int main(int argc, char** argv) try {
   auto* html = find(entries, std::uint32_t(23), std::uint32_t(77), 0x409);
   check(html && html->bytes.size() == 52 && html->bytes[0] == std::byte{0xff}
       && html->bytes[1] == std::byte{0xfe}, "raw UTF16 infocard bytes");
+  const std::u16string raw_expected = u"\ufeff<RDL><TEXT>Ω</TEXT></RDL>";
+  check(html->bytes.size() == raw_expected.size() * 2, "raw text size");
+  for (std::size_t i = 0; i < raw_expected.size(); ++i) {
+    check(std::to_integer<unsigned char>(html->bytes[2*i]) ==
+          (raw_expected[i] & 255) &&
+          std::to_integer<unsigned char>(html->bytes[2*i+1]) ==
+          (raw_expected[i] >> 8), "exact raw UTF16 infocard bytes");
+  }
   auto badpath = std::filesystem::path(argv[1]).concat(".bad");
   std::ifstream f(argv[1], std::ios::binary);
   std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(f), {}};

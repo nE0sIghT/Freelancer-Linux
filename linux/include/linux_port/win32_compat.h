@@ -371,10 +371,11 @@ BOOL GetUserNameA(char* buffer, DWORD* size);
 #endif
 
 HMODULE LoadLibraryA(const char*);
-inline FARPROC GetProcAddress(HMODULE hModule, const char* lpProcName) {
-  if (!hModule || !lpProcName) return nullptr;
-  return reinterpret_cast<FARPROC>(dlsym(hModule, lpProcName));
-}
+#ifndef LOAD_LIBRARY_AS_DATAFILE
+#define LOAD_LIBRARY_AS_DATAFILE 0x00000002
+#endif
+HMODULE LoadLibraryExA(const char*, HANDLE, DWORD);
+FARPROC GetProcAddress(HMODULE, const char*);
 BOOL FreeLibrary(HMODULE);
 inline DWORD GetModuleFileNameA(HMODULE hModule, char* lpFilename, DWORD nSize) {
   if (!lpFilename || nSize == 0) return 0;

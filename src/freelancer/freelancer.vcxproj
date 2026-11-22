@@ -523,6 +523,7 @@
     <ClCompile Include="Client\dataconfig_progress.cpp" />
     <ClCompile Include="Client\menu_fonts_load.cpp" />
     <ClCompile Include="Client\ids_strings.cpp" />
+    <ClCompile Include="Client\ids_resources.cpp" />
     <ClCompile Include="Client\ids_rdl.cpp" />
     <ClCompile Include="Client\dealer_equip_stats.cpp" />
     <ClCompile Include="Client\chat_init.cpp" />

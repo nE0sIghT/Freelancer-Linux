@@ -213,7 +213,12 @@ bool LoadClientIniData(char const* IniPath)
                     {
                         if (Reader.is_value("DLL"))
                         {
+#if defined(_WIN32)
                             HMODULE const Module = LoadLibraryA(Reader.get_value_string());
+#else
+                            HMODULE const Module = LoadLibraryExA(Reader.get_value_string(),
+                                                                 nullptr, LOAD_LIBRARY_AS_DATAFILE);
+#endif
                             if (Module == nullptr)
                             {
                                 char const* const Name = Reader.get_value_string();

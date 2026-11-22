@@ -754,7 +754,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
         CoInitialize(nullptr);
         atexit(ClientAtExitTeardown);
         g_client.instance = instance;
+#if defined(_WIN32)
         g_client.resources = LoadLibraryA("resources.dll");
+#else
+        g_client.resources = LoadLibraryExA("resources.dll", nullptr, LOAD_LIBRARY_AS_DATAFILE);
+#endif
         RegisterIdsResourceModule(g_client.resources); // FUN_0057d800
 
         unsigned int Major;

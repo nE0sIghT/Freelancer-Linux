@@ -1,6 +1,7 @@
 #include "linux_port/module_loader.h"
 
 #include "linux_port/path_util.h"
+#include "linux_port/resource_module.h"
 
 #include <cctype>
 #include <mutex>
@@ -127,7 +128,12 @@ void unload_module(ModuleHandle& module) {
   if (module.native) {
     std::lock_guard<std::recursive_mutex> lock(loader_mutex);
     const auto it = loaded_modules.find(module.native);
-    if (it != loaded_modules.end() && --it->second.references == 0) {
+    if (it == loaded_modules.end()) {
+      module.native = nullptr;
+      module.path.clear();
+      return;
+    }
+    if (--it->second.references == 0) {
       const auto shutdown = it->second.shutdown;
       loaded_modules.erase(it);
       if (shutdown) shutdown();
@@ -161,8 +167,28 @@ HMODULE LoadLibraryA(const char* requested)
 BOOL FreeLibrary(HMODULE handle)
 {
   if (!handle) { SetLastError(6); return FALSE; }
+  if (fl_port::release_resource_module(handle)) return TRUE;
+  std::lock_guard<std::recursive_mutex> lock(fl_port::loader_mutex);
+  if (fl_port::loaded_modules.find(handle) == fl_port::loaded_modules.end()) {
+    SetLastError(6);
+    return FALSE;
+  }
   fl_port::ModuleHandle module;
   module.native = handle;
   fl_port::unload_module(module);
   return TRUE;
+}
+
+FARPROC GetProcAddress(HMODULE handle, const char* name) {
+  std::lock_guard<std::recursive_mutex> lock(fl_port::loader_mutex);
+  if (!handle || reinterpret_cast<std::uintptr_t>(name) <= 0xffff ||
+      fl_port::loaded_modules.find(handle) == fl_port::loaded_modules.end()) {
+    SetLastError(6);
+    return nullptr;
+  }
+  fl_port::ModuleHandle module;
+  module.native = handle;
+  auto result = fl_port::get_module_symbol(module, name);
+  if (!result) SetLastError(127);
+  return reinterpret_cast<FARPROC>(result);
 }

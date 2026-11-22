@@ -13,6 +13,7 @@ add_library(fl-linux-platform SHARED
   src/native_com.cpp
   src/win32_file_shim.cpp
   src/win32_user.cpp
+  src/win32_resources.cpp
   src/win32_gdi.cpp
   src/xdg_config.cpp
   src/crash.cpp
@@ -23,7 +24,7 @@ add_library(fl-linux-platform SHARED
   src/winpr_bridge.cpp)
 target_include_directories(fl-linux-platform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_include_directories(fl-linux-platform SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/directx-headers")
-target_link_libraries(fl-linux-platform PRIVATE Threads::Threads PkgConfig::WINPR PkgConfig::FREETYPE PkgConfig::FONTCONFIG ${CMAKE_DL_LIBS})
+target_link_libraries(fl-linux-platform PRIVATE fl-pe-resources Threads::Threads PkgConfig::WINPR PkgConfig::FREETYPE PkgConfig::FONTCONFIG ${CMAKE_DL_LIBS})
 set_target_properties(fl-linux-platform PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
 

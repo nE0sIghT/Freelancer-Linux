@@ -85,10 +85,6 @@ BOOL WINAPI HeapFree(HANDLE hHeap, DWORD dwFlags, LPVOID lpMem) { (void)hHeap;(v
 HLOCAL WINAPI LocalFree(HLOCAL hMem) { free(hMem); return nullptr; }
 DWORD WINAPI FormatMessageA(DWORD dwFlags, LPCVOID lpSource, DWORD dwMessageId, DWORD dwLanguageId, LPSTR lpBuffer, DWORD nSize, va_list* Arguments) { (void)dwFlags;(void)lpSource;(void)dwMessageId;(void)dwLanguageId;(void)Arguments; if (lpBuffer && nSize) lpBuffer[0]='\0'; return 0; }
 SHORT WINAPI GetKeyState(int nVirtKey) { (void)nVirtKey; return 0; }
-HRSRC WINAPI FindResourceExA(HINSTANCE hModule, LPCSTR lpType, LPCSTR lpName, WORD wLanguage) { (void)hModule;(void)lpType;(void)lpName;(void)wLanguage; return nullptr; }
-DWORD WINAPI SizeofResource(HINSTANCE hModule, HRSRC hResInfo) { (void)hModule;(void)hResInfo; return 0; }
-HGLOBAL WINAPI LoadResource(HINSTANCE hModule, HRSRC hResInfo) { (void)hModule;(void)hResInfo; return nullptr; }
-LPVOID WINAPI LockResource(HGLOBAL hResData) { (void)hResData; return nullptr; }
 LONG WINAPI RegDeleteKeyA(HKEY hKey, LPCSTR lpSubKey) { (void)hKey;(void)lpSubKey; return 0; }
 int WINAPI GetKeyNameTextW(LONG lParam, LPWSTR lpString, int cchSize) { (void)lParam; if (lpString && cchSize > 0) lpString[0]=L'\0'; return 0; }
 UINT WINAPI MapVirtualKeyA(UINT uCode, UINT uMapType) { (void)uCode;(void)uMapType; return 0; }

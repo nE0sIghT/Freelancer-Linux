@@ -17,3 +17,10 @@ STRINGTABLE
 BEGIN
   1 L"Привет"
 END
+
+// A malformed counted string block for actual client bounds checks.
+LANGUAGE 9, 1
+998 6
+BEGIN
+  0x7fff
+END
