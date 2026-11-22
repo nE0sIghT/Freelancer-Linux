@@ -30,6 +30,9 @@
 #include "../include/server_sysdb.h"
 #include "../include/rpc_iclient.h"
 #include <windows.h>
+#ifdef __linux__
+#include "portable_chat_space.h"
+#endif
 #include <cstring>
 #include <cwchar>
 #include <list>
@@ -327,6 +330,9 @@ typedef bool (__cdecl* FChatCommandFn)(FChatCommandContext* Ctx, std::vector<std
 // character, so they are plain members of the bracket expression.
 static std::wstring ChatCommand_SpaceClass()
 {
+#ifdef __linux__
+    return PortableChat::SpaceClass();
+#else
     std::wstring Class;
     Class.push_back(L'[');
     Class.push_back(static_cast<wchar_t>(0x09));   // 0x09 .. 0x0D
@@ -341,6 +347,7 @@ static std::wstring ChatCommand_SpaceClass()
     }
     Class.push_back(L']');
     return Class;
+#endif
 }
 
 struct FChatCommand {
