@@ -8,6 +8,7 @@
 #else
 
 #include "linux_port/msvcrt_numbers.h"
+#include "linux_port/msvcrt_wide_format.h"
 #include <cerrno>
 #include <cstdarg>
 #include <cstdlib>
@@ -103,6 +104,15 @@ inline errno_t strncpy_s(char* dest, size_t destsz, const char* src, size_t coun
   }
   dest[i] = '\0';
   return 0;
+}
+
+inline errno_t strcpy_s(char* dest, size_t capacity, const char* source) {
+  return strncpy_s(dest, capacity, source, source ? std::strlen(source) : 0);
+}
+
+template<size_t N>
+inline errno_t strcpy_s(char (&dest)[N], const char* source) {
+  return strcpy_s(dest, N, source);
 }
 
 #endif // !_WIN32

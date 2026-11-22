@@ -15,6 +15,9 @@ target_include_directories(portable-utf16-login PRIVATE "${PROJECT_SOURCE_DIR}/s
 add_test(NAME portable-utf16-login COMMAND portable-utf16-login)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(portable-wide-format portable_wide_format.cpp)
+  target_include_directories(portable-wide-format PRIVATE "${PROJECT_SOURCE_DIR}/linux/include")
+  add_test(NAME portable-wide-format COMMAND portable-wide-format)
   find_package(Threads REQUIRED)
   add_executable(portable-handles portable_handles.cpp)
   target_include_directories(portable-handles PRIVATE "${PROJECT_SOURCE_DIR}/src/include")

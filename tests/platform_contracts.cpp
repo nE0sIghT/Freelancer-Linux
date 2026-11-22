@@ -1,5 +1,6 @@
 #include "linux_port/windows.h"
 #include "linux_port/crash.h"
+#include "linux_port/io.h"
 #include <mmsystem.h>
 #include <rpc.h>
 #include <pwd.h>
@@ -8,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <csignal>
 #include <sys/resource.h>
 #include <sys/wait.h>
@@ -177,6 +179,73 @@ namespace
         HANDLE truncated = CreateFileA(file.c_str(), GENERIC_WRITE, 3, nullptr, 5, 0, nullptr);
         Check(truncated != INVALID_HANDLE_VALUE && GetFileSize(truncated, nullptr) == 0, "TRUNCATE_EXISTING clears file");
         CloseHandle(truncated);
+        std::filesystem::create_directory(std::filesystem::path(directory) / "Mixed");
+        const std::string crtPath = std::string(directory) + "\\mixed\\New.DAT";
+        FILE* crt = nullptr;
+        Check(fopen_s(&crt, crtPath.c_str(), "wb") == 0 && crt, "CRT creates in a case-resolved parent");
+        if (!crt) { std::filesystem::remove_all(directory); return; }
+        Check(std::fwrite("saved", 1, 5, crt) == 5 && std::fclose(crt) == 0, "CRT writes real file");
+        const std::string readPath = std::string(directory) + "\\MIXED\\new.dat";
+        Check(fopen_s(&crt, readPath.c_str(), "rb") == 0 && crt, "CRT reads case-insensitive backslash path");
+        if (!crt) { std::filesystem::remove_all(directory); return; }
+        char payload[6]{};
+        Check(std::fread(payload, 1, 5, crt) == 5 && std::strcmp(payload, "saved") == 0,
+              "CRT read payload");
+        std::fclose(crt);
+        const std::string pattern = std::string(directory) + "\\MIXED\\*.dat";
+        _finddata_t find{};
+        const intptr_t cursor = _findfirst(pattern.c_str(), &find);
+        Check(cursor != -1 && std::strcmp(find.name, "New.DAT") == 0 && find.size == 5 &&
+              !(find.attrib & _A_SUBDIR), "CRT wildcard enumerates real file metadata");
+        if (cursor != -1) {
+            Check(_findnext(cursor, &find) == -1 && errno == ENOENT, "CRT enumeration end");
+            Check(_findclose(cursor) == 0, "CRT closes search cursor");
+            Check(_findnext(cursor, &find) == -1 && errno == EINVAL, "CRT rejects closed search cursor");
+        }
+        const std::string directoryPattern = std::string(directory) + "\\mixed";
+        const intptr_t dirCursor = _findfirst(directoryPattern.c_str(), &find);
+        Check(dirCursor != -1 && (find.attrib & _A_SUBDIR), "CRT distinguishes account subdirectories");
+        if (dirCursor != -1) _findclose(dirCursor);
+        Check(_unlink(readPath.c_str()) == 0, "CRT deletes through the same path resolver");
+        Check(fopen_s(&crt, readPath.c_str(), "rb") == ENOENT && !crt,
+              "deleted CRT file is not resurrected by path cache");
+        Check(fopen_s(&crt, readPath.c_str(), nullptr) == EINVAL && !crt,
+              "invalid CRT mode clears output");
+        Check(_rmdir(directoryPattern.c_str()) == 0, "CRT removes empty case-resolved directory");
+        char copied[4] = {'x', 'x', 'x', 'x'};
+        Check(strcpy_s(copied, "abc") == 0 && std::strcmp(copied, "abc") == 0,
+              "bounded string copy exact fit");
+        Check(strcpy_s(copied, "abcd") == ERANGE && copied[0] == 0,
+              "bounded string copy rejects overflow");
+        const auto sourcePath = std::filesystem::path(directory) / "Source.FL";
+        const auto targetPath = std::filesystem::path(directory) / "AutoSave.FL";
+        std::string saveData(150003, 's');
+        saveData.front() = 'a'; saveData.back() = 'z';
+        { std::ofstream save(sourcePath, std::ios::binary); save.write(saveData.data(), saveData.size()); }
+        const std::string copySource = std::string(directory) + "\\source.fl";
+        const std::string copyTarget = std::string(directory) + "\\AutoSave.FL";
+        Check(CopyFileA(copySource.c_str(), copyTarget.c_str(), TRUE), "real save copy across multiple chunks");
+        std::string saved(saveData.size(), 0);
+        { std::ifstream save(targetPath, std::ios::binary); save.read(saved.data(), saved.size()); }
+        Check(saved == saveData, "save copy preserves all binary bytes");
+        Check(!CopyFileA(copySource.c_str(), copyTarget.c_str(), TRUE) && GetLastError() == 80,
+              "copy can reject an existing destination");
+        { std::ofstream save(sourcePath, std::ios::binary); save << "new"; }
+        Check(CopyFileA(copySource.c_str(), copyTarget.c_str(), FALSE) &&
+              std::filesystem::file_size(targetPath) == 3, "overwrite truncates the previous save tail");
+        const auto aliasPath = std::filesystem::path(directory) / "Alias.FL";
+        std::filesystem::create_hard_link(sourcePath, aliasPath);
+        Check(!CopyFileA(copySource.c_str(), aliasPath.c_str(), FALSE) &&
+              std::filesystem::file_size(sourcePath) == 3, "copy never truncates a hard-linked source");
+        Check(!CopyFileA(copySource.c_str(), sourcePath.c_str(), FALSE) &&
+              std::filesystem::file_size(sourcePath) == 3, "copy never truncates itself");
+        HANDLE locked = CreateFileA(copyTarget.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        Check(locked != INVALID_HANDLE_VALUE && !CopyFileA(copySource.c_str(), copyTarget.c_str(), FALSE) &&
+              GetLastError() == 32, "copy honors destination sharing restrictions");
+        if (locked != INVALID_HANDLE_VALUE) CloseHandle(locked);
+        const FILETIME early{0xffffffffu, 1}, late{0, 2};
+        Check(CompareFileTime(&early, &late) < 0 && CompareFileTime(&late, &early) > 0 &&
+              CompareFileTime(&early, &early) == 0, "FILETIME comparison spans the low-word boundary");
         std::filesystem::remove_all(directory);
     }
 }

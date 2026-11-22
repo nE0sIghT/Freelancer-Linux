@@ -116,6 +116,7 @@
 
 using BOOL = int;
 using BYTE = std::uint8_t;
+using LPBYTE = BYTE*;
 using WORD = std::uint16_t;
 using DWORD = std::uint32_t;
 using LONG = std::int32_t;

@@ -267,6 +267,55 @@ BOOL WriteFile(HANDLE hFile, const void* lpBuffer, DWORD nNumberOfBytesToWrite,
   return TRUE;
 }
 
+BOOL CopyFileA(const char* source, const char* destination, BOOL failIfExists) {
+  if (!source || !destination || !*source || !*destination) { SetLastError(87); return FALSE; }
+  struct stat sourceInfo{};
+  const auto sourcePath = resolve_input_path(source);
+  if (::stat(sourcePath.c_str(), &sourceInfo) != 0) { SetLastError(errno_to_win32(errno)); return FALSE; }
+  if (!S_ISREG(sourceInfo.st_mode)) { SetLastError(5); return FALSE; }
+  HANDLE input = CreateFileA(source, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (input == INVALID_HANDLE_VALUE) return FALSE;
+  // Open without truncating first: aliases/hard links to the source must never destroy it.
+  HANDLE output = CreateFileA(destination, GENERIC_WRITE, 0, nullptr,
+                             failIfExists ? CREATE_NEW : OPEN_ALWAYS, 0, nullptr);
+  DWORD error = 0;
+  if (output == INVALID_HANDLE_VALUE) error = GetLastError();
+  else {
+    const int inFd = get_handle(input, HandleKind::File)->file.fd;
+    const int outFd = get_handle(output, HandleKind::File)->file.fd;
+    struct stat targetInfo{};
+    if (::fstat(inFd, &sourceInfo) != 0 || ::fstat(outFd, &targetInfo) != 0) error = errno_to_win32(errno);
+    else if (sourceInfo.st_dev == targetInfo.st_dev && sourceInfo.st_ino == targetInfo.st_ino) error = 87;
+    else if (::ftruncate(outFd, 0) != 0) error = errno_to_win32(errno);
+    else {
+      char buffer[65536];
+      while (!error) {
+        ssize_t count;
+        do { count = ::read(inFd, buffer, sizeof(buffer)); } while (count < 0 && errno == EINTR);
+        if (!count) break;
+        if (count < 0) { error = errno_to_win32(errno); break; }
+        ssize_t offset = 0;
+        while (offset < count) {
+          ssize_t written;
+          do { written = ::write(outFd, buffer + offset, static_cast<size_t>(count - offset)); }
+          while (written < 0 && errno == EINTR);
+          if (written <= 0) { error = written < 0 ? errno_to_win32(errno) : 29; break; }
+          offset += written;
+        }
+      }
+      if (!error) {
+        const timespec times[] = {sourceInfo.st_atim, sourceInfo.st_mtim};
+        if (::futimens(outFd, times) != 0 || ::fchmod(outFd, sourceInfo.st_mode & 0777) != 0)
+          error = errno_to_win32(errno);
+      }
+    }
+    CloseHandle(output);
+  }
+  CloseHandle(input);
+  SetLastError(error);
+  return error ? FALSE : TRUE;
+}
+
 DWORD GetFileSize(HANDLE hFile, DWORD* lpFileSizeHigh) {
   HandleState* st = get_handle(hFile, HandleKind::File);
   if (!st || st->file.fd < 0) { SetLastError(6); return INVALID_FILE_SIZE; }

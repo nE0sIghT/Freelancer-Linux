@@ -44,6 +44,12 @@
 #ifndef CREATE_ALWAYS
 #  define CREATE_ALWAYS 2u
 #endif
+#ifndef CREATE_NEW
+#  define CREATE_NEW 1u
+#endif
+#ifndef OPEN_ALWAYS
+#  define OPEN_ALWAYS 4u
+#endif
 #ifndef FILE_ATTRIBUTE_DIRECTORY
 #  define FILE_ATTRIBUTE_DIRECTORY 0x00000010u
 #endif
@@ -121,6 +127,12 @@ DWORD SetFilePointer(HANDLE hFile, LONG lDistanceToMove, LONG* lpDistanceToMoveH
 BOOL SetEndOfFile(HANDLE hFile);
 DWORD GetFileAttributesA(const char* lpFileName);
 BOOL GetFileTime(HANDLE hFile, FILETIME* lpCreationTime, FILETIME* lpLastAccessTime, FILETIME* lpLastWriteTime);
+BOOL CopyFileA(const char* source, const char* destination, BOOL failIfExists);
+inline LONG CompareFileTime(const FILETIME* left, const FILETIME* right) {
+  const std::uint64_t a = (std::uint64_t(left->dwHighDateTime) << 32) | left->dwLowDateTime;
+  const std::uint64_t b = (std::uint64_t(right->dwHighDateTime) << 32) | right->dwLowDateTime;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 HANDLE FindFirstFileA(const char* lpFileName, WIN32_FIND_DATAA* lpFindFileData);
 BOOL FindNextFileA(HANDLE hFindFile, WIN32_FIND_DATAA* lpFindFileData);
 BOOL FindClose(HANDLE hFindFile);

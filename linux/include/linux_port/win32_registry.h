@@ -27,6 +27,10 @@ using HKEY = void*;
 using REGSAM = DWORD;
 using LSTATUS = LONG;
 
+#ifndef KEY_SET_VALUE
+#define KEY_SET_VALUE 0x0002
+#endif
+
 #ifndef HKEY_CLASSES_ROOT
 #  define HKEY_CLASSES_ROOT ((HKEY)(intptr_t)0x80000000)
 #endif
@@ -279,6 +283,10 @@ inline LSTATUS WINAPI RegOpenKeyExA(HKEY hKey, const char* lpSubKey, DWORD, REGS
   // Bring-up behavior: open logical key handle; values are persisted in XDG-backed registry.ini.
   *phkResult = make_handle(path);
   return ERROR_SUCCESS;
+}
+
+inline LSTATUS WINAPI RegOpenKeyA(HKEY key, const char* subkey, HKEY* result) {
+  return RegOpenKeyExA(key, subkey, 0, 0, result);
 }
 
 inline LSTATUS WINAPI RegCreateKeyExA(HKEY hKey, const char* lpSubKey, DWORD, char*, DWORD, REGSAM,

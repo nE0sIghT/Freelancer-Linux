@@ -441,7 +441,11 @@ static void InitServerAccount(CPlayerAccount& ServerAccount, unsigned int& OutSe
 
         // Retail: sscanf(SigHash, "%x", this + 8) — the server id is the leading
         // hex run of the signature hash, not the dword stored above.
+#if defined(__linux__)
+        std::sscanf(SigHash, "%x", &OutServerID);
+#else
         sscanf_s(SigHash, "%x", &OutServerID);
+#endif
         ServerAccount.LoadAccountFromStrings(NameHash, SigHash);
         if (ServerAccount.VerifyAccount()) {
             return;
@@ -2157,7 +2161,15 @@ static void PlayerDB_LeaveSystem(PlayerData& Slot, unsigned int SessionId) {
     // system id (from IBase::SystemId, the base's `system` key in universe.ini)
     // has no SysMap entry -- check universe.ini data. See THE MISS ARM above;
     // retail faults at .text:06d0874c. Do not fix: user decision 2026-09-24.
+#if defined(__linux__)
+    // Preserve the intentional missing-world failure without relying on MSVC's
+    // unconstructed tree-head value storage. Valid worlds use the real mapped object.
+    if (It == SysDB::SysMap.end())
+        std::abort();
+    StarSystem& System = It->second;
+#else
     StarSystem& System = It._Ptr->_Myval.second; // KNOWN CRASH on SysMap miss, see above
+#endif
 
     System.remove_player(SessionId);                               // FUN_06d08740
 
