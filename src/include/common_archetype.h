@@ -5,6 +5,9 @@
 // Author: Giperion.
 
 #pragma once
+#if defined(__linux__)
+#include "native_container_slot.h"
+#endif
 
 #include "common_exports.h"
 
@@ -412,10 +415,15 @@ namespace Archetype
         long EngineIndex;                   // +0x40  -1 = not loaded
         int AnimIndex;                      // +0x44  -1
         // +0x48: the surfaces map PhyArch::LoadSurfaces fills (retail's export takes it as
-        // std::map<unsigned int, PhyArch::Part>&). A modern std::map is smaller than retail's
-        // 0x14-byte span here, so the pad keeps every derived archetype's offsets unchanged.
+        // std::map<unsigned int, PhyArch::Part>&). Native libstdc++ is larger than
+        // the 0x14-byte slot: own that real map out of line while retaining offsets.
+        // The Windows reference keeps its original in-place container and padding.
+#if defined(__linux__)
+        NativeContainerSlot<std::map<unsigned int, PhyArch::Part>, 0x14> PhyParts;
+#else
         std::map<unsigned int, PhyArch::Part> PhyParts;
         unsigned char PhyPartsPad[0x14 - sizeof(std::map<unsigned int, PhyArch::Part>)];
+#endif
 
     protected:
         // Retail 0x90be0: distinct from load() -- returns false if not yet loaded (does NOT

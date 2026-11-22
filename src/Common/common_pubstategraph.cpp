@@ -11,6 +11,9 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+#if defined(__linux__)
+#include "linux_port/io.h"
+#endif
 
 extern "C"
 {
@@ -62,7 +65,12 @@ void __cdecl pub::StateGraph::Free()
 void __cdecl pub::StateGraph::LoadFromFile(char const* Path)
 {
     // Retail FUN_062df5d0.
+#if defined(__linux__)
+    FILE* File = nullptr;
+    fopen_s(&File, Path, "r");
+#else
     FILE* File = fopen(Path, "r");
+#endif
     if (File == nullptr)
     {
         // .text:062df5f4..062df653.

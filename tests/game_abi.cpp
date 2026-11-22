@@ -15,6 +15,11 @@ static_assert(offsetof(CObject, PhysicsControlMode) == 0x74, "field after native
 static_assert(offsetof(Archetype::Light, bAlwaysOn) == 0x70, "base tail is not reused");
 static_assert(offsetof(Reputation::Vibe::VibeValue, Rank) == 0xa4, "native wide host buffer");
 
+static_assert(sizeof(Archetype::Root) >= offsetof(Archetype::Root, PhyParts) +
+              sizeof(decltype(Archetype::Root::PhyParts)), "surface map fits object allocation");
+static_assert(sizeof(CSimple) >= offsetof(CSimple, AttachedDamageObjs) +
+              sizeof(decltype(CSimple::AttachedDamageObjs)), "damage set fits object allocation");
+
 int main()
 {
     // The native host type must keep the system wide-libc ABI. UTF-16 wire/resource

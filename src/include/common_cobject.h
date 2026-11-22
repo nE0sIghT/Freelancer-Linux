@@ -5,6 +5,9 @@
 // Author: Giperion.
 
 #pragma once
+#if defined(__linux__)
+#include "native_container_slot.h"
+#endif
 
 #include "common_exports.h"
 
@@ -590,8 +593,12 @@ public:
             return Left.Value < Right.Value;
         }
     };
+#if defined(__linux__)
+    NativeContainerSlot<std::set<CacheString, FCacheStringLess>, 0x14> AttachedDamageObjs;
+#else
     std::set<CacheString, FCacheStringLess> AttachedDamageObjs; // +0xbc
     unsigned char PadBcSet[0x14 - sizeof(std::set<CacheString, FCacheStringLess>)]; // keeps +0xd0
+#endif
     // +0xd0 / +0xdc: already identified and consumed elsewhere in this port (predates this
     // pass) as the lazily-cached center-of-mass/radius pair -- CSimple::cache_physical_props
     // (common_csimple.cpp, Common.dll.c 0x55ed0) writes both via raw `this+0xd0`/`this+0xdc`
