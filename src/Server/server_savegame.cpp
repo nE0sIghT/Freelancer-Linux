@@ -779,10 +779,20 @@ bool __cdecl PlayerData_AutoSave(PlayerData& Slot) {
         char Time[0x10];
         char Date[0x10];
         wchar_t Description[0x200];
+#if defined(__linux__)
+        SYSTEMTIME Local{};
+        GetLocalTime(&Local);
+        std::snprintf(Time, sizeof(Time), "%02u:%02u:%02u", unsigned(Local.wHour),
+                      unsigned(Local.wMinute), unsigned(Local.wSecond));
+        std::snprintf(Date, sizeof(Date), "%02u/%02u/%02u", unsigned(Local.wMonth),
+                      unsigned(Local.wDay), unsigned(Local.wYear % 100));
+        std::swprintf(Description, 0x200, L"%s %s", Date, Time);
+#else
         _tzset();
         _strtime(Time);
         _strdate(Date);
         swprintf(Description, 0x200, L"%S %S", Date, Time);
+#endif
         return PlayerData_SerializeToFile(Slot, It->second.FileName, Description, 0);
     }
 

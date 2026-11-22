@@ -24,6 +24,9 @@
 #endif
 #include <windows.h>
 #include <shlobj.h>          // SHGetFolderPathA (GetUserLocalDataPath / GetUserDataPath / GetScreenShotPath)
+#if defined(__linux__)
+#include "linux_port/user_paths.h"
+#endif
 #include "common_csys.h"
 #include "common_universe.h"
 #include "common_id.h"       // ID_String -- the four globals below are really ID_String
@@ -996,28 +999,40 @@ char const* __cdecl GetFullFilename(char const* RelOrAbs)
 
 bool __cdecl GetUserLocalDataPath(char* const Dest)
 {
+#if defined(__linux__)
+    return fl_port::user_local_data_path(Dest, kPathChars);
+#else
     // listing 06302f10 — CSIDL 0x801c, subdir "Freelancer"
     if (!FillSpecialFolder(Dest, CSIDL_FLAG_CREATE | CSIDL_LOCAL_APPDATA))
         return false;
     return AppendAndEnsureDir(Dest, "Freelancer");
+#endif
 }
 
 bool __cdecl GetUserDataPath(char* const Dest)
 {
+#if defined(__linux__)
+    return fl_port::user_data_path(Dest, kPathChars);
+#else
     // listing 06302fa0 — CSIDL 0x8005, "My Games" then "Freelancer"
     if (!FillSpecialFolder(Dest, CSIDL_FLAG_CREATE | CSIDL_PERSONAL))
         return false;
     if (!AppendAndEnsureDir(Dest, "My Games"))
         return false;
     return AppendAndEnsureDir(Dest, "Freelancer");
+#endif
 }
 
 bool __cdecl GetScreenShotPath(char* const Dest)
 {
+#if defined(__linux__)
+    return fl_port::screenshot_path(Dest, kPathChars);
+#else
     // listing 063030b0 — CSIDL 0x8027, subdir "FreelancerShots"
     if (!FillSpecialFolder(Dest, CSIDL_FLAG_CREATE | CSIDL_MYPICTURES))
         return false;
     return AppendAndEnsureDir(Dest, "FreelancerShots");
+#endif
 }
 
 void __cdecl DAEngine_create_filesystem(char const* Path, IFileSystem** Out,

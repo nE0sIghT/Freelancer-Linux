@@ -13,6 +13,7 @@ add_library(fl-linux-platform SHARED
   src/win32_sync.cpp
   src/win32_memory.cpp
   src/win32_system.cpp
+  src/user_paths.cpp
   src/winpr_bridge.cpp)
 target_include_directories(fl-linux-platform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_include_directories(fl-linux-platform SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/directx-headers")

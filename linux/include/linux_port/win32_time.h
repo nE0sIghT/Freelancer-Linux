@@ -14,10 +14,11 @@
 #include <cstdint>
 #include <thread>
 
-struct SYSTEMTIME {
+struct _SYSTEMTIME {
   WORD wYear, wMonth, wDayOfWeek, wDay;
   WORD wHour, wMinute, wSecond, wMilliseconds;
 };
+using SYSTEMTIME = _SYSTEMTIME;
 static_assert(sizeof(SYSTEMTIME) == 16, "Win32 calendar value layout");
 
 inline void GetSystemTime(SYSTEMTIME* value) {
@@ -52,6 +53,42 @@ inline BOOL SystemTimeToFileTime(const SYSTEMTIME* input, FILETIME* output) {
   output->dwHighDateTime = static_cast<DWORD>(ticks >> 32);
   return TRUE;
 }
+
+inline BOOL FileTimeToSystemTime(const FILETIME* input, SYSTEMTIME* output) {
+  if (!input || !output) { SetLastError(87); return FALSE; }
+  const std::uint64_t ticks = (std::uint64_t(input->dwHighDateTime) << 32) | input->dwLowDateTime;
+  const std::uint64_t days = ticks / 864000000000ULL;
+  const auto daysBeforeYear = [](std::uint64_t y) {
+    --y; return y * 365 + y / 4 - y / 100 + y / 400;
+  };
+  const std::uint64_t base = daysBeforeYear(1601);
+  if (days >= daysBeforeYear(30828) - base) { SetLastError(87); return FALSE; }
+  unsigned low = 1601, high = 30828;
+  while (low + 1 < high) {
+    const unsigned mid = (low + high) / 2;
+    if (daysBeforeYear(mid) - base <= days) low = mid;
+    else high = mid;
+  }
+  unsigned remaining = static_cast<unsigned>(days - (daysBeforeYear(low) - base));
+  const bool leap = low % 4 == 0 && (low % 100 != 0 || low % 400 == 0);
+  constexpr unsigned lengths[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+  unsigned month = 1;
+  while (remaining >= lengths[month - 1] + (month == 2 && leap)) {
+    remaining -= lengths[month - 1] + (month == 2 && leap);
+    ++month;
+  }
+  const std::uint64_t seconds = ticks / 10000000;
+  *output = SYSTEMTIME{static_cast<WORD>(low), static_cast<WORD>(month),
+    static_cast<WORD>((days + 1) % 7), static_cast<WORD>(remaining + 1),
+    static_cast<WORD>((seconds / 3600) % 24), static_cast<WORD>((seconds / 60) % 60),
+    static_cast<WORD>(seconds % 60), static_cast<WORD>((ticks % 10000000) / 10000)};
+  return TRUE;
+}
+
+int GetTimeFormatA(unsigned locale, unsigned flags, const SYSTEMTIME* time,
+                   const char* pattern, char* output, int capacity);
+int GetDateFormatA(unsigned locale, unsigned flags, const SYSTEMTIME* time,
+                   const char* pattern, char* output, int capacity);
 
 inline DWORD GetTickCount() {
   using namespace std::chrono;

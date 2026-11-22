@@ -1,6 +1,8 @@
 #include "linux_port/windows.h"
 #include "linux_port/crash.h"
 #include "linux_port/io.h"
+#include "linux_port/user_paths.h"
+#include <shlobj.h>
 #include <mmsystem.h>
 #include <rpc.h>
 #include <pwd.h>
@@ -246,6 +248,29 @@ namespace
         const FILETIME early{0xffffffffu, 1}, late{0, 2};
         Check(CompareFileTime(&early, &late) < 0 && CompareFileTime(&late, &early) > 0 &&
               CompareFileTime(&early, &early) == 0, "FILETIME comparison spans the low-word boundary");
+        const char* previousState = std::getenv("XDG_STATE_HOME");
+        const char* previousData = std::getenv("XDG_DATA_HOME");
+        const bool hadState = previousState != nullptr, hadData = previousData != nullptr;
+        const std::string savedState = previousState ? previousState : "";
+        const std::string savedData = previousData ? previousData : "";
+        const std::string stateHome = std::string(directory) + "/State";
+        const std::string dataHome = std::string(directory) + "/Data";
+        setenv("XDG_STATE_HOME", stateHome.c_str(), 1);
+        setenv("XDG_DATA_HOME", dataHome.c_str(), 1);
+        char userPath[260];
+        Check(fl_port::user_data_path(userPath, sizeof(userPath)) &&
+              userPath == stateHome + "/freelancer" && std::filesystem::is_directory(userPath),
+              "actual game save directory uses XDG state and is created");
+        Check(fl_port::user_local_data_path(userPath, sizeof(userPath)) &&
+              userPath == dataHome + "/freelancer", "local game data uses XDG data");
+        Check(fl_port::screenshot_path(userPath, sizeof(userPath)) &&
+              userPath == dataHome + "/freelancer/screenshots" && std::filesystem::is_directory(userPath),
+              "actual screenshot directory is created");
+        char tiny[2] = {'x', 'x'};
+        Check(!fl_port::user_data_path(tiny, sizeof(tiny)) && tiny[0] == 0 && tiny[1] == 'x',
+              "native game path capacity guard");
+        if (hadState) setenv("XDG_STATE_HOME", savedState.c_str(), 1); else unsetenv("XDG_STATE_HOME");
+        if (hadData) setenv("XDG_DATA_HOME", savedData.c_str(), 1); else unsetenv("XDG_DATA_HOME");
         std::filesystem::remove_all(directory);
     }
 }
@@ -284,6 +309,26 @@ int main()
     SYSTEMTIME windowsEpoch{1601, 1, 0, 1, 0, 0, 0, 0};
     Check(SystemTimeToFileTime(&windowsEpoch, &stamp) && !stamp.dwHighDateTime && !stamp.dwLowDateTime,
           "Windows epoch is exactly zero");
+    SYSTEMTIME restored{};
+    Check(FileTimeToSystemTime(&stamp, &restored) && restored.wYear == 1601 &&
+          restored.wMonth == 1 && restored.wDay == 1 && restored.wDayOfWeek == 1,
+          "inverse Windows epoch and weekday");
+    Check(SystemTimeToFileTime(&leapDay, &stamp) && FileTimeToSystemTime(&stamp, &restored) &&
+          restored.wYear == 2400 && restored.wMonth == 3 && restored.wDay == 1 &&
+          restored.wMilliseconds == 123, "post-2038 inverse Gregorian conversion");
+    const FILETIME overflow{0xffffffffu, 0xffffffffu};
+    Check(!FileTimeToSystemTime(&overflow, &restored), "out-of-range file timestamp rejected");
+    restored.wHour = 7; restored.wMinute = 8; restored.wSecond = 9;
+    char clockText[16];
+    Check(GetTimeFormatA(0x400, 0xe, &restored, nullptr, clockText, sizeof(clockText)) == 6 &&
+          std::strcmp(clockText, "07:08") == 0, "actual 24-hour save time formatting");
+    Check(GetTimeFormatA(0x400, 0xe, &restored, nullptr, nullptr, 0) == 6,
+          "time formatting size includes terminator");
+    clockText[0] = 'x';
+    Check(!GetTimeFormatA(0x400, 0xe, &restored, nullptr, clockText, 2) &&
+          GetLastError() == 122 && clockText[0] == 'x', "time formatting short buffer guard");
+    Check(GetDateFormatA(0x400, 1, &restored, nullptr, clockText, sizeof(clockText)) > 1 &&
+          clockText[0] != 0, "actual native short date formatting");
     SYSTEMTIME utc{}, local{};
     GetSystemTime(&utc);
     GetLocalTime(&local);
