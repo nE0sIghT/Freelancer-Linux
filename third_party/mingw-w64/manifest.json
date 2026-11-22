@@ -1,0 +1,52 @@
+{
+  "repository": "https://github.com/mingw-w64/mingw-w64",
+  "commit": "819a6ec2ea87c19814b287e21d65e0dc7f05abba",
+  "tag": "v12.0.0",
+  "files": [
+    {
+      "file": "include/pshpack8.h",
+      "upstream_path": "mingw-w64-headers/include/pshpack8.h",
+      "sha256": "9cf381adfb94ef05d600bcc3eb45176f3bd35e9c3ae9257a63519e81b1dc082a"
+    },
+    {
+      "file": "include/dplay8.h",
+      "upstream_path": "mingw-w64-headers/include/dplay8.h",
+      "sha256": "80e235163183a18f243487d79cd36c2f7edcccca85cd2ad031d8b88c75831b1a"
+    },
+    {
+      "file": "include/winerror.h",
+      "upstream_path": "mingw-w64-headers/include/winerror.h",
+      "sha256": "28389a26386b57ce458fb2c9f4a054e86509b615d44b188746c6f21ef9e0ada5"
+    },
+    {
+      "file": "include/ole2.h",
+      "upstream_path": "mingw-w64-headers/include/ole2.h",
+      "sha256": "54a7d62b84e1697af921cd02413572330be640f3b51ecc47d3787ecd36e30a2a"
+    },
+    {
+      "file": "include/_mingw_unicode.h",
+      "upstream_path": "mingw-w64-headers/crt/_mingw_unicode.h",
+      "sha256": "3663cc841853b4350b9bfcbb5a43eed888ea8fc6dcb0225ef70cb5b19b5cd781"
+    },
+    {
+      "file": "include/winapifamily.h",
+      "upstream_path": "mingw-w64-headers/include/winapifamily.h",
+      "sha256": "032684bb38042587a5aa9c4748b33475ee7e7ff90b7b95661e7d92ef441c34b2"
+    },
+    {
+      "file": "include/fltwinerror.h",
+      "upstream_path": "mingw-w64-headers/include/fltwinerror.h",
+      "sha256": "c05f1dbe76073dfdc6c0ef1936a22c1f9956a9ed96e7806c5db51b379d02626e"
+    },
+    {
+      "file": "include/dsound.h",
+      "upstream_path": "mingw-w64-headers/include/dsound.h",
+      "sha256": "dd4b92cbeacbd172668e9a6dbfec5f8340cb421af40c31a5cab6b323509732d9"
+    },
+    {
+      "file": "include/dpaddr.h",
+      "upstream_path": "mingw-w64-headers/include/dpaddr.h",
+      "sha256": "37819ef50e4b8e3eb2d642ff7f4e4f9293e0f16c386621680b2543719c0255e2"
+    }
+  ]
+}
