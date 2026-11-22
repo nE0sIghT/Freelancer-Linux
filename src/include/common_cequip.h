@@ -716,6 +716,7 @@ protected:
 
 public:
     bool bControllerEnabled; // +0x10
+    unsigned char ControllerTailPadding[3]; // prevent native ABI base-tail reuse
 };
 
 // 0x14, not 0x18: the base ends at the bControllerEnabled byte. The ctor (.text:06286e40) writes
@@ -1274,7 +1275,7 @@ public:
     unsigned char bOnline;          // +0x4c (+0x4d..+0x4f: alignment)
     float CurrentHitPoints;         // +0x50 (CEShield::GetHitPoints() override)
     unsigned char Opaque54[4];      // +0x54 .. +0x57: real gap, never touched in this cluster
-    double OfflineEndTime;          // +0x58
+    alignas(8) double OfflineEndTime; // +0x58, MSVC double alignment on native i686 too
     unsigned char MissionFlagCopy;  // +0x60: ctor's own bMissionFlag argument, copied but
                                      // never read again anywhere in this cluster
     unsigned char Opaque61[3];

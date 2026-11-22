@@ -424,8 +424,12 @@ namespace Reputation
         static_assert(offsetof(VibeValue, Name2) == 0x28, "VibeValue::Name2 at +0x28");
         static_assert(offsetof(VibeValue, Infocard) == 0x40, "VibeValue::Infocard at +0x40");
         static_assert(offsetof(VibeValue, DisplayName) == 0x44, "VibeValue::DisplayName at +0x44");
-        static_assert(offsetof(VibeValue, Rank) == 0x74, "VibeValue::Rank at +0x74");
-        static_assert(offsetof(VibeValue, Deltas) == 0x7c, "VibeValue::Deltas");
+        // Host object, not a packet/file record. Native wchar_t remains compatible
+        // with the native wide libc; explicit UTF-16 conversion belongs at I/O boundaries.
+        static_assert(offsetof(VibeValue, Rank) == 0x44 + 0x18 * sizeof(wchar_t),
+                      "VibeValue::Rank follows 24 native wide characters");
+        static_assert(offsetof(VibeValue, Deltas) == offsetof(VibeValue, Rank) + 8,
+                      "VibeValue::Deltas follows rank and reserved word");
 
         COMMON_API unsigned __cdecl Count();
         COMMON_API bool __cdecl Verify(int GroupId);

@@ -46,7 +46,7 @@ namespace Timing
         double calc_dt();
         double read_dt();
 
-        double Dt;                      // +0x00  last calc_dt / read_dt
+        alignas(8) double Dt;            // +0x00, retain the MSVC 8-byte object alignment
         long long StartTicks;           // +0x08  QPC start
         long long StopTicks;            // +0x10  QPC stop
         unsigned long StartTickCount;   // +0x18  GetTickCount start

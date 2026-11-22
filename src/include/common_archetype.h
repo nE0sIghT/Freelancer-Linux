@@ -699,7 +699,7 @@ namespace Archetype
             std::string AnimName;
             unsigned Type;
         };
-#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL == 0
+#if (defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL == 0) || defined(__i386__)
         // Release: a modern std::vector is three pointers (0xC), so this dword stands where
         // retail's VC6 allocator word is (+0x84) and the vector's first/last/end land on
         // retail's +0x88/+0x8c/+0x90. With iterator debugging the vector carries its own
@@ -844,6 +844,9 @@ namespace Archetype
         int UnitsPerContainer;        // +0x64 default 1
         ID_String TractoredExplosion; // +0x68 tractored_explosion
         bool bLootable;               // +0x6C lootable, default true
+        // Itanium C++ ABI permits derived fields in base tail padding; MSVC does not.
+        // Make the retail gap explicit so Light starts at +0x70 on both ABIs.
+        unsigned char EquipmentTailPadding[3];
     };
 
     static_assert(sizeof(Equipment) == 0x70, "Equipment sizeof 0x70");

@@ -1,0 +1,21 @@
+#include "common_cobject.h"
+#include "server_gameobject.h"
+#include "common_timing.h"
+#include <cstdio>
+#include <cwchar>
+
+static_assert(sizeof(void*) == 4 && sizeof(wchar_t) == 4, "native i686 host ABI");
+static_assert(sizeof(std::vector<FPartMapEntry>) == 12, "libstdc++ vector control block");
+static_assert(offsetof(CObject, PhysicsControlMode) == 0x74, "field after native vector");
+static_assert(offsetof(Archetype::Light, bAlwaysOn) == 0x70, "base tail is not reused");
+static_assert(offsetof(Reputation::Vibe::VibeValue, Rank) == 0xa4, "native wide host buffer");
+
+int main()
+{
+    // The native host type must keep the system wide-libc ABI. UTF-16 wire/resource
+    // adapters are separate; -fshort-wchar would corrupt this stack buffer.
+    wchar_t buffer[24]{};
+    std::wcsncpy(buffer, L"Пилот", 23);
+    if (std::wcscmp(buffer, L"Пилот") || std::wcslen(buffer) != 5) return 1;
+    std::puts("Actual Common/Server game headers retain active layout checks on i686");
+}

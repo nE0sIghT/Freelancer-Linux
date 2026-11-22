@@ -387,7 +387,13 @@ public:
     // count, operator_new(n*0xc), FUN_06282dc0 element copy); ~CObject frees _First
     // (.text:062af5c9..062af5df). FUN_0628f700 (vector::_Insert_n) appends at _Last from the
     // non-physical attachment paths.
+#if defined(__linux__) && defined(__i386__)
+    static_assert(sizeof(std::vector<FPartMapEntry>) == 12, "native vector block");
+#endif
     std::vector<FPartMapEntry> PartMap; // +0x64 .. +0x73
+#if defined(__linux__) && defined(__i386__)
+    unsigned PartMapTailPadding; // native vector is 12 bytes; retain the following fields
+#endif
     // +0x74: which physics control mode this object's body was built with. A plain dword taking
     // exactly the values 0 (never built / not physical), 1 (golem force controller) or 2 (plain
     // IVP body). Mirrored verbatim out of PhySys::CreateParms+0x18 (`Type` in common_physys.h)
@@ -1219,8 +1225,8 @@ public:
     void SetMaxCorrectiveConvergeTime(double Time);
 
     // Offsets are past the vptr the virtual destructor introduces.
-    Vector Samples[3];            // +0x08 raw samples: [0]=newest, [1]=middle, [2]=oldest
-    double Timestamps[3];         // +0x30 (compiler-padded to 8-byte align) timestamps, same order
+    alignas(8) Vector Samples[3]; // +0x08 raw samples: [0]=newest, [1]=middle, [2]=oldest
+    alignas(8) double Timestamps[3]; // +0x30 timestamps, same order
     Vector BasePosition;          // +0x48 Samples[0] as of the last AddSample; target quadratic's t=0 anchor
     Vector BlendBasePosition;     // +0x54 ProjectedPosition as of the last AddSample; corrective quadratic's t=0 anchor
     Vector ProjectedPosition;     // +0x60 rendered/output position (what GetProjectedPosition returns)
@@ -1837,6 +1843,9 @@ public:
     mutable float ExplosionDmgRadius;        // +0x170  local-space (instance-relative) radius
     mutable Vector ExplosionDmgCenter;       // +0x174  local-space (instance-relative) center
     std::vector<DockAnimInfo> DockingPoints; // +0x180
+#if defined(__linux__) && defined(__i386__)
+    unsigned DockingPointsTailPadding;
+#endif
     unsigned int ControlExclusion; // +0x190
     IBehaviorManager* BehaviorMgr; // +0x194
     float Power;                  // +0x198  set to MaxPower at init
@@ -2262,13 +2271,22 @@ public:
     // add_ / remove_follow_follower. Removing never erases: the slot's watcher is cleared, and
     // the next add reuses the first cleared slot. Readers skip slots whose owner is null.
     std::vector<FObjRWWatcher> FormationFollowers;   // +0x1d0 .. +0x1df
+#if defined(__linux__) && defined(__i386__)
+    unsigned FormationFollowersTailPadding;
+#endif
     FObjRWWatcher FollowLeader;                       // +0x1e0  set_ / get_follow_leader
     Vector FollowOffset;              // +0x1e8  set_follow_offset / get_follow_offset (3 floats)
     std::vector<FObjRWWatcher> FollowFollowers;      // +0x1f4 .. +0x203
+#if defined(__linux__) && defined(__i386__)
+    unsigned FollowFollowersTailPadding;
+#endif
     // +0x204: VC6 std::vector<FSimpleWatcher> of the ships that currently target this one,
     // maintained by notify_set_target from the targeting ship's set_target / update; reserved
     // to 16 by the ctor (FUN_062b5100, .text:062b0994).
     std::vector<FSimpleWatcher> Targeters;            // +0x204 .. +0x213
+#if defined(__linux__) && defined(__i386__)
+    unsigned TargetersTailPadding;
+#endif
     // +0x214: set when a non-player ship has finished jumping out in single player.
     // Common only zeroes (.text:062b0718) and copies it. freelancer.exe sets it to 1 when the
     // ship's "JumpOut" action completes (.text:00543978); Server.dll clears it on the single-
