@@ -295,6 +295,16 @@ FMathEngine* G_Engine = nullptr;
 
 BOOL WINAPI DllMain(HINSTANCE Module, DWORD Reason, LPVOID /*Reserved*/)
 {
+#if defined(__linux__)
+    if (Reason == DLL_PROCESS_DETACH)
+    {
+        // The registry has released its factory before the module is unloaded.
+        // Retail's singleton Release is a no-op; the native module owns this allocation.
+        delete G_Engine;
+        G_Engine = nullptr;
+        return TRUE;
+    }
+#endif
     if (Reason == DLL_PROCESS_ATTACH)
     {
         DisableThreadLibraryCalls(Module);

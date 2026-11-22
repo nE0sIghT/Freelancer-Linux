@@ -18,6 +18,36 @@ target_link_libraries(fl-linux-platform PRIVATE Threads::Threads PkgConfig::WINP
 set_target_properties(fl-linux-platform PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
 
+option(FL_BUILD_LINUX_CORE "Build the native i686 core engine modules" OFF)
+if(FL_BUILD_LINUX_CORE)
+  if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+    message(FATAL_ERROR "The native core currently requires i686; use the linux-core preset")
+  endif()
+  function(fl_native_module name)
+    add_library(${name} SHARED ${ARGN} src/module_entry.cpp)
+    target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+    target_link_libraries(${name} PRIVATE fl-linux-platform)
+    target_compile_definitions(${name} PRIVATE
+      DllMain=Fl${name}DllMain FL_NATIVE_DLLMAIN=Fl${name}DllMain)
+    target_compile_options(${name} PRIVATE -fms-extensions -fdeclspec)
+    target_link_options(${name} PRIVATE -Wl,--no-undefined)
+    set_target_properties(${name} PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
+  endfunction()
+  fl_native_module(dacom "${PROJECT_SOURCE_DIR}/src/dacom/dacom.cpp")
+  target_sources(dacom PRIVATE src/dacom_exports.cpp)
+  target_compile_definitions(dacom PRIVATE FL_NATIVE_DACOM)
+  fl_native_module(ReadFile "${PROJECT_SOURCE_DIR}/src/ReadFile/ReadFile.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ReadFile/DacomStricmp.cpp")
+  fl_native_module(x86math "${PROJECT_SOURCE_DIR}/src/x86math/x86math.cpp"
+    "${PROJECT_SOURCE_DIR}/src/x86math/dacom_stricmp.cpp")
+  fl_native_module(EngBase "${PROJECT_SOURCE_DIR}/src/EngBase/EngBase.cpp"
+    "${PROJECT_SOURCE_DIR}/src/EngBase/EngBaseMixer.cpp")
+  fl_native_module(system "${PROJECT_SOURCE_DIR}/src/system/system.cpp")
+  foreach(name ReadFile x86math EngBase system)
+    target_link_libraries(${name} PRIVATE dacom)
+  endforeach()
+endif()
+
 if(BUILD_TESTING)
   foreach(name m1_platform_tests core_shim_harness abi_module_harness)
     add_executable(${name} tests/${name}.cpp)

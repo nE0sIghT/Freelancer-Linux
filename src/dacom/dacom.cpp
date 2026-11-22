@@ -1311,7 +1311,12 @@ namespace
         }
 
         // Components the library registers from its DllMain are tagged with this name.
+#if defined(__linux__)
+        // Preserve the configured DACOM identity when ReadFile.dll resolves to libReadFile.so.
+        _splitpath(DllName, nullptr, nullptr, FileName, nullptr);
+#else
         _splitpath(FoundPath, nullptr, nullptr, FileName, nullptr);
+#endif
         std::strcpy(CurrentLibrary, FileName);
 
         HMODULE Module = LoadLibraryA(FoundPath);

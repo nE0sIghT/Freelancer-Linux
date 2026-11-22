@@ -59,6 +59,20 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "FL_SANITIZE": "ON"
       }
+    },
+    {
+      "name": "linux-core",
+      "inherits": "linux-platform",
+      "cacheVariables": {
+        "FL_BUILD_LINUX_CORE": "ON"
+      }
+    },
+    {
+      "name": "linux-core-asan",
+      "inherits": "linux-platform-asan",
+      "cacheVariables": {
+        "FL_BUILD_LINUX_CORE": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -85,6 +99,14 @@
     {
       "name": "linux-platform-asan",
       "configurePreset": "linux-platform-asan"
+    },
+    {
+      "name": "linux-core",
+      "configurePreset": "linux-core"
+    },
+    {
+      "name": "linux-core-asan",
+      "configurePreset": "linux-core-asan"
     }
   ],
   "testPresets": [
@@ -126,6 +148,20 @@
     {
       "name": "linux-platform-asan",
       "configurePreset": "linux-platform-asan",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-core",
+      "configurePreset": "linux-core",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-core-asan",
+      "configurePreset": "linux-core-asan",
       "output": {
         "outputOnFailure": true
       }

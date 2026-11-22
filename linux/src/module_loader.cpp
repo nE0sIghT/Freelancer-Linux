@@ -3,6 +3,8 @@
 #include "linux_port/path_util.h"
 
 #include <cctype>
+#include <mutex>
+#include <unordered_map>
 
 #if !defined(_WIN32)
 #include <dlfcn.h>
@@ -12,6 +14,9 @@ namespace fl_port {
 namespace {
 #if !defined(_WIN32)
 thread_local std::string g_last_loader_error;
+struct LoadedModule { unsigned references; void (*shutdown)(); };
+std::recursive_mutex loader_mutex;
+std::unordered_map<void*, LoadedModule> loaded_modules;
 #endif
 
 std::string ascii_lower_copy(std::string s) {
@@ -71,12 +76,26 @@ std::optional<ModuleHandle> load_module(const std::filesystem::path& path) {
   (void)path;
   return std::nullopt;
 #else
+  std::lock_guard<std::recursive_mutex> lock(loader_mutex);
   dlerror();
   void* handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
   if (!handle) {
     const char* err = dlerror();
     g_last_loader_error = err ? std::string(err) : "unknown dlopen failure";
     return std::nullopt;
+  }
+  auto it = loaded_modules.find(handle);
+  if (it != loaded_modules.end()) ++it->second.references;
+  else {
+    const auto initialize = reinterpret_cast<int (*)(void*)>(dlsym(handle, "FL_ModuleInitialize"));
+    const auto shutdown = reinterpret_cast<void (*)()>(dlsym(handle, "FL_ModuleShutdown"));
+    loaded_modules.emplace(handle, LoadedModule{1, shutdown});
+    if (initialize && !initialize(handle)) {
+      loaded_modules.erase(handle);
+      dlclose(handle);
+      g_last_loader_error = "native module initialization failed: " + path.string();
+      return std::nullopt;
+    }
   }
   g_last_loader_error.clear();
   ModuleHandle out;
@@ -106,6 +125,13 @@ void unload_module(ModuleHandle& module) {
   module.path.clear();
 #else
   if (module.native) {
+    std::lock_guard<std::recursive_mutex> lock(loader_mutex);
+    const auto it = loaded_modules.find(module.native);
+    if (it != loaded_modules.end() && --it->second.references == 0) {
+      const auto shutdown = it->second.shutdown;
+      loaded_modules.erase(it);
+      if (shutdown) shutdown();
+    }
     dlclose(module.native);
   }
   module.native = nullptr;
@@ -122,3 +148,21 @@ std::string module_loader_last_error() {
 }
 
 } // namespace fl_port
+
+HMODULE LoadLibraryA(const char* requested)
+{
+  if (!requested) { SetLastError(87); return nullptr; }
+  const auto resolved = fl_port::resolve_module_path(requested, std::filesystem::current_path());
+  auto module = fl_port::load_module(resolved ? *resolved : std::filesystem::path(requested));
+  if (!module) { SetLastError(126); return nullptr; }
+  return module->native;
+}
+
+BOOL FreeLibrary(HMODULE handle)
+{
+  if (!handle) { SetLastError(6); return FALSE; }
+  fl_port::ModuleHandle module;
+  module.native = handle;
+  fl_port::unload_module(module);
+  return TRUE;
+}

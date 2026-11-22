@@ -33,6 +33,25 @@ if(NOT FL_WINDOWS)
     add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all
                         -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+      # Shared modules retain --no-undefined: resolve instrumentation against the
+      # same shared runtime used by the executable, rather than hiding all errors.
+      add_link_options(-shared-libsan)
+      if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        set(_fl_sanitizer_arch i386)
+      else()
+        set(_fl_sanitizer_arch "${CMAKE_SYSTEM_PROCESSOR}")
+      endif()
+      execute_process(COMMAND "${CMAKE_CXX_COMPILER}" ${CMAKE_CXX_COMPILER_ARG1}
+        "-print-file-name=libclang_rt.asan-${_fl_sanitizer_arch}.so"
+        OUTPUT_VARIABLE _fl_sanitizer_lib OUTPUT_STRIP_TRAILING_WHITESPACE
+        COMMAND_ERROR_IS_FATAL ANY)
+      if(NOT EXISTS "${_fl_sanitizer_lib}")
+        message(FATAL_ERROR "Missing Clang shared ASan runtime: ${_fl_sanitizer_lib}")
+      endif()
+      get_filename_component(_fl_sanitizer_dir "${_fl_sanitizer_lib}" DIRECTORY)
+      add_link_options("-Wl,-rpath,${_fl_sanitizer_dir}")
+    endif()
   endif()
 
   # fl_add_module(<name> <DLL|EXE|LIB> <RETAIL|PORT|TOOL> PORTABLE ... SOURCES <files...>)

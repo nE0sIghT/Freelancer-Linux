@@ -356,41 +356,15 @@ DWORD GetLastError();
 void SetLastError(DWORD err);
 
 #ifndef APIENTRY
-#  define APIENTRY
+#  define APIENTRY WINAPI
 #endif
 
-inline HMODULE LoadLibraryA(const char* lpLibFileName) {
-  if (!lpLibFileName) return nullptr;
-  // Try .so directly, then .dll→.so candidate.
-  std::string name = lpLibFileName;
-  // Strip path, try candidates.
-  std::vector<std::string> cands;
-  cands.push_back(name);
-  // Replace .dll with .so
-  size_t dllpos = name.rfind(".dll");
-  if (dllpos != std::string::npos) {
-    cands.push_back(name.substr(0, dllpos) + ".so");
-  }
-  // Try lib prefix.
-  std::string base = name;
-  size_t slash = base.find_last_of("/\\");
-  if (slash != std::string::npos) base = base.substr(slash+1);
-  if (base.find("lib") != 0) cands.push_back("lib" + base);
-  for (auto& c : cands) {
-    void* h = dlopen(c.c_str(), RTLD_NOW | RTLD_GLOBAL);
-    if (h) return reinterpret_cast<HMODULE>(h);
-  }
-  return nullptr;
-}
+HMODULE LoadLibraryA(const char*);
 inline FARPROC GetProcAddress(HMODULE hModule, const char* lpProcName) {
   if (!hModule || !lpProcName) return nullptr;
   return reinterpret_cast<FARPROC>(dlsym(hModule, lpProcName));
 }
-inline BOOL FreeLibrary(HMODULE hLibModule) {
-  if (!hLibModule) return FALSE;
-  dlclose(hLibModule);
-  return TRUE;
-}
+BOOL FreeLibrary(HMODULE);
 inline DWORD GetModuleFileNameA(HMODULE hModule, char* lpFilename, DWORD nSize) {
   if (!lpFilename || nSize == 0) return 0;
   if (hModule == nullptr) {
@@ -463,6 +437,13 @@ inline DWORD SearchPathA(const char* lpPath, const char* lpFileName, const char*
   auto try_base = [&](const std::filesystem::path& base, const std::string& rel) -> std::optional<std::string> {
     fl_port::ResolveOptions opts; opts.allow_missing_tail = false;
     if (auto r = fl_port::resolve_path_case_insensitive(base, rel, opts)) return r->string();
+    const std::filesystem::path requested(rel);
+    auto extension = requested.extension().string();
+    for (char& ch : extension) if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
+    if (extension == ".dll") {
+      const auto mapped = requested.parent_path() / ("lib" + requested.stem().string() + ".so");
+      if (auto r = fl_port::resolve_path_case_insensitive(base, mapped.string(), opts)) return r->string();
+    }
     return std::nullopt;
   };
 
