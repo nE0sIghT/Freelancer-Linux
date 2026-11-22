@@ -1,3 +1,4 @@
+#include "portable_utf16.h"
 // Freelancer Decomp: a reimplementation of the Freelancer (2003) game client and engine,
 // faithful to the behaviour of the original game.
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
@@ -3232,9 +3233,9 @@ CAccount* PlayerDB::FindAccountFromClientID(unsigned int ClientId) {
 static const wchar_t* const GAccountNameFileKeySource = L"AKL!8167fGBA0712";
 
 static unsigned short AccountNameFileXorKey() {
-    return (unsigned short)Server_AccountCrc(
-        reinterpret_cast<const unsigned char*>(GAccountNameFileKeySource),
-        (unsigned int)(wcslen(GAccountNameFileKeySource) * sizeof(wchar_t)));
+    const auto bytes = PortableUtf16::Bytes(PortableUtf16::Encode(GAccountNameFileKeySource));
+    return static_cast<unsigned short>(Server_AccountCrc(
+        reinterpret_cast<const unsigned char*>(bytes.data()), static_cast<unsigned int>(bytes.size())));
 }
 
 // ComputeHashedCharacterID: lowercase the wide name, account-CRC its raw bytes,
@@ -3245,11 +3246,11 @@ static std::string ComputeHashedCharacterID(const std::wstring& CharName) {
     for (std::wstring::size_type i = 0; i < Lower.size(); ++i) {
         Lower[i] = (wchar_t)towlower(Lower[i]);
     }
-    unsigned int CharLen = (unsigned int)Lower.size();
-    // Hash the raw bytes of the wchar_t string (length * sizeof(wchar_t))
+    const auto units = PortableUtf16::Encode(Lower);
+    const auto bytes = PortableUtf16::Bytes(units);
+    unsigned int CharLen = static_cast<unsigned int>(units.size());
     unsigned int Hash = Server_AccountCrc(
-        reinterpret_cast<const unsigned char*>(Lower.c_str()),
-        CharLen * (unsigned int)sizeof(wchar_t));
+        reinterpret_cast<const unsigned char*>(bytes.data()), static_cast<unsigned int>(bytes.size()));
     char Buf[32];
     sprintf_s(Buf, sizeof(Buf), "%02x-%08x", CharLen, Hash);
     return std::string(Buf);
@@ -3278,10 +3279,11 @@ static void BuildAccountFilePath(char* OutPath, unsigned int OutPathSize,
         for (std::wstring::size_type i = 0; i < Lower.size(); ++i) {
             Lower[i] = (wchar_t)towlower(Lower[i]);
         }
-        unsigned int CharLen = (unsigned int)Lower.size();
+        const auto units = PortableUtf16::Encode(Lower);
+        const auto bytes = PortableUtf16::Bytes(units);
+        unsigned int CharLen = static_cast<unsigned int>(units.size());
         unsigned int Hash = Server_AccountCrc(
-            reinterpret_cast<const unsigned char*>(Lower.c_str()),
-            CharLen * (unsigned int)sizeof(wchar_t));
+            reinterpret_cast<const unsigned char*>(bytes.data()), static_cast<unsigned int>(bytes.size()));
         char HashBuf[32];
         sprintf_s(HashBuf, sizeof(HashBuf), "%02x-%08x", CharLen, Hash);
         _makepath_s(OutPath, OutPathSize, nullptr, DirPath, HashBuf, nullptr);
@@ -3951,10 +3953,11 @@ unsigned char PlayerDB::load_user_data(const SLoginInfo& Info, unsigned int Sess
         unsigned short Decoded[0x400];
         for (size_t I = 0; I < CharsRead; ++I)
             Decoded[I] = static_cast<unsigned short>(Encoded[I] ^ XorKey);  // .text:06d53650
-        if (CharsRead != wcslen(Info.AccountName))                          // .text:06d53673
+        const auto nameUnits = PortableUtf16::Encode(Info.AccountName);
+        if (CharsRead != nameUnits.size())
             return 2;
-        if (memcmp(Info.AccountName, Decoded, CharsRead * 2) != 0)          // .text:06d53685
-            return 2;
+        for (size_t i = 0; i < CharsRead; ++i)
+            if (Decoded[i] != nameUnits[i]) return 2;
     }
 
     return PlayerData_LoginAccount(m_PlayerArray[SessionId - 1], AccountDir, Info,
@@ -4116,10 +4119,11 @@ static void BuildAccountDir(char* OutPath, const wchar_t* AccountName) {
             Lowered[i] = (wchar_t)towlower(Lowered[i]);
         }
         AccountName = Lowered.c_str();
-        size_t NameLen = wcslen(AccountName);
+        const auto units = PortableUtf16::Encode(AccountName);
+        const auto bytes = PortableUtf16::Bytes(units);
+        size_t NameLen = units.size();
         unsigned int Hash = Server_AccountCrc(
-            reinterpret_cast<const unsigned char*>(AccountName),
-            (unsigned int)(NameLen * sizeof(wchar_t)));
+            reinterpret_cast<const unsigned char*>(bytes.data()), static_cast<unsigned int>(bytes.size()));
         char HashedName[64];
         sprintf_s(HashedName, sizeof(HashedName), "%02x-%08x", (unsigned int)NameLen, Hash);
         _makepath(AcctsDir, nullptr, BaseDir, "Accts\\MultiPlayer", nullptr);
@@ -4146,11 +4150,8 @@ static void GetAccountsBaseDir(char* OutPath) {
 
 // XorEncodeWString — XOR each wchar_t with a 16-bit key derived from the hash.
 static void XorEncodeWString(unsigned short* Out, const wchar_t* In, unsigned short Key) {
-    while (*In != L'\0') {
-        *Out = (unsigned short)(*In ^ Key);
-        ++In;
-        ++Out;
-    }
+    const auto units = PortableUtf16::Encode(In);
+    for (char16_t unit : units) *Out++ = static_cast<unsigned short>(unit ^ Key);
 }
 
 // ===========================================================================
@@ -4191,7 +4192,9 @@ bool PlayerDB::SetAccountPassword(CiWString& AccountName, CiWString& Password) {
     FILE* File = fopen(PasswordPath, "wb");
     if (File != nullptr) {
         const wchar_t* PassPtr = Password.c_str();
-        size_t PassLen = wcslen(PassPtr);
+        const auto passUnits = PortableUtf16::Encode(PassPtr);
+        const auto passBytes = PortableUtf16::Bytes(passUnits);
+        size_t PassLen = passUnits.size();
 
         // Retail 0x06d519f0 runs the same configurable CRC engine it uses for
         // the account-directory hash (table at DAT_06d8fd38, init DAT_06d90144,
@@ -4201,8 +4204,8 @@ bool PlayerDB::SetAccountPassword(CiWString& AccountName, CiWString& Password) {
         // the plaintext, so checking a password means re-encoding the candidate
         // and comparing bytes.
         unsigned short XorKey = (unsigned short)Server_AccountCrc(
-            reinterpret_cast<const unsigned char*>(PassPtr),
-            (unsigned int)(PassLen * sizeof(wchar_t)));
+            reinterpret_cast<const unsigned char*>(passBytes.data()),
+            static_cast<unsigned int>(passBytes.size()));
 
         unsigned short Encoded[1024];
         XorEncodeWString(Encoded, PassPtr, XorKey);
@@ -4389,7 +4392,7 @@ bool PlayerDB::CreateAccount(CiWString& AccountName) {
     }
 
     // XOR encode the account name with the constant marker-string key.
-    size_t NameLen = wcslen(NamePtr);
+    size_t NameLen = PortableUtf16::Encode(NamePtr).size();
     unsigned short XorKey = AccountNameFileXorKey();
     unsigned short Encoded[1024];
     XorEncodeWString(Encoded, NamePtr, XorKey);
@@ -5053,17 +5056,17 @@ void CAccount::InitFromFolder(const char* FolderPath) {
     FILE* File = fopen(Path, "rb");                                         // .text:06d56978
     if (File != nullptr) {
         unsigned short Raw[0x400];
-        wchar_t Decoded[0x400 + 1];
         size_t const Count = fread(Raw, 2, 0x400, File);                    // .text:06d5699b
-        // Retail's decoded buffer is 0x400 wide chars directly below the raw one,
-        // so a full 0x400-char read puts this terminator on raw[0]; one spare
-        // slot here keeps that (2 KiB name file) case from overrunning instead.
-        Decoded[Count] = L'\0';                                             // .text:06d569a4
+        // Disk characters remain 16-bit even when the native wchar_t is 32-bit.
+        std::u16string Decoded(Count, u'\0');
         fclose(File);                                                       // .text:06d569ae
         unsigned short const XorKey = AccountNameFileXorKey();              // .text:06d569b4..06d56a6a
         for (size_t I = 0; I < Count; ++I)
-            Decoded[I] = static_cast<wchar_t>(Raw[I] ^ XorKey);             // .text:06d56a80
-        m_Name.assign(Decoded, wcslen(Decoded));                            // .text:06d56aa8..06d56b38
+            Decoded[I] = static_cast<char16_t>(Raw[I] ^ XorKey);             // .text:06d56a80
+        const auto end = Decoded.find(u'\0');
+        if (end != Decoded.npos) Decoded.resize(end);
+        const auto NativeName = PortableUtf16::Decode(Decoded);
+        m_Name.assign(NativeName.c_str(), NativeName.size());
     }
 
     _makepath(Path, nullptr, FolderPath, "banned", nullptr);                // .text:06d56b53

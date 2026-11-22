@@ -107,33 +107,7 @@ unsigned int RpcEncodeClientLogin(FPacketBase& Packet, unsigned char** BufferHol
 
     FRpcMarshalStream Stream(Packet, *BufferHolder, Capacity);
     Stream.PutHeaderUnchecked(RpcPacketHeaderWord(Packet.PacketId));      // 06dafb42
-    if (!Stream.PutByte(Wire->CreateFlag)) {                              // 06dafb86/06dafb92
-        return Stream.GetError();
-    }
-    // 06dafb9b / 06dafba8, both results kept in AL only.
-    const unsigned char LenA =
-        (unsigned char)(RpcWideLength(Wire->AccountName) & 0xffu);
-    const unsigned char LenB =
-        (unsigned char)(RpcWideLength(Wire->Password) & 0xffu);
-    if (!Stream.PutByte(LenA)) {                                          // 06dafbe1
-        return Stream.GetError();
-    }
-    if (!Stream.PutByte(LenB)) {                                          // 06dafc10
-        return Stream.GetError();
-    }
-    if (LenA != 0) {                                                      // 06dafc17
-        // MSVCRT `_wcslwr` through IAT .rdata:06db320c, on the packet itself.
-        _wcslwr(Wire->AccountName);                                       // 06dafc1d
-        // 06dafc2e `SHL EAX,0x1` -- the reservation and the copy are both 2*LenA.
-        if (!Stream.PutBytes(Wire->AccountName, (unsigned int)LenA * 2u)) {  // 06dafc63
-            return Stream.GetError();
-        }
-    }
-    if (LenB != 0) {                                                      // 06dafc7b
-        if (!Stream.PutBytes(Wire->Password, (unsigned int)LenB * 2u)) {     // 06dafcc1
-            return Stream.GetError();
-        }
-    }
+    if (!RpcLoginCodec::Encode(*Wire, Stream)) return Stream.GetError();
     // 06dafcde FUN_06da13c0 -- writes nothing.
     *OutLength = Stream.Length();
     RpcRecordEncodedPacket(Packet.PacketId, Stream.Length());             // 06dafd03
@@ -149,33 +123,7 @@ unsigned int RpcDecodeClientLogin(FPacketBase& Packet, const unsigned char* Buff
     if (Stream.Failed()) {
         return Stream.GetError();                                         // 06dafd78
     }
-    // 06dafd87..06dafd93: 0x100 dwords plus one word from packet+0x20, i.e. 0x402 bytes
-    // -- both wide buffers and the two bytes after them. The CreateFlag at payload+0x400
-    // is inside that run and is overwritten by the read below.
-    ::memset(Wire->AccountName, 0, 0x402u);
-    if (!Stream.GetByte(Wire->CreateFlag)) {                              // 06dafdba
-        return Stream.GetError();
-    }
-    unsigned char LenA = 0;
-    if (!Stream.GetByte(LenA)) {                                          // 06dafde5
-        return Stream.GetError();
-    }
-    unsigned char LenB = 0;
-    if (!Stream.GetByte(LenB)) {                                          // 06dafe08
-        return Stream.GetError();
-    }
-    if (LenA != 0) {                                                      // 06dafe13
-        if (!Stream.GetBytes(Wire->AccountName, (unsigned int)LenA * 2u)) {  // 06dafe49
-            return Stream.GetError();
-        }
-        Wire->AccountName[LenA] = L'\0';                                  // 06dafe60
-    }
-    if (LenB != 0) {                                                      // 06dafe6e
-        if (!Stream.GetBytes(Wire->Password, (unsigned int)LenB * 2u)) {     // 06dafeae
-            return Stream.GetError();
-        }
-        Wire->Password[LenB] = L'\0';                                     // 06dafec4
-    }
+    if (!RpcLoginCodec::Decode(*Wire, Stream)) return Stream.GetError();
     // 06dafedf FUN_06da13c0 -- consumes nothing.
     *OutLength = Stream.Length();
     RpcRecordDecodedPacket(Packet.PacketId, Stream.Length());             // 06daff02

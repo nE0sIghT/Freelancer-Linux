@@ -1,3 +1,4 @@
+#include "rpc_login_codec.h"
 // Freelancer Decomp: a reimplementation of the Freelancer (2003) game client and engine,
 // faithful to the behaviour of the original game.
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
@@ -257,16 +258,11 @@ static void DispatchClientPacket(unsigned int ClientId, CDAPacket* Packet)
             // Slot 18 - Login
             {
                 const FRpcClientLoginPacket* Wire = static_cast<const FRpcClientLoginPacket*>(reinterpret_cast<const FPacketBase*>(Packet));
-                wchar_t AccountName[256];
-                wchar_t SecondString[256];
-                memcpy(AccountName, Wire->AccountName, sizeof(AccountName));
-                memcpy(SecondString, Wire->Field_0x220, sizeof(SecondString));
-                const unsigned char CreateFlag = Wire->CreateFlag;
-                wcsncpy(GStaticLoginInfo.AccountName, AccountName, 0x28);
-                wcsncpy(GStaticLoginInfo.Field_0xA0, SecondString, 0x10);
-                *reinterpret_cast<unsigned char*>(&GStaticLoginInfo.CreateFlag) = CreateFlag;
-                GStaticLoginInfo.AccountName[39] = L'\0';
-                GStaticLoginInfo.Field_0xA0[15] = L'\0';
+                FPayloadClientLogin payload{};
+                memcpy(payload.AccountName, Wire->AccountName, sizeof(payload.AccountName));
+                memcpy(payload.Password, Wire->Field_0x220, sizeof(payload.Password));
+                payload.CreateFlag = Wire->CreateFlag;
+                RpcLoginCodec::Unpack(payload, GStaticLoginInfo);
                 Server->Login(GStaticLoginInfo, ClientId);
             }
             break;

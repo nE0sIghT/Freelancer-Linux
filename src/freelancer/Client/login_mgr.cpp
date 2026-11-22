@@ -1,3 +1,4 @@
+#include "portable_utf16.h"
 // Freelancer Decomp: a reimplementation of the Freelancer (2003) game client and engine,
 // faithful to the behaviour of the original game.
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
@@ -818,8 +819,8 @@ int CLoginMgr::Login()
 
     SLoginInfo Info = {};
     Info.CreateFlag = bCreateAccount;                      // byte at +0xc0
-    wcsncpy(Info.AccountName, LoginName.c_str(), 0x28);
-    wcsncpy(Info.Field_0xA0, LoginPassword.c_str(), 0x10);
+    PortableUtf16::CopyHost(Info.AccountName, 40, LoginName, 40);
+    PortableUtf16::CopyHost(Info.Field_0xA0, 16, LoginPassword, 16);
     Info.AccountName[0x27] = L'\0';                        // word at +0x4e
     Info.Field_0xA0[0x0f] = L'\0';                         // word at +0xbe
     G_Server->Login(Info, GetPlayerConnectionId());        // +0x48

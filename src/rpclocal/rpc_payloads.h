@@ -1638,34 +1638,8 @@ static_assert(sizeof(FPayloadClientDwordQuad) == 0x10, "ch3 dword-quad payload 0
 
 // --- per-opcode shapes ----------------------------------------------------
 
-// ch3 0x01 FLPACKET_CLIENT_LOGIN, packet size 0x424 -> payload 0x404.
-// Sender IServerImpl::Login 0x06d8cc70, receiver caseD_1 of FUN_06d86a70.
-//
-// The sender wcscpy's the account out of SLoginInfo+0x00 into a wchar_t[256] stack
-// buffer, wcscpy's a SECOND wide string out of SLoginInfo+0xa0 into the next
-// wchar_t[256], puts the byte at SLoginInfo+0xc0 behind them and blits 0x402 bytes
-// (0x100 dwords plus one trailing word) into the packet. The receiver copies the same
-// 0x402 bytes back out, then wcsncpy's the first string into a file-static SLoginInfo
-// at .data:0x06dbba38 with a cap of 0x28 wide characters, the second into that same
-// struct at +0xa0 with a cap of 0x10, NUL-terminates both (.data:0x06dbba86 and
-// 0x06dbbaf6, i.e. +0x4e and +0xbe) and stores the flag byte at +0xc0.
-//
-// That is two independent readings of the SAME retail struct, and they disagree with
-// src/include/common_server_types.h, which declares SLoginInfo as a single
-// wchar_t AccountName[96] covering +0x00..+0xbf. The second wide string at +0xa0 is
-// real -- both the sender and the receiver touch it -- so AccountName cannot be longer
-// than 0x50 wide characters. The overall 0xc8 size in that header is right; the field
-// break is not. Reported rather than changed: it is a cross-module header.
-//
-// DEVIATION: retail blits the whole 0x402-byte stack window, so everything past each
-// string's NUL is uninitialised stack. The marshal below zeroes the payload first.
-struct FPayloadClientLogin {
-    wchar_t AccountName[0x100];   // +0x000  wcscpy'd, receiver re-caps it at 0x28 wchars
-    wchar_t Password[0x100];      // +0x200  wcscpy'd from SLoginInfo+0xa0, re-capped at 0x10
-    unsigned char CreateFlag;     // +0x400  <- SLoginInfo+0xc0
-    unsigned char Pad_0x401[3];
-};
-static_assert(sizeof(FPayloadClientLogin) == 0x404, "LOGIN payload 0x404");
+// Login has a shared fixed-width UTF-16 payload and native host adapter.
+#include "rpc_login_codec.h"
 
 // ch3 0x03 FLPACKET_CLIENT_MUNCOLLISION, packet size 0x3c -> payload 0x1c.
 // Sender IServerImpl::SPMunitionCollision 0x06d8d6e0, receiver caseD_3.

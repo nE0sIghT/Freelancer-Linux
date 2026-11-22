@@ -160,53 +160,24 @@ static bool MarshalCh3StructHead(FPacketBase* Packet, const unsigned int* Args, 
 // string's offset inside SLoginInfo to +0xa0 and the flag's to +0xc0.
 // ===========================================================================
 
-// Byte-addressed so the field offsets stay the ones the listing proves, without
-// depending on src/include/common_server_types.h's SLoginInfo field break -- which is
-// wrong (it has one wchar_t AccountName[96] spanning +0x00..+0xbf and therefore no room
-// for the string retail keeps at +0xa0). Reported, not patched: cross-module header.
-static const unsigned int kLoginAccountOffset = 0x00;   // cap 0x28 wide chars
-static const unsigned int kLoginPasswordOffset = 0xa0;  // cap 0x10 wide chars
-static const unsigned int kLoginFlagOffset = 0xc0;
-static unsigned char GStaticLoginInfo[sizeof(SLoginInfo)];   // retail .data:0x06dbba38
+// Keep the retail file-static lifetime, with a typed native host object.
+static SLoginInfo GStaticLoginInfo{};
 
 static bool MarshalLogin(FPacketBase* Packet, const unsigned int* Args, unsigned int ArgCount) {
-    const unsigned char* Info = reinterpret_cast<const unsigned char*>(Args[0]);
-    // IServerImpl::Login 0x06d8cc70: two UNBOUNDED wcscpy calls into a 0x404-byte stack
-    // window (06d8cca3 from SLoginInfo+0, 06d8ccb4 from SLoginInfo+0xa0 to window+0x200),
-    // the flag byte SLoginInfo+0xc0 to window+0x400 (06d8ccb6/06d8ccc0), then 0x402 bytes
-    // blitted into the payload (06d8ccca..06d8ccd5). The window bytes neither wcscpy
-    // reaches are uninitialised stack in retail -- there is no retail value to copy, so
-    // they start at zero here (not a deviation: the ledger's uninitialised-stack rule).
-    FPayloadClientLogin Wire;
-    for (unsigned int i = 0; i < (unsigned int)sizeof(Wire); ++i) {
-        reinterpret_cast<unsigned char*>(&Wire)[i] = 0;
-    }
-    wcscpy(Wire.AccountName, reinterpret_cast<const wchar_t*>(Info + kLoginAccountOffset));
-    wcscpy(Wire.Password, reinterpret_cast<const wchar_t*>(Info + kLoginPasswordOffset));
-    Wire.CreateFlag = Info[kLoginFlagOffset];
-    // 06d8ccca MOV ECX,0x100 / 06d8ccd3 MOVSD.REP / 06d8ccd5 MOVSW: exactly 0x402 bytes
-    // reach the payload; +0x402/+0x403 are left as the packet's constructor left them.
-    memcpy(Packet->Payload(), &Wire, 0x402u);
+    if (ArgCount < 1 || !Args[0]) return false;
+    const auto& info = *reinterpret_cast<const SLoginInfo*>(Args[0]);
+    FPayloadClientLogin payload{};
+    RpcLoginCodec::Pack(info, payload);
+    // Retail copies 0x402 bytes of the intermediate payload, not its final two pad bytes.
+    memcpy(Packet->Payload(), &payload, 0x402u);
     return true;
 }
 
 static bool DeliverLogin(const FPacketBase* Packet, IServer* Server, unsigned int SessionId) {
-    const unsigned char* Payload = Packet->Payload();
-    // caseD_1 of FUN_06d86a70: MSVCRT wcsncpy into the file-static SLoginInfo -- 0x28
-    // wide characters at 06d86ddc, 0x10 at 06d86ded -- which pads with NULs up to the
-    // count, then the flag byte (06d86dfc). Retail never clears the static itself: every
-    // byte it does not overwrite stays at its zero .data image, and nothing else writes it.
-    wcsncpy(reinterpret_cast<wchar_t*>(GStaticLoginInfo + kLoginAccountOffset),
-            reinterpret_cast<const wchar_t*>(Payload + 0x000), 0x28);
-    wcsncpy(reinterpret_cast<wchar_t*>(GStaticLoginInfo + kLoginPasswordOffset),
-            reinterpret_cast<const wchar_t*>(Payload + 0x200), 0x10);
-    GStaticLoginInfo[kLoginFlagOffset] = Payload[0x400];
-    // Retail's two explicit terminator stores, +0x4e and +0xbe.
-    GStaticLoginInfo[0x4e] = 0;
-    GStaticLoginInfo[0x4f] = 0;
-    GStaticLoginInfo[0xbe] = 0;
-    GStaticLoginInfo[0xbf] = 0;
-    Server->Login(*reinterpret_cast<const SLoginInfo*>(GStaticLoginInfo), SessionId);
+    FPayloadClientLogin payload{};
+    memcpy(&payload, Packet->Payload(), 0x402u);
+    RpcLoginCodec::Unpack(payload, GStaticLoginInfo);
+    Server->Login(GStaticLoginInfo, SessionId);
     return true;
 }
 

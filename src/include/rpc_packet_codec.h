@@ -14,7 +14,11 @@
 #include "common_physys.h" // Quaternion; shared Common math type.
 #include "common_server_types.h" // CHARACTER_ID has one canonical declaration.
 #include <cstring>
+#if defined(_WIN32)
 #include <intrin.h> // __movsd/__movsb: native REP MOVS encode block copies.
+#else
+#include "portable_forward_copy.h"
+#endif
 #include <new>
 #include <list>
 #include <vector>
@@ -115,10 +119,16 @@ public:
     void PutReserved(const void* Value, unsigned int Width) {
         const unsigned int Destination = Packet.MarshalPtr;
         const unsigned int DwordBytes = Width & ~3u;
+#if defined(_WIN32)
         __movsd(reinterpret_cast<unsigned long*>(Destination),
             static_cast<const unsigned long*>(Value), Width >> 2);
         __movsb(reinterpret_cast<unsigned char*>(Destination + DwordBytes),
             static_cast<const unsigned char*>(Value) + DwordBytes, Width & 3u);
+#else
+        PortableForwardCopy::Dwords(reinterpret_cast<void*>(Destination), Value, Width >> 2);
+        PortableForwardCopy::Bytes(reinterpret_cast<void*>(Destination + DwordBytes),
+            static_cast<const unsigned char*>(Value) + DwordBytes, Width & 3u);
+#endif
         Packet.MarshalPtr = Destination + Width;
     }
 
@@ -1018,8 +1028,8 @@ public:
     static int Factory(FPacketBase** OutPacket) {
         return RpcWirePacketFactory<FRpcClientLoginPacket>(OutPacket);
     }
-    wchar_t AccountName[256];
-    wchar_t Field_0x220[256]; // TODO: semantic identity of the second login string.
+    char16_t AccountName[256];
+    char16_t Field_0x220[256]; // TODO: semantic identity of the second login string.
     unsigned char CreateFlag;
     unsigned char Padding[3];
 };

@@ -83,30 +83,8 @@ struct SStartupInfo {
 
 static_assert(sizeof(SStartupInfo) == 0x214, "SStartupInfo size mismatch");
 
-// SLoginInfo — passed to IServer::Login and PlayerDB::login.
-// Retail layout: wide-string account name at offset 0 (used as (wchar_t*)param_1
-// throughout the decompilation), a creation-permission flag at offset 0xC0
-// (checked in load_user_data before calling create_account).
-// 96 wchar_t = 0xC0 bytes, then flag + padding to 0xC8 total.
-#pragma pack(push, 1)
-struct SLoginInfo {
-    // AccountName cannot span +0x00..+0xBF: retail's sender,
-    // rpclocal IServerImpl::Login (0x06d8cc70), does wcscpy from param_1 AND a
-    // second wcscpy from LEA EDX,[ESI + 0xa0] (0x06d8cca5), then reads a byte at
-    // +0xC0. The receiver caps the two strings at 0x28 and 0x10 wide characters
-    // and writes their terminators at +0x4E and +0xBE, which fixes both extents.
-    // freelancer.exe's own mirror in Client/server_connect.cpp already uses
-    // wchar_t[40], i.e. the corrected bound rather than the old 96.
-    wchar_t AccountName[40];    // +0x00: account/character name (wide), 0x50 bytes
-    unsigned char Field_0x50[0x50]; // +0x50: TODO: not written by Login's sender
-    // TODO: semantics unrecovered -- retail decorates neither side of this call,
-    // so all that is confirmed is a second 16-wide-character string at +0xA0.
-    wchar_t Field_0xA0[16];     // +0xA0: second wide string, 0x20 bytes
-    unsigned int CreateFlag;    // +0xC0: nonzero = allow account creation
-    unsigned int Pad_C4;        // +0xC4: padding
-};
-#pragma pack(pop)
-static_assert(sizeof(SLoginInfo) == 0xC8, "SLoginInfo size mismatch");
+// SLoginInfo is a native API argument; its retail reference layout is separate.
+#include "login_types.h"
 
 // ===========================================================================
 // IServer payload structures.

@@ -1,3 +1,4 @@
+#include "rpc_login_codec.h"
 // Freelancer Decomp: a reimplementation of the Freelancer (2003) game client and engine,
 // faithful to the behaviour of the original game.
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
@@ -252,9 +253,11 @@ void IServerImpl::Login(const SLoginInfo& Info, unsigned int SessionId) {
     FPacketBase* Packet = nullptr;
     if (Serializer->Allocate(3, 0x01, &Packet) == 0) {
         FRpcClientLoginPacket* TypedPacket = static_cast<FRpcClientLoginPacket*>(Packet);
-        std::wcscpy(TypedPacket->AccountName, Info.AccountName);
-        std::wcscpy(TypedPacket->Field_0x220, Info.Field_0xA0);
-        TypedPacket->CreateFlag = static_cast<unsigned char>(Info.CreateFlag);
+        FPayloadClientLogin payload{};
+        RpcLoginCodec::Pack(Info, payload);
+        std::memcpy(TypedPacket->AccountName, payload.AccountName, sizeof(payload.AccountName));
+        std::memcpy(TypedPacket->Field_0x220, payload.Password, sizeof(payload.Password));
+        TypedPacket->CreateFlag = payload.CreateFlag;
         this->PushToServer(Packet->AsRaw());
     }
 }

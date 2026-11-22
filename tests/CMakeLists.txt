@@ -10,6 +10,10 @@ target_compile_options(portable-lua-numbers PRIVATE -frounding-math -ffp-contrac
 target_link_libraries(portable-lua-numbers PRIVATE m)
 add_test(NAME portable-lua-numbers COMMAND portable-lua-numbers)
 
+add_executable(portable-utf16-login portable_utf16_login.cpp)
+target_include_directories(portable-utf16-login PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+add_test(NAME portable-utf16-login COMMAND portable-utf16-login)
+
 if(TARGET fl-linux-platform)
   add_executable(platform-contracts platform_contracts.cpp)
   target_link_libraries(platform-contracts PRIVATE fl-linux-platform)

@@ -1,3 +1,4 @@
+#include "rpc_login_codec.h"
 // Freelancer Decomp: a reimplementation of the Freelancer (2003) game client and engine,
 // faithful to the behaviour of the original game.
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
@@ -1490,50 +1491,43 @@ unsigned int FRpcPopUpDialogPacket::Decode(const unsigned char* Buffer,
 // creation byte for the sender/decoder. It does not add synthetic defaults.
 FRpcClientLoginPacket::FRpcClientLoginPacket() : FPacketBase(0x30001u) {}
 
+// Adapt the shared login field codec to the remote stream's original block API.
+struct FRemoteLoginStream {
+    FRpcWireStream& Stream;
+    bool PutByte(unsigned char value) { return Stream.Put(&value, 1u); }
+    bool PutBytes(const void* data, unsigned int count) { return Stream.PutBlock(data, count); }
+    bool GetByte(unsigned char& value) { return Stream.Get(&value, 1u); }
+    bool GetBytes(void* data, unsigned int count) { return Stream.Get(data, count); }
+};
+
 unsigned int FRpcClientLoginPacket::Encode(unsigned char** BufferHolder,
     unsigned int Capacity, unsigned int* OutLength) {
-    // RC06b56850 / RS06c04260: every failure returns 0x16; both string bodies are
-    // cached REP copies (RC06b56996..06b569b6, 06b569ed..06b56a10).
-    FRpcWireStream Stream(*this, BufferHolder, Capacity);
-    Stream.PutHeader();
-    if (!Stream.Put(&CreateFlag, 1u)) return 0x16u;
-    const unsigned char AccountLength = static_cast<unsigned char>(std::wcslen(AccountName));
-    const unsigned char SecondLength = static_cast<unsigned char>(std::wcslen(Field_0x220));
-    if (!Stream.Put(&AccountLength, 1u)) return 0x16u;
-    if (!Stream.Put(&SecondLength, 1u)) return 0x16u;
-    if (AccountLength != 0) {
-        // This mutation precedes the account-buffer capacity check in retail.
-        _wcslwr(AccountName);
-        if (!Stream.PutBlock(AccountName, static_cast<unsigned int>(AccountLength) * 2u)) return 0x16u;
-    }
-    if (SecondLength != 0) {
-        if (!Stream.PutBlock(Field_0x220, static_cast<unsigned int>(SecondLength) * 2u)) return 0x16u;
-    }
-    return Stream.FinishEncodeSuccess(OutLength);
+    FRpcWireStream stream(*this, BufferHolder, Capacity);
+    stream.PutHeader();
+    FRemoteLoginStream adapter{stream};
+    FPayloadClientLogin payload{};
+    std::memcpy(payload.AccountName, AccountName, sizeof(AccountName));
+    std::memcpy(payload.Password, Field_0x220, sizeof(Field_0x220));
+    payload.CreateFlag = CreateFlag;
+    const bool success = RpcLoginCodec::Encode(payload, adapter);
+    // Preserve in-place lowercasing, including failure after the length bytes.
+    std::memcpy(AccountName, payload.AccountName, sizeof(AccountName));
+    if (!success) return 0x16u;
+    return stream.FinishEncodeSuccess(OutLength);
 }
 
 unsigned int FRpcClientLoginPacket::Decode(const unsigned char* Buffer,
     unsigned int Size, unsigned int* OutLength) {
-    FRpcWireStream Stream(*this, const_cast<unsigned char*>(Buffer), Size);
-    // Native clears exactly 0x402 bytes, including CreateFlag and one pad byte.
-    std::memset(AccountName, 0, sizeof(AccountName));
-    std::memset(Field_0x220, 0, sizeof(Field_0x220));
-    CreateFlag = 0;
-    Padding[0] = 0;
-    if (!Stream.Get(&CreateFlag, 1u)) return MarshalError;
-    unsigned char AccountLength;
-    unsigned char SecondLength;
-    if (!Stream.Get(&AccountLength, 1u)) return MarshalError;
-    if (!Stream.Get(&SecondLength, 1u)) return MarshalError;
-    if (AccountLength != 0) {
-        if (!Stream.Get(AccountName, static_cast<unsigned int>(AccountLength) * 2u)) return MarshalError;
-        AccountName[AccountLength] = L'\0';
-    }
-    if (SecondLength != 0) {
-        if (!Stream.Get(Field_0x220, static_cast<unsigned int>(SecondLength) * 2u)) return MarshalError;
-        Field_0x220[SecondLength] = L'\0';
-    }
-    return Stream.Finish(OutLength, false);
+    FRpcWireStream stream(*this, const_cast<unsigned char*>(Buffer), Size);
+    FRemoteLoginStream adapter{stream};
+    FPayloadClientLogin payload{};
+    const bool success = RpcLoginCodec::Decode(payload, adapter);
+    std::memcpy(AccountName, payload.AccountName, sizeof(AccountName));
+    std::memcpy(Field_0x220, payload.Password, sizeof(Field_0x220));
+    CreateFlag = payload.CreateFlag;
+    Padding[0] = 0; // Original decoder leaves Padding[1..2] untouched.
+    if (!success) return MarshalError;
+    return stream.Finish(OutLength, false);
 }
 
 void FRpcClientLoginPacket::Dump(std::ostream& Out) const {

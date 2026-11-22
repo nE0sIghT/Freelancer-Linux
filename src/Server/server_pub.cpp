@@ -1,3 +1,4 @@
+#include "portable_utf16.h"
 // Freelancer Decomp: a reimplementation of the Freelancer (2003) game client and engine,
 // faithful to the behaviour of the original game.
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
@@ -929,10 +930,12 @@ void Server_AccountDirName(char* Out, wchar_t const* AccountName) {
         Lowered.push_back(static_cast<wchar_t>(towlower(AccountName[I])));
 
     // .text:06d4639c -- 2 * wcslen bytes of the lowercased copy.
+    const auto units = PortableUtf16::Encode(Lowered);
+    const auto bytes = PortableUtf16::Bytes(units);
     unsigned int const Folded = Server_AccountCrc(
-        reinterpret_cast<unsigned char const*>(Lowered.c_str()), Length * 2u);
+        reinterpret_cast<unsigned char const*>(bytes.data()), static_cast<unsigned int>(bytes.size()));
 
-    sprintf(Out, "%02x-%08x", Length, Folded);
+    sprintf(Out, "%02x-%08x", static_cast<unsigned int>(units.size()), Folded);
 }
 
 // ---------------------------------------------------------------------------
