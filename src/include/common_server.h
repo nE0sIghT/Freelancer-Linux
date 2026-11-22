@@ -1184,7 +1184,7 @@ public:
     Vector m_ProjectedPosition;               // +0x2AC
     unsigned long m_SampleCount;              // +0x2B8
     // (+0x2BC: alignment padding, not copied by the copy ctor / operator=)
-    double m_SimulationTime;                  // +0x2C0
+    alignas(8) double m_SimulationTime;       // +0x2C0, MSVC alignment on native i686
     // The blend window: RemoteUpdate copies m_PositionDRV.ConvergeWindow here
     // (.text:06291fac/.text:06291fb7), Reset zeroes it, Doit compares the clock with it.
     double m_ConvergeWindow;                  // +0x2C8
@@ -1196,6 +1196,7 @@ public:
     // (geometric backoff) and resets it back to 5.0 once a resync is actually forced.
     double m_SyncBackoff;                     // +0x2D8
     bool m_bLogging;                          // +0x2E0
+    unsigned char SimulationTailPadding[7];   // prevent Itanium derived/base tail reuse
 };
 
 static_assert(offsetof(CRemotePhysicsSimulation, m_PositionDRV) == 0x08, "CRPS +0x08");
@@ -1286,6 +1287,8 @@ public:
 
 static_assert(sizeof(CRemotePhysicsController) == 0x3C0,
               "CRemotePhysicsController is operator new(0x3c0) at .text:06285962");
+static_assert(offsetof(CRemotePhysicsController, RealObject) == 0x3B8,
+              "remote controller body pointer follows the entire simulation base");
 
 // ============================================================================
 // OwnerList<pub::SpaceObj::CargoDesc>. The MetaNode/MetaList/OwnerList templates

@@ -38,6 +38,14 @@ if(TARGET fl-linux-platform)
     target_link_libraries(platform-fp PRIVATE fl-linux-platform)
     target_compile_options(platform-fp PRIVATE -frounding-math -ffp-contract=off)
     add_test(NAME platform-fp COMMAND platform-fp)
+    add_executable(native-login-packet native_login_packet.cpp
+      "${PROJECT_SOURCE_DIR}/src/RemoteClient/rpc_client_packet_base.cpp"
+      "${PROJECT_SOURCE_DIR}/src/RemoteCommon/remote_login_packet.cpp"
+      "${PROJECT_SOURCE_DIR}/src/RemoteCommon/remote_wire_stats.cpp")
+    target_include_directories(native-login-packet PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+    target_compile_options(native-login-packet PRIVATE -fms-extensions -fdeclspec)
+    target_link_libraries(native-login-packet PRIVATE fl-linux-platform)
+    add_test(NAME native-login-packet COMMAND native-login-packet)
   endif()
 endif()
 

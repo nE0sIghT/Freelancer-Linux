@@ -1,10 +1,15 @@
 #include "common_cobject.h"
 #include "server_gameobject.h"
 #include "common_timing.h"
+#include "common_server.h"
+#include "rpc_iclient_args.h"
+#include "font.h"
+#include <type_traits>
 #include <cstdio>
 #include <cwchar>
 
 static_assert(sizeof(void*) == 4 && sizeof(wchar_t) == 4, "native i686 host ABI");
+static_assert(std::is_same<LOGFONTA, tagLOGFONTA>::value, "public font ABI uses the Win32 tag");
 static_assert(sizeof(std::vector<FPartMapEntry>) == 12, "libstdc++ vector control block");
 static_assert(offsetof(CObject, PhysicsControlMode) == 0x74, "field after native vector");
 static_assert(offsetof(Archetype::Light, bAlwaysOn) == 0x70, "base tail is not reused");

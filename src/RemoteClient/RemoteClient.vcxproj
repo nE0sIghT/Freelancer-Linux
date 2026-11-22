@@ -62,7 +62,10 @@
     <ClCompile Include="rpc_server_channel_senders.cpp" />
     <ClCompile Include="RemoteClient_transport.cpp" />
     <ClCompile Include="rpc_client_packets.cpp" />
+    <ClCompile Include="rpc_client_packet_base.cpp" />
     <ClCompile Include="..\RemoteCommon\remote_packet_codecs.cpp" />
+    <ClCompile Include="..\RemoteCommon\remote_login_packet.cpp" />
+    <ClCompile Include="..\RemoteCommon\remote_wire_stats.cpp" />
     <ClCompile Include="..\RemoteCommon\remote_server_channel_codecs.cpp" />
   </ItemGroup>
   <ItemGroup>

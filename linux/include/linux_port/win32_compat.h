@@ -267,7 +267,7 @@ struct WNDCLASSEXA {
 
 #ifndef LOGFONTA_DEFINED
 #define LOGFONTA_DEFINED
-struct LOGFONTA {
+struct tagLOGFONTA {
   LONG lfHeight;
   LONG lfWidth;
   LONG lfEscapement;
@@ -283,6 +283,8 @@ struct LOGFONTA {
   BYTE lfPitchAndFamily;
   CHAR lfFaceName[32];
 };
+using LOGFONTA = tagLOGFONTA;
+static_assert(sizeof(LOGFONTA) == 60, "Win32 ANSI font descriptor");
 #endif
 
 
