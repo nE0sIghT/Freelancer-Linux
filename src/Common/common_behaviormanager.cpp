@@ -61,7 +61,9 @@ namespace
     };
 }
 
+#if defined(_WIN32)
 #include <intrin.h> // __debugbreak -- UpdateBehaviorTick's retail INT3 (.text:062d32fd)
+#endif
 #include <cmath>
 #include <cstdint>
 #include <cstdio>

@@ -10,7 +10,11 @@
 
 #include <cmath>
 #include <cstddef>
+#if defined(_WIN32)
 #include <intrin.h>
+#else
+#include <x86intrin.h> // native compiler's RDTSC intrinsic on the i686 target
+#endif
 #include <windows.h>
 
 namespace

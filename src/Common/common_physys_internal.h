@@ -142,7 +142,14 @@ namespace CmnPhySys
     // Shutdown, BuildPartIVP_Real 0628929e, FindRayCollisions 06289c5b) keep using find().
     inline PhysicalSystem& PhySys_FindSystem(unsigned SystemId)
     {
+#if defined(__linux__)
+        // Native STL has no compatible sentinel value storage. Valid worlds use the
+        // same mapped object; a missing world throws instead of accessing an object
+        // that was never constructed inside a compiler-specific tree head.
+        return G_PhysicalSystems.at(SystemId);
+#else
         return G_PhysicalSystems.find(SystemId)._Ptr->_Myval.second;
+#endif
     }
 
     // IEngine (engine/engbase.h) types its instance parameters and results as void*, but
