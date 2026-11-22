@@ -541,7 +541,7 @@ static unsigned long DACOM_API AnimationRelease(FAnimationObject* This)
 
 static FAnimationObject* AnimationFromNested(void* Nested, unsigned long Offset)
 {
-#if defined(_WIN64)
+#if defined(_WIN64) || defined(__linux__)
     // Offset names a retail facet; x64 has the facets at other offsets (facet_offset.h).
     switch (Offset)
     {
@@ -2967,7 +2967,7 @@ static unsigned long DACOM_API HardpointRelease(FHardpointObject* This)
 
 static FHardpointObject* HardpointFromNested(void* Nested, unsigned long Offset)
 {
-#if defined(_WIN64)
+#if defined(_WIN64) || defined(__linux__)
     // 4 is the retail IEngineComponent facet; x64 has it at another offset (facet_offset.h).
     if (Offset == 4)
         Offset = FL_FACET_OFFSET(4, FHardpointObject, IEngineComponent);
@@ -7564,7 +7564,7 @@ GENRESULT DACOM_API ChannelArchetypeFactoryCreateInstance(FDacomFactory* This, A
 // Only FHardpointObject uses it, with 4: its retail IEngineComponent facet.
 static void* NestedThis(void* Object, unsigned long Offset)
 {
-#if defined(_WIN64)
+#if defined(_WIN64) || defined(__linux__)
     // x64 has the facet at another offset (facet_offset.h).
     if (Offset == 4)
         Offset = FL_FACET_OFFSET(4, FHardpointObject, IEngineComponent);

@@ -1,6 +1,7 @@
 #include "dacom.h"
 #include "readfile.h"
 #include "x86math.h"
+#include "../src/EngBase/EngBase.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -54,6 +55,28 @@ int main(int argc, char** argv)
     require(math->Det(scale) == 24, "math determinant");
     math->Release();
 
+    for (const char* factory : {"Animation", "Hardpoint"})
+    {
+        FAggDesc18 desc{};
+        desc.Size = sizeof(desc);
+        desc.Name = factory;
+        IDAComponent* object = nullptr;
+        require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&desc),
+                                       reinterpret_cast<void**>(&object)) >= 0 && object,
+                "real animation/hardpoint factory");
+        const char* nestedIid = std::strcmp(factory, "Animation") == 0 ? Iids::Channel : Iids::EngineComponent;
+        const char* primaryIid = std::strcmp(factory, "Animation") == 0 ? Iids::Animation2 : Iids::Hardpoint;
+        IDAComponent* nested = nullptr;
+        require(object->QueryInterface(nestedIid, reinterpret_cast<void**>(&nested)) >= 0 && nested && nested != object,
+                "native nested facet query");
+        IDAComponent* recovered = nullptr;
+        require(nested->QueryInterface(primaryIid, reinterpret_cast<void**>(&recovered)) >= 0 && recovered == object,
+                "nested facet recovers the actual controlling object");
+        recovered->Release();
+        nested->Release();
+        require(object->Release() == 0, "facet references release the actual object");
+    }
+
     char temp[] = "/tmp/fl-core-modules-XXXXXX";
     require(mkdtemp(temp) != nullptr, "fixture directory");
     const auto file_path = std::filesystem::path(temp) / "Payload.BIN";
@@ -76,6 +99,19 @@ int main(int argc, char** argv)
     require(file->GetSize(0, nullptr) == 19, "DOS file size");
     require(file->Read(0, data, 19, &read, 0) == 1 && read == 19 &&
             std::strcmp(data, "native core fixture") == 0, "DOS file contents");
+    const unsigned long mapping = static_cast<unsigned long>(file->CreateMapping(0, 0, 0, 0, 0, 0));
+    require(mapping != 0 && mapping != 0xffffffffUL, "actual DOS mapping handle");
+    const std::intptr_t view = file->MapFileView(mapping, 4, 0, 0, 19);
+    require(view != 0 && view != -1 &&
+            std::memcmp(reinterpret_cast<const void*>(view), "native core fixture", 19) == 0,
+            "mapping returns an entire readable native address");
+    require(file->MapFileView(mapping, 4, 0, 7, 4) == view + 7 &&
+            std::memcmp(reinterpret_cast<const void*>(view + 7), "core", 4) == 0,
+            "mapping view offset preserves pointer bits");
+    require(file->UnmapFileView(mapping) == 1 && file->CloseFile(mapping) == 1,
+            "mapping token lifetime cleanup");
+    require(file->MapFileView(mapping, 4, 0, 0, 1) == -1,
+            "released mapping token is rejected");
     file->Release();
     std::filesystem::remove_all(temp);
 
