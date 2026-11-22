@@ -4707,7 +4707,9 @@ static void LoadAnimScriptMaps(FAnimNameEntry* Entry, const char* Name, void* Fi
         {
             // 06611614..dc: resize(size + 1) with a zeroed track; 066116e1..fc: the new last
             // element (+0x18 end - 0x14) is the one filled below.
-            Entry->Tracks.resize(Entry->Tracks.size() + 1, FAnimTrack());
+            // Appending a default track does not require copy assignment. The track
+            // owns names/channel refs and deliberately deletes that operation.
+            Entry->Tracks.emplace_back();
             FAnimTrack* Track = &Entry->Tracks.back();
             if (std::strncmp(FindData.cFileName, G_NameJointMap, G_JointMapLength) == 0)
             {
