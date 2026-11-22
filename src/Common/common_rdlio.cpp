@@ -26,6 +26,8 @@
 #ifdef __linux__
 // Feed the shared RDLX handlers through native Expat callbacks.
 #include <expat.h>
+#include "portable_utf16.h"
+#include <limits>
 #include <memory>
 #include "linux_port/path_util.h"
 #include <filesystem>
@@ -757,6 +759,43 @@ namespace
     static_assert(sizeof(FRdlTraRecord) == 0x10, "TRA record is 0x10 bytes");
     static_assert(sizeof(FRdlPositionRecord) == 0x11, "position record is 0x11 bytes");
     static_assert(sizeof(FRdlStyleRecord) == 0xa, "style record is 0xa bytes");
+#ifdef __linux__
+    // Binary records are little-endian bytes, independently of host text width
+    // and alignment. A position record leaves the next header unaligned.
+    unsigned int RdlRead32(const unsigned char* P)
+    {
+        return unsigned(P[0]) | (unsigned(P[1]) << 8) |
+               (unsigned(P[2]) << 16) | (unsigned(P[3]) << 24);
+    }
+
+    void RdlWrite32(char* P, unsigned int Value)
+    {
+        for (unsigned int I = 0; I < 4; ++I)
+            P[I] = static_cast<char>(Value >> (8 * I));
+    }
+
+    bool RdlReadHeader(const unsigned char* P, unsigned int Remaining,
+                       unsigned int& Type, unsigned int& Length)
+    {
+        if (Remaining < 8) return false;
+        Type = RdlRead32(P);
+        Length = RdlRead32(P + 4);
+        return Length <= Remaining - 8;
+    }
+
+    bool RdlReadText(const unsigned char* Payload, unsigned int Length,
+                     std::wstring& Text)
+    {
+        if (Length < 2 || (Length & 1)) return false;
+        unsigned int Units = 0;
+        while (Units < Length / 2 &&
+               (Payload[2 * Units] != 0 || Payload[2 * Units + 1] != 0)) ++Units;
+        if (Units == Length / 2) return false;
+        Text = PortableUtf16::Decode(PortableUtf16::ReadLE(Payload, Units));
+        return true;
+    }
+#endif
+
 }
 
 // 0x06325ee0 / 0x06325ef0: store the vtable, nothing else.
@@ -786,6 +825,77 @@ BinaryRDLReader::BinaryRDLReader(const BinaryRDLReader&) {}
 //   0632a866            return Ok.
 bool BinaryRDLReader::read_buffer(RenderDisplayList& Rdl, const char* Buffer, unsigned int Size)
 {
+#ifdef __linux__
+    if (!Buffer && Size) return false;
+    const auto* Cur = reinterpret_cast<const unsigned char*>(Buffer);
+    bool Ok = true;
+    try
+    {
+        while (Size)
+        {
+            unsigned int Type, Length;
+            if (!RdlReadHeader(Cur, Size, Type, Length)) return false;
+            const unsigned char* Payload = Cur + 8;
+            // Preserve retail's skip of every zero-length payload, including PARA.
+            if (Length)
+            {
+                switch (Type)
+                {
+                case 1:
+                {
+                    if (Length < 8) return false;
+                    TextRenderAttributes Attrs;
+                    Attrs.Packed = RdlRead32(Payload);
+                    TRANode Node;
+                    Node.set_attributes(Attrs, RdlRead32(Payload + 4));
+                    RdlxAppendNode(Rdl, Node);
+                    break;
+                }
+                case 2:
+                {
+                    std::wstring Text;
+                    if (!RdlReadText(Payload, Length, Text)) return false;
+                    TextNode Node;
+                    Node.set_text(Text.c_str(), static_cast<int>(Text.size()));
+                    RdlxAppendNode(Rdl, Node);
+                    break;
+                }
+                case 4:
+                {
+                    if (Length < 9) return false;
+                    PositionNode Node;
+                    Node.bRelH = (Payload[0] & 1) != 0;
+                    Node.bRelV = (Payload[0] & 2) != 0;
+                    const unsigned int V = RdlRead32(Payload + 1);
+                    const unsigned int H = RdlRead32(Payload + 5);
+                    std::memcpy(&Node.PosV, &V, 4);
+                    std::memcpy(&Node.PosH, &H, 4);
+                    RdlxAppendNode(Rdl, Node);
+                    break;
+                }
+                case 5:
+                {
+                    ParagraphNode Node;
+                    RdlxAppendNode(Rdl, Node);
+                    break;
+                }
+                case 6:
+                {
+                    if (Length < 2) return false;
+                    StyleNode Node(Payload[0] | (unsigned(Payload[1]) << 8));
+                    RdlxAppendNode(Rdl, Node);
+                    break;
+                }
+                default: Ok = false; break;
+                }
+            }
+            Cur += Length + 8;
+            Size -= Length + 8;
+        }
+    }
+    catch (const std::bad_alloc&) { return false; }
+    return Ok;
+#else
     bool bOk = true;
     if (Size == 0)
     {
@@ -852,6 +962,7 @@ bool BinaryRDLReader::read_buffer(RenderDisplayList& Rdl, const char* Buffer, un
     } while (Size != 0);
 
     return bOk;
+#endif
 }
 
 // 0x0632c0c0 ?read_file@BinaryRDLReader@@UAE_NAAVRenderDisplayList@@PBD@Z: `XOR AL,AL; RET 8`.
@@ -873,6 +984,37 @@ bool BinaryRDLReader::extract_text_from_buffer(wchar_t* Dest, unsigned int MaxSi
                                                unsigned int& /*OutSize*/,
                                                const char* Buffer, unsigned int Size)
 {
+#ifdef __linux__
+    if (!Dest || MaxSize == 0) return false;
+    Dest[0] = 0;
+    if (!Buffer && Size) return false;
+    const auto* Cur = reinterpret_cast<const unsigned char*>(Buffer);
+    unsigned int Written = 0;
+    bool Ok = true;
+    try
+    {
+        while (Size)
+        {
+            unsigned int Type, Length;
+            if (!RdlReadHeader(Cur, Size, Type, Length)) return false;
+            if (Length && Type == 2)
+            {
+                std::wstring Text;
+                if (!RdlReadText(Cur + 8, Length, Text)) return false;
+                const std::size_t Count = std::min<std::size_t>(Text.size(), MaxSize - Written - 1);
+                std::wmemcpy(Dest + Written, Text.data(), Count);
+                Written += static_cast<unsigned int>(Count);
+                Dest[Written] = 0;
+            }
+            else if (Length && Type != 1 && Type != 3 && Type != 4 && Type != 5)
+                Ok = false; // Retail extracts styled text but reports failure for STYLE.
+            Cur += Length + 8;
+            Size -= Length + 8;
+        }
+    }
+    catch (const std::bad_alloc&) { return false; }
+    return Ok;
+#else
     wchar_t* OutBuf = Dest;
     const unsigned char* Cur = (const unsigned char*)Buffer;
     unsigned int Written = 0;
@@ -916,6 +1058,7 @@ bool BinaryRDLReader::extract_text_from_buffer(wchar_t* Dest, unsigned int MaxSi
 
     OutBuf[Written] = 0;
     return Ok;
+#endif
 }
 
 // 0x06325f00 / 0x06325f10: store the vtable, nothing else.
@@ -952,6 +1095,86 @@ BinaryRDLWriter::BinaryRDLWriter(const BinaryRDLWriter&) {}
 bool BinaryRDLWriter::write_buffer(const RenderDisplayList& Rdl, char* Dest, unsigned int MaxSize,
                                    unsigned int& OutSize)
 {
+#ifdef __linux__
+    unsigned int Written = 0;
+    OutSize = 0;
+    auto Reserve = [&](unsigned int Type, unsigned int Length) -> char*
+    {
+        if (!Dest || MaxSize - Written < 8 || Length > MaxSize - Written - 8)
+            return nullptr;
+        char* Record = Dest + Written;
+        RdlWrite32(Record, Type);
+        RdlWrite32(Record + 4, Length);
+        Written += Length + 8;
+        OutSize = Written;
+        return Record + 8;
+    };
+    try
+    {
+        for (auto* Cur = Rdl.NodeList->Next; Cur != Rdl.NodeList; Cur = Cur->Next)
+        {
+            RDLNode* Node = Cur->Node;
+            if (const auto* Tra = Node->operator const TRANode*())
+            {
+                char* P = Reserve(1, 8);
+                if (!P) return false;
+                RdlWrite32(P, Tra->Attrs.Packed);
+                RdlWrite32(P + 4, Tra->Mask);
+            }
+            else if (const auto* Pos = Node->operator const PositionNode*())
+            {
+                char* P = Reserve(4, 9);
+                if (!P) return false;
+                P[0] = (Pos->bRelV ? 2 : 0) | (Pos->bRelH ? 1 : 0);
+                unsigned int V, H;
+                std::memcpy(&V, &Pos->PosV, 4);
+                std::memcpy(&H, &Pos->PosH, 4);
+                RdlWrite32(P + 1, V);
+                RdlWrite32(P + 5, H);
+            }
+            else if (Node->operator const TextPtrNode*() || Node->operator const TextNode*())
+            {
+                std::wstring_view Text;
+                if (const auto* Ptr = Node->operator const TextPtrNode*())
+                {
+                    if (Ptr->TextLen && !Ptr->TextPtr) return false;
+                    if (Ptr->TextLen) Text = std::wstring_view(Ptr->TextPtr, Ptr->TextLen);
+                }
+                else Text = Node->operator const TextNode*()->Text;
+                const std::u16string Units = PortableUtf16::Encode(Text);
+                if (Units.size() > (std::numeric_limits<unsigned int>::max() - 2) / 2)
+                    return false;
+                const auto Length = static_cast<unsigned int>(Units.size() * 2 + 2);
+                char* P = Reserve(2, Length);
+                if (!P) return false;
+                PortableUtf16::WriteLE(P, Units);
+                P[Length - 2] = P[Length - 1] = 0;
+            }
+            else if (Node->operator const ParagraphNode*())
+            {
+                if (!Reserve(5, 0)) return false;
+            }
+            else if (auto* Style = Node->operator StyleNode*())
+            {
+                char* P = Reserve(6, 2);
+                if (!P) return false;
+                P[0] = static_cast<char>(Style->get_style_id());
+                P[1] = static_cast<char>(Style->get_style_id() >> 8);
+            }
+            else if (const auto* Ref = Node->operator const RDLRefNode*())
+            {
+                unsigned int SubSize = 0;
+                const bool Ok = write_buffer(Ref->List, Dest ? Dest + Written : nullptr,
+                                              MaxSize - Written, SubSize);
+                Written += SubSize;
+                OutSize = Written;
+                if (!Ok) return false;
+            }
+        }
+    }
+    catch (const std::bad_alloc&) { return false; }
+    return true;
+#else
     FRdlListNode* Cur = Rdl.NodeList->Next;
     unsigned int Written = 0;
     if (Cur == Rdl.NodeList)
@@ -1072,6 +1295,7 @@ bool BinaryRDLWriter::write_buffer(const RenderDisplayList& Rdl, char* Dest, uns
 
     OutSize = Written;
     return true;
+#endif
 }
 
 // 0x0632c0c0 ?write_file@BinaryRDLWriter@@UAE_NABVRenderDisplayList@@PBD@Z: `XOR AL,AL; RET 8`.
