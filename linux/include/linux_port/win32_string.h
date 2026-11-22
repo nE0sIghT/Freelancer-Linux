@@ -7,6 +7,7 @@
 #include <string.h>
 #else
 
+#include "linux_port/msvcrt_numbers.h"
 #include <cerrno>
 #include <cstdarg>
 #include <cstdlib>
@@ -49,13 +50,6 @@ inline int _wcsnicmp(const wchar_t* a, const wchar_t* b, size_t count) {
   return 0;
 }
 
-inline char* _strdup(const char* s) {
-  if (!s) return nullptr;
-  size_t n = strlen(s) + 1;
-  char* p = (char*)malloc(n);
-  if (p) memcpy(p, s, n);
-  return p;
-}
 inline char* _strlwr(char* s) {
   if (s) for (char* p = s; *p; ++p) if (*p >= 'A' && *p <= 'Z') *p += 32;
   return s;

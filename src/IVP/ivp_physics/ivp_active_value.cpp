@@ -7,6 +7,9 @@
 // IVP active values and their manager. See ivp_active_value.h for the class
 // map (vtables, constructors, sizes).
 
+#if defined(__linux__)
+#include "linux_port/msvcrt_numbers.h"
+#endif
 #include "ivp_active_value.h"
 
 #include <cstdio>

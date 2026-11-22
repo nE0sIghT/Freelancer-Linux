@@ -4,6 +4,9 @@
 // developed by Digital Anvil.
 // Author: Giperion.
 
+#if defined(__linux__)
+#include "linux_port/win32_fp.h"
+#endif
 #include "ivp_surface_builder_pointsoup.h"
 
 #include <cfloat>

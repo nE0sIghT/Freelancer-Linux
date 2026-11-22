@@ -4,6 +4,9 @@
 // developed by Digital Anvil.
 // Author: Giperion.
 
+#if defined(__linux__)
+#include "linux_port/msvcrt_numbers.h"
+#endif
 #include "ivp_real_object.h"
 #include "ivp_core.h"
 #include "ivp_environment.h"
