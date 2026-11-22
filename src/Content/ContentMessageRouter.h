@@ -28,7 +28,7 @@ extern FContentMessageRouter* GMessageRouter;
 class FContentMessageRouterBase : public IMessageRouter
 {
 protected:
-    FContentMessageRouterBase();
+    explicit FContentMessageRouterBase(FContentMessageRouter* router);
     ~FContentMessageRouterBase();
 };
 

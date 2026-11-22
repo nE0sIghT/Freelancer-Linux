@@ -3412,10 +3412,10 @@ int FGcsFidgetEvent::GetType() const
 // Conversation manager
 // =======================================================================================
 
-FGcsConversationManagerInstance::FGcsConversationManagerInstance()
+FGcsConversationManagerInstance::FGcsConversationManagerInstance(FGcsConversationManager* manager)
 {
     // Inlined at 06ee8a8b-06ee8a92: MOV EAX,ESI (the derived this); MOV [DAT_06fcf1b0],EAX.
-    GGcsConversationManager = static_cast<FGcsConversationManager*>(this);
+    GGcsConversationManager = manager;
 }
 
 FGcsConversationManagerInstance::~FGcsConversationManagerInstance()
@@ -3425,6 +3425,7 @@ FGcsConversationManagerInstance::~FGcsConversationManagerInstance()
 }
 
 FGcsConversationManager::FGcsConversationManager()
+    : FGcsConversationManagerInstance(this)
 {
     // FUN_06ee8a70: base first (06ee8a92), then +4 = 1, the list (head allocated) and the
     // empty vector (in-class initialisers / member ctors); vptr 06fb7484.

@@ -13,6 +13,7 @@
 //
 // Run through the platform-crt CTest target in the native i686 presets.
 #include "linux_port/msvcrt_numbers.h"
+#include "linux_port/msvcrt_memory.h"
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -215,6 +216,15 @@ int main()
     InvalidRadixFixture();
     StrdupFixture();
     CopysignFixture();
+    Check(_memicmp("F01bP", "f01Bp", 5) == 0, "script names compare ignoring case");
+    Check(_memicmp("a\0B", "A\0b", 3) == 0, "memory comparison includes embedded NUL");
+    Check(_memicmp("a\0B", "A\0c", 3) < 0, "comparison continues beyond embedded NUL");
+    Check(_memicmp("ab", "ac", 1) == 0, "comparison honors the byte count");
+    const unsigned char highA[] = {0x80, 'A'}, highB[] = {0xff, 'a'};
+    Check(_memicmp(highA, highB, 2) < 0, "high bytes compare unsigned without ctype UB");
+    errno = 0;
+    Check(_memicmp(nullptr, "a", 1) == _NLSCMPERROR && errno == EINVAL,
+          "invalid memory comparison fails with the documented errno");
     if (Failures) { std::fprintf(stderr, "%d failure(s)\n", Failures); return 1; }
     std::puts("platform_crt: number/sign intrinsic contract passed");
     return 0;

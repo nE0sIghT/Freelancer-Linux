@@ -1145,10 +1145,12 @@ struct FGcsSentMessage
 // members are gone and is the unwind action of state 0 in both FUN_06ee8a70
 // (Unwind@06fabbe0, ECX = this+4) and FUN_06ee8af0 (Unwind@06fabc00). No RTTI in Content.dll,
 // so the retail name is unknown.
+class FGcsConversationManager;
+
 class FGcsConversationManagerInstance
 {
 public:
-    FGcsConversationManagerInstance();
+    explicit FGcsConversationManagerInstance(FGcsConversationManager* manager);
     ~FGcsConversationManagerInstance();     // FUN_06eec4d0
 };
 

@@ -117,6 +117,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Content.cpp" />
+    <ClCompile Include="ContentInterface.cpp" />
     <ClCompile Include="ContentDataPath.cpp" />
     <ClCompile Include="ContentMessageRouter.cpp" />
     <ClCompile Include="Support.cpp" />

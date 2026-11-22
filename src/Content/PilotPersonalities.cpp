@@ -19,6 +19,10 @@
 
 #include <cstdlib>
 #include <cstring>
+#ifdef __linux__
+#include "linux_port/win32_string.h"
+#include "linux_port/msvcrt_memory.h"
+#endif
 #include <map>
 #include <utility>
 

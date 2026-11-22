@@ -51,22 +51,6 @@ I3DMathEngine* __cdecl ContentAcquire3DMathEngine()
     return static_cast<I3DMathEngine*>(Instance);
 }
 
-IDLL::IDLL()
-{
-}
-
-IDLL::IDLL(IDLL const& /*Other*/)
-{
-}
-
-IDLL& IDLL::operator=(IDLL const& /*Other*/)
-{
-    return *this;
-}
-
-IDLL::~IDLL()
-{
-}
 
 namespace
 {

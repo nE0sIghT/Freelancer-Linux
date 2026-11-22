@@ -13,10 +13,10 @@
 
 FContentMessageRouter* GMessageRouter = nullptr;
 
-FContentMessageRouterBase::FContentMessageRouterBase()
+FContentMessageRouterBase::FContentMessageRouterBase(FContentMessageRouter* router)
 {
     // 06f058ed-06f058f8: base vptr 06fb80d4, then DAT_06fcf254 = this.
-    GMessageRouter = static_cast<FContentMessageRouter*>(this);
+    GMessageRouter = router;
 }
 
 // FUN_06f05cf0: DAT_06fcf254 = 0.
@@ -28,7 +28,8 @@ FContentMessageRouterBase::~FContentMessageRouterBase()
 // FUN_06f058d0 (06f058d0-06f05968): both lists get an empty sentinel, TimerId takes the
 // next value of DAT_06fce76c (post-increment), LastHandlerId = 0; vptr 06fb80bc last.
 FContentMessageRouter::FContentMessageRouter()
-    : TimerId(GContentNextUniqueId++)
+    : FContentMessageRouterBase(this)
+    , TimerId(GContentNextUniqueId++)
     , LastHandlerId(0)
 {
 }

@@ -7,6 +7,7 @@
 #include <string.h>
 #else
 
+#include "linux_port/win32_compat.h"
 #include "linux_port/msvcrt_numbers.h"
 #include "linux_port/msvcrt_wide_format.h"
 #include <cerrno>

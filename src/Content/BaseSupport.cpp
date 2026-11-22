@@ -30,7 +30,12 @@
 
 #include <algorithm>
 #include <cstring>
+#ifdef __linux__
+#include "linux_port/win32_compat.h"
+#include "linux_port/win32_string.h"
+#else
 #include <intrin.h>             // __debugbreak -- the two retail INT3s of msg 2
+#endif
 #include <new>
 
 // ---------------------------------------------------------------------------------------

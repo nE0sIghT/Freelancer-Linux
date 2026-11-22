@@ -1,0 +1,83 @@
+#include "server_iserverimpl.h"
+#include "content.h"
+#include "DALib.h"
+#include "dacom.h"
+#include "linux_port/module_loader.h"
+
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <vector>
+#include <string>
+#include <unistd.h>
+
+static int Checks, Failures;
+#define CHECK(expr) do { ++Checks; if (!(expr)) { \
+    std::fprintf(stderr,"line %d: %s\n",__LINE__,#expr); ++Failures; } } while (0)
+int main(int argc, char** argv)
+{
+    if (argc != 2) return 1;
+    IServer* server = GetServerInterface();
+    CHECK(server && server == static_cast<IServer*>(&Server));
+    CHECK(GetChatServerInterface() == static_cast<IChatServer*>(&Server));
+    CHECK(static_cast<void*>(server) != GetChatServerInterface());
+    CHECK(dynamic_cast<IChatServer*>(server) == static_cast<IChatServer*>(&Server));
+    ServerStats stats;
+    std::memset(&stats,0xff,sizeof(stats));
+    Server.GetServerStats(stats);
+    CHECK(stats.PlayerCount == 0);
+    CHECK(stats.Reserved1 == 0 && stats.Reserved2 == 0 && stats.Reserved3 == 0);
+
+    // Content's static generator reads configuration during dlopen, just as
+    // Windows loads it after DALib has opened its actual DATA filesystem.
+    const std::filesystem::path directory(argv[1]);
+    auto dacom = fl_port::load_module(directory/"libdacom.so");
+    CHECK(dacom);
+    if (!dacom) return 1;
+    auto* manager = DACOM_Acquire();
+    CHECK(manager);
+    const std::string config = "[DACOM]\nIgnoreDACOMEnv=true\nDllPath=" + directory.string() +
+        "\n[Libraries]\nReadFile.dll\nx86math.dll\nEngBase.dll\nsystem.dll\n";
+    CHECK(manager->SetINIConfig(config.c_str(),2) >= 0);
+    DALib::Dacom = manager;
+    char temporary[] = "/tmp/fl-content-data-XXXXXX";
+    CHECK(mkdtemp(temporary));
+    const auto missions = std::filesystem::path(temporary)/"rAnDoMmIsSiOnS";
+    std::filesystem::create_directories(missions);
+    { std::ofstream file(missions/"NPCRANKTODIFF.INI");
+      file << "[RankAndFormationSizeToDifficulty]\nNPCRank = 3, 1.25, 2.5\n"; }
+    { std::ofstream file(missions/"DIFF2MONEY.INI");
+      file << "[Diff2Money]\nDiff2Money = 1.0, 100\nDiff2Money = 3.0, 500\n"; }
+    DALib::OpenData(temporary);
+    CHECK(DALib::Data);
+    if (!DALib::Data) return 1;
+    auto content = fl_port::load_module(directory/"libContent.so");
+    CHECK(content);
+    if (content) {
+        using Create = IDLL* (__cdecl*)(unsigned int, const char*, const void*);
+        using Destroy = void (__cdecl*)(IDLL*);
+        auto create = reinterpret_cast<Create>(fl_port::get_module_symbol(*content,"CreateInstance"));
+        auto destroy = reinterpret_cast<Destroy>(fl_port::get_module_symbol(*content,"DestroyInstance"));
+        CHECK(create && destroy);
+        const auto* ranks = static_cast<const std::map<int,std::vector<float>>*>(
+            fl_port::get_module_symbol(*content,"GRmNpcRankToDifficulty"));
+        const auto* money = static_cast<const std::map<float,int>*>(
+            fl_port::get_module_symbol(*content,"GRmDiff2Money"));
+        CHECK(ranks && ranks->count(3) == 1 && ranks->at(3) == std::vector<float>({1.25f,2.5f}));
+        CHECK(money && money->size() == 2 && money->at(1.f) == 100 && money->at(3.f) == 500);
+        if (create && destroy) {
+            CHECK(create(1,"native-missing-controller",nullptr) == nullptr);
+            destroy(nullptr);
+        }
+        fl_port::unload_module(*content);
+    }
+    DALib::CloseData();
+    DALib::Dacom = nullptr;
+    CHECK(manager->Shutdown() >= 0);
+    fl_port::unload_module(*dacom);
+    std::filesystem::remove_all(temporary);
+    std::printf("checks=%d failures=%d\n",Checks,Failures);
+    return Failures ? 1 : 0;
+}

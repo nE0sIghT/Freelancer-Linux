@@ -26,6 +26,10 @@
 
 #include <cstdlib>
 #include <cstring>
+#ifdef __linux__
+#include "linux_port/win32_string.h"
+#include "linux_port/msvcrt_memory.h"
+#endif
 
 // _initterm order 06fcd97c (LAB_06f01af0) then 06fcd980 (LAB_06f01c00).
 std::map<unsigned int, std::vector<std::string>> GGcsExclusions;

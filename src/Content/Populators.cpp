@@ -29,7 +29,12 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#ifdef __linux__
+#include "linux_port/win32_compat.h"
+#include "linux_port/win32_string.h"
+#else
 #include <intrin.h>
+#endif
 #include <map>
 #include <memory>
 #include <new>
