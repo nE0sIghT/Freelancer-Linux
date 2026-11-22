@@ -204,8 +204,13 @@ void __cdecl Reputation::Save(ISave* Writer)
             FGroup const* Other = FindGroupConst(FeelIt->first);
             char const* OtherNick = (Other != nullptr) ? Other->Nickname.Data : "";
             char Buffer[260];
+#if defined(__linux__)
+            // Return value is unused; snprintf has the same terminated prefix on truncation.
+            std::snprintf(Buffer, sizeof(Buffer), "%g, %s", (double)FeelIt->second, OtherNick);
+#else
             _snprintf_s(Buffer, sizeof(Buffer), _TRUNCATE, "%g, %s",
                         (double)FeelIt->second, OtherNick);
+#endif
             Writer->WriteString("rep", Buffer);
         }
     }

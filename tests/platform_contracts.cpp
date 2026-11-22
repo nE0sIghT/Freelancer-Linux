@@ -1,5 +1,7 @@
 #include "linux_port/windows.h"
 #include "linux_port/crash.h"
+#include <mmsystem.h>
+#include <rpc.h>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -179,6 +181,21 @@ namespace
 
 int main()
 {
+    static_assert(sizeof(WAVEFORMATEX) == 18 && offsetof(WAVEFORMATEX, cbSize) == 16,
+                  "binary format descriptor");
+    UUID first{}, second{};
+    Check(UuidCreate(nullptr) == RPC_S_INVALID_ARG, "UUID invalid parameter");
+    Check(UuidCreate(&first) == RPC_S_OK && UuidCreate(&second) == RPC_S_OK,
+          "real WinPR UUID creation");
+    Check(first != second && (first.Data3 & 0xf000) == 0x4000 &&
+          (first.Data4[0] & 0xc0) == 0x80, "UUID version and variant");
+    TIMECAPS caps{};
+    Check(timeGetDevCaps(nullptr, sizeof(caps)) == TIMERR_NOCANDO, "timer null caps rejected");
+    Check(timeGetDevCaps(&caps, sizeof(caps) - 1) == TIMERR_NOCANDO, "timer bad size rejected");
+    Check(timeGetDevCaps(&caps, sizeof(caps)) == TIMERR_NOERROR && caps.wPeriodMin == 1,
+          "native timer compatibility range");
+    Check(timeBeginPeriod(0) == TIMERR_NOCANDO && timeEndPeriod(1) == TIMERR_NOERROR,
+          "timer period subset");
     EventAndThreadFixtures();
     MutexAndTlsFixtures();
     MemoryFixtures();

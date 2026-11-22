@@ -3,12 +3,29 @@
 #include <winpr/handle.h>
 #include <winpr/synch.h>
 #include <winpr/thread.h>
+#include <winpr/rpc.h>
+#include <winpr/crypto.h>
+#include <cstring>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <vector>
 #include <mutex>
 #include <unordered_map>
+
+extern "C" std::uint32_t fl_uuid_create(void* value)
+{
+    static_assert(sizeof(UUID) == 16, "WinPR UUID layout");
+    if (!value) return RPC_S_INVALID_ARG;
+    UUID uuid{};
+    // WinPR 3.15 UuidCreate returns unchecked random bytes without UUID bit fields.
+    // Use its checked RNG and construct a random UUID in the native GUID layout.
+    if (winpr_RAND(reinterpret_cast<BYTE*>(&uuid), sizeof(uuid)) != 0) return RPC_S_OUT_OF_RESOURCES;
+    uuid.Data3 = static_cast<UINT16>((uuid.Data3 & 0x0fff) | 0x4000);
+    uuid.Data4[0] = static_cast<BYTE>((uuid.Data4[0] & 0x3f) | 0x80);
+    std::memcpy(value, &uuid, sizeof(uuid));
+    return RPC_S_OK;
+}
 
 namespace
 {

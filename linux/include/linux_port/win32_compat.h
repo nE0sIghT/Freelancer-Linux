@@ -609,12 +609,14 @@ BOOL VirtualFree(LPVOID, SIZE_T, DWORD);
 #define CLSCTX_INPROC_SERVER 1
 #endif
 
-struct GUID {
+struct _GUID {
   std::uint32_t Data1;
   std::uint16_t Data2;
   std::uint16_t Data3;
   std::uint8_t  Data4[8];
 };
+using GUID = _GUID;
+static_assert(sizeof(GUID) == 16, "Win32 UUID value layout");
 
 inline bool operator==(const GUID& a, const GUID& b) {
   return a.Data1 == b.Data1 && a.Data2 == b.Data2 && a.Data3 == b.Data3 &&

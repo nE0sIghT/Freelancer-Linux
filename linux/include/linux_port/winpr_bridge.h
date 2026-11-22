@@ -26,4 +26,5 @@ extern "C"
     int fl_sync_tls_free(std::uint32_t slot);
     void* fl_sync_tls_get(std::uint32_t slot);
     int fl_sync_tls_set(std::uint32_t slot, void* value);
+    std::uint32_t fl_uuid_create(void* value);
 }

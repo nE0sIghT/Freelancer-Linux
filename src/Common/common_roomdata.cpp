@@ -44,11 +44,21 @@ namespace
     char const* IniReaderGetNameCode()
     {
         char const* (INI_Reader::*Method)() const = &INI_Reader::get_name;
+#if defined(__linux__) && (defined(__i386__) || defined(__x86_64__))
+        // Itanium C++ ABI: this nonvirtual member stores a code address and a
+        // this-adjustment. Only the code address is printed by this retail diagnostic.
+        struct NativeMember { char const* Code; std::ptrdiff_t Adjustment; };
+        static_assert(sizeof(Method) == sizeof(NativeMember), "native member pointer representation");
+        NativeMember Native{};
+        std::memcpy(&Native, &Method, sizeof(Native));
+        return Native.Code;
+#else
         static_assert(sizeof(Method) == sizeof(char const*),
                       "INI_Reader member pointer is a plain code address");
         char const* Code = nullptr;
         std::memcpy(&Code, &Method, sizeof(Code));
         return Code;
+#endif
     }
 
     // Shared body of RoomData::read_FlashLightSet_block (0x06276c00) and

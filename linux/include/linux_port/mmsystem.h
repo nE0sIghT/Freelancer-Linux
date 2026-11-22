@@ -17,6 +17,9 @@ typedef UINT MMRESULT;
 #ifndef TIMERR_NOERROR
 #define TIMERR_NOERROR 0
 #endif
+#ifndef TIMERR_NOCANDO
+#define TIMERR_NOCANDO 97
+#endif
 
 typedef struct timecaps_tag {
   UINT wPeriodMin;
@@ -24,11 +27,16 @@ typedef struct timecaps_tag {
 } TIMECAPS, *PTIMECAPS, *LPTIMECAPS;
 
 inline MMRESULT timeGetDevCaps(LPTIMECAPS ptc, UINT cbtc) {
-  if (ptc && cbtc >= sizeof(TIMECAPS)) { ptc->wPeriodMin = 1; ptc->wPeriodMax = 1000000; }
+  if (!ptc || cbtc != sizeof(TIMECAPS)) return TIMERR_NOCANDO;
+  ptc->wPeriodMin = 1;
+  ptc->wPeriodMax = 1000000;
   return TIMERR_NOERROR;
 }
-inline MMRESULT timeBeginPeriod(UINT) { return TIMERR_NOERROR; }
-inline MMRESULT timeEndPeriod(UINT) { return TIMERR_NOERROR; }
+// Native monotonic clocks do not require Windows multimedia timer resolution requests.
+inline MMRESULT timeBeginPeriod(UINT period) {
+  return period >= 1 && period <= 1000000 ? TIMERR_NOERROR : TIMERR_NOCANDO;
+}
+inline MMRESULT timeEndPeriod(UINT period) { return timeBeginPeriod(period); }
 
 #ifndef PlaySound
 #define PlaySound PlaySoundA
