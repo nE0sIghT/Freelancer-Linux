@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <cerrno>
+#include <string>
 
 #ifndef _MAX_DRIVE
 #  define _MAX_DRIVE 3
@@ -79,6 +81,33 @@ inline void _makepath(char* path, const char* drive, const char* dir, const char
     if (ext[0] != '.') std::strcat(path, ".");
     std::strcat(path, ext);
   }
+}
+
+inline int _makepath_s(char* path, std::size_t capacity, const char* drive,
+                       const char* dir, const char* fname, const char* ext) {
+  if (!path || !capacity) { errno = EINVAL; return EINVAL; }
+  std::string value;
+  if (drive && *drive) { value += drive[0]; value += ':'; }
+  if (dir && *dir) {
+    value += dir;
+    if (value.back() != '/' && value.back() != '\\') value += '\\';
+  }
+  if (fname) value += fname;
+  if (ext && *ext) {
+    if (*ext != '.') value += '.';
+    value += ext;
+  }
+  if (value.size() >= capacity) {
+    path[0] = '\0'; errno = ERANGE; return ERANGE;
+  }
+  std::memcpy(path, value.c_str(), value.size() + 1);
+  return 0;
+}
+
+template<std::size_t N>
+inline int _makepath_s(char (&path)[N], const char* drive, const char* dir,
+                       const char* fname, const char* ext) {
+  return _makepath_s(path, N, drive, dir, fname, ext);
 }
 
 #endif // !_WIN32

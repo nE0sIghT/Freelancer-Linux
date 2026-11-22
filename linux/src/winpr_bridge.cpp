@@ -5,6 +5,7 @@
 #include <winpr/thread.h>
 #include <winpr/rpc.h>
 #include <winpr/crypto.h>
+#include <winpr/sysinfo.h>
 #include <cstring>
 #include <atomic>
 #include <chrono>
@@ -12,6 +13,15 @@
 #include <vector>
 #include <mutex>
 #include <unordered_map>
+
+extern "C" void fl_system_time(void* value, int local)
+{
+    static_assert(sizeof(SYSTEMTIME) == 16, "WinPR calendar value layout");
+    SYSTEMTIME time{};
+    if (local) GetLocalTime(&time);
+    else GetSystemTime(&time);
+    std::memcpy(value, &time, sizeof(time));
+}
 
 extern "C" std::uint32_t fl_uuid_create(void* value)
 {

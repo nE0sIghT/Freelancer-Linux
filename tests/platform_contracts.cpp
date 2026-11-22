@@ -2,6 +2,8 @@
 #include "linux_port/crash.h"
 #include <mmsystem.h>
 #include <rpc.h>
+#include <pwd.h>
+#include <ctime>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -181,6 +183,56 @@ namespace
 
 int main()
 {
+    char name[4096];
+    DWORD nameSize = sizeof(name);
+    Check(GetUserNameA(name, &nameSize) && nameSize == std::strlen(name) + 1,
+          "effective native user and terminator-inclusive length");
+    const passwd* currentUser = getpwuid(geteuid());
+    Check(currentUser && std::strcmp(name, currentUser->pw_name) == 0,
+          "username matches effective POSIX identity");
+    char guard = 'x';
+    DWORD shortSize = 1;
+    Check(!GetUserNameA(&guard, &shortSize) && GetLastError() == 122 &&
+          guard == 'x' && shortSize == nameSize, "username short buffer remains untouched");
+    Check(!GetUserNameA(name, nullptr) && GetLastError() == 87, "username invalid size pointer");
+    SYSTEMTIME epoch{1970, 1, 4, 1, 0, 0, 0, 0};
+    FILETIME stamp{};
+    Check(SystemTimeToFileTime(&epoch, &stamp) &&
+          ((std::uint64_t(stamp.dwHighDateTime) << 32) | stamp.dwLowDateTime) == 116444736000000000ULL,
+          "calendar conversion uses the Windows 1601 epoch");
+    SYSTEMTIME invalid = epoch;
+    invalid.wMonth = 13;
+    Check(!SystemTimeToFileTime(&invalid, &stamp), "invalid calendar month rejected");
+    invalid = {1900, 2, 0, 29, 0, 0, 0, 0};
+    Check(!SystemTimeToFileTime(&invalid, &stamp), "century without leap day rejected");
+    SYSTEMTIME leapDay{2400, 2, 0, 29, 0, 0, 0, 123};
+    Check(SystemTimeToFileTime(&leapDay, &stamp), "leap day beyond i686 time_t range");
+    const std::uint64_t leapTicks = (std::uint64_t(stamp.dwHighDateTime) << 32) | stamp.dwLowDateTime;
+    leapDay.wMonth = 3; leapDay.wDay = 1;
+    Check(SystemTimeToFileTime(&leapDay, &stamp) &&
+          ((std::uint64_t(stamp.dwHighDateTime) << 32) | stamp.dwLowDateTime) - leapTicks == 864000000000ULL,
+          "Gregorian leap-day boundary with milliseconds");
+    SYSTEMTIME windowsEpoch{1601, 1, 0, 1, 0, 0, 0, 0};
+    Check(SystemTimeToFileTime(&windowsEpoch, &stamp) && !stamp.dwHighDateTime && !stamp.dwLowDateTime,
+          "Windows epoch is exactly zero");
+    SYSTEMTIME utc{}, local{};
+    GetSystemTime(&utc);
+    GetLocalTime(&local);
+    Check(utc.wYear >= 2026 && utc.wMonth >= 1 && utc.wMonth <= 12 &&
+          utc.wMilliseconds < 1000 && local.wYear >= 2026, "actual UTC/local clocks");
+    Check(SystemTimeToFileTime(&utc, &stamp), "current UTC calendar conversion");
+    const std::int64_t utcSeconds = static_cast<std::int64_t>(
+        ((std::uint64_t(stamp.dwHighDateTime) << 32) | stamp.dwLowDateTime) / 10000000) - 11644473600LL;
+    Check(std::abs(utcSeconds - static_cast<std::int64_t>(std::time(nullptr))) <= 2,
+          "UTC clock agrees with independent POSIX wall clock");
+    char accountPath[64];
+    Check(_makepath_s(accountPath, nullptr, "Accts", "accounts", "cfg") == 0 &&
+          std::strcmp(accountPath, "Accts\\accounts.cfg") == 0, "secure account path assembly");
+    Check(_makepath_s(accountPath, "C", "data/", "save", ".fl") == 0 &&
+          std::strcmp(accountPath, "C:data/save.fl") == 0, "drive colon and explicit extension");
+    char smallPath[4] = {'x', 'x', 'x', 'x'};
+    Check(_makepath_s(smallPath, nullptr, nullptr, "long", nullptr) == ERANGE &&
+          smallPath[0] == 0 && smallPath[1] == 'x', "secure path overflow clears without overrunning");
     static_assert(sizeof(WAVEFORMATEX) == 18 && offsetof(WAVEFORMATEX, cbSize) == 16,
                   "binary format descriptor");
     UUID first{}, second{};

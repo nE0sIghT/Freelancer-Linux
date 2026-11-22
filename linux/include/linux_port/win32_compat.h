@@ -356,6 +356,7 @@ using LPTEXTMETRIC = TEXTMETRICA*;
 // Win32 last-error accessors (implemented in linux file shim/platform shims).
 DWORD GetLastError();
 void SetLastError(DWORD err);
+BOOL GetUserNameA(char* buffer, DWORD* size);
 
 #ifndef APIENTRY
 #  define APIENTRY WINAPI

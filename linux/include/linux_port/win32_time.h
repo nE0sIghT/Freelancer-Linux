@@ -7,10 +7,51 @@
 #else
 
 #include "linux_port/win32_compat.h"
+#include "linux_port/win32_file.h"
+#include "linux_port/winpr_bridge.h"
 
 #include <chrono>
 #include <cstdint>
 #include <thread>
+
+struct SYSTEMTIME {
+  WORD wYear, wMonth, wDayOfWeek, wDay;
+  WORD wHour, wMinute, wSecond, wMilliseconds;
+};
+static_assert(sizeof(SYSTEMTIME) == 16, "Win32 calendar value layout");
+
+inline void GetSystemTime(SYSTEMTIME* value) {
+  if (!value) { SetLastError(87); return; }
+  fl_system_time(value, 0);
+}
+
+inline void GetLocalTime(SYSTEMTIME* value) {
+  if (!value) { SetLastError(87); return; }
+  fl_system_time(value, 1);
+}
+
+inline BOOL SystemTimeToFileTime(const SYSTEMTIME* input, FILETIME* output) {
+  if (!input || !output) { SetLastError(87); return FALSE; }
+  // WinPR 3.15 leaves this function unimplemented. Compute Gregorian days directly,
+  // without local timezone rules or the i686 time_t/2038 limitation.
+  const unsigned year = input->wYear, month = input->wMonth;
+  const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+  constexpr unsigned lengths[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+  if (year < 1601 || year > 30827 || month < 1 || month > 12 ||
+      input->wDay < 1 || input->wDay > lengths[month - 1] + (month == 2 && leap) ||
+      input->wHour > 23 || input->wMinute > 59 || input->wSecond > 59 ||
+      input->wMilliseconds > 999) { SetLastError(87); return FALSE; }
+  const auto daysBeforeYear = [](std::uint64_t y) {
+    --y; return y * 365 + y / 4 - y / 100 + y / 400;
+  };
+  std::uint64_t days = daysBeforeYear(year) - daysBeforeYear(1601) + input->wDay - 1;
+  for (unsigned m = 1; m < month; ++m) days += lengths[m - 1] + (m == 2 && leap);
+  const std::uint64_t seconds = ((days * 24 + input->wHour) * 60 + input->wMinute) * 60 + input->wSecond;
+  const std::uint64_t ticks = seconds * 10000000 + input->wMilliseconds * 10000ULL;
+  output->dwLowDateTime = static_cast<DWORD>(ticks);
+  output->dwHighDateTime = static_cast<DWORD>(ticks >> 32);
+  return TRUE;
+}
 
 inline DWORD GetTickCount() {
   using namespace std::chrono;
