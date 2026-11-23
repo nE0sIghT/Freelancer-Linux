@@ -60,7 +60,12 @@ DirCacheEntry build_dir_cache_entry(const std::filesystem::path& dir) {
 // the cache entry mid-access.
 std::optional<std::string> resolve_component_in_dir(const std::filesystem::path& dir,
                                                     std::string_view seg) {
-  const std::string key = dir.lexically_normal().string();
+  // Resolve symbolic links before collapsing parent components. A lexical
+  // key aliases Link/../Folder with a different real Folder and poisons later
+  // case-insensitive lookups through that unrelated directory.
+  std::error_code key_error;
+  const auto real_dir = std::filesystem::canonical(dir, key_error);
+  const std::string key = key_error ? dir.string() : real_dir.string();
   {
     std::shared_lock<std::shared_mutex> lock(g_cache_mutex);
     auto it = g_dir_cache.find(key);
@@ -151,7 +156,9 @@ std::optional<std::filesystem::path> resolve_path_case_insensitive(
   // Fast path: exact full path exists.
   const std::filesystem::path direct = input.is_absolute() ? input : (current / input);
   if (std::filesystem::exists(direct, ec)) {
-    return direct.lexically_normal();
+    auto resolved = std::filesystem::canonical(direct, ec);
+    if (!ec && normalized.back() == '/') resolved /= "";
+    return ec ? std::nullopt : std::optional<std::filesystem::path>(resolved);
   }
 
   const std::filesystem::path rel = input.is_absolute() ? input.relative_path() : input;
@@ -188,6 +195,11 @@ std::optional<std::filesystem::path> resolve_path_case_insensitive(
     tail_mode = true; // append remaining components without further lookups
   }
 
+  if (!tail_mode && std::filesystem::exists(current, ec)) {
+    auto resolved = std::filesystem::canonical(current, ec);
+    if (!ec && normalized.back() == '/') resolved /= "";
+    return ec ? std::nullopt : std::optional<std::filesystem::path>(resolved);
+  }
   return current.lexically_normal();
 }
 
