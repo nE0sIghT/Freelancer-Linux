@@ -42,6 +42,8 @@ class XdgConfig {
                  const std::string& key, const std::string& value) const;
 
   // Registry-style helpers (maps HKCU\Software\... to config files).
+  bool reg_key_exists(const std::string& hive_path) const;
+  bool reg_create_key(const std::string& hive_path) const;
   bool reg_read(const std::string& hive_path, const std::string& value_name,
                 std::string& out) const;
   bool reg_write(const std::string& hive_path, const std::string& value_name,

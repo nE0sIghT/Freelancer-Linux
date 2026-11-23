@@ -280,7 +280,10 @@ inline LSTATUS WINAPI RegOpenKeyExA(HKEY hKey, const char* lpSubKey, DWORD, REGS
   using namespace fl_port_registry_detail;
   std::string path = key_path(hKey, lpSubKey);
   if (path.empty() && !is_pseudo_hkey(hKey)) return ERROR_FILE_NOT_FOUND;
-  // Bring-up behavior: open logical key handle; values are persisted in XDG-backed registry.ini.
+  // Opening must never create a missing key: login history uses failure as EOF.
+  if (!is_pseudo_hkey(hKey) || (lpSubKey && *lpSubKey)) {
+    if (!xdg().reg_key_exists(path)) return ERROR_FILE_NOT_FOUND;
+  }
   *phkResult = make_handle(path);
   return ERROR_SUCCESS;
 }
@@ -292,11 +295,15 @@ inline LSTATUS WINAPI RegOpenKeyA(HKEY key, const char* subkey, HKEY* result) {
 inline LSTATUS WINAPI RegCreateKeyExA(HKEY hKey, const char* lpSubKey, DWORD, char*, DWORD, REGSAM,
                                       void*, HKEY* phkResult, DWORD* lpdwDisposition) {
   if (!phkResult) return ERROR_INVALID_PARAMETER;
+  *phkResult = nullptr;
   using namespace fl_port_registry_detail;
   std::string path = key_path(hKey, lpSubKey);
   if (path.empty()) return ERROR_INVALID_PARAMETER;
+  const bool existed = xdg().reg_key_exists(path) ||
+      (is_pseudo_hkey(hKey) && (!lpSubKey || !*lpSubKey));
+  if (!existed && !xdg().reg_create_key(path)) return ERROR_ACCESS_DENIED;
   *phkResult = make_handle(path);
-  if (lpdwDisposition) *lpdwDisposition = 1; // REG_CREATED_NEW_KEY (logical)
+  if (lpdwDisposition) *lpdwDisposition = existed ? 2 : 1;
   return ERROR_SUCCESS;
 }
 

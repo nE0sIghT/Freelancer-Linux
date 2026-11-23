@@ -154,6 +154,49 @@ bool XdgConfig::write_key(const std::string& file, const std::string& section,
   return out.good();
 }
 
+namespace {
+std::string registry_section(std::string path) {
+  path = fl_port::normalize_path_separators(path);
+  while (!path.empty() && path.front() == '/') path.erase(path.begin());
+  while (!path.empty() && path.back() == '/') path.pop_back();
+  for (char& c : path) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+  return path;
+}
+}
+
+bool XdgConfig::reg_key_exists(const std::string& hive_path) const {
+  const std::string wanted = registry_section(hive_path);
+  if (wanted.empty()) return false;
+  std::ifstream input(config_file_path("registry.ini"));
+  std::string line;
+  while (std::getline(input, line)) {
+    const auto first = line.find_first_not_of(" \t\r");
+    if (first == std::string::npos || line[first] != '[') continue;
+    const auto last = line.find(']', first + 1);
+    if (last == std::string::npos) continue;
+    const std::string section = registry_section(line.substr(first + 1, last - first - 1));
+    // Existing child sections imply their ancestors, including legacy files
+    // that contain values but no explicit empty-key records.
+    if (section == wanted || (section.size() > wanted.size() &&
+        section.compare(0, wanted.size(), wanted) == 0 && section[wanted.size()] == '/'))
+      return true;
+  }
+  return false;
+}
+
+bool XdgConfig::reg_create_key(const std::string& hive_path) const {
+  const std::string section = registry_section(hive_path);
+  if (section.empty() || section.find_first_of("[]\r\n") != std::string::npos) return false;
+  if (reg_key_exists(section)) return true;
+  if (!ensure_dir(XdgDir::Config)) return false;
+  // Persist empty keys as empty INI sections, not as a fake visible value.
+  std::ofstream output(config_file_path("registry.ini"), std::ios::app);
+  if (!output) return false;
+  output << "\n[" << section << "]\n";
+  output.flush();
+  return output.good();
+}
+
 bool XdgConfig::reg_read(const std::string& hive_path, const std::string& value_name,
                          std::string& out) const {
   std::string section = fl_port::normalize_path_separators(hive_path);
