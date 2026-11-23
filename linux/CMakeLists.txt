@@ -136,6 +136,15 @@ if(FL_BUILD_LINUX_CORE)
   set_target_properties(freelancer PROPERTIES ENABLE_EXPORTS ON
     RUNTIME_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
   add_dependencies(freelancer fl-resource-data)
+  # Stage only our source-controlled runtime configuration/data. No retail
+  # executable components or game DATA are copied into the build tree.
+  foreach(runtime_file DACOM.INI dacomsrv.ini freelancer.ini flconfigdatabase.txt
+      NewPlayer.fl MPNewCharacter.fl)
+    configure_file("${PROJECT_SOURCE_DIR}/bin/${runtime_file}"
+      "${FL_BIN_DIR}/${runtime_file}" COPYONLY)
+  endforeach()
+  configure_file("${PROJECT_SOURCE_DIR}/EULA.RTF"
+    "${CMAKE_BINARY_DIR}/EULA.RTF" COPYONLY)
   # The two recovered Lua 3.2 runtimes have separate globals and implementations.
   # Hide their C symbols so ELF cannot interpose one VM into the other module.
   foreach(name luaprofile Thorn)
