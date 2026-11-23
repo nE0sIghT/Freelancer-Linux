@@ -42,7 +42,12 @@ namespace
 CDPClient::CDPClient()
 {
     GActiveClient = this;
-
+#if !defined(_WIN32)
+    // A global login manager also exists for single player. Do not activate an
+    // optional network transport, or invoke not-yet-installed warning handlers,
+    // before main. Real multiplayer entry points perform lazy activation.
+    return;
+#else
     CoInitialize(nullptr);
     bCoInitialized = true;
 
@@ -59,7 +64,39 @@ CDPClient::CDPClient()
     DPN_CAPS Caps{};
     Caps.dwSize = sizeof(Caps);
     Client->SetCaps(&Caps, 0);
+#endif
 }
+
+#if !defined(_WIN32)
+bool CDPClient::EnsureNativeClient(bool reportFailure)
+{
+    if (Client) return true;
+    if (!bCoInitialized) {
+        if (FAILED(CoInitialize(nullptr))) return false;
+        bCoInitialized = true;
+    }
+    IDirectPlay8Client* candidate = nullptr;
+    HRESULT result = CoCreateInstance(CLSID_DirectPlay8Client, nullptr, CLSCTX_INPROC_SERVER,
+        IID_IDirectPlay8Client, reinterpret_cast<void**>(&candidate));
+    if (SUCCEEDED(result) && candidate) {
+        result = candidate->Initialize(this, &HandleClientMsg, 0);
+        if (SUCCEEDED(result)) {
+            DPN_CAPS caps{};
+            caps.dwSize = sizeof(caps);
+            result = candidate->SetCaps(&caps, 0);
+        }
+    }
+    if (FAILED(result) || !candidate) {
+        if (candidate) candidate->Release();
+        ConnectResult = FAILED(result) ? result : E_FAIL;
+        SetLastError(50); // No native DirectPlay transport is registered/supported.
+        if (reportFailure && CriticalWarningFn) (*CriticalWarningFn)(0xd4, nullptr);
+        return false;
+    }
+    Client = candidate;
+    return true;
+}
+#endif
 
 // Retail DALib.dll.c CDPClient::~CDPClient(void) @ 0x21c0.
 CDPClient::~CDPClient()
@@ -90,6 +127,9 @@ CDPClient::~CDPClient()
 // Retail .text:065c22e0: MOV EAX,[ECX+0x4]; RET.
 IDirectPlay8Client* CDPClient::GetClient()
 {
+#if !defined(_WIN32)
+    EnsureNativeClient(false); // Capability probes do not display startup warnings.
+#endif
     return Client;
 }
 
@@ -134,6 +174,9 @@ bool CDPClient::ProcessConnectAttempt()
 // Host is a full DirectPlay URL; Port is retained for the API and is unused here.
 bool CDPClient::ConnectToServer(const wchar_t* Host, const wchar_t* /*Port*/)
 {
+#if !defined(_WIN32)
+    if (!EnsureNativeClient(true)) return false;
+#endif
     m_dwPingSendTime = timeGetTime();
     m_dwPingReceiveTime = 0;
     m_dwPingSendCount = 0;
@@ -209,6 +252,9 @@ void CDPClient::SetGUID(GUID& Guid)
 // Bare TCP/IP addresses use provider-default broadcast and retry timing.
 bool CDPClient::EnumerateHosts()
 {
+#if !defined(_WIN32)
+    if (!EnsureNativeClient(true)) return false;
+#endif
     if (Client == nullptr)
         return false;
 
@@ -257,6 +303,9 @@ bool CDPClient::EnumerateHosts()
 bool CDPClient::EnumerateHost(const wchar_t* HostAddress, unsigned long Port, unsigned long EnumCount,
                                unsigned long RetryInterval, unsigned long TimeOut)
 {
+#if !defined(_WIN32)
+    if (!EnsureNativeClient(true)) return false;
+#endif
     if (Client == nullptr)
         return false;
 

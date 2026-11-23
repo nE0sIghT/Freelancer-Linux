@@ -212,6 +212,9 @@ protected:
     static unsigned long m_dwLinkQuality;         // .data:065ca020
 
 private:
+#if !defined(_WIN32)
+    bool EnsureNativeClient(bool reportFailure);
+#endif
     IDirectPlay8Client* Client = nullptr;    // +0x04
     bool bConnected = false;                 // +0x08
     unsigned long Reserved0xC = 0;           // +0x0c -- set by ctor, never read within DALib.dll
