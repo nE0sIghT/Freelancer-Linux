@@ -47,6 +47,16 @@
       "file": "include/dpaddr.h",
       "upstream_path": "mingw-w64-headers/include/dpaddr.h",
       "sha256": "37819ef50e4b8e3eb2d642ff7f4e4f9293e0f16c386621680b2543719c0255e2"
+    },
+    {
+      "file": "include/dinput.h",
+      "upstream_path": "mingw-w64-headers/include/dinput.h",
+      "sha256": "2c282f07c2867c65a74ba3bf3d837931b190f558cdd89ff221572eaf3c428f60"
+    },
+    {
+      "file": "include/_mingw_dxhelper.h",
+      "upstream_path": "mingw-w64-headers/include/_mingw_dxhelper.h",
+      "sha256": "f3145fbc30022e781a9836d72bd3a628a45495bda5b48f90983e9ae7ebe94b82"
     }
   ]
 }
