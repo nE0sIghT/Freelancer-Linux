@@ -186,6 +186,15 @@ if(TARGET dacom)
   target_compile_options(native-gdi PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(native-gdi PRIVATE Common)
   add_test(NAME native-gdi COMMAND native-gdi)
+  add_executable(native-client-rdl native_client_rdl.cpp
+    "${PROJECT_SOURCE_DIR}/src/freelancer/Client/ids_rdl.cpp"
+    "${PROJECT_SOURCE_DIR}/src/freelancer/Client/ids_resources.cpp")
+  target_include_directories(native-client-rdl PRIVATE "${PROJECT_SOURCE_DIR}/src/Common"
+    "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+  target_compile_options(native-client-rdl PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-client-rdl PRIVATE Common)
+  add_dependencies(native-client-rdl pe-resource-fixture)
+  add_test(NAME native-client-rdl COMMAND native-client-rdl "${pe_fixture}")
   add_executable(native-rdl native_rdl.cpp)
   target_include_directories(native-rdl PRIVATE "${PROJECT_SOURCE_DIR}/src/Common")
   target_compile_options(native-rdl PRIVATE -fms-extensions -fdeclspec)

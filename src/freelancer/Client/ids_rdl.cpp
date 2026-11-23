@@ -10,6 +10,11 @@
 #include "ids_strings.h"
 
 #include <stdlib.h>
+#if !defined(_WIN32)
+#include "portable_utf16.h"
+#include <optional>
+#include <limits>
+#endif
 
 namespace
 {
@@ -161,8 +166,16 @@ void AppendTextMaybeXmlRdl(const wchar_t* Text, unsigned int Count, RenderDispla
     // FUN_0057e2c0: XMLReader::read_buffer(Rdl, Text, Count*2) with no test of either argument
     // (0057e2d5..0057e2e3); AL == 0 falls into FUN_0057db50 with the same arguments (0057e2f5).
     XMLReader Reader;
+#if defined(_WIN32)
     if (Reader.read_buffer(Rdl, reinterpret_cast<const char*>(Text), Count * 2u))
         return;
+#else
+    if (!Count) return;
+    const auto bytes = PortableUtf16::Bytes(PortableUtf16::Encode(std::wstring_view(Text, Count)));
+    if (bytes.size() <= std::numeric_limits<unsigned>::max() &&
+        Reader.read_buffer(Rdl, bytes.data(), static_cast<unsigned>(bytes.size())))
+        return;
+#endif
     AppendTextAsRdl(Text, Count, Rdl, bUseTextPtr);
 }
 
@@ -239,6 +252,7 @@ namespace
     const int kRdlResourceType = 23;
     const int kStringTableResourceType = 6;
 
+#if defined(_WIN32)
     const wchar_t* LockRdlResource(HMODULE Module, unsigned int LowId, unsigned int& OutCount)
     {
         HRSRC const Info = FindResourceExA(Module, MAKEINTRESOURCEA(kRdlResourceType),
@@ -288,6 +302,35 @@ namespace
         OutCount = Cursor[0];
         return reinterpret_cast<const wchar_t*>(Cursor + 1);
     }
+#else
+    std::optional<std::wstring> LoadNativeResourceText(HMODULE module, unsigned id)
+    {
+        auto info = FindResourceExA(module, MAKEINTRESOURCEA(kRdlResourceType),
+                                   MAKEINTRESOURCEA(id), 0);
+        const bool raw = info != nullptr;
+        if (!info) info = FindResourceExA(module, MAKEINTRESOURCEA(kStringTableResourceType),
+                                        MAKEINTRESOURCEA((id >> 4) + 1), 0);
+        if (!info) return std::nullopt;
+        const auto size = SizeofResource(module, info);
+        const auto* bytes = static_cast<const unsigned char*>(LockResource(LoadResource(module, info)));
+        if (!bytes || (size & 1)) return std::nullopt;
+        auto units = PortableUtf16::ReadLE(bytes, size / 2);
+        if (raw) {
+            if (!units.empty() && units.front() == 0xfeff) units.erase(units.begin());
+            return PortableUtf16::Decode(units);
+        }
+        std::size_t offset = 0;
+        for (unsigned entry = 0; entry <= (id & 15); ++entry) {
+            if (offset >= units.size()) return std::nullopt;
+            const auto count = units[offset++];
+            if (count > units.size() - offset) return std::nullopt;
+            if (entry == (id & 15))
+                return PortableUtf16::Decode(std::u16string_view(units).substr(offset, count));
+            offset += count;
+        }
+        return std::nullopt;
+    }
+#endif
 }
 
 bool LoadIdsIntoRdl(unsigned int Ids, RenderDisplayList& Rdl)
@@ -298,6 +341,14 @@ bool LoadIdsIntoRdl(unsigned int Ids, RenderDisplayList& Rdl)
 
     const unsigned int LowId = Ids & 0xffffu;
 
+#if !defined(_WIN32)
+    const auto text = LoadNativeResourceText(Module, LowId);
+    if (!text) return false;
+    // Converted text has local storage. TextPtrNode::Clone still borrows it,
+    // so plain fallback must use owning TextNode instances on the native path.
+    AppendTextMaybeXmlRdl(text->data(), static_cast<unsigned>(text->size()), Rdl, false);
+    return true;
+#else
     unsigned int Count = 0;
     const wchar_t* Text = LockRdlResource(Module, LowId, Count);
     if (Text == nullptr)
@@ -312,6 +363,7 @@ bool LoadIdsIntoRdl(unsigned int Ids, RenderDisplayList& Rdl)
     if (!Reader.read_buffer(Rdl, reinterpret_cast<const char*>(Text), Count * 2u))
         AppendTextAsRdl(Text, Count, Rdl, true);
     return true;
+#endif
 }
 
 bool LoadIdsTextIntoRdl(unsigned int Ids, RenderDisplayList& Rdl, const wchar_t* DebugText)
