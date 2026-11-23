@@ -5,6 +5,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(WINPR REQUIRED IMPORTED_TARGET winpr3)
 pkg_check_modules(FREETYPE REQUIRED IMPORTED_TARGET freetype2)
 pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
+pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET GLOBAL sdl3)
 
 add_library(fl-linux-platform SHARED
   src/path_util.cpp
@@ -13,6 +14,7 @@ add_library(fl-linux-platform SHARED
   src/native_com.cpp
   src/win32_file_shim.cpp
   src/win32_user.cpp
+  src/win32_dinput.cpp
   src/win32_resources.cpp
   src/win32_gdi.cpp
   src/xdg_config.cpp
@@ -24,7 +26,7 @@ add_library(fl-linux-platform SHARED
   src/winpr_bridge.cpp)
 target_include_directories(fl-linux-platform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_include_directories(fl-linux-platform SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/directx-headers")
-target_link_libraries(fl-linux-platform PRIVATE fl-pe-resources Threads::Threads PkgConfig::WINPR PkgConfig::FREETYPE PkgConfig::FONTCONFIG ${CMAKE_DL_LIBS})
+target_link_libraries(fl-linux-platform PRIVATE PkgConfig::SDL3 fl-pe-resources Threads::Threads PkgConfig::WINPR PkgConfig::FREETYPE PkgConfig::FONTCONFIG ${CMAKE_DL_LIBS})
 set_target_properties(fl-linux-platform PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
 
@@ -106,7 +108,6 @@ if(FL_BUILD_LINUX_CORE)
     fl_native_module(${name} ${component_sources})
     target_link_libraries(${name} PRIVATE dacom)
   endforeach()
-  pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)
   fl_msbuild_sources(rp8_sources "${PROJECT_SOURCE_DIR}/src/RP8/RP8.vcxproj")
   add_library(fl-rp8-objects OBJECT EXCLUDE_FROM_ALL ${rp8_sources})
   target_include_directories(fl-rp8-objects PRIVATE "${PROJECT_SOURCE_DIR}/src/include")

@@ -21,6 +21,11 @@ typedef struct tagCURSORINFO {
   HCURSOR hCursor;
   POINT ptScreenPos;
 } CURSORINFO, *PCURSORINFO, *LPCURSORINFO;
+// winuser.h constants for CURSORINFO.flags (the SDK supplies these next to
+// CURSORINFO; the port header ships them with the type).
+#ifndef CURSOR_SHOWING
+#define CURSOR_SHOWING 0x00000001u
+#endif
 #endif
 
 #if defined(__cplusplus)
@@ -37,6 +42,22 @@ extern "C" {
 #  else
 #    define WINAPI
 #  endif
+#endif
+
+// Win32 style/position values from the SDK; keep literal flags out of the
+// native implementation so visibility, size and activation cannot be confused.
+#ifndef WS_VISIBLE
+#define WS_VISIBLE 0x10000000L
+#endif
+#ifndef SWP_NOSIZE
+#define SWP_NOSIZE 0x0001
+#define SWP_NOMOVE 0x0002
+#define SWP_NOZORDER 0x0004
+#define SWP_NOREDRAW 0x0008
+#define SWP_NOACTIVATE 0x0010
+#define SWP_FRAMECHANGED 0x0020
+#define SWP_SHOWWINDOW 0x0040
+#define SWP_HIDEWINDOW 0x0080
 #endif
 
 // Existing stubs

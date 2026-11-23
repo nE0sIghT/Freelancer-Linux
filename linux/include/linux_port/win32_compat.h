@@ -497,7 +497,16 @@ inline DWORD SearchPathA(const char* lpPath, const char* lpFileName, const char*
   return 0;
 }
 inline void DisableThreadLibraryCalls(HMODULE) {}
-inline void PostQuitMessage(int) {}
+// PostQuitMessage is provided by the SDL3 window/input boundary
+// (linux/src/win32_user.cpp): it queues a WM_QUIT MSG carrying the exit code,
+// which GetMessageA reports with the Win32 FALSE convention.
+#if defined(__cplusplus)
+extern "C" {
+#endif
+void WINAPI PostQuitMessage(int nExitCode);
+#if defined(__cplusplus)
+}
+#endif
 
 #ifndef DLL_PROCESS_ATTACH
 #  define DLL_PROCESS_ATTACH 1
@@ -1001,13 +1010,21 @@ typedef struct _MEMORYSTATUS {
 #if defined(__cplusplus)
 extern "C" {
 #endif
-inline BOOL WINAPI PeekMessageA(MSG* lpMsg, HWND, UINT, UINT, UINT) { if (lpMsg) *lpMsg = MSG{}; return FALSE; }
-inline BOOL WINAPI GetMessageA(MSG* lpMsg, HWND, UINT, UINT) { if (lpMsg) *lpMsg = MSG{}; return FALSE; }
-inline BOOL WINAPI TranslateMessage(const MSG*) { return FALSE; }
-inline LRESULT WINAPI DispatchMessageA(const MSG*) { return 0; }
+// Message pump: implemented by the SDL3 window/input boundary
+// (linux/src/win32_user.cpp). SDL events are translated into MSG records;
+// PeekMessageA honors PM_REMOVE, GetMessageA blocks until a matching record and
+// returns FALSE for WM_QUIT, TranslateMessage queues the derived WM_CHAR, and
+// DispatchMessageA calls the registered class WndProc.
+BOOL WINAPI PeekMessageA(MSG* lpMsg, HWND hWnd, UINT wMsgFilterMin,
+                         UINT wMsgFilterMax, UINT wNowait);
+BOOL WINAPI GetMessageA(MSG* lpMsg, HWND hWnd, UINT wMsgFilterMin,
+                        UINT wMsgFilterMax);
+BOOL WINAPI TranslateMessage(const MSG* lpMsg);
+LRESULT WINAPI DispatchMessageA(const MSG* lpMsg);
 inline int WINAPI MessageBoxW(void*, const wchar_t*, const wchar_t*, unsigned int) { return IDOK; }
-inline BOOL WINAPI SetWindowTextA(HWND, LPCSTR) { return TRUE; }
-inline BOOL WINAPI SetWindowTextW(HWND, const wchar_t*) { return TRUE; }
+// SetWindowTextA/W update the real SDL window title (win32_user.cpp).
+BOOL WINAPI SetWindowTextA(HWND hWnd, LPCSTR lpText);
+BOOL WINAPI SetWindowTextW(HWND hWnd, const wchar_t* lpText);
 inline HWND WINAPI GetDlgItem(HWND, int) { return nullptr; }
 inline BOOL WINAPI EndDialog(HWND, INT_PTR) { return TRUE; }
 inline INT_PTR WINAPI DialogBoxParamA(HINSTANCE, LPCSTR, HWND, INT_PTR (CALLBACK*)(HWND, UINT, WPARAM, LPARAM), LPARAM) { return 0; }

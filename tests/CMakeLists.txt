@@ -67,6 +67,18 @@ if(TARGET fl-linux-platform)
   target_link_libraries(native-client-ids PRIVATE fl-linux-platform)
   add_dependencies(native-client-ids pe-resource-fixture)
   add_test(NAME native-client-ids COMMAND native-client-ids "${pe_fixture}")
+  find_program(FL_XVFB_RUN NAMES xvfb-run REQUIRED)
+  foreach(probe native-window-contracts native-window-sdk)
+    string(REPLACE "-" "_" source "${probe}")
+    add_executable(${probe} "${source}.cpp")
+    target_link_libraries(${probe} PRIVATE fl-linux-platform PkgConfig::SDL3)
+    target_compile_options(${probe} PRIVATE -fms-extensions -fdeclspec)
+    add_test(NAME ${probe} COMMAND "${FL_XVFB_RUN}" -a -s
+      "-screen 0 1600x1080x24 -nolisten tcp" "$<TARGET_FILE:${probe}>")
+    # Headless probes have no session bus. Do not disable any sanitizer checks.
+    set_tests_properties(${probe} PROPERTIES TIMEOUT 40 ENVIRONMENT
+      "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11")
+  endforeach()
   add_executable(platform-contracts platform_contracts.cpp)
   target_link_libraries(platform-contracts PRIVATE fl-linux-platform)
   add_test(NAME platform-contracts COMMAND platform-contracts)
@@ -79,7 +91,11 @@ if(TARGET fl-linux-platform)
     target_include_directories(ui-owned-storage PRIVATE
       "${PROJECT_SOURCE_DIR}/src/include" "${PROJECT_SOURCE_DIR}/src/IVP"
       "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
-    target_link_libraries(ui-owned-storage PRIVATE fl-linux-platform)
+    # This heap-ownership unit must not load unrelated process-global SDL
+    # containers before main and count their allocations as slot allocations.
+    target_include_directories(ui-owned-storage PRIVATE
+      "${PROJECT_SOURCE_DIR}/linux/include"
+      "${PROJECT_SOURCE_DIR}/third_party/directx-headers")
     target_compile_options(ui-owned-storage PRIVATE -fms-extensions -fdeclspec -Wno-invalid-offsetof)
     add_test(NAME ui-owned-storage COMMAND ui-owned-storage)
     add_executable(core-abi core_abi.cpp)
