@@ -124,6 +124,15 @@ int main() {
         }
         input->Release();
     }
+    RECT client{};
+    int actualWidth, actualHeight;
+    SDL_GetWindowSize(native, &actualWidth, &actualHeight);
+    check(GetClientRect(window, &client) && client.left == 0 && client.top == 0 &&
+          client.right == actualWidth && client.bottom == actualHeight,
+          "GetClientRect exposes actual client coordinates and dimensions");
+    check(!GetClientRect(reinterpret_cast<HWND>(0x1234), &client),
+          "GetClientRect rejects an unknown handle");
+    check(!GetClientRect(window, nullptr),"GetClientRect rejects null output");
     SDL_Rect display{};
     check(SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &display),"independent primary display query");
     check(GetSystemMetrics(0) == display.w && GetSystemMetrics(1) == display.h,

@@ -858,6 +858,22 @@ static bool desktop_bounds_rect(RECT* out) {
   return true;
 }
 
+BOOL WINAPI GetClientRect(HWND hWnd, LPRECT out) {
+  if (!out) { SetLastError(87); return FALSE; }
+  if (is_desktop_handle(hWnd)) {
+    RECT bounds{};
+    if (!desktop_bounds_rect(&bounds)) { SetLastError(120); return FALSE; }
+    *out = RECT{0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top};
+    return TRUE;
+  }
+  auto* entry = find_window(hWnd);
+  if (!entry) { SetLastError(1400); return FALSE; }
+  int width = 0, height = 0;
+  if (!SDL_GetWindowSize(entry->sdl, &width, &height)) { SetLastError(120); return FALSE; }
+  *out = RECT{0, 0, width, height};
+  return TRUE;
+}
+
 BOOL WINAPI GetWindowRect(HWND hWnd, LPRECT lpRect) {
   if (!lpRect)
     return FALSE;
