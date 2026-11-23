@@ -79,7 +79,6 @@ if(TARGET fl-linux-platform)
     set_tests_properties(${probe} PROPERTIES TIMEOUT 40 ENVIRONMENT
       "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11")
   endforeach()
-  find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_executable(native-dialog-contracts native_dialog_contracts.cpp)
   target_link_libraries(native-dialog-contracts PRIVATE fl-linux-platform)
   add_test(NAME native-dialog-contracts COMMAND native-dialog-contracts)
@@ -258,4 +257,22 @@ if(TARGET imeui)
   add_test(NAME native-client-data COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/native_client_data.py" "$<TARGET_FILE:freelancer>")
   set_tests_properties(native-client-data PROPERTIES TIMEOUT 150)
+endif()
+
+if(TARGET native-license-data)
+  add_executable(native-license-probe native_license_probe.cpp)
+  target_link_libraries(native-license-probe PRIVATE fl-client-license)
+  add_test(NAME native-license-errors COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/native_license_errors.py" "$<TARGET_FILE:native-license-probe>")
+  add_test(NAME native-license-gui COMMAND "${FL_XVFB_RUN}" -a -s
+    "-screen 0 1600x1080x24 -nolisten tcp" "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/native_license_gui.py" "$<TARGET_FILE:native-license-probe>")
+  set_tests_properties(native-license-errors PROPERTIES TIMEOUT 35)
+  set_tests_properties(native-license-gui PROPERTIES TIMEOUT 80 ENVIRONMENT
+    "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;GDK_BACKEND=x11;GTK_A11Y=none")
+
+  add_test(NAME native-eula-text COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/native_eula_text.py"
+    "${PROJECT_SOURCE_DIR}/linux/tools/generate_eula_text.py"
+    "${FL_UNRTF_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/EULA.RTF")
 endif()

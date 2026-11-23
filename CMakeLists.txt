@@ -17,6 +17,8 @@ list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(Freelancer)
 include(CTest)
 
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+
 add_subdirectory(src/qhull)
 add_subdirectory(src/TexConvert)
 add_subdirectory(src/DPNet)
@@ -28,7 +30,6 @@ if(BUILD_TESTING)
   add_subdirectory(tests)
 endif()
 
-find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_custom_target(dependency-graph
   COMMAND "${Python3_EXECUTABLE}" linux/tools/generate_vcxproj_dep_graph.py
     --src src --json-out "${CMAKE_BINARY_DIR}/vcxproj-dependencies.json"

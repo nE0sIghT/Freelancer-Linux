@@ -13,6 +13,7 @@
 #if defined(__linux__)
 #include "linux_port/crash.h"
 #include "linux_port/client_startup.h"
+#include "linux_port/client_license.h"
 #endif
 
 #include "common_ini.h"
@@ -421,6 +422,13 @@ namespace
     // probe (0x005b30bc). False (EBUEula returned 0) makes WinMain return 1.
     bool RunEulaGate()
     {
+#if !defined(_WIN32)
+        std::string Error;
+        const auto Decision=fl_port::accept_client_license("../EULA.txt",Error);
+        if (Decision==fl_port::LicenseDecision::Error)
+            std::fprintf(stderr,"freelancer: %s\n",Error.c_str());
+        return Decision==fl_port::LicenseDecision::Accepted;
+#else
         // 0x005b2d6c..0x005b2d8e: "..\EBUEula.dll", then "EBUEula.dll"; neither -> fatal box.
         HMODULE Eula = LoadLibraryA("..\\EBUEula.dll");
         if (Eula == nullptr)
@@ -452,6 +460,7 @@ namespace
         // 0x005b2f36..0x005b2f44: FreeLibrary, then SETNZ on the result.
         FreeLibrary(Eula);
         return Result != 0;
+#endif
     }
 
     // FUN_005b0b00 -- the assert callback WinMain hands ErrorHandler::activate. In a fullscreen
