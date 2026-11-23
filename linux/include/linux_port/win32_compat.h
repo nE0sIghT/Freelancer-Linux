@@ -554,7 +554,7 @@ void WINAPI PostQuitMessage(int nExitCode);
 #  define MB_ABORTRETRYIGNORE 0x00000002L
 #  define MB_ICONHAND 0x00000010L
 #endif
-inline int MessageBoxA(void*, const char*, const char*, unsigned int) { return IDOK; }
+int MessageBoxA(void*, const char*, const char*, unsigned int);
 
 #ifndef __debugbreak
 #  if defined(__clang__) || defined(__GNUC__)
@@ -1021,7 +1021,7 @@ BOOL WINAPI GetMessageA(MSG* lpMsg, HWND hWnd, UINT wMsgFilterMin,
                         UINT wMsgFilterMax);
 BOOL WINAPI TranslateMessage(const MSG* lpMsg);
 LRESULT WINAPI DispatchMessageA(const MSG* lpMsg);
-inline int WINAPI MessageBoxW(void*, const wchar_t*, const wchar_t*, unsigned int) { return IDOK; }
+int WINAPI MessageBoxW(void*, const wchar_t*, const wchar_t*, unsigned int);
 // SetWindowTextA/W update the real SDL window title (win32_user.cpp).
 BOOL WINAPI SetWindowTextA(HWND hWnd, LPCSTR lpText);
 BOOL WINAPI SetWindowTextW(HWND hWnd, const wchar_t* lpText);

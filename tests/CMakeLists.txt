@@ -79,6 +79,16 @@ if(TARGET fl-linux-platform)
     set_tests_properties(${probe} PROPERTIES TIMEOUT 40 ENVIRONMENT
       "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11")
   endforeach()
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  add_executable(native-dialog-contracts native_dialog_contracts.cpp)
+  target_link_libraries(native-dialog-contracts PRIVATE fl-linux-platform)
+  add_test(NAME native-dialog-contracts COMMAND native-dialog-contracts)
+  set_tests_properties(native-dialog-contracts PROPERTIES TIMEOUT 10)
+  add_test(NAME native-dialog-gui COMMAND "${FL_XVFB_RUN}" -a -s
+    "-screen 0 1600x1080x24 -nolisten tcp" "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/native_dialog_gui.py" "$<TARGET_FILE:native-dialog-contracts>")
+  set_tests_properties(native-dialog-gui PROPERTIES TIMEOUT 90 ENVIRONMENT
+    "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11")
   add_executable(native-registry native_registry.cpp)
   target_link_libraries(native-registry PRIVATE fl-linux-platform)
   add_test(NAME native-registry COMMAND native-registry)

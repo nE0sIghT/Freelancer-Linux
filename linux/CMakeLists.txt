@@ -14,6 +14,7 @@ add_library(fl-linux-platform SHARED
   src/native_com.cpp
   src/win32_file_shim.cpp
   src/win32_user.cpp
+  src/win32_dialog.cpp
   src/win32_dinput.cpp
   src/win32_resources.cpp
   src/win32_gdi.cpp
