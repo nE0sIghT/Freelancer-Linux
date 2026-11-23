@@ -5,9 +5,15 @@
 // Author: Giperion.
 
 #include "IMEFocus.h"
+#if defined(_WIN32)
 #include <ctfutb.h>
+#endif
 #include <cstring>
 #include <cwchar>
+#if !defined(_WIN32)
+#include "portable_utf16.h"
+#include <algorithm>
+#endif
 
 static IMEFocus* GIMEFocusSingleton = NULL;
 // Separate symbol-font table 06717140: height/draw/position are retail no-ops.
@@ -101,8 +107,33 @@ static const wchar_t* LoadAppearanceString(HMODULE Module, unsigned Id)
     if (++GResourceStringIndex == 4)
         GResourceStringIndex = 0;
     wchar_t* Text = GResourceStrings[GResourceStringIndex];
+#if defined(_WIN32)
     if (LoadStringW(Module, Id, Text, 2048) == 0)
         wsprintfW(Text, L"%d Not defined", Id);
+#else
+    Text[0] = 0;
+    auto info = FindResourceExA(Module, MAKEINTRESOURCEA(6), MAKEINTRESOURCEA(Id/16 + 1), 0);
+    if (info) {
+        auto size = SizeofResource(Module, info);
+        auto* bytes = static_cast<const unsigned char*>(LockResource(LoadResource(Module, info)));
+        std::size_t offset = 0;
+        if (bytes && !(size & 1)) for (unsigned index = 0; index <= (Id & 15); ++index) {
+            if (size - offset < 2) break;
+            unsigned count = bytes[offset] | (unsigned(bytes[offset+1]) << 8);
+            offset += 2;
+            if (count > (size - offset)/2) break;
+            if (index == (Id & 15)) {
+                auto wide = PortableUtf16::Decode(PortableUtf16::ReadLE(bytes + offset, count));
+                auto copied = std::min<std::size_t>(wide.size(), 1023);
+                std::copy_n(wide.data(), copied, Text);
+                Text[copied] = 0;
+                break;
+            }
+            offset += count * 2;
+        }
+    }
+    if (!Text[0]) std::swprintf(Text, 1024, L"%u Not defined", Id);
+#endif
     return Text;
 }
 
@@ -132,6 +163,7 @@ static void StaticSendKey(unsigned Key)
         GIMEFocusSingleton->OnKeyDown(Key);
 }
 
+#if defined(_WIN32)
 // FUN_06712310/06712380: suppress and restore the operating-system language bar.
 // GUIDs are the raw bytes at retail 06717494 and 06717804.
 static const CLSID GLangBarClass = {0xebb08c45,0x6c4a,0x4fdc,{0xae,0x53,0x4e,0xb8,0xc4,0xc7,0xdb,0x8e}};
@@ -186,6 +218,14 @@ static bool CheckAnyIME()
     return bHasIme;
 }
 
+#else
+// SDL/the desktop input method owns its language UI. The game must not hide
+// another process's Windows-style language bar on native systems.
+static void HideLanguageBar() {}
+static void RestoreLanguageBar() {}
+static bool CheckAnyIME() { return true; } // Successful SDL initialization gates this call.
+#endif
+
 IMEFocus::IMEFocus(HWND Window)
 {
     // Retail IMEFocus::IMEFocus @ 067112c0 — field order through +0x17.
@@ -218,7 +258,11 @@ IMEFocus::IMEFocus(HWND Window)
     ImeUi_SetSupportLevel(2);
     HideLanguageBar();
 
+#if defined(_WIN32)
     m_bUiInitOk = IsWindowUnicode(Window) != FALSE;
+#else
+    m_bUiInitOk = true; // Native window messages carry explicit UTF-16 units.
+#endif
     RECT Rc;
     GetClientRect(Window, &Rc);
     ImeUi_SetScreenSize(Rc.right, Rc.bottom);
@@ -264,6 +308,9 @@ IMEFocus::~IMEFocus() noexcept(false)
         Node = Next;
     }
     GIMEFocusSingleton = nullptr;
+#if !defined(_WIN32)
+    ImeUi_Uninitialize();
+#endif
     RestoreLanguageBar();
     delete m_ListHead;
     m_ListHead = NULL;
@@ -397,9 +444,12 @@ const _IMEUI_APPEARANCE* IMEFocus::GetDefaultAppearance()
     {
         memset(&GDefaultAppearance, 0, sizeof(GDefaultAppearance));
         GbDefaultAppearanceReady = true;
+#if defined(_WIN32)
         HMODULE Module = LoadLibraryW(L"ImeUi.dll");
-        if (Module == nullptr)
-            Module = LoadLibraryA("ImeUi.dll");
+        if (Module == nullptr) Module = LoadLibraryA("ImeUi.dll");
+#else
+        HMODULE Module = LoadLibraryExA("imeui-data.dll", nullptr, LOAD_LIBRARY_AS_DATAFILE);
+#endif
         GDefaultAppearance.SymbolFont = &GSymbolFont;
         GDefaultAppearance.SymbolOnColor = ParseAppearanceNumber(LoadAppearanceString(Module, 1));
         GDefaultAppearance.SymbolOffColor = ParseAppearanceNumber(LoadAppearanceString(Module, 2));
@@ -417,6 +467,9 @@ const _IMEUI_APPEARANCE* IMEFocus::GetDefaultAppearance()
         GDefaultAppearance.CompositionErrorColor = ParseAppearanceNumber(LoadAppearanceString(Module, 14));
         GDefaultAppearance.CompositionAlpha = static_cast<BYTE>(ParseAppearanceNumber(LoadAppearanceString(Module, 15)));
         GDefaultAppearance.CompositionColor = ParseAppearanceNumber(LoadAppearanceString(Module, 16));
+#if !defined(_WIN32)
+        if (Module) FreeLibrary(Module);
+#endif
     }
     return &GDefaultAppearance;
 }

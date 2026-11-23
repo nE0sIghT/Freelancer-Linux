@@ -5,6 +5,10 @@
 // Author: Giperion.
 
 #include "fl_ime_input_box.h"
+#if !defined(_WIN32)
+#include "portable_utf16.h"
+#include <string>
+#endif
 
 #include "client_ime_focus.h"   // ClientConfirmPlayerFont, ClientIme*Key, ClientImeSwapFontMaterialKey
 #include "font.h"               // IFont::GetLogFont
@@ -56,7 +60,13 @@ void FLImeInputBox::Resize(const RECT* pRect)
 void FLImeInputBox::UpdatedText(const unsigned short* pText)
 {
     // LAB_00564390: FUN_0057c0e0(Text, 0) on the owner, then slot 5 (SetText) on +0x9c.
+#if defined(_WIN32)
     wchar_t const* const Text = reinterpret_cast<wchar_t const*>(pText);
+#else
+    auto const Wide = PortableUtf16::Decode(PortableUtf16::ReadLE(
+        pText, std::char_traits<unsigned short>::length(pText)));
+    wchar_t const* const Text = Wide.c_str();
+#endif
     Owner->SetText(Text, nullptr);
     CompositionString->SetText(Text);
 }

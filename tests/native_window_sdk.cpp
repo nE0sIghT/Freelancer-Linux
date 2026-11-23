@@ -10,7 +10,15 @@ static void check(bool ok, const char* label) {
     std::printf("%s %s\n", ok ? "PASS" : "FAIL", label);
 }
 static constexpr GUID unknown = {0,0,0,{0xc0,0,0,0,0,0,0,0x46}};
+static unsigned enableMessages;
+static bool enabledDuringMessage;
 static LRESULT CALLBACK procedure(HWND h,UINT m,WPARAM w,LPARAM l) {
+    if (m == WM_ENABLE) {
+        ++enableMessages;
+        enabledDuringMessage = !(GetWindowLongA(h,GWL_STYLE) & 0x08000000u);
+        check(enabledDuringMessage == bool(w),"WM_ENABLE observes updated style");
+    }
+    if (m == 0x400u + 77) return LRESULT(w + l + 17);
     return DefWindowProcA(h,m,w,l);
 }
 static void check_identity(IUnknown* object) {
@@ -124,6 +132,29 @@ int main() {
         }
         input->Release();
     }
+    check(SendMessageA(window,0x400u+77,3,4) == 24,
+          "SendMessage synchronously returns actual window procedure result");
+    check(!EnableWindow(window,FALSE),"first disable returns previously enabled state");
+    check(enableMessages == 1 && !enabledDuringMessage,
+          "disable synchronously delivers WM_ENABLE");
+    check((GetWindowLongA(window,GWL_STYLE)&0x08000000u) != 0 &&
+          (SDL_GetWindowFlags(native)&SDL_WINDOW_NOT_FOCUSABLE),
+          "disable updates style and actual SDL focusability");
+    check(!SetFocus(window),"disabled window cannot receive keyboard focus");
+    check(EnableWindow(window,FALSE) && enableMessages == 1,
+          "repeated disable returns prior disabled state without notification");
+    check(SendMessageA(window,0x400u+77,3,4) == 24,
+          "disabled window still receives explicitly sent messages");
+    SDL_Event disabledKey{};disabledKey.type=SDL_EVENT_KEY_DOWN;
+    disabledKey.key.windowID=SDL_GetWindowID(native);disabledKey.key.scancode=SDL_SCANCODE_Z;
+    check(SDL_PushEvent(&disabledKey),"queue disabled window key fixture");
+    MSG disabledMessage{};
+    check(!PeekMessageA(&disabledMessage,window,WM_KEYDOWN,WM_KEYDOWN,PM_REMOVE),
+          "disabled window drops physical key input");
+    check(EnableWindow(window,TRUE),"reenable returns prior disabled state");
+    check(enableMessages == 2 && enabledDuringMessage &&
+          !(SDL_GetWindowFlags(native)&SDL_WINDOW_NOT_FOCUSABLE),
+          "reenable restores actual focusability and notifies once");
     RECT client{};
     int actualWidth, actualHeight;
     SDL_GetWindowSize(native, &actualWidth, &actualHeight);

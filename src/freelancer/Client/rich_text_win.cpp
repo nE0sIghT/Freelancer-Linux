@@ -1521,8 +1521,13 @@ bool RichTextEditWin::OnChar(FHudCmdRecord const* Record)
     }
 
     // 0x0057d1ae..0x0057d1c7: the IME box sees the character (its low byte).
-    if (ImeBox != nullptr)
+    if (ImeBox != nullptr) {
+#if defined(_WIN32)
         ImeBox->HandleMultiByteChar(static_cast<char>(Ch & 0xffu));
+#else
+        ImeBox->HandleWideChar(static_cast<unsigned short>(Ch & 0xffffu));
+#endif
+    }
     return true;
 }
 

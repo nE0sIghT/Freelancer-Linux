@@ -113,9 +113,15 @@ if(FL_BUILD_LINUX_CORE)
   target_include_directories(fl-rp8-objects PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
   target_compile_options(fl-rp8-objects PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(fl-rp8-objects PRIVATE fl-linux-platform PkgConfig::SDL3)
-  # Keep the actual client source order available while the final input/resource
-  # boundaries are brought up. This object target is explicitly opt-in until
-  # the complete native executable can be linked without substitute globals.
+  # Preserve actual MSBuild source/static-initialization order. The executable
+  # below consumes every production client object, without substitute globals.
+  fl_msbuild_sources(imeui_sources "${PROJECT_SOURCE_DIR}/src/imeui/imeui.vcxproj")
+  list(FILTER imeui_sources EXCLUDE REGEX "/ImeUiCore[.]cpp$")
+  fl_native_module(imeui ${imeui_sources} src/imeui_sdl.cpp)
+  target_compile_definitions(imeui PRIVATE IMEUI_EXPORTS)
+  target_include_directories(imeui PRIVATE "${PROJECT_SOURCE_DIR}/src/imeui")
+  target_link_libraries(imeui PRIVATE PkgConfig::SDL3)
+  add_dependencies(imeui resource-data-imeui-data)
   fl_msbuild_sources(client_sources "${PROJECT_SOURCE_DIR}/src/freelancer/freelancer.vcxproj")
   add_library(fl-client-objects OBJECT EXCLUDE_FROM_ALL ${client_sources})
   target_include_directories(fl-client-objects PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
@@ -123,6 +129,13 @@ if(FL_BUILD_LINUX_CORE)
   target_compile_definitions(fl-client-objects PRIVATE FREELANCER_EXPORTS)
   target_compile_options(fl-client-objects PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(fl-client-objects PRIVATE fl-linux-platform)
+  add_executable(freelancer src/client_entry.cpp $<TARGET_OBJECTS:fl-client-objects>)
+  target_compile_options(freelancer PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(freelancer PRIVATE Common DALib dacom imeui fl-linux-platform)
+  target_link_options(freelancer PRIVATE -Wl,--no-undefined)
+  set_target_properties(freelancer PROPERTIES ENABLE_EXPORTS ON
+    RUNTIME_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
+  add_dependencies(freelancer fl-resource-data)
   # The two recovered Lua 3.2 runtimes have separate globals and implementations.
   # Hide their C symbols so ELF cannot interpose one VM into the other module.
   foreach(name luaprofile Thorn)

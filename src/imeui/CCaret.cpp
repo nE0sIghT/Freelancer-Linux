@@ -11,6 +11,9 @@
 CCaret::CCaret(HWND HWnd)
 {
     m_bShow = false;
+#if !defined(_WIN32)
+    m_bBlink = true;
+#endif
     BlinkTimestamp = 0; // Retail +4 stores blink timestamp, ignores HWnd.
     m_bCaretState = false;
     m_nX = 0;
@@ -47,7 +50,12 @@ bool CCaret::UpdateCaret()
     {
         DWORD CurrentTime = GetTickCount();
         if (CurrentTime < BlinkTimestamp) BlinkTimestamp = 0;
-        if (GetCaretBlinkTime() < CurrentTime - BlinkTimestamp)
+#if defined(_WIN32)
+        const DWORD BlinkMs = GetCaretBlinkTime();
+#else
+        const DWORD BlinkMs = 500; // Native caret policy; no Win32 desktop settings.
+#endif
+        if (BlinkMs < CurrentTime - BlinkTimestamp)
         {
             BlinkTimestamp = CurrentTime;
             m_bCaretState = !m_bCaretState;

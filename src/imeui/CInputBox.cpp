@@ -6,7 +6,13 @@
 
 #include "CInputBox.h"
 #include "ImeUiCore.h"
+#if defined(_WIN32)
 #include <winnls.h>
+#else
+#include <string>
+#include <algorithm>
+#include <iconv.h>
+#endif
 #include <cwchar>
 
 static char GDBCSLeadByte = 0;
@@ -103,9 +109,13 @@ bool CInputBox::HandleKey(UINT Key)
 
 bool CInputBox::CharFilter(unsigned short Character) const
 {
+#if !defined(_WIN32)
+    return Character >= 0x20 && !(Character >= 0x7f && Character <= 0x9f);
+#else
     WORD CharacterType = 0;
     GetStringTypeExW(LOCALE_USER_DEFAULT, CT_CTYPE1, reinterpret_cast<const wchar_t*>(&Character), 1, &CharacterType);
     return (CharacterType & C1_CNTRL) == 0;
+#endif
 }
 
 void CInputBox::UpdatedText(const unsigned short* pText)
@@ -123,7 +133,13 @@ bool CInputBox::MoveCaret(bool bRight, bool bHeadTail)
     DWORD Previous = m_dwCaretPos;
     if (bRight)
     {
-        if (bHeadTail) m_dwCaretPos = static_cast<DWORD>(wcslen(reinterpret_cast<wchar_t*>(m_pBuffer)));
+        if (bHeadTail) {
+#if defined(_WIN32)
+            m_dwCaretPos = static_cast<DWORD>(wcslen(reinterpret_cast<wchar_t*>(m_pBuffer)));
+#else
+            m_dwCaretPos = static_cast<DWORD>(std::char_traits<unsigned short>::length(m_pBuffer));
+#endif
+        }
         else if (m_dwCaretPos < m_dwBufferSize && m_pBuffer[m_dwCaretPos] != 0) ++m_dwCaretPos;
     }
     else if (bHeadTail) m_dwCaretPos = 0;
@@ -176,7 +192,13 @@ unsigned short* CInputBox::GetTitle()
 void CInputBox::SetTitle(unsigned short* Title)
 {
     // Retail passes 0x3f to lstrcpynW despite a 32-WCHAR inline title.
+#if defined(_WIN32)
     lstrcpynW(reinterpret_cast<wchar_t*>(m_Title), reinterpret_cast<wchar_t*>(Title), 0x3f);
+#else
+    unsigned index = 0;
+    if (Title) for (; index < 31 && Title[index]; ++index) m_Title[index] = Title[index];
+    m_Title[index] = 0;
+#endif
 }
 
 void CInputBox::SetMargins(DWORD MarginX, DWORD MarginY)
@@ -193,10 +215,18 @@ void CInputBox::SetInputBufferSize(DWORD Size)
     DWORD Count = Size < m_dwBufferSize ? Size : m_dwBufferSize;
     if (Count != 0)
     {
+#if defined(_WIN32)
         wcsncpy(reinterpret_cast<wchar_t*>(NewBuffer), reinterpret_cast<wchar_t*>(m_pBuffer), Count);
+#else
+        std::copy_n(m_pBuffer, Count, NewBuffer);
+#endif
         NewBuffer[Count] = 0;
     }
+#if defined(_WIN32)
     if (m_dwCaretPos > m_dwBufferSize) m_dwCaretPos = m_dwBufferSize;
+#else
+    if (m_dwCaretPos > Size) m_dwCaretPos = Size;
+#endif
     delete[] m_pBuffer;
     m_pBuffer = NewBuffer;
     m_dwBufferSize = Size;
@@ -211,6 +241,21 @@ bool CInputBox::HandleWideChar(unsigned short Character)
 
 bool CInputBox::HandleMultiByteChar(char Character)
 {
+#if !defined(_WIN32)
+    char inputByte = Character;
+    char outputBytes[2]{};
+    char* input = &inputByte;
+    char* output = outputBytes;
+    std::size_t left = 1, room = sizeof(outputBytes);
+    auto converter = iconv_open("UTF-16LE", "WINDOWS-1252");
+    if (converter == reinterpret_cast<iconv_t>(-1)) return false;
+    auto result = iconv(converter, &input, &left, &output, &room);
+    iconv_close(converter);
+    if (result == static_cast<std::size_t>(-1) || room) return false;
+    auto unit = static_cast<unsigned char>(outputBytes[0]) |
+        unsigned(static_cast<unsigned char>(outputBytes[1])) << 8;
+    return HandleWideChar(static_cast<unsigned short>(unit));
+#else
     wchar_t WideCharacter;
     if (GDBCSLeadByte != 0)
     {
@@ -230,10 +275,14 @@ bool CInputBox::HandleMultiByteChar(char Character)
         MultiByteToWideChar(CP_ACP, 0, &Character, 1, &WideCharacter, 1);
     }
     return HandleWideChar(static_cast<unsigned short>(WideCharacter));
+#endif
 }
 
 void CInputBox::AddChar(unsigned short Character)
 {
+#if !defined(_WIN32)
+    if (!m_pBuffer || !m_dwBufferSize) return;
+#endif
     if (!m_bInsertMode) DeleteChar();
     if (GetFreeInputBufferSize() == 0)
     {
@@ -245,7 +294,11 @@ void CInputBox::AddChar(unsigned short Character)
         }
     }
     unsigned short* Tail = m_pBuffer + m_dwCaretPos;
+#if defined(_WIN32)
     size_t Length = wcslen(reinterpret_cast<wchar_t*>(Tail));
+#else
+    size_t Length = std::char_traits<unsigned short>::length(Tail);
+#endif
     if (Length != 0) memmove(Tail + 1, Tail, Length * sizeof(unsigned short));
     *Tail = Character;
     ++m_dwCaretPos;
@@ -255,6 +308,9 @@ void CInputBox::AddChar(unsigned short Character)
 
 bool CInputBox::DeleteChar()
 {
+#if !defined(_WIN32)
+    if (!m_pBuffer || !m_dwBufferSize) return false;
+#endif
     if (static_cast<int>(m_dwCaretPos) < 0)
     {
         m_dwCaretPos = 0;

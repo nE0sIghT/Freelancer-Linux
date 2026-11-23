@@ -12,6 +12,9 @@
 // FUN_067120f0: caret prefixes use an explicit count, not NUL termination.
 BOOL ImeUi_GetTextExtent(HDC Dc, const wchar_t* Text, int Count, SIZE* Size)
 {
+#if !defined(_WIN32)
+    return GetTextExtentPoint32W(Dc, Text, Count, Size);
+#else
     static bool bChecked = false;
     static bool bWindowsNt = false;
     if (!bChecked)
@@ -35,6 +38,7 @@ BOOL ImeUi_GetTextExtent(HDC Dc, const wchar_t* Text, int Count, SIZE* Size)
     std::vector<char> Buffer(ByteCount);
     WideCharToMultiByte(CP_ACP, 0, Text, Count, Buffer.data(), ByteCount, nullptr, nullptr);
     return GetTextExtentPoint32A(Dc, Buffer.data(), ByteCount, Size);
+#endif
 }
 
 CImeUiFont::CImeUiFont(IMEInputBox* Owner)
@@ -51,7 +55,11 @@ CImeUiFont::~CImeUiFont()
     if (m_hFont != nullptr)
         DeleteObject(m_hFont);
     if (m_hDC != nullptr)
+#if defined(_WIN32)
         DeleteObject(m_hDC);
+#else
+        DeleteDC(m_hDC);
+#endif
 }
 
 void CImeUiFont::UpdateFont()
@@ -61,7 +69,11 @@ void CImeUiFont::UpdateFont()
         if (m_hFont != nullptr)
             DeleteObject(m_hFont);
         if (m_hDC != nullptr)
+#if defined(_WIN32)
             DeleteObject(m_hDC);
+#else
+            DeleteDC(m_hDC);
+#endif
         m_hDC = CreateCompatibleDC(nullptr);
         m_hFont = CreateFontIndirectA(&m_LogFont);
         SelectObject(m_hDC, m_hFont);
@@ -109,7 +121,12 @@ void CImeUiFont::GetTextExtent(const wchar_t* Text, int* Width, int* Height)
     if (m_hDC != nullptr && m_hFont != nullptr)
     {
         SIZE Size;
-        if (ImeUi_GetTextExtent(m_hDC, Text, lstrlenW(Text), &Size))
+#if defined(_WIN32)
+        const int Length = lstrlenW(Text);
+#else
+        const int Length = static_cast<int>(std::wcslen(Text));
+#endif
+        if (ImeUi_GetTextExtent(m_hDC, Text, Length, &Size))
         {
             *Width = Size.cx;
             *Height = Size.cy;

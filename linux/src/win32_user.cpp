@@ -20,6 +20,7 @@
 
 #include "linux_port/win32_compat.h"
 #include "linux_port/win32_dinput_glue.h"
+#include "linux_port/text_input.h"
 
 #include <SDL3/SDL.h>
 
@@ -30,6 +31,10 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <unordered_map>
+#include <codecvt>
+#include <locale>
+#include <stdexcept>
 
 // ---------------------------------------------------------------------------
 // Boundary state. This state is private to the facade; no Win32-visible
@@ -116,10 +121,6 @@ static void release_video_subsystem_if_owned() {
 }
 
 std::deque<MSG> g_msgs;
-std::deque<WORD> g_text_units; // queued UTF-16 units awaiting TranslateMessage
-HWND g_pending_char_hwnd = nullptr; // WM_KEYDOWN whose WM_CHAR waits for a later
-                                    // SDL text event (Win32 keeps the pair 1:1;
-                                    // no synthesis when SDL text input is active)
 SDL_Window* g_text_win = nullptr;    // window SDL text input is enabled for
 bool g_alt_down = false;
 bool g_cursor_visible = true;
@@ -192,6 +193,20 @@ static void enqueue_msg(UINT message, WPARAM wParam, LPARAM lParam, POINT pt,
   g_msgs.push_back(m);
 }
 
+struct PendingEditing {
+  HWND window;
+  fl_port::TextEditingEvent event;
+};
+std::unordered_map<unsigned, PendingEditing> editing_events;
+unsigned next_editing_ticket = 0;
+static void queue_editing(HWND window, const char* text, int start, int length) {
+  if (!window) return;
+  unsigned ticket;
+  do { ticket = ++next_editing_ticket; } while (!ticket || editing_events.count(ticket));
+  editing_events.emplace(ticket, PendingEditing{window, {text ? text : "", start, length}});
+  enqueue_msg(fl_port::TextEditingMessage, ticket, 0, POINT{}, window);
+}
+
 static bool is_desktop_handle(HWND hWnd) { return hWnd == g_desktop; }
 
 static WindowEntry* find_window(HWND hWnd) {
@@ -222,6 +237,10 @@ static void finish_pending_destroy(WindowEntry* e) {
     g_focus = nullptr;
   if (g_text_win == sdl)
     release_text_input();
+  for (auto it = editing_events.begin(); it != editing_events.end();) {
+    if (it->second.window == reinterpret_cast<HWND>(sdl)) it = editing_events.erase(it);
+    else ++it;
+  }
   SDL_DestroyWindow(sdl);
   delete e;
   release_video_subsystem_if_owned();
@@ -231,6 +250,15 @@ static void finish_pending_destroy(WindowEntry* e) {
 static void poll_and_queue() {
   SDL_Event ev;
   while (SDL_PollEvent(&ev)) {
+    // Disabled windows retain paint/lifecycle messages but receive no user
+    // keyboard, text or mouse input. Do this before DirectInput sees events.
+    const bool userInput = (ev.type >= SDL_EVENT_KEY_DOWN && ev.type <= SDL_EVENT_KEYMAP_CHANGED) ||
+        (ev.type >= SDL_EVENT_MOUSE_MOTION && ev.type <= SDL_EVENT_MOUSE_WHEEL);
+    if (userInput) {
+      const HWND target = reinterpret_cast<HWND>(SDL_GetWindowFromEvent(&ev));
+      const auto* entry = find_window(target);
+      if (entry && (entry->style & WS_DISABLED)) continue;
+    }
     // Same event source feeds the DirectInput8 mouse provider (single
     // consumption from the SDL queue; see win32_dinput.cpp).
     if (ev.type == SDL_EVENT_MOUSE_MOTION || ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
@@ -330,46 +358,21 @@ static void poll_and_queue() {
       enqueue_msg(message, (WPARAM)vk, lp, POINT{}, event_target_hwnd(ev.key.windowID));
       break;
     }
+    case SDL_EVENT_TEXT_EDITING:
+      queue_editing(event_target_hwnd(ev.edit.windowID), ev.edit.text,
+                    ev.edit.start, ev.edit.length);
+      break;
     case SDL_EVENT_TEXT_INPUT: {
-      // UTF-8 -> UTF-16 units (surrogate pairs queued as two WM_CHAR units).
-      std::vector<WORD> units;
-      const char* s = ev.text.text;
-      while (*s) {
-        unsigned cp;
-        if ((unsigned char)s[0] < 0x80) {
-          cp = (unsigned char)*s++;
-        } else if (((unsigned char)s[0] & 0xE0) == 0xC0) {
-          cp = ((unsigned char)s[0] & 0x1Fu) << 6 | ((unsigned char)s[1] & 0x3Fu);
-          s += 2;
-        } else if (((unsigned char)s[0] & 0xF0) == 0xE0) {
-          cp = ((unsigned char)s[0] & 0x0Fu) << 12 | ((unsigned char)s[1] & 0x3Fu) << 6 |
-               ((unsigned char)s[2] & 0x3Fu);
-          s += 3;
-        } else {
-          cp = ((unsigned char)s[0] & 0x07u) << 18 | ((unsigned char)s[1] & 0x3Fu) << 12 |
-               ((unsigned char)s[2] & 0x3Fu) << 6 | ((unsigned char)s[3] & 0x3Fu);
-          s += 4;
-          if (cp > 0xFFFFu) {
-            cp -= 0x10000u;
-            units.push_back((WORD)(0xD800u + (cp >> 10)));
-            cp = 0xDC00u + (cp & 0x3FFu);
-          }
-        }
-        if (cp <= 0xFFFFu)
-          units.push_back((WORD)cp);
-      }
-      // A WM_KEYDOWN whose TranslateMessage deferred its WM_CHAR because the
-      // SDL text event arrives in a later poll receives it here, tied to that
-      // keydown's window. Remaining units fall through to the queue.
-      if (g_pending_char_hwnd && !units.empty()) {
-        if (find_window(g_pending_char_hwnd))
-          enqueue_msg(WM_CHAR, (WPARAM)units.front(), 0, POINT{},
-                      g_pending_char_hwnd);
-        g_pending_char_hwnd = nullptr;
-        units.erase(units.begin());
-      }
-      for (WORD u : units)
-        g_text_units.push_back(u);
+      // SDL commits may contain many characters with no corresponding keydown
+      // (IME, paste, virtual keyboards). Deliver the entire UTF-16 stream once.
+      const auto target = event_target_hwnd(ev.text.windowID);
+      queue_editing(target, "", 0, 0);
+      try {
+        std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> converter;
+        auto units = converter.from_bytes(ev.text.text ? ev.text.text : "");
+        for (char16_t unit : units)
+          enqueue_msg(WM_CHAR, static_cast<WPARAM>(unit), 0, POINT{}, target);
+      } catch (const std::range_error&) { SetLastError(87); }
       break;
     }
     case SDL_EVENT_MOUSE_MOTION: {
@@ -633,6 +636,7 @@ HWND WINAPI CreateWindowExA(DWORD dwExStyle, LPCSTR lpClassName, LPCSTR lpWindow
   e->w = e->h = 0;
   SDL_GetWindowPosition(w, &e->x, &e->y);
   SDL_GetWindowSize(w, &e->w, &e->h);
+  if (dwStyle & WS_DISABLED) SDL_SetWindowFocusable(w, false);
   e->visible = (dwStyle & WS_VISIBLE) != 0;
   e->focused = false;
   e->dirty_paint = true;
@@ -677,6 +681,36 @@ LRESULT WINAPI DefWindowProcA(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
   // The SDK default handles dialog/menu bookkeeping that this port does not
   // model; Freelancer's ClientWndProc routes everything else here.
   return 0;
+}
+
+LRESULT WINAPI SendMessageA(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+  auto* entry = find_window(window);
+  if (!entry) { SetLastError(1400); return 0; }
+  // Synchronous delivery is distinct from the posted-message queue. Copy the
+  // callback before entering it because it may destroy its own window.
+  const auto procedure = entry->wndproc;
+  return procedure ? procedure(window, message, wparam, lparam)
+                   : DefWindowProcA(window, message, wparam, lparam);
+}
+
+BOOL WINAPI EnableWindow(HWND window, BOOL enabled) {
+  auto* entry = find_window(window);
+  if (!entry) { SetLastError(1400); return FALSE; }
+  const bool wasDisabled = (entry->style & WS_DISABLED) != 0;
+  if (wasDisabled == !enabled) return wasDisabled ? TRUE : FALSE;
+  if (!SDL_SetWindowFocusable(entry->sdl, enabled != FALSE)) {
+    SetLastError(120); return FALSE;
+  }
+  if (enabled) entry->style &= ~WS_DISABLED;
+  else {
+    entry->style |= WS_DISABLED;
+    if (g_focus == entry->sdl) {
+      g_focus = nullptr;
+      set_text_input_for(nullptr);
+    }
+  }
+  SendMessageA(window, WM_ENABLE, enabled ? TRUE : FALSE, 0);
+  return wasDisabled ? TRUE : FALSE;
 }
 
 BOOL WINAPI DestroyWindow(HWND hWnd) {
@@ -968,36 +1002,28 @@ BOOL WINAPI GetMessageA(MSG* lpMsg, HWND hWnd, UINT wMsgFilterMin,
   }
 }
 
-BOOL WINAPI TranslateMessage(const MSG* lpMsg) {
-  if (!lpMsg)
+BOOL WINAPI TranslateMessage(const MSG* message) {
+  if (!message || (message->message != WM_KEYDOWN && message->message != WM_SYSKEYDOWN))
     return FALSE;
-  if (lpMsg->message != WM_KEYDOWN && lpMsg->message != WM_SYSKEYDOWN)
-    return FALSE;
-  WORD unit = 0;
-  const bool text_active =
-      g_text_win && lpMsg->hwnd &&
-      find_window(lpMsg->hwnd) && find_window(lpMsg->hwnd)->sdl == g_text_win;
-  if (!g_text_units.empty()) {
-    unit = g_text_units.front();
-    g_text_units.pop_front();
-  } else if (!text_active) {
-    // Legacy fallback only while SDL text input is not enabled for this
-    // window (SDL's real text/IME path is the queue above; no duplication).
-    unit = char_from_vk((WORD)lpMsg->wParam, vk_shift_down());
-  } else {
-    // Text event not yet delivered: defer (Win32 keeps the WM_KEYDOWN/WM_CHAR
-    // pair 1:1). The TEXT_INPUT case in the pump will emit the WM_CHAR
-    // connected to this keydown when the SDL text arrives.
-    g_pending_char_hwnd = lpMsg->hwnd;
-    return FALSE;
-  }
-  if (!unit)
-    return FALSE;
-  enqueue_msg(WM_CHAR, (WPARAM)unit, 0, POINT{}, lpMsg->hwnd);
+  const auto key = static_cast<WORD>(message->wParam);
+  // SDL text input produces printable Unicode independently. Only controls
+  // which SDL does not put in TEXT_INPUT are synthesized from key messages.
+  auto* entry = find_window(message->hwnd);
+  const bool textActive = entry && SDL_TextInputActive(entry->sdl);
+  if (textActive && key != kVK_BACK && key != kVK_TAB && key != kVK_RETURN)
+    return TRUE;
+  const WORD character = char_from_vk(key, vk_shift_down());
+  if (!character) return FALSE;
+  enqueue_msg(WM_CHAR, character, 0, POINT{}, message->hwnd);
   return TRUE;
 }
 
 LRESULT WINAPI DispatchMessageA(const MSG* lpMsg) {
+  struct EditingCleanup {
+    unsigned ticket;
+    ~EditingCleanup() { if (ticket) editing_events.erase(ticket); }
+  } cleanup{lpMsg && lpMsg->message == fl_port::TextEditingMessage
+              ? static_cast<unsigned>(lpMsg->wParam) : 0};
   if (!lpMsg)
     return 0;
   HWND target = lpMsg->hwnd;
@@ -1076,7 +1102,7 @@ HWND WINAPI GetForegroundWindow(void) {
 
 HWND WINAPI SetFocus(HWND hWnd) {
   WindowEntry* e = find_window(hWnd);
-  if (!e)
+  if (!e || (e->style & WS_DISABLED))
     return nullptr;
   if (g_focus && g_focus != e->sdl)
     enqueue_msg(WM_KILLFOCUS, 0, 0, POINT{},
@@ -1091,7 +1117,7 @@ HWND WINAPI SetFocus(HWND hWnd) {
 
 BOOL WINAPI SetForegroundWindow(HWND hWnd) {
   WindowEntry* e = find_window(hWnd);
-  if (!e) {
+  if (!e || (e->style & WS_DISABLED)) {
     SetLastError(1722);
     return FALSE;
   }
@@ -1386,3 +1412,13 @@ BOOL WINAPI IsBadWritePtr(LPVOID lp, UINT_PTR ucb) {
 }
 
 } // extern "C"
+
+namespace fl_port {
+std::optional<TextEditingEvent> take_text_editing(HWND window, unsigned ticket) {
+  auto found = editing_events.find(ticket);
+  if (found == editing_events.end() || found->second.window != window) return {};
+  auto event = std::move(found->second.event);
+  editing_events.erase(found);
+  return event;
+}
+}

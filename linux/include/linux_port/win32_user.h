@@ -60,6 +60,27 @@ extern "C" {
 #define SWP_HIDEWINDOW 0x0080
 #endif
 
+#ifndef WS_DISABLED
+#define WS_DISABLED 0x08000000L
+#endif
+
+// Virtual keys consumed by the actual editor and native composition bridge.
+#ifndef VK_BACK
+#define VK_BACK 0x08
+#define VK_TAB 0x09
+#define VK_RETURN 0x0d
+#define VK_ESCAPE 0x1b
+#define VK_SPACE 0x20
+#define VK_END 0x23
+#define VK_HOME 0x24
+#define VK_LEFT 0x25
+#define VK_UP 0x26
+#define VK_RIGHT 0x27
+#define VK_DOWN 0x28
+#define VK_INSERT 0x2d
+#define VK_DELETE 0x2e
+#endif
+
 // Existing stubs
 BOOL WINAPI ShowCursor(BOOL bShow);
 HWND WINAPI SetFocus(HWND hWnd);

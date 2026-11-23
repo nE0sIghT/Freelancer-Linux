@@ -7,6 +7,9 @@
 #include "IMEInputBox.h"
 #include "IMEFocus.h"
 #include "ImeUiCore.h"
+#if !defined(_WIN32)
+#include "portable_utf16.h"
+#endif
 
 IMEInputBox::IMEInputBox(const LOGFONTA* Font)
     : CInputBox()
@@ -77,8 +80,14 @@ bool IMEInputBox::CalcCaretPos(POINT* Position)
 {
     if (!m_pFont || !m_pBuffer || m_pBuffer[0] == 0) return false;
     m_pFont->UpdateFont();
+#if defined(_WIN32)
     return ImeUi_GetTextExtent(m_pFont->m_hDC, reinterpret_cast<wchar_t*>(m_pBuffer),
                              static_cast<int>(m_dwCaretPos), reinterpret_cast<SIZE*>(Position));
+#else
+    auto prefix = PortableUtf16::Decode(PortableUtf16::ReadLE(m_pBuffer, m_dwCaretPos));
+    return ImeUi_GetTextExtent(m_pFont->m_hDC, prefix.data(),
+                              static_cast<int>(prefix.size()), reinterpret_cast<SIZE*>(Position));
+#endif
 }
 
 void IMEInputBox::UpdateAppearance()

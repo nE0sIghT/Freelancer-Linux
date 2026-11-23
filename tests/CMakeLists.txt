@@ -219,3 +219,18 @@ if(TARGET fl-resource-data)
   add_test(NAME native-project-resources COMMAND native-project-resources
     "${FL_BIN_DIR}" "${PROJECT_SOURCE_DIR}/src/Resources/InfoCards/HTML3_1.txt")
 endif()
+
+if(TARGET imeui)
+  add_executable(native-imeui native_imeui.cpp)
+  target_include_directories(native-imeui PRIVATE
+    "${PROJECT_SOURCE_DIR}/src/include" "${PROJECT_SOURCE_DIR}/src/imeui")
+  target_compile_options(native-imeui PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-imeui PRIVATE imeui fl-linux-platform PkgConfig::SDL3)
+  add_test(NAME native-imeui COMMAND "${FL_XVFB_RUN}" -a -s
+    "-screen 0 1600x1080x24 -nolisten tcp" "$<TARGET_FILE:native-imeui>")
+  set_tests_properties(native-imeui PROPERTIES TIMEOUT 40
+    WORKING_DIRECTORY "${FL_BIN_DIR}" ENVIRONMENT
+    "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11")
+  add_test(NAME native-client-help COMMAND "$<TARGET_FILE:freelancer>" --help)
+  set_tests_properties(native-client-help PROPERTIES TIMEOUT 20)
+endif()
