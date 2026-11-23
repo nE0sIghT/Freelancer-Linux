@@ -255,4 +255,7 @@ if(TARGET imeui)
     "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11")
   add_test(NAME native-client-help COMMAND "$<TARGET_FILE:freelancer>" --help)
   set_tests_properties(native-client-help PROPERTIES TIMEOUT 20)
+  add_test(NAME native-client-data COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/native_client_data.py" "$<TARGET_FILE:freelancer>")
+  set_tests_properties(native-client-data PROPERTIES TIMEOUT 150)
 endif()

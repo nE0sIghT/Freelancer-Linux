@@ -2,14 +2,19 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
+#include <cstdlib>
+#include "linux_port/client_startup.h"
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int);
 
 int main(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--help")) {
-        std::puts("Usage: freelancer [original game options]\n"
+        std::puts("Usage: freelancer [--data DIRECTORY] [original game options]\n"
+                  "       freelancer --check-data [--data DIRECTORY]\n"
                   "       freelancer --version\n"
                   "\nNative Linux client. Game DATA is required for startup.\n"
+                  "DATA: --data overrides FREELANCER_DATA, then freelancer.ini is used.\n"
                   "Resources are read as data; engine modules are native ELF libraries.");
         return 0;
     }
@@ -17,23 +22,43 @@ int main(int argc, char** argv) {
         std::puts("Freelancer-Decomp native Linux i686 client");
         return 0;
     }
+    std::vector<const char*> arguments;
+    const char* dataOverride = nullptr;
+    for (int i = 1; i < argc; ++i) {
+        if (!std::strcmp(argv[i], "--data")) {
+            if (++i == argc) {
+                std::fputs("freelancer: --data requires a DATA directory\n", stderr);
+                return 2;
+            }
+            dataOverride = argv[i];
+        } else if (!std::strncmp(argv[i], "--data=", 7)) dataOverride = argv[i] + 7;
+        else arguments.push_back(argv[i]);
+    }
+    if (!dataOverride) dataOverride = std::getenv("FREELANCER_DATA");
+    if (dataOverride) {
+        std::string error;
+        if (!fl_port::prepare_client_data_override(dataOverride, error)) {
+            std::fprintf(stderr, "freelancer: %s\n", error.c_str());
+            return 2;
+        }
+    }
     // Preserve the existing retail command-line parser, which stores up to 16
     // tokens in a 512-byte buffer. Reject unrepresentable argv rather than
     // overflowing that buffer or silently passing different options.
-    if (argc > 17) {
+    if (arguments.size() > 16) {
         std::fputs("freelancer: at most 16 game options are supported\n", stderr);
         return 2;
     }
     std::string command;
-    for (int i = 1; i < argc; ++i) {
-        if (std::strchr(argv[i], '"')) {
+    for (std::size_t i = 0; i < arguments.size(); ++i) {
+        if (std::strchr(arguments[i], '"')) {
             std::fputs("freelancer: literal quotes are unsupported by the game option parser\n", stderr);
             return 2;
         }
-        if (i > 1) command += ' ';
-        const bool quoted = std::strpbrk(argv[i], " \t") != nullptr;
+        if (i) command += ' ';
+        const bool quoted = std::strpbrk(arguments[i], " \t") != nullptr;
         if (quoted) command += '"';
-        command += argv[i];
+        command += arguments[i];
         if (quoted) command += '"';
     }
     if (command.size() >= 512) {

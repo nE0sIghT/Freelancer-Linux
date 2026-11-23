@@ -12,6 +12,7 @@
 #include "intro_connect.h"
 #if defined(__linux__)
 #include "linux_port/crash.h"
+#include "linux_port/client_startup.h"
 #endif
 
 #include "common_ini.h"
@@ -725,6 +726,29 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
         _makepath(Folder, Drive, Dir, nullptr, nullptr);
         SetCurrentDirectoryA(Folder);
 
+#if !defined(_WIN32)
+        FClientCommandLine CommandLine;
+        CommandLine.Parse(cmd);
+        LoadStartupConfig(&g_display, &CommandLine);
+        std::string DataPath, DataError;
+        if (!fl_port::probe_client_data(g_display.data_path.c_str(), DataPath, DataError))
+        {
+            std::fprintf(stderr, "freelancer: %s\nUse --data DIRECTORY or FREELANCER_DATA.\n",
+                         DataError.c_str());
+            return 2;
+        }
+        g_display.data_path.Length = CopyBoundedString(g_display.data_path.Text,
+            sizeof(g_display.data_path.Text), DataPath.c_str());
+        for (unsigned Index = 0; Index < CommandLine.Count; ++Index)
+        {
+            if (std::strcmp(CommandLine.Argv[Index], "--check-data") == 0)
+            {
+                std::printf("DATA directory: %s\nStartup marker found; game startup not performed.\n",
+                            DataPath.c_str());
+                return 0;
+            }
+        }
+#else
         // Retail probes ..\DATA after the chdir above (DebugASan runs from binasan\, a sibling of bin\).
         if (_access("..\\DATA\\CHARACTERS\\ANIMATIONS\\FACIALMALE.ANM", 0) != 0)
         {
@@ -741,6 +765,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
             }
             return 1;
         }
+
+#endif
 
         // 0x005b30bc..0x005b30df: FUN_005b2d60, the EULA gate; declined -> return EDI, which
         // still holds the 1 loaded at 0x005b2f79.
@@ -777,10 +803,14 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
         }
         g_client.packed_version = (((Minor & 0xFFu) | (Major << 8)) << 16) | (Build & 0xFFFFu); // FUN_005b34b0
 
+#if defined(_WIN32)
         FClientCommandLine CommandLine;
         CommandLine.Parse(cmd);
         ApplyClientCommandLineFlags(&CommandLine);
         LoadStartupConfig(&g_display, &CommandLine);
+#else
+        ApplyClientCommandLineFlags(&CommandLine);
+#endif
         ErrorHandler::activate(g_display.ini_path.c_str(), ClientAssertHandler);
         OpenSpewLog();
         // FUN_005a82d0(&CommandLine, ini path): [Freelancer] local_server / AppGUID, [ListServer]

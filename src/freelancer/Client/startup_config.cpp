@@ -92,6 +92,14 @@ void LoadStartupConfig(DisplaySettings* Options, const FClientCommandLine* Comma
                                 }
                                 else
                                 {
+#if !defined(_WIN32)
+                                    if (strlen(Value) >= sizeof(Options->data_path.Text))
+                                    {
+                                        Options->data_path.Length = 0;
+                                        Options->data_path.Text[0] = '\0';
+                                    }
+                                    else
+#endif
                                     Options->data_path.Length =
                                         CopyBoundedString(Options->data_path.Text, 0x104, Value);
                                 }
