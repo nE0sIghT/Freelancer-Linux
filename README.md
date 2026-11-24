@@ -7,6 +7,53 @@ You need your own copy of Freelancer: the game data (`DATA`) is not part of this
 
 Russian: [README.ru.md](README.ru.md). Documentation: [docs/README.md](docs/README.md).
 
+## Native Linux development build
+
+CMake 3.27+, Ninja, Python 3, Clang, multilib C/C++, LLVM RC/LLD,
+WinPR 3, SDL3, Expat, FreeType and Fontconfig development packages are needed.
+Install the native libraries for i386 when using the current Linux presets.
+Resource generation needs MinGW headers, GNU UnRTF and Zenity; GUI tests also
+need Xvfb, Xauth and host X11/XTest libraries.
+
+```sh
+cmake --preset linux-core
+cmake --build --preset linux-core -j 4
+ctest --preset linux-core --output-on-failure
+build/linux-core/bin/freelancer --help
+build/linux-core/bin/freelancer --data /path/to/DATA --check-data
+```
+
+Use `linux-core-asan` for ASan/UBSan checks. The ELF client and core modules
+link; renderer/audio integration and full game startup remain in progress.
+`--check-data` checks configuration and required file availability, without
+starting a game. Linux uses game data only, without retail EXE/DLL components.
+
+### DXVK source dependency
+
+The native D3D8 path uses [DXVK](https://github.com/doitsujin/dxvk), built from
+source with SDL3 WSI. Install Meson, GCC/G++ multilib, pkg-config and i386 SDL3
+development/runtime packages. Vulkan and a compatible Vulkan driver are needed
+at runtime. Python 3.12+ is required for the dependency builder.
+
+Prepare its pinned Git checkout and submodules outside tracked source:
+
+```sh
+git -c gc.auto=0 -c maintenance.auto=false clone --no-checkout \
+  https://github.com/doitsujin/dxvk.git build/dxvk-source
+git -c gc.auto=0 -c maintenance.auto=false -C build/dxvk-source \
+  checkout --detach 9e57fa0b2c5b495ba1c890017d659935e5f1df65
+git -c gc.auto=0 -c maintenance.auto=false -C build/dxvk-source \
+  submodule update --init --recursive
+python3 linux/tools/build_dxvk.py --source build/dxvk-source \
+  --work-dir build/dxvk-native-i686 --jobs 4
+```
+
+The builder verifies all seven source revisions, archives committed files into
+a fresh directory and builds ELF32 D3D8/D3D9 libraries without downloads or
+changes to the checkout. Logs, exit codes and source/library hashes are written
+to the build directory. Dependencies retain their upstream license files.
+This builds the dependency; it does not yet enable RP8 in the client.
+
 ## Upstream Windows build and running instructions
 
 1. **Clone** this repository.

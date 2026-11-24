@@ -7,6 +7,35 @@ Linux-порт восстановленных реверс-инжиниринг�
 
 English: [README.md](README.md). Документация: [docs/ru/README.md](docs/ru/README.md).
 
+## Нативная Linux-сборка для разработки
+
+Нужны CMake 3.27+, Ninja, Python 3, Clang, multilib C/C++, LLVM RC/LLD,
+заголовки MinGW и dev-пакеты WinPR 3, SDL3, Expat, FreeType и Fontconfig.
+Для текущих Linux presets нативные библиотеки устанавливаются для i386.
+Генерация ресурсов использует GNU UnRTF и Zenity; GUI-тесты также требуют
+Xvfb, Xauth и библиотеки X11/XTest хостовой архитектуры.
+
+```sh
+cmake --preset linux-core
+cmake --build --preset linux-core -j 4
+ctest --preset linux-core --output-on-failure
+build/linux-core/bin/freelancer --help
+build/linux-core/bin/freelancer --data /путь/к/DATA --check-data
+```
+
+Для ASan/UBSan есть preset `linux-core-asan`. ELF-клиент и основные модули
+линкуются; интеграция графики, звука и полный запуск игры ещё не закончены.
+`--check-data` проверяет настройки и доступность обязательных файлов, без
+старта игры. Linux использует только игровые данные, без retail EXE/DLL.
+
+Нативная зависимость D3D8 — [DXVK](https://github.com/doitsujin/dxvk) с SDL3 WSI.
+Команды получения закреплённых исходников и сборки приведены в
+[английской инструкции](README.md#dxvk-source-dependency).
+Скрипт `linux/tools/build_dxvk.py` требует Python 3.12+, Meson, GCC/G++ multilib,
+pkg-config и i386 SDL3 dev/runtime. Он проверяет семь исходных SHA, создаёт
+отдельное дерево и записывает логи, exit codes и хеши. Для запуска нужны Vulkan
+и совместимый драйвер. Сборка зависимости пока не включает RP8 в клиенте.
+
 ## Исходная Windows-сборка и запуск
 
 1. **Склонировать** репозиторий.
