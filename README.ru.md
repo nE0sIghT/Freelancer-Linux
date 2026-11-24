@@ -34,7 +34,15 @@ build/linux-core/bin/freelancer --data /путь/к/DATA --check-data
 Скрипт `linux/tools/build_dxvk.py` требует Python 3.12+, Meson, GCC/G++ multilib,
 pkg-config и i386 SDL3 dev/runtime. Он проверяет семь исходных SHA, создаёт
 отдельное дерево и записывает логи, exit codes и хеши. Для запуска нужны Vulkan
-и совместимый драйвер. Сборка зависимости пока не включает RP8 в клиенте.
+и совместимый драйвер. Скрипт применяет два локальных патча управления COM
+и подключения общей C++ runtime; их лицензия и описание находятся
+[рядом с патчами](linux/patches/dxvk/README.txt).
+Параметр `FL_DXVK_D3D8_LIBRARY` включает настоящий тест SDL/Vulkan устройства;
+команда приведена в английской инструкции. Он проверяет state blocks,
+GPU clear/readback, Present и Reset, но пока не включает RP8 в клиенте.
+Sanitizer-проверка завершения GPU ещё открыта: Mesa llvmpipe в проверочном
+окружении оставляет 320 байт при выгрузке драйвера. Подавления всех утечек
+из `Direct3DCreate8` нет.
 
 ## Исходная Windows-сборка и запуск
 

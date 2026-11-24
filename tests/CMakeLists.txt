@@ -142,6 +142,21 @@ if(TARGET fl-linux-platform)
     target_include_directories(d3d8-boundary PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
     target_link_libraries(d3d8-boundary PRIVATE fl-linux-platform)
     add_test(NAME d3d8-boundary COMMAND d3d8-boundary)
+    set(FL_DXVK_D3D8_LIBRARY "" CACHE FILEPATH "Source-built native i686 DXVK D3D8 library for GPU acceptance")
+    if(FL_DXVK_D3D8_LIBRARY)
+      if(NOT EXISTS "${FL_DXVK_D3D8_LIBRARY}")
+        message(FATAL_ERROR "FL_DXVK_D3D8_LIBRARY does not exist")
+      endif()
+      get_filename_component(dxvk_directory "${FL_DXVK_D3D8_LIBRARY}" DIRECTORY)
+      add_executable(native-dxvk-device native_dxvk_device.cpp)
+      target_include_directories(native-dxvk-device PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+      target_link_libraries(native-dxvk-device PRIVATE fl-linux-platform PkgConfig::SDL3 ${CMAKE_DL_LIBS})
+      add_test(NAME native-dxvk-device COMMAND "${FL_XVFB_RUN}" -a
+        -s "-screen 0 1600x1080x24 -nolisten tcp"
+        "$<TARGET_FILE:native-dxvk-device>" "${FL_DXVK_D3D8_LIBRARY}")
+      set_tests_properties(native-dxvk-device PROPERTIES TIMEOUT 45 LABELS "gpu"
+        ENVIRONMENT "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;LD_LIBRARY_PATH=${dxvk_directory}")
+    endif()
   endif()
 endif()
 

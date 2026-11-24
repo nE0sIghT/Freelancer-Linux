@@ -1,0 +1,13 @@
+--- a/src/d3d8/d3d8_interface.cpp
++++ b/src/d3d8/d3d8_interface.cpp
+@@ -9,6 +9,10 @@
+ 
+   D3D8Interface::D3D8Interface()
+     : m_d3d9(d3d9::Direct3DCreate9(D3D_SDK_VERSION)) {
++    if (!m_d3d9)
++      throw DxvkError("D3D8Interface: Failed to create D3D9 interface");
++    // Com acquired its own reference; release the factory's returned reference.
++    m_d3d9->Release();
+     // Get the bridge interface to D3D9.
+     if (unlikely(FAILED(m_d3d9->QueryInterface(__uuidof(IDxvkLegacyD3DInterfaceBridge), reinterpret_cast<void**>(&m_bridge))))) {
+       throw DxvkError("D3D8Interface: ERROR! Failed to get D3D9 Bridge. d3d9.dll might not be DXVK!");

@@ -52,7 +52,21 @@ The builder verifies all seven source revisions, archives committed files into
 a fresh directory and builds ELF32 D3D8/D3D9 libraries without downloads or
 changes to the checkout. Logs, exit codes and source/library hashes are written
 to the build directory. Dependencies retain their upstream license files.
-This builds the dependency; it does not yet enable RP8 in the client.
+The builder applies two local, licensed patches for factory COM ownership and
+shared native C++ runtime linkage. See [patch notes](linux/patches/dxvk/README.txt).
+To run the actual SDK/SDL/Vulkan device test with these source-built libraries:
+
+```sh
+cmake --preset linux-core \
+  -DFL_DXVK_D3D8_LIBRARY="$PWD/build/dxvk-native-i686/install/lib/libdxvk_d3d8.so"
+cmake --build --preset linux-core -j 4
+ctest --preset linux-core -R native-dxvk-device --output-on-failure
+```
+
+This opt-in GPU test checks state blocks, GPU clear/readback, Present and Reset.
+It does not yet enable RP8 in the client. The raw GPU shutdown sanitizer gate
+remains open: Mesa llvmpipe in the validation environment reports 320 bytes
+on driver teardown; no blanket factory suppression is applied.
 
 ## Upstream Windows build and running instructions
 

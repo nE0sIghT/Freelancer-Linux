@@ -1,0 +1,14 @@
+--- a/meson.build
++++ b/meson.build
+@@ -177,10 +177,7 @@
+   dxvk_name_prefix = 'dxvk_'
+   dxvk_pkg_prefix = 'dxvk-'
+ 
+-  link_args += [
+-    '-static-libgcc',
+-    '-static-libstdc++',
+-  ]
++  # Native applications share the host C++ runtime across their modules.
+ endif
+ 
+ dxbc_spirv = subproject('dxbc-spirv')

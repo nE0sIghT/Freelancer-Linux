@@ -89,6 +89,18 @@ def main():
         with tarfile.open(archive) as contents:
             contents.extractall(destination, filter="data")
 
+    patches = Path(__file__).resolve().parents[1] / "patches" / "dxvk"
+    manifest["patches"] = []
+    for name in ("d3d9-factory-reference.patch", "native-shared-runtime.patch"):
+        patch = patches / name
+        manifest["patches"].append({"name": name, "sha256": hashlib.sha256(
+            patch.read_bytes()).hexdigest()})
+        run(["patch", "--batch", "--fuzz=0", "--strip=1",
+             "--directory", str(extracted), "--input", str(patch)], name + ".log")
+    # Preserve original notices and identify the locally altered source build.
+    (extracted / "FREELANCER-PATCHES.txt").write_text(
+        (patches / "README.txt").read_text())
+
     cross = work / "i686.ini"
     cross.write_text("""[binaries]
 c = 'gcc'
