@@ -64,7 +64,11 @@ ctest --preset linux-core -R native-dxvk-device --output-on-failure
 ```
 
 This opt-in GPU test checks state blocks, GPU clear/readback, Present and Reset.
-It does not yet enable RP8 in the client. The raw GPU shutdown sanitizer gate
+The same setting builds the real `libRP8.so` with strict symbol resolution and
+checks its DACOM factory, interface facets and object lifetime. The bounded
+D3DX adapter handles DDS/BMP/TGA/PPM; PNG/JPEG remain unsupported. Complete
+renderer startup/scenes and audio integration are still unfinished. The GPU
+shutdown sanitizer gate
 remains open: Mesa llvmpipe in the validation environment reports 320 bytes
 on driver teardown; no blanket factory suppression is applied.
 

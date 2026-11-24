@@ -110,7 +110,28 @@ if(FL_BUILD_LINUX_CORE)
     fl_native_module(${name} ${component_sources})
     target_link_libraries(${name} PRIVATE dacom)
   endforeach()
+  add_library(fl-d3dx8 STATIC src/d3dx8_tex.cpp)
+  target_include_directories(fl-d3dx8 PRIVATE
+    "${PROJECT_SOURCE_DIR}/src/include" "${PROJECT_SOURCE_DIR}/src/TexConvert")
+  target_compile_options(fl-d3dx8 PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(fl-d3dx8 PUBLIC fl-linux-platform PRIVATE TexConvert)
+  set(FL_DXVK_D3D8_LIBRARY "" CACHE FILEPATH "Native i686 DXVK D3D8 library for RP8 and GPU acceptance")
   fl_msbuild_sources(rp8_sources "${PROJECT_SOURCE_DIR}/src/RP8/RP8.vcxproj")
+  if(FL_DXVK_D3D8_LIBRARY)
+    if(NOT EXISTS "${FL_DXVK_D3D8_LIBRARY}")
+      message(FATAL_ERROR "FL_DXVK_D3D8_LIBRARY does not exist")
+    endif()
+    get_filename_component(dxvk_directory "${FL_DXVK_D3D8_LIBRARY}" DIRECTORY)
+    find_library(dxvk_d3d9_library NAMES dxvk_d3d9
+      PATHS "${dxvk_directory}" NO_DEFAULT_PATH NO_CACHE REQUIRED)
+    fl_native_module(RP8 ${rp8_sources})
+    # Keep both native backend dependencies explicit: installed DXVK D3D8 has
+    # no sibling RUNPATH, and ELF RUNPATH does not propagate to indirect deps.
+    target_link_libraries(RP8 PRIVATE fl-d3dx8 dacom PkgConfig::SDL3
+      "-Wl,--push-state,--no-as-needed"
+      "${FL_DXVK_D3D8_LIBRARY}" "${dxvk_d3d9_library}"
+      "-Wl,--pop-state")
+  endif()
   add_library(fl-rp8-objects OBJECT EXCLUDE_FROM_ALL ${rp8_sources})
   target_include_directories(fl-rp8-objects PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
   target_compile_options(fl-rp8-objects PRIVATE -fms-extensions -fdeclspec)

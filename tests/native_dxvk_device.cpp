@@ -11,6 +11,100 @@ static unsigned checks,failures;
 static void check(bool value,const char* name) {
     ++checks;failures+=!value;std::printf("%s %s\n",value ? "OK" : "FAIL",name);
 }
+#if defined(FL_TEST_D3DX8)
+#include "d3dx8tex.h"
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <vector>
+#include <unistd.h>
+
+static void check_texture_formats(IDirect3DDevice8* device)
+{
+    struct Format {
+        D3DFORMAT value;
+        std::array<std::uint32_t, 4> masks;
+        std::array<std::uint16_t, 4> pixels;
+    };
+    const Format formats[] = {
+        {D3DFMT_A4R4G4B4, {0x0f00, 0x00f0, 0x000f, 0xf000},
+            {0x1f0a, 0x2c84, 0x4135, 0x87b2}},
+        {D3DFMT_A1R5G5B5, {0x7c00, 0x03e0, 0x001f, 0x8000},
+            {0xfc07, 0x001f, 0xbfA3, 0x7c1f}},
+        {D3DFMT_R5G6B5, {0xf800, 0x07e0, 0x001f, 0},
+            {0xf9ff, 0x0fe0, 0x7803, 0x1841}},
+    };
+    for (const auto& format : formats) {
+        IDirect3DSurface8* surface = nullptr;
+        check(device->CreateImageSurface(2, 2, format.value, &surface) >= 0 && surface,
+              "create actual supported 16-bit surface");
+        if (!surface) continue;
+        // Select a 2x2 interior from a padded 4x3 source, not its first bytes.
+        std::array<unsigned char, 36> source{};
+        source.fill(0xa5);
+        for (unsigned y = 0; y != 2; ++y)
+            for (unsigned x = 0; x != 2; ++x)
+                std::memcpy(source.data() + (y + 1) * 12 + (x + 1) * 2,
+                            &format.pixels[y * 2 + x], 2);
+        const RECT rectangle{1, 1, 3, 3};
+        check(D3DXLoadSurfaceFromMemory(surface, nullptr, nullptr, source.data(),
+              format.value, 12, nullptr, &rectangle, D3DX_FILTER_NONE, 0) >= 0,
+              "upload padded off-origin 16-bit source");
+        D3DLOCKED_RECT lock{};
+        const auto readback = surface->LockRect(&lock, nullptr, D3DLOCK_READONLY);
+        check(readback >= 0 && lock.pBits && lock.Pitch >= 4, "read actual uploaded bytes");
+        if (readback >= 0) {
+            for (unsigned y = 0; y != 2; ++y)
+                check(std::memcmp(static_cast<const unsigned char*>(lock.pBits) + y * lock.Pitch,
+                                  format.pixels.data() + y * 2, 4) == 0,
+                      "uploaded channel and alpha bits match");
+            check(surface->UnlockRect() >= 0, "unlock uploaded surface");
+        }
+        char filename[] = "/tmp/fl-d3dx8-roundtrip-XXXXXX";
+        const int file = mkstemp(filename);
+        check(file >= 0, "create synthetic DDS output");
+        if (file < 0) { surface->Release(); continue; }
+        close(file);
+        check(D3DXSaveSurfaceToFileA(filename, D3DXIFF_DDS, surface, nullptr, nullptr) >= 0,
+              "save real surface as standard DDS");
+        std::ifstream input(filename, std::ios::binary);
+        const std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(input), {}};
+        input.close();
+        unlink(filename);
+        check(bytes.size() == 136, "DDS header and 16-bit payload have exact size");
+        if (bytes.size() == 136) {
+            for (unsigned channel = 0; channel != 4; ++channel) {
+                std::uint32_t mask = 0;
+                std::memcpy(&mask, bytes.data() + 92 + channel * 4, 4);
+                check(mask == format.masks[channel], "saved DDS uses standard channel masks");
+            }
+            D3DXIMAGE_INFO info{};
+            check(D3DXGetImageInfoFromFileInMemory(bytes.data(), bytes.size(), &info) >= 0 &&
+                  info.Format == format.value && info.Width == 2 && info.Height == 2,
+                  "decode saved standard DDS metadata");
+            IDirect3DTexture8* texture = nullptr;
+            check(D3DXCreateTextureFromFileInMemory(device, bytes.data(), bytes.size(), &texture) >= 0 &&
+                  texture, "create actual GPU texture from saved DDS");
+            if (texture) {
+                const auto locked = texture->LockRect(0, &lock, nullptr, D3DLOCK_READONLY);
+                check(locked >= 0 && lock.pBits && lock.Pitch >= 4, "read reloaded GPU texture");
+                if (locked >= 0) {
+                    for (unsigned y = 0; y != 2; ++y)
+                        check(std::memcmp(static_cast<const unsigned char*>(lock.pBits) + y * lock.Pitch,
+                                          format.pixels.data() + y * 2, 4) == 0,
+                              "DDS GPU roundtrip preserves channel and alpha bits");
+                    check(texture->UnlockRect(0) >= 0, "unlock reloaded GPU texture");
+                }
+                texture->Release();
+            }
+        }
+        surface->Release();
+    }
+}
+#endif
+
 static LRESULT CALLBACK procedure(HWND window,UINT message,WPARAM w,LPARAM l) {
     return DefWindowProcA(window,message,w,l);
 }
@@ -71,6 +165,9 @@ int main(int argc,char** argv) {
         parameters.BackBufferWidth=80;parameters.BackBufferHeight=48;
         check(SetWindowPos(window,nullptr,0,0,80,48,SWP_NOMOVE|SWP_NOZORDER),"resize actual SDL window");
         check(device->Reset(&parameters)>=0,"reset actual native device after resize");
+#if defined(FL_TEST_D3DX8)
+        check_texture_formats(device);
+#endif
         device->Release();
     }
     factory->Release();DestroyWindow(window);SDL_Quit();
