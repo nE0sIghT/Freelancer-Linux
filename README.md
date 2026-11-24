@@ -10,7 +10,8 @@ Russian: [README.ru.md](README.ru.md). Documentation: [docs/README.md](docs/READ
 ## Native Linux development build
 
 CMake 3.27+, Ninja, Python 3, Clang, multilib C/C++, LLVM RC/LLD,
-WinPR 3, SDL3, Expat, FreeType and Fontconfig development packages are needed.
+WinPR 3, SDL3, Expat, FreeType, Fontconfig and libmpg123 development packages
+are needed. Tests also need the LAME command-line encoder.
 Install the native libraries for i386 when using the current Linux presets.
 Resource generation needs MinGW headers, GNU UnRTF and Zenity; GUI tests also
 need Xvfb, Xauth and host X11/XTest libraries.
@@ -32,8 +33,12 @@ The native PCM library uses SDL3's device callback for playback and WinPR
 events for ring-buffer notifications, independently of rendering. CPU/audio
 tests use synthetic PCM and SDL's disk driver; they do not prove audible game
 sound. DirectSound interfaces now use the shared PCM runtime and explicit COM
-factory activation. SoundManager/SoundStreamer, ACM and client activation
-remain unfinished.
+factory activation. The separate synchronous ACM provider uses the system
+libmpg123 feed decoder. Synthetic tests verify MP3 input byte by byte and PCM
+draining through small buffers, without automatic gapless trimming; original
+consumers own encoder-delay/fact trimming. Asynchronous conversion and resampling
+are unsupported. SoundManager/SoundStreamer integration, broader ACM lifecycle
+coverage and client activation remain unfinished.
 The standalone WAV decoder needs no audio device; direct ALSA development
 packages are optional and a direct PulseAudio SDK is not required.
 
@@ -163,8 +168,10 @@ copyright notices and LGPL-2.1-or-later license; see the license files in that d
 - [Cellcote/Freelancer-Decomp](https://github.com/Cellcote/Freelancer-Decomp)
   — build improvements, portable libraries and amd64 adaptations.
 - [Librelancer](https://github.com/Librelancer/Librelancer) — architectural reference.
-- [dr_libs](https://github.com/mackron/dr_libs) — pinned dr_mp3 source for native
-  compressed-audio integration, under MIT-0; runtime integration is in progress.
+- [mpg123](https://www.mpg123.de/) — system library for incremental MPEG audio
+  decoding, dynamically linked under LGPL-2.1.
+- [dr_libs](https://github.com/mackron/dr_libs) — pinned dr_mp3 source under
+  MIT-0, retained for decoder evaluation; production ACM uses libmpg123.
 
 ## Support the upstream project
 

@@ -10,7 +10,8 @@ English: [README.md](README.md). Документация: [docs/ru/README.md](d
 ## Нативная Linux-сборка для разработки
 
 Нужны CMake 3.27+, Ninja, Python 3, Clang, multilib C/C++, LLVM RC/LLD,
-заголовки MinGW и dev-пакеты WinPR 3, SDL3, Expat, FreeType и Fontconfig.
+заголовки MinGW и dev-пакеты WinPR 3, SDL3, Expat, FreeType, Fontconfig
+и libmpg123. Тесты также используют консольный энкодер LAME.
 Для текущих Linux presets нативные библиотеки устанавливаются для i386.
 Генерация ресурсов использует GNU UnRTF и Zenity; GUI-тесты также требуют
 Xvfb, Xauth и библиотеки X11/XTest хостовой архитектуры.
@@ -32,7 +33,12 @@ build/linux-core/bin/freelancer --data /путь/к/DATA --check-data
 WinPR для кольцевых буферов независимо от рендера. Проверки используют
 синтетические сэмплы и файловый драйвер SDL; они не доказывают звук в игре.
 DirectSound-адаптер использует общий PCM runtime и явную COM-фабрику.
-SoundManager/SoundStreamer, ACM и активация в клиенте пока не подключены. WAV-декодер
+Отдельный синхронный ACM provider использует системный потоковый libmpg123.
+Синтетические проверки покрывают побайтовый ввод MP3 и дочитывание PCM через
+маленький буфер. Автоматический gapless trimming выключен: обрезкой encoder
+delay/fact занимаются исходные потребители. Асинхронная конвертация и изменение
+частоты не поддерживаются. Подключение SoundManager/SoundStreamer, расширенные
+проверки lifecycle ACM и активация в клиенте ещё не завершены. WAV-декодер
 не требует устройства; прямой ALSA SDK необязателен, PulseAudio SDK не нужен.
 
 Нативная зависимость D3D8 — [DXVK](https://github.com/doitsujin/dxvk) с SDL3 WSI.

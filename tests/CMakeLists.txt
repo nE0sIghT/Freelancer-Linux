@@ -18,6 +18,30 @@ add_executable(audio-wav "${PROJECT_SOURCE_DIR}/linux/tests/audio_wav_tests.cpp"
 target_link_libraries(audio-wav PRIVATE fl-audio-wav)
 add_test(NAME audio-wav COMMAND audio-wav)
 
+if(TARGET fl-native-acm)
+  find_program(LAME_EXECUTABLE NAMES lame REQUIRED)
+  add_executable(native-acm-formats native_acm_formats.cpp)
+  target_link_libraries(native-acm-formats PRIVATE fl-native-acm)
+  target_compile_options(native-acm-formats PRIVATE -fms-extensions -fdeclspec)
+  foreach(mode alignment constraints)
+    add_test(NAME native-acm-${mode} COMMAND native-acm-formats ${mode})
+  endforeach()
+  set(acm_fixture "${CMAKE_CURRENT_BINARY_DIR}/native-acm-synthetic.mp3")
+  add_custom_command(OUTPUT "${acm_fixture}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_acm_fixture.py"
+      "${LAME_EXECUTABLE}" "${acm_fixture}"
+    DEPENDS generate_acm_fixture.py VERBATIM)
+  add_custom_target(native-acm-fixture DEPENDS "${acm_fixture}")
+  add_executable(native-acm-streaming native_acm_streaming.cpp)
+  target_link_libraries(native-acm-streaming PRIVATE fl-native-acm)
+  target_compile_options(native-acm-streaming PRIVATE -fms-extensions -fdeclspec)
+  add_dependencies(native-acm-streaming native-acm-fixture)
+  foreach(mode chunks drain)
+    add_test(NAME native-acm-${mode} COMMAND native-acm-streaming "${acm_fixture}" ${mode})
+    set_tests_properties(native-acm-${mode} PROPERTIES TIMEOUT 20)
+  endforeach()
+endif()
+
 if(TARGET fl-native-audio)
   add_executable(native-audio-mixer "${PROJECT_SOURCE_DIR}/linux/tests/audio_mixer_tests.cpp")
   target_link_libraries(native-audio-mixer PRIVATE fl-native-audio)
