@@ -39,12 +39,13 @@ static void material_pixels(IRenderPipeline* pipeline)
                 pipeline->SetPipelineState(9, 0x3f800000) == GR_OK &&
                 pipeline->ClearBuffers(flags, nullptr) == GR_OK, "material clear color/depth");
     };
-    auto pixel = [pipeline](int r, int g, int b, int tolerance, const char* reason) {
+    auto pixel = [pipeline](int r, int g, int b, int tolerance, const char* reason,
+                           unsigned x = 16, unsigned y = 16) {
         std::uint32_t locked[5]{};
         require(pipeline->LockBuffer(locked) == GR_OK && locked[0] == 64 &&
                 locked[1] == 64 && locked[2] >= 256 && locked[3], "material GPU readback");
         const auto* p = reinterpret_cast<const unsigned char*>(locked[3]) +
-                        16 * locked[2] + 16 * 4;
+                        y * locked[2] + x * 4;
         const bool matches = std::abs(int(p[2]) - r) <= tolerance &&
                              std::abs(int(p[1]) - g) <= tolerance &&
                              std::abs(int(p[0]) - b) <= tolerance;
@@ -126,7 +127,42 @@ static void material_pixels(IRenderPipeline* pipeline)
             pipeline->EndScene() == GR_OK, "draw pretransformed vertex-fog primitive");
     pixel(0, 255, 0, 0, "vertex fog factor zero produces fog color");
     state(D3DRS_FOGENABLE, FALSE);
-    std::puts("Actual RP8 texture upload, alpha test/blend, depth and vertex fog pixels passed");
+
+    // Native RP8 accepts column-vector affine matrices and flips view-space Z.
+    // Identity projection maps this triangle to (8,8), (24,8), (8,24).
+    const float identity12[] = {1,0,0, 0,1,0, 0,0,1, 0,0,0};
+    const float translated12[] = {1,0,0, 0,1,0, 0,0,1, .5f,0,0};
+    const float identity16[] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    const float scaleX16[] = {.5f,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    struct WorldVertex { float x, y, z; DWORD diffuse; };
+    const WorldVertex world[] = {{-.75f, .75f, -.5f, 0xffffff00},
+                                {-.25f, .75f, -.5f, 0xffffff00},
+                                {-.75f, .25f, -.5f, 0xffffff00}};
+    auto drawWorld = [pipeline, &world]() {
+        require(pipeline->BeginScene() == GR_OK &&
+                pipeline->DrawPrimitive(D3DPT_TRIANGLELIST, D3DFVF_XYZ | D3DFVF_DIFFUSE,
+                                        world, 3, nullptr) == GR_OK &&
+                pipeline->EndScene() == GR_OK, "draw untransformed actual RP8 geometry");
+    };
+    require(pipeline->SetWorld(identity12) == GR_OK &&
+            pipeline->SetView(identity12) == GR_OK &&
+            pipeline->SetProjection(identity16) == GR_OK, "set actual RP8 transform caches");
+    clear(); drawWorld();
+    pixel(255, 255, 0, 0, "identity transforms place yellow world triangle", 12, 12);
+    require(pipeline->SetWorld(translated12) == GR_OK, "defer changed world matrix");
+    clear(); drawWorld();
+    pixel(0, 0, 255, 0, "world translation clears original projected position", 12, 12);
+    pixel(255, 255, 0, 0, "world translation shifts triangle sixteen pixels", 28, 12);
+    require(pipeline->SetWorld(identity12) == GR_OK &&
+            pipeline->SetView(translated12) == GR_OK, "defer changed view matrix");
+    clear(); drawWorld();
+    pixel(255, 255, 0, 0, "view translation shifts triangle sixteen pixels", 28, 12);
+    require(pipeline->SetView(identity12) == GR_OK &&
+            pipeline->SetProjection(scaleX16) == GR_OK, "defer changed projection matrix");
+    clear(); drawWorld();
+    pixel(0, 0, 255, 0, "projection scale removes original triangle position", 12, 12);
+    pixel(255, 255, 0, 0, "projection scales triangle about viewport center", 22, 12);
+    std::puts("Actual RP8 textures, alpha, depth, fog and transform pixels passed");
 }
 
 int main(int argc, char** argv)
