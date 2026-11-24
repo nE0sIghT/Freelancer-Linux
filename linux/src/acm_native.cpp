@@ -175,10 +175,10 @@ MMRESULT ACMAPI acmStreamClose(HACMSTREAM handle, DWORD flags) {
 MMRESULT ACMAPI acmStreamReset(HACMSTREAM handle, DWORD flags) {
     auto& s = state(); std::lock_guard<std::mutex> lock(s.mutex);
     if (flags) return MMSYSERR_INVALFLAG;
-    auto stream = find_stream(handle); if (!stream) return MMSYSERR_INVALHANDLE;
-    auto replacement = make_decoder(stream->destination);
-    if (!replacement) return MMSYSERR_NOMEM;
-    stream->decoder = std::move(replacement); return MMSYSERR_NOERROR;
+    if (!find_stream(handle)) return MMSYSERR_INVALHANDLE;
+    // Only synchronous streams are supported: Reset succeeds without action.
+    // ACM_STREAMCONVERTF_START, not Reset, reinitializes decoder instance data.
+    return MMSYSERR_NOERROR;
 }
 MMRESULT ACMAPI acmStreamSize(HACMSTREAM handle, DWORD input, LPDWORD output, DWORD flags) {
     auto& s = state(); std::lock_guard<std::mutex> lock(s.mutex);
