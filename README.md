@@ -60,17 +60,18 @@ To run the actual SDK/SDL/Vulkan device test with these source-built libraries:
 cmake --preset linux-core \
   -DFL_DXVK_D3D8_LIBRARY="$PWD/build/dxvk-native-i686/install/lib/libdxvk_d3d8.so"
 cmake --build --preset linux-core -j 4
-ctest --preset linux-core -R native-dxvk-device --output-on-failure
+ctest --preset linux-core -R 'native-(dxvk-device|rp8-frame)' --output-on-failure
 ```
 
 This opt-in GPU test checks state blocks, GPU clear/readback, Present and Reset.
 The same setting builds the real `libRP8.so` with strict symbol resolution and
 checks its DACOM factory, interface facets and object lifetime. The bounded
 D3DX adapter handles DDS/BMP/TGA/PPM; PNG/JPEG remain unsupported. Complete
-renderer startup/scenes and audio integration are still unfinished. The GPU
-shutdown sanitizer gate
-remains open: Mesa llvmpipe in the validation environment reports 320 bytes
-on driver teardown; no blanket factory suppression is applied.
+scene/menu startup and audio integration are still unfinished. A separate
+`native-rp8-frame` test exercises actual RP8 initialization, triangle drawing,
+GPU readback, Present and resize/reset, without game assets. The GPU shutdown
+sanitizer gate remains open: the two GPU fixtures report 320/800 bytes mapped
+to Mesa llvmpipe on driver teardown; no blanket factory suppression is applied.
 
 ## Upstream Windows build and running instructions
 

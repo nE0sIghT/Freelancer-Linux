@@ -168,10 +168,16 @@ if(TARGET RP8)
   target_include_directories(native-rp8-module PRIVATE
     "${PROJECT_SOURCE_DIR}/src/RP8" "${PROJECT_SOURCE_DIR}/src/include")
   target_compile_options(native-rp8-module PRIVATE -fms-extensions -fdeclspec)
-  target_link_libraries(native-rp8-module PRIVATE dacom fl-linux-platform)
+  target_link_libraries(native-rp8-module PRIVATE dacom fl-linux-platform PkgConfig::SDL3)
   add_dependencies(native-rp8-module RP8)
   add_test(NAME native-rp8-module COMMAND native-rp8-module "${FL_BIN_DIR}")
   set_tests_properties(native-rp8-module PROPERTIES TIMEOUT 20)
+  add_dependencies(native-rp8-module ReadFile x86math)
+  add_test(NAME native-rp8-frame COMMAND "${FL_XVFB_RUN}" -a
+    -s "-screen 0 1600x1080x24 -nolisten tcp"
+    "$<TARGET_FILE:native-rp8-module>" "${FL_BIN_DIR}" --frame)
+  set_tests_properties(native-rp8-frame PROPERTIES TIMEOUT 45 LABELS "gpu"
+    ENVIRONMENT "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null")
 endif()
 
 if(TARGET fl-d3dx8)
