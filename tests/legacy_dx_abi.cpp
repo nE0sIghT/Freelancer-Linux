@@ -5,6 +5,12 @@
 #include <dplay8.h>
 #include <dsound.h>
 #include <unknwn.h>
+#include <msacm.h>
+#include <mmsystem.h>
+
+// Multimedia headers must restore an including consumer's default packing.
+struct MultimediaPackingProbe { char first; double aligned; };
+static_assert(offsetof(MultimediaPackingProbe, aligned) == alignof(double));
 
 // --- structure layout (hand-written from the DX8/8.1 SDK docs) -------------
 static_assert(sizeof(GUID) == 16, "GUID layout");
@@ -33,7 +39,17 @@ static_assert(sizeof(DSCBCAPS) == 16, "SDK size");
 static_assert(offsetof(DSCAPS, dwReserved1) == 0x58, "SDK field order");
 static_assert(offsetof(DSCAPS, dwReserved2) == 0x5c, "SDK field order");
 static_assert(sizeof(DSCAPS) == 0x60, "SDK size");
-static_assert(sizeof(WAVEFORMATEX) == 18, "WAVEFORMATEX via facade mmreg shim");
+static_assert(sizeof(WAVEFORMATEX) == 18, "RIFF WAVE format prefix");
+static_assert(offsetof(WAVEFORMATEX, cbSize) == 16);
+static_assert(sizeof(MPEGLAYER3WAVEFORMAT) == 30, "MP3 extension in game WAV files");
+static_assert(offsetof(MPEGLAYER3WAVEFORMAT, nBlockSize) == 24);
+static_assert(sizeof(MPEG1WAVEFORMAT) == 40, "MPEG format extension");
+static_assert(sizeof(ACMSTREAMHEADER) == 84, "native i686 ACM stream descriptor");
+static_assert(offsetof(ACMSTREAMHEADER, pbSrc) == 12);
+static_assert(offsetof(ACMSTREAMHEADER, pbDst) == 28);
+static_assert(offsetof(ACMSTREAMHEADER, dwReservedDriver) == 44);
+static_assert(WAVE_FORMAT_MPEGLAYER3 == 0x55);
+static_assert(WAVE_FORMAT_PCM == 1 && WAVE_FORMAT_IEEE_FLOAT == 3);
 
 // The old (rejected) glue design invented a non-SDK pHostAddress member;
 // assert it is absent so the vendored header cannot drift back.

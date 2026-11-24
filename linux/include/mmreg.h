@@ -1,19 +1,10 @@
 #pragma once
-#include "linux_port/win32_compat.h"
-// Minimal mmreg.h shim for Linux bring-up.
-#pragma pack(push, 1)
-typedef struct tWAVEFORMATEX {
-  WORD  wFormatTag;
-  WORD  nChannels;
-  DWORD nSamplesPerSec;
-  DWORD nAvgBytesPerSec;
-  WORD  nBlockAlign;
-  WORD  wBitsPerSample;
-  WORD  cbSize;
-} WAVEFORMATEX, *PWAVEFORMATEX, *LPWAVEFORMATEX;
-#pragma pack(pop)
+#include "linux_port/win32_dx_macros.h"
+#include "linux_port/win32_com_sdk_types.h"
+#ifndef EXTERN_C
+#define EXTERN_C extern "C"
+#endif
+// Use SDK format declarations, including the game's MP3-in-WAVE extensions.
+#include "../../third_party/mingw-w64/include/mmreg.h"
 static_assert(sizeof(WAVEFORMATEX) == 18, "RIFF/ACM format prefix is exactly 18 bytes");
 typedef const WAVEFORMATEX* LPCWAVEFORMATEX;
-#define WAVE_FORMAT_PCM 1
-#define WAVE_FORMAT_IEEE_FLOAT 3
-#define WAVE_FORMAT_EXTENSIBLE 0xFFFE
