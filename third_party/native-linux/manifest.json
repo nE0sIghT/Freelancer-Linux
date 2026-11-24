@@ -1,0 +1,61 @@
+{
+  "repository": "https://github.com/darkoned12000/Freelancer-Native-Linux",
+  "commit": "e8592f32aea2416120ddd804c1781f462628f115",
+  "files": [
+    {
+      "file": "linux/include/linux_port/audio_backend.h",
+      "upstream_path": "linux/include/linux_port/audio_backend.h",
+      "sha256": "e89a3017bf79593d3f19604e4cae545dc15c172eeefbf298184ad35756a0fae8"
+    },
+    {
+      "file": "linux/include/linux_port/audio_mixer.h",
+      "upstream_path": "linux/include/linux_port/audio_mixer.h",
+      "sha256": "e7d9ffb649c6d87608f64e024f47c8375c2896b0e8237f187adca692cd5e5a7d"
+    },
+    {
+      "file": "linux/include/linux_port/audio_wav.h",
+      "upstream_path": "linux/include/linux_port/audio_wav.h",
+      "sha256": "3a1802b6cbb7c4e7f769a5c3c9886d38a00d3ebd3a8996e9cb351ce13626277f"
+    },
+    {
+      "file": "linux/include/linux_port/alsa_audio_backend.h",
+      "upstream_path": "linux/include/linux_port/alsa_audio_backend.h",
+      "sha256": "bf20027151272717061a10129483fb5e0b88993da0e33b5fab51dc0f00136b8f"
+    },
+    {
+      "file": "linux/src/audio_backend.cpp",
+      "upstream_path": "linux/src/audio_backend.cpp",
+      "sha256": "52b13e94163b5d48d605f61c574d5477f15f4fd3249131743a124e2dfe6a5b6d"
+    },
+    {
+      "file": "linux/src/audio_mixer.cpp",
+      "upstream_path": "linux/src/audio_mixer.cpp",
+      "sha256": "4c5f6e8091363a788c0d4f0cbcaeee4c5e22fe25f21e6700f4d962f7f3a76a31"
+    },
+    {
+      "file": "linux/src/audio_wav.cpp",
+      "upstream_path": "linux/src/audio_wav.cpp",
+      "sha256": "59104e173803918988633ccffba4dca61c41542bef8b6cc68f2c5af9ea3a4f58"
+    },
+    {
+      "file": "linux/src/alsa_audio_backend.cpp",
+      "upstream_path": "linux/src/alsa_audio_backend.cpp",
+      "sha256": "f6ea970924ea8a761ff8e5ed426ba1ca4b68fb673b02615b18b3a6f497f6f197"
+    },
+    {
+      "file": "linux/tests/audio_mixer_tests.cpp",
+      "upstream_path": "linux/tests/audio_mixer_tests.cpp",
+      "sha256": "1c948f96aa68f4429b92955a86f645a6691406bb6570593709e69e351a4c416c"
+    },
+    {
+      "file": "linux/tests/audio_wav_tests.cpp",
+      "upstream_path": "linux/tests/audio_wav_tests.cpp",
+      "sha256": "1b18a99d7ce164ea116b5021ca5912e45e2ab85c8e825a94e13c3378815f82a5"
+    },
+    {
+      "file": "third_party/native-linux/LICENSE",
+      "upstream_path": "LICENSE",
+      "sha256": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e"
+    }
+  ]
+}
