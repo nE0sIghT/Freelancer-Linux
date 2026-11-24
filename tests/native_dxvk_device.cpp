@@ -21,6 +21,47 @@ static void check(bool value,const char* name) {
 #include <vector>
 #include <unistd.h>
 
+static void check_plain_sources(IDirect3DDevice8* device)
+{
+    IDirect3DSurface8* destination = nullptr;
+    check(device->CreateImageSurface(1, 1, D3DFMT_A8R8G8B8, &destination) >= 0 && destination,
+          "create actual plain-format conversion destination");
+    if (!destination) return;
+    const RECT rectangle{0, 0, 1, 1};
+    const std::uint32_t xrgb = 0x00123456;
+    const std::uint16_t x1rgb = 0x7c00;
+    const unsigned char indexed = 2;
+    std::array<PALETTEENTRY, 256> palette{};
+    palette[2] = PALETTEENTRY{0x12, 0x34, 0x56, 0xff};
+    struct Source { D3DFORMAT format; const void* bits; UINT pitch;
+                    const PALETTEENTRY* palette; std::uint32_t expected; };
+    const Source sources[] = {
+        {D3DFMT_X8R8G8B8, &xrgb, 4, nullptr, 0xff123456},
+        {D3DFMT_X1R5G5B5, &x1rgb, 2, nullptr, 0xffff0000},
+        {D3DFMT_P8, &indexed, 1, palette.data(), 0xff123456},
+    };
+    for (const auto& source : sources) {
+        const auto loaded = D3DXLoadSurfaceFromMemory(destination, nullptr, nullptr,
+            source.bits, source.format, source.pitch, source.palette, &rectangle,
+            D3DX_FILTER_NONE, 0);
+        check(loaded >= 0, "accept actual RP8 opaque/paletted source format");
+        if (loaded < 0) continue;
+        D3DLOCKED_RECT lock{};
+        const auto result = destination->LockRect(&lock, nullptr, D3DLOCK_READONLY);
+        check(result >= 0 && lock.pBits, "read converted opaque/paletted source");
+        if (result >= 0 && lock.pBits) {
+            std::uint32_t pixel = 0;
+            std::memcpy(&pixel, lock.pBits, sizeof(pixel));
+            check(pixel == source.expected, "opaque/paletted conversion preserves RGB and alpha");
+        }
+        if (result >= 0) check(destination->UnlockRect() >= 0, "unlock converted source");
+    }
+    check(D3DXLoadSurfaceFromMemory(destination, nullptr, nullptr, &indexed,
+          D3DFMT_P8, 1, nullptr, &rectangle, D3DX_FILTER_NONE, 0) < 0,
+          "missing palette fails explicitly instead of fabricating black pixels");
+    destination->Release();
+}
+
 static void check_texture_formats(IDirect3DDevice8* device)
 {
     struct Format {
@@ -167,6 +208,7 @@ int main(int argc,char** argv) {
         check(device->Reset(&parameters)>=0,"reset actual native device after resize");
 #if defined(FL_TEST_D3DX8)
         check_texture_formats(device);
+        check_plain_sources(device);
 #endif
         device->Release();
     }

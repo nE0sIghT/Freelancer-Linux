@@ -31,9 +31,11 @@ struct FmtPair {
 };
 const FmtPair kFmtPairs[] = {
     {D3DFMT_A8R8G8B8, TexConvert::kA8R8G8B8},
+    {D3DFMT_X8R8G8B8, TexConvert::kX8R8G8B8},
     {D3DFMT_R8G8B8, TexConvert::kR8G8B8},
     {D3DFMT_R5G6B5, TexConvert::kR5G6B5},
     {D3DFMT_A1R5G5B5, TexConvert::kA1R5G5B5},
+    {D3DFMT_X1R5G5B5, TexConvert::kX1R5G5B5},
     {D3DFMT_A4R4G4B4, TexConvert::kA4R4G4B4},
     {D3DFMT_DXT1, TexConvert::kDxt1},
     {D3DFMT_DXT2, TexConvert::kDxt2},
@@ -44,6 +46,8 @@ const FmtPair kFmtPairs[] = {
 const unsigned kFmtCount = sizeof(kFmtPairs) / sizeof(kFmtPairs[0]);
 
 static unsigned pf_for_d3d(D3DFORMAT f) {
+  if (f == D3DFMT_P8)
+    return TexConvert::kP8; // Source indices use the caller-provided RGB palette.
   for (unsigned i = 0; i < kFmtCount; ++i)
     if (kFmtPairs[i].d3d == f)
       return kFmtPairs[i].pf;
