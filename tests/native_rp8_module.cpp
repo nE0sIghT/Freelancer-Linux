@@ -1,4 +1,5 @@
 #include "RP8.h"
+#include "TexConvert.h"
 #include "linux_port/module_loader.h"
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,112 @@ static int __cdecl count_factory(IDAComponent*, const char*, void*, void* contex
 {
     ++*static_cast<unsigned*>(context);
     return 1;
+}
+
+static void material_pixels(IRenderPipeline* pipeline)
+{
+    // Exercise the original RP8 resource/state/draw paths, not direct SDK calls.
+    // Uniform texels avoid sampling-edge ambiguity; inspect an interior pixel.
+    auto state = [pipeline](D3DRENDERSTATETYPE key, int value) {
+        require(pipeline->SetRenderState(key, value) == GR_OK, "material render state");
+    };
+    auto stage = [pipeline](int key, int value) {
+        require(pipeline->SetTextureStageState(0, key, value) == GR_OK,
+                "material texture-stage state");
+    };
+    auto clear = [pipeline](unsigned flags = 1) {
+        require(pipeline->SetPipelineState(8, 0xff0000ff) == GR_OK &&
+                pipeline->SetPipelineState(9, 0x3f800000) == GR_OK &&
+                pipeline->ClearBuffers(flags, nullptr) == GR_OK, "material clear color/depth");
+    };
+    auto pixel = [pipeline](int r, int g, int b, int tolerance, const char* reason) {
+        std::uint32_t locked[5]{};
+        require(pipeline->LockBuffer(locked) == GR_OK && locked[0] == 64 &&
+                locked[1] == 64 && locked[2] >= 256 && locked[3], "material GPU readback");
+        const auto* p = reinterpret_cast<const unsigned char*>(locked[3]) +
+                        16 * locked[2] + 16 * 4;
+        const bool matches = std::abs(int(p[2]) - r) <= tolerance &&
+                             std::abs(int(p[1]) - g) <= tolerance &&
+                             std::abs(int(p[0]) - b) <= tolerance;
+        if (!matches) std::fprintf(stderr, "%s: actual RGB %u,%u,%u expected %d,%d,%d\n",
+                                  reason, p[2], p[1], p[0], r, g, b);
+        require(pipeline->UnlockBuffer() == GR_OK, "unlock material readback");
+        require(matches, reason);
+    };
+    struct TexturedVertex { float x, y, z, rhw; DWORD diffuse; float u, v; };
+    const TexturedVertex textured[] = {{8, 8, .5f, 1, 0xffffffff, 0, 0},
+                                       {56, 8, .5f, 1, 0xffffffff, 1, 0},
+                                       {8, 56, .5f, 1, 0xffffffff, 0, 1}};
+    auto drawTexture = [pipeline, &textured]() {
+        require(pipeline->BeginScene() == GR_OK, "begin textured RP8 scene");
+        require(pipeline->DrawPrimitive(D3DPT_TRIANGLELIST,
+                D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1,
+                textured, 3, nullptr) == GR_OK, "draw actual RP8 textured primitive");
+        require(pipeline->EndScene() == GR_OK, "end textured RP8 scene");
+    };
+    unsigned format = TexConvert::kA8R8G8B8;
+    void* texture = nullptr;
+    require(pipeline->CreateTexture(2, 2, &format, 1, 0, &texture) == GR_OK && texture,
+            "create actual RP8 managed texture");
+    const DWORD samples[] = {0x80ff0000, 0x80ff0000, 0x80ff0000, 0x80ff0000};
+    require(pipeline->SetTextureLevelData(texture, 0, 2, 2, 8, &format,
+            samples, nullptr, nullptr) == GR_OK, "actual RP8 D3DX/TexConvert texture upload");
+    require(pipeline->SetTextureStageTexture(0, texture) == GR_OK, "bind actual RP8 texture");
+    stage(D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+    stage(D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    stage(D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    stage(D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    stage(D3DTSS_MINFILTER, D3DTEXF_POINT);
+    stage(D3DTSS_MAGFILTER, D3DTEXF_POINT);
+    clear(); drawTexture();
+    pixel(255, 0, 0, 0, "uploaded texture produces red through actual RP8");
+
+    state(D3DRS_ALPHATESTENABLE, TRUE);
+    state(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
+    state(D3DRS_ALPHAREF, 200);
+    clear(); drawTexture();
+    pixel(0, 0, 255, 0, "alpha test rejects texture alpha128 against reference200");
+    state(D3DRS_ALPHATESTENABLE, FALSE);
+    state(D3DRS_ALPHABLENDENABLE, TRUE);
+    state(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    state(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+    clear(); drawTexture();
+    pixel(128, 0, 127, 1, "source-alpha texture blending combines red and blue");
+    state(D3DRS_ALPHABLENDENABLE, FALSE);
+    require(pipeline->SetTextureStageTexture(0, nullptr) == GR_OK &&
+            pipeline->DestroyTexture(texture) == GR_OK, "unbind and release actual RP8 texture");
+    stage(D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+    stage(D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+
+    struct Vertex { float x, y, z, rhw; DWORD diffuse, specular; };
+    Vertex triangle[] = {{8, 8, .25f, 1, 0xff00ff00, 0xff000000},
+                         {56, 8, .25f, 1, 0xff00ff00, 0xff000000},
+                         {8, 56, .25f, 1, 0xff00ff00, 0xff000000}};
+    constexpr DWORD fvf = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR;
+    state(D3DRS_ZENABLE, D3DZB_TRUE);
+    state(D3DRS_ZWRITEENABLE, TRUE);
+    state(D3DRS_ZFUNC, D3DCMP_LESS);
+    clear(3);
+    require(pipeline->BeginScene() == GR_OK &&
+            pipeline->DrawPrimitive(D3DPT_TRIANGLELIST, fvf, triangle, 3, nullptr) == GR_OK,
+            "draw nearer green primitive into actual RP8 depth buffer");
+    for (auto& v : triangle) { v.z = .75f; v.diffuse = 0xffff0000; }
+    require(pipeline->DrawPrimitive(D3DPT_TRIANGLELIST, fvf, triangle, 3, nullptr) == GR_OK &&
+            pipeline->EndScene() == GR_OK, "draw farther red primitive after nearer green");
+    pixel(0, 255, 0, 0, "depth test preserves nearer primitive despite later draw order");
+    state(D3DRS_ZENABLE, FALSE);
+    state(D3DRS_FOGENABLE, TRUE);
+    state(D3DRS_FOGCOLOR, 0xff00ff00);
+    state(D3DRS_FOGTABLEMODE, D3DFOG_NONE);
+    state(D3DRS_FOGVERTEXMODE, D3DFOG_NONE);
+    for (auto& v : triangle) v.specular = 0; // supplied fog factor zero = full fog
+    clear();
+    require(pipeline->BeginScene() == GR_OK &&
+            pipeline->DrawPrimitive(D3DPT_TRIANGLELIST, fvf, triangle, 3, nullptr) == GR_OK &&
+            pipeline->EndScene() == GR_OK, "draw pretransformed vertex-fog primitive");
+    pixel(0, 255, 0, 0, "vertex fog factor zero produces fog color");
+    state(D3DRS_FOGENABLE, FALSE);
+    std::puts("Actual RP8 texture upload, alpha test/blend, depth and vertex fog pixels passed");
 }
 
 int main(int argc, char** argv)
@@ -110,6 +217,7 @@ int main(int argc, char** argv)
         require(foreground[0] == 0 && foreground[1] == 255 && foreground[2] == 0,
                 "actual RP8 triangle pixel matches expected color");
         require(pipeline->UnlockBuffer()==GR_OK,"actual RP8 UnlockBuffer");
+        material_pixels(pipeline);
         require(pipeline->SwapBuffers()==GR_OK,"actual RP8 SwapBuffers");
         require(SetWindowPos(window, nullptr, 0, 0, 80, 48, SWP_NOMOVE | SWP_NOZORDER),
                 "resize actual SDL window for RP8 reset");

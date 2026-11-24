@@ -170,7 +170,8 @@ endif()
 if(TARGET RP8)
   add_executable(native-rp8-module native_rp8_module.cpp)
   target_include_directories(native-rp8-module PRIVATE
-    "${PROJECT_SOURCE_DIR}/src/RP8" "${PROJECT_SOURCE_DIR}/src/include")
+    "${PROJECT_SOURCE_DIR}/src/RP8" "${PROJECT_SOURCE_DIR}/src/include"
+    "${PROJECT_SOURCE_DIR}/src/TexConvert")
   target_compile_options(native-rp8-module PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(native-rp8-module PRIVATE dacom fl-linux-platform PkgConfig::SDL3)
   add_dependencies(native-rp8-module RP8)
