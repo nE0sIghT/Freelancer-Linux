@@ -14,7 +14,7 @@ int main() {
   const int handle = mixer.play(mono.data(), mono.size(), 1, false, 1.0f, 0.0f);
   if (handle <= 0) return 1;
 
-  std::vector<float> out(4);
+  std::vector<float> out(6);
   mixer.mix(out.data(), 2);
   if (!near(out[0], 0.5f) || !near(out[1], 0.5f) ||
       !near(out[2], -0.5f) || !near(out[3], -0.5f)) {

@@ -28,6 +28,13 @@ link; renderer/audio integration and full game startup remain in progress.
 `--check-data` checks configuration and required file availability, without
 starting a game. Linux uses game data only, without retail EXE/DLL components.
 
+The native PCM library uses SDL3's device callback for playback and WinPR
+events for ring-buffer notifications, independently of rendering. CPU/audio
+tests use synthetic PCM and SDL's disk driver; they do not prove audible game
+sound. DirectSound/ACM integration and client activation remain unfinished.
+The standalone WAV decoder needs no audio device; direct ALSA development
+packages are optional and a direct PulseAudio SDK is not required.
+
 ### DXVK source dependency
 
 The native D3D8 path uses [DXVK](https://github.com/doitsujin/dxvk), built from
