@@ -31,7 +31,9 @@ starting a game. Linux uses game data only, without retail EXE/DLL components.
 The native PCM library uses SDL3's device callback for playback and WinPR
 events for ring-buffer notifications, independently of rendering. CPU/audio
 tests use synthetic PCM and SDL's disk driver; they do not prove audible game
-sound. DirectSound/ACM integration and client activation remain unfinished.
+sound. DirectSound interfaces now use the shared PCM runtime and explicit COM
+factory activation. SoundManager/SoundStreamer, ACM and client activation
+remain unfinished.
 The standalone WAV decoder needs no audio device; direct ALSA development
 packages are optional and a direct PulseAudio SDK is not required.
 

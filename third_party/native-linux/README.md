@@ -17,3 +17,13 @@ The native SDL sink, ring-source validation and callback/event lifetime tests
 are maintained separately. DirectSound/ACM and client activation are pending;
 standalone PCM output does not close those game-audio contracts. Build
 integration does not require a direct PulseAudio dependency.
+
+The DirectSound adaptation is recorded separately in manifest.json. Its source
+material is the pinned linux/src/dsound_compat.cpp; last-change Git author
+Ray Hague <rhague.mail@gmail.com> was verified at
+23afbe24918c5bba052c733d274b9db220f894a8. The adaptation uses the actual vendored
+SDK interfaces, native COM registry, retained event bridge and shared PCM/ring
+runtime. It does not import the upstream handcrafted DirectSound SDK header.
+Factory activation is explicitly host-owned; no CoInitialize replacement or
+load-time auto-registration is installed. Device caps/3D emulation are bounded,
+and full SoundManager/SoundStreamer/ACM/game acceptance remains separate.

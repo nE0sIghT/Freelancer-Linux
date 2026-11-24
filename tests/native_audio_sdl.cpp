@@ -1,4 +1,6 @@
 #include "linux_port/sdl_audio_backend.h"
+#include "linux_port/native_audio_factory.h"
+#include "dsound.h"
 #include <SDL3/SDL.h>
 #include <array>
 #include <cmath>
@@ -16,6 +18,7 @@ int main(int argc,char** argv)
 {
     require(argc==3,"mode and capture file");
     const bool mono=std::strcmp(argv[1],"mono")==0;
+    const bool direct=std::strcmp(argv[1],"directsound")==0;
     fl_port::SdlAudioBackend backend;
     fl_port::AudioConfig config{};config.channels=mono?1:2;config.sample_rate=44100;config.buffer_frames=64;
     require(SDL_InitSubSystem(SDL_INIT_AUDIO), "borrow an existing application audio reference");
@@ -29,12 +32,53 @@ int main(int argc,char** argv)
         source[i*config.channels]=.25f;
         if(!mono)source[i*2+1]=-.25f;
     }
-    int voice=backend.play_pcm(source.data(),64,config.channels,1,0,true,44100);
-    require(voice>0,"submit actual PCM voice");
+    IDirectSound* sound=nullptr;IDirectSoundBuffer* buffer=nullptr;
+    IDirectSoundNotify* notify=nullptr;void* marker=nullptr;
+    int voice=-1;
+    if(direct) {
+        fl_port::set_default_audio_backend(&backend);
+        require(fl_port::init_directsound_factory()>=0,"register actual shared DirectSound factory");
+        require(CoCreateInstance(CLSID_DirectSound,nullptr,1,IID_IDirectSound,
+                reinterpret_cast<void**>(&sound))>=0 && sound && sound->Initialize(nullptr)>=0,
+                "activate actual DirectSound through main COM registry");
+        WAVEFORMATEX format{};format.wFormatTag=WAVE_FORMAT_PCM;format.nChannels=2;
+        format.nSamplesPerSec=44100;format.nBlockAlign=4;format.nAvgBytesPerSec=176400;
+        format.wBitsPerSample=16;
+        std::array<std::int16_t,128> pcm{};
+        for(unsigned i=0;i<pcm.size();++i)pcm[i]=(i%2)?-8192:8192;
+        DSBUFFERDESC desc{};desc.dwSize=sizeof(desc);desc.dwBufferBytes=sizeof(pcm);
+        desc.dwFlags=DSBCAPS_CTRLPOSITIONNOTIFY;desc.lpwfxFormat=&format;
+        require(sound->CreateSoundBuffer(&desc,&buffer,nullptr)>=0 && buffer,"create actual DirectSound PCM buffer");
+        void* first=nullptr;void* second=nullptr;DWORD n1=0,n2=0;
+        require(buffer->Lock(0,sizeof(pcm),&first,&n1,&second,&n2,DSBLOCK_ENTIREBUFFER)>=0 &&
+                first && n1==sizeof(pcm) && n2==0,"lock actual DirectSound upload buffer");
+        std::memcpy(first,pcm.data(),sizeof(pcm));
+        require(buffer->Unlock(first,n1,second,n2)>=0,"commit actual DirectSound PCM upload");
+        marker=fl_sync_event(0,0,nullptr);require(marker,"create actual WinPR consumption marker");
+        require(buffer->QueryInterface(IID_IDirectSoundNotify,reinterpret_cast<void**>(&notify))>=0 && notify,
+                "query actual DirectSound notification facet");
+        DSBPOSITIONNOTIFY position{128,marker};
+        require(notify->SetNotificationPositions(1,&position)>=0 && buffer->Play(0,0,DSBPLAY_LOOPING)>=0,
+                "start actual DirectSound playback through SDL backend");
+        require(fl_sync_wait(1,&marker,0,2000)==0,
+                "real DirectSound notify wakes from actual SDL consumption without cursor polling");
+    } else {
+        voice=backend.play_pcm(source.data(),64,config.channels,1,0,true,44100);
+        require(voice>0,"submit actual PCM voice");
+    }
     // No update() or main event pump: SDL must advance the production mixer itself.
     SDL_Delay(120);
-    require(backend.is_playing(voice) && backend.is_initialized(),"callback owns autonomous playback clock");
-    backend.stop_sound(voice);
+    if(direct) {
+        DWORD status=0;
+        require(buffer->GetStatus(&status)>=0 && (status&DSBSTATUS_PLAYING) && backend.is_initialized(),
+                "actual DirectSound voice advances independently of main update");
+        require(buffer->Stop()>=0,"stop actual DirectSound voice");
+        notify->Release();buffer->Release();sound->Release();fl_sync_close(marker);
+        fl_port::shutdown_directsound_factory();fl_port::set_default_audio_backend(nullptr);
+    } else {
+        require(backend.is_playing(voice) && backend.is_initialized(),"callback owns autonomous playback clock");
+        backend.stop_sound(voice);
+    }
     auto ring=std::make_shared<fl_port::AudioRingSource>();
     const unsigned alignment=unsigned(config.channels)*2;
     std::vector<std::int16_t> pcm(8*config.channels);

@@ -39,7 +39,7 @@ if(FL_BUILD_LINUX_CORE)
   include(cmake/ResourceData.cmake)
   include(cmake/LicenseData.cmake)
   add_library(fl-native-audio SHARED src/audio_backend.cpp src/audio_mixer.cpp
-    src/audio_ring_source.cpp src/sdl_audio_backend.cpp)
+    src/audio_ring_source.cpp src/sdl_audio_backend.cpp src/audio_directsound.cpp)
   target_link_libraries(fl-native-audio PUBLIC fl-linux-platform PkgConfig::SDL3)
   target_link_options(fl-native-audio PRIVATE -Wl,--no-undefined)
   set_target_properties(fl-native-audio PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")

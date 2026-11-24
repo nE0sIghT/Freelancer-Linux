@@ -57,5 +57,21 @@
       "upstream_path": "LICENSE",
       "sha256": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e"
     }
+  ],
+  "adaptations": [
+    {
+      "file": "linux/src/audio_directsound.cpp",
+      "upstream_path": "linux/src/dsound_compat.cpp",
+      "upstream_sha256": "50d0ce6f0ad6029a6b9a86ac7ad21a358cfed936edc2b7df308698fd289675a1",
+      "source_commit": "e8592f32aea2416120ddd804c1781f462628f115",
+      "last_change_commit": "23afbe24918c5bba052c733d274b9db220f894a8",
+      "original_author": {
+        "name": "Ray Hague",
+        "email": "rhague.mail@gmail.com",
+        "date": "2026-11-17T20:14:12Z"
+      },
+      "adapted_sha256_on_import": "07879b02b006fb423208dd64d627aa1c9034ec0d0ba91e8c54db1abb6d89638a",
+      "scope": "Software DirectSound buffer/volume/listener ideas adapted to actual SDK interfaces, native COM activation and shared ring playback; no private SDK header replacement."
+    }
   ]
 }

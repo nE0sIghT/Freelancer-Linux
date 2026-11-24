@@ -31,7 +31,8 @@ build/linux-core/bin/freelancer --data /путь/к/DATA --check-data
 Нативная PCM-библиотека выводит звук через callback SDL3 и использует события
 WinPR для кольцевых буферов независимо от рендера. Проверки используют
 синтетические сэмплы и файловый драйвер SDL; они не доказывают звук в игре.
-DirectSound/ACM и активация аудио в клиенте пока не подключены. WAV-декодер
+DirectSound-адаптер использует общий PCM runtime и явную COM-фабрику.
+SoundManager/SoundStreamer, ACM и активация в клиенте пока не подключены. WAV-декодер
 не требует устройства; прямой ALSA SDK необязателен, PulseAudio SDK не нужен.
 
 Нативная зависимость D3D8 — [DXVK](https://github.com/doitsujin/dxvk) с SDL3 WSI.
