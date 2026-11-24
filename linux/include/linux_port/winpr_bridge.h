@@ -16,6 +16,12 @@ extern "C"
                               int waitAll, std::uint32_t timeout);
     int fl_sync_kind(void* handle);
     int fl_sync_close(void* handle);
+    // Internal event leases prevent storage/address reuse during queued callbacks.
+    // Close still invalidates all public operations immediately. Leases apply
+    // only to events; every successful acquire must have one matching release.
+    int fl_sync_event_open(void* handle);
+    int fl_sync_acquire_handle(void* handle);
+    int fl_sync_release_handle(void* handle);
     std::uint32_t fl_sync_error();
     void* fl_sync_thread(std::size_t stackSize, std::uint32_t (*run)(void*),
                          void* context, void (*destroy)(void*), std::uint32_t flags,

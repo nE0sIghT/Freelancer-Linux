@@ -13,6 +13,7 @@
 #include <vector>
 #include <mutex>
 #include <unordered_map>
+#include <limits>
 
 extern "C" void fl_system_time(void* value, int local)
 {
@@ -48,7 +49,14 @@ namespace
         void* context;
         void (*destroy)(void*);
     };
-    struct Entry { int kind; ThreadStart* thread = nullptr; bool autoReset = false; };
+    struct Entry
+    {
+        int kind;
+        ThreadStart* thread = nullptr;
+        bool autoReset = false;
+        unsigned retained = 0;
+        bool closed = false;
+    };
     std::mutex registryMutex;
     std::condition_variable changed;
     std::unordered_map<void*, Entry> registry;
@@ -87,7 +95,9 @@ extern "C" void* fl_sync_event(int manual, int initial, const char* name)
 extern "C" int fl_sync_set(void* handle)
 {
     std::lock_guard<std::mutex> lock(registryMutex);
-    if (!registry.count(handle)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    const auto entry = registry.find(handle);
+    if (entry == registry.end() || entry->second.closed)
+    { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
     const int result = SetEvent(handle);
     changed.notify_all();
     return result;
@@ -95,7 +105,9 @@ extern "C" int fl_sync_set(void* handle)
 extern "C" int fl_sync_reset(void* handle)
 {
     std::lock_guard<std::mutex> lock(registryMutex);
-    if (!registry.count(handle)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    const auto entry = registry.find(handle);
+    if (entry == registry.end() || entry->second.closed)
+    { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
     return ResetEvent(handle);
 }
 extern "C" void* fl_sync_mutex(int owner, const char* name)
@@ -105,7 +117,9 @@ extern "C" void* fl_sync_mutex(int owner, const char* name)
 extern "C" int fl_sync_release_mutex(void* handle)
 {
     std::lock_guard<std::mutex> lock(registryMutex);
-    if (!registry.count(handle)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    const auto entry = registry.find(handle);
+    if (entry == registry.end() || entry->second.closed)
+    { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
     const int result = ReleaseMutex(handle);
     changed.notify_all();
     return result;
@@ -132,7 +146,7 @@ extern "C" std::uint32_t fl_sync_wait(std::uint32_t count, void* const* handles,
         for (std::uint32_t i = 0; i < count; ++i)
         {
             const auto it = registry.find(handles[i]);
-            if (it == registry.end())
+            if (it == registry.end() || it->second.closed)
             {
                 for (void* mutex : acquiredMutexes) ReleaseMutex(mutex);
                 SetLastError(ERROR_INVALID_HANDLE);
@@ -175,7 +189,37 @@ extern "C" int fl_sync_kind(void* handle)
 {
     std::lock_guard<std::mutex> lock(registryMutex);
     const auto it = registry.find(handle);
-    return it == registry.end() ? 0 : it->second.kind;
+    return it == registry.end() || it->second.closed ? 0 : it->second.kind;
+}
+extern "C" int fl_sync_event_open(void* handle)
+{
+    std::lock_guard<std::mutex> lock(registryMutex);
+    const auto it = registry.find(handle);
+    return it != registry.end() && it->second.kind == 1 && !it->second.closed;
+}
+extern "C" int fl_sync_acquire_handle(void* handle)
+{
+    std::lock_guard<std::mutex> lock(registryMutex);
+    const auto it = registry.find(handle);
+    if (it == registry.end() || it->second.kind != 1 || it->second.closed)
+    { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    if (it->second.retained == std::numeric_limits<unsigned>::max())
+    { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
+    ++it->second.retained;
+    return TRUE;
+}
+extern "C" int fl_sync_release_handle(void* handle)
+{
+    std::unique_lock<std::mutex> lock(registryMutex);
+    const auto it = registry.find(handle);
+    if (it == registry.end() || it->second.kind != 1 || !it->second.retained)
+    { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    --it->second.retained;
+    if (it->second.retained || !it->second.closed) return TRUE;
+    registry.erase(it);
+    changed.notify_all();
+    lock.unlock();
+    return CloseHandle(handle);
 }
 extern "C" int fl_sync_close(void* handle)
 {
@@ -183,9 +227,17 @@ extern "C" int fl_sync_close(void* handle)
     {
         std::lock_guard<std::mutex> lock(registryMutex);
         const auto it = registry.find(handle);
-        if (it == registry.end()) return FALSE;
+        if (it == registry.end() || it->second.closed)
+        { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+        if (it->second.retained)
+        {
+            it->second.closed = true;
+            changed.notify_all();
+            return TRUE;
+        }
         entry = it->second;
         registry.erase(it);
+        changed.notify_all();
     }
     const BOOL closed = CloseHandle(handle);
     if (entry.thread)
