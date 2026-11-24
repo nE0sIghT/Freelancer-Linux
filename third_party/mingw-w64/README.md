@@ -1,4 +1,4 @@
-# DirectPlay, DirectSound and DirectInput SDK declarations
+# DirectPlay, DirectSound, DirectInput and ACM SDK declarations
 
 Unmodified headers from mingw-w64 v12.0.0, commit
 819a6ec2ea87c19814b287e21d65e0dc7f05abba. Each header was compared byte-for-byte
@@ -14,3 +14,9 @@ The complete LGPL-2.1 text is included alongside the upstream notices.
 Native resolver headers and COM vocabulary are under linux/include. They are
 separate from these unchanged SDK files. These declarations provide no network
 transport, COM activation, DirectSound mixer or audio device implementation.
+
+The unmodified `mmreg.h`, `mmsyscom.h` and `msacm.h` headers provide audio
+format and ACM stream declarations for native sound integration; `pshpack1.h`
+provides their repeated packing scope. Runtime DISCLAIMER and DISCLAIMER.PD
+files accompany the per-file notices. These declarations do not implement a
+codec, mixer, device or COM runtime. Native resolver integration is separate.

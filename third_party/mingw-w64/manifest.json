@@ -57,6 +57,36 @@
       "file": "include/_mingw_dxhelper.h",
       "upstream_path": "mingw-w64-headers/include/_mingw_dxhelper.h",
       "sha256": "f3145fbc30022e781a9836d72bd3a628a45495bda5b48f90983e9ae7ebe94b82"
+    },
+    {
+      "file": "include/mmreg.h",
+      "upstream_path": "mingw-w64-headers/include/mmreg.h",
+      "sha256": "7813427b514ad7913c1fbae0bfa8de81d08495fb5d6ec39e645adc3d4c8dcecd"
+    },
+    {
+      "file": "include/mmsyscom.h",
+      "upstream_path": "mingw-w64-headers/include/mmsyscom.h",
+      "sha256": "3a87853f836ff3adea800f69d27f637c850681cf11d329742510ccf62cd7bd98"
+    },
+    {
+      "file": "include/msacm.h",
+      "upstream_path": "mingw-w64-headers/include/msacm.h",
+      "sha256": "4a80dbec44714c38d6bf807bdfb7fe273a10653349f639f68bf88136f41ecf43"
+    },
+    {
+      "file": "include/pshpack1.h",
+      "upstream_path": "mingw-w64-headers/include/pshpack1.h",
+      "sha256": "c8bc57519f398399e1488bf8ececbba494d1a882120468d359a5c17ba471254f"
+    },
+    {
+      "file": "DISCLAIMER",
+      "upstream_path": "DISCLAIMER",
+      "sha256": "039ed6b4f31bb7fb97e733170b58cc435335352e4745734fcfd113877fdaf340"
+    },
+    {
+      "file": "DISCLAIMER.PD",
+      "upstream_path": "DISCLAIMER.PD",
+      "sha256": "87f33608570312a0f2a9745edcb2527275df813b13982e8c3b3f893d88a4141a"
     }
   ]
 }
