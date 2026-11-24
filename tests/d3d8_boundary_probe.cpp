@@ -13,6 +13,11 @@ using NativeCreate8 = IDirect3D8* (*)(UINT);
 static_assert(std::is_same<decltype(&Direct3DCreate8), NativeCreate8>::value,
               "DXVK Native factory uses the native C calling convention");
 static_assert(std::is_same<FnDirect3DCreate8, NativeCreate8>::value, "native factory pointer ABI");
+static_assert(D3DCREATE_HARDWARE_VERTEXPROCESSING == 0x40, "SDK hardware vertex flag");
+static_assert(D3DCREATE_FPU_PRESERVE == 0x02, "SDK FPU preservation flag");
+static_assert(sizeof(D3DCREATE_HARDWARE_VERTEXPROCESSING) == 4, "SDK flag remains a dword");
+static_assert(static_cast<DWORD>(D3DERR_INVALIDCALL) == 0x8876086cu, "SDK HRESULT bits");
+static_assert(D3DERR_INVALIDCALL < 0, "SDK failure HRESULT is signed");
 struct alignas(8) AlignedEight { char bytes[8]; };
 #include <pshpack4.h>
 struct FirstPacked { char prefix; AlignedEight value; };

@@ -18,6 +18,22 @@ using WINBOOL = int; // legacy DDraw/D3D BOOL alias used by d3d8types.h
 #define WINSCW
 #endif
 
+// The SDK uses 32-bit integer literals even when the host's long is wider.
+// Preserve its literal signedness instead of casting high-bit flags to LONG.
+#ifndef __MSABI_LONG
+#if __SIZEOF_LONG__ == 4
+#define __MSABI_LONG(value) value##L
+#else
+#define __MSABI_LONG(value) value
+#endif
+#endif
+
+#ifndef MAKE_HRESULT
+#define MAKE_HRESULT(severity, facility, code) \
+    static_cast<HRESULT>((static_cast<DWORD>(severity) << 31) | \
+                        (static_cast<DWORD>(facility) << 16) | static_cast<DWORD>(code))
+#endif
+
 // --- upstream interface-macro vocabulary (original definitions) --------------
 #ifndef _LINUX_PORT_WIN32_DX_MACROS
 #define _LINUX_PORT_WIN32_DX_MACROS
