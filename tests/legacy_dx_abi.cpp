@@ -50,6 +50,9 @@ static_assert(offsetof(ACMSTREAMHEADER, pbDst) == 28);
 static_assert(offsetof(ACMSTREAMHEADER, dwReservedDriver) == 44);
 static_assert(WAVE_FORMAT_MPEGLAYER3 == 0x55);
 static_assert(WAVE_FORMAT_PCM == 1 && WAVE_FORMAT_IEEE_FLOAT == 3);
+static_assert(ACMDRIVERDETAILS_FCCTYPE_AUDIOCODEC == 0x63647561u,
+              "ACM audio codec FOURCC uses little-endian character order");
+static_assert(ACMDRIVERDETAILS_FCCCOMP_UNDEFINED == 0);
 
 // The old (rejected) glue design invented a non-SDK pHostAddress member;
 // assert it is absent so the vendored header cannot drift back.
