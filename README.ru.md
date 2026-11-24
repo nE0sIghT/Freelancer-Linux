@@ -42,12 +42,14 @@ pkg-config и i386 SDL3 dev/runtime. Он проверяет семь исход
 GPU clear/readback, Present и Reset. Тот же параметр собирает настоящий
 `libRP8.so` со строгой линковкой и проверяет его DACOM-фабрику, интерфейсы и
 время жизни объекта. D3DX-адаптер поддерживает DDS/BMP/TGA/PPM; PNG/JPEG пока
-не поддерживаются. Тест `native-rp8-frame` проверяет инициализацию настоящего RP8, треугольник,
+не поддерживаются. Тест `native-rp8-frame` проверяет настоящие RP8 texture upload,
+alpha test/blend, глубину, вершинный туман, world/view/projection transforms,
 чтение пикселей, Present и resize/reset без игровых данных. Сцены, меню и
 интеграция звука ещё открыты.
-Sanitizer-проверка завершения GPU ещё открыта: Mesa llvmpipe в проверочном
-окружении оставляет 320/800 байт в двух GPU-тестах при выгрузке драйвера. Подавления всех утечек
-из `Direct3DCreate8` нет.
+Sanitizer-проверка завершения GPU остаётся красной: оба GPU-теста сообщают
+об утечках с местами выделения в Mesa llvmpipe после выгрузки драйвера.
+Место выделения само по себе не доказывает, кто обязан освобождать память.
+Общих подавлений утечек из фабрик или драйвера нет.
 
 ## Исходная Windows-сборка и запуск
 
@@ -126,6 +128,8 @@ docs\         документация (английская; русский п�
 - [Cellcote/Freelancer-Decomp](https://github.com/Cellcote/Freelancer-Decomp)
   — улучшения сборки, переносимые библиотеки и адаптации под amd64.
 - [Librelancer](https://github.com/Librelancer/Librelancer) — архитектурный ориентир.
+- [dr_libs](https://github.com/mackron/dr_libs) — исходники dr_mp3 под MIT-0
+  для нативного декодирования MP3; подключение аудиотракта ещё продолжается.
 
 Заголовки [MinGW DirectX](third_party/directx-headers) сохраняют исходные copyright notices
 и лицензию LGPL-2.1-or-later; тексты лицензий находятся в том же каталоге.

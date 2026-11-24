@@ -68,10 +68,12 @@ The same setting builds the real `libRP8.so` with strict symbol resolution and
 checks its DACOM factory, interface facets and object lifetime. The bounded
 D3DX adapter handles DDS/BMP/TGA/PPM; PNG/JPEG remain unsupported. Complete
 scene/menu startup and audio integration are still unfinished. A separate
-`native-rp8-frame` test exercises actual RP8 initialization, triangle drawing,
-GPU readback, Present and resize/reset, without game assets. The GPU shutdown
-sanitizer gate remains open: the two GPU fixtures report 320/800 bytes mapped
-to Mesa llvmpipe on driver teardown; no blanket factory suppression is applied.
+`native-rp8-frame` test exercises actual RP8 texture upload, alpha test/blend,
+depth, vertex fog, world/view/projection transforms, GPU readback, Present and
+resize/reset, without game assets. The GPU shutdown sanitizer gate remains
+open: both GPU fixtures report allocations originating in Mesa llvmpipe after
+driver teardown. Allocation origins alone do not establish ownership; no
+blanket factory or driver suppression is applied.
 
 ## Upstream Windows build and running instructions
 
@@ -152,6 +154,8 @@ copyright notices and LGPL-2.1-or-later license; see the license files in that d
 - [Cellcote/Freelancer-Decomp](https://github.com/Cellcote/Freelancer-Decomp)
   — build improvements, portable libraries and amd64 adaptations.
 - [Librelancer](https://github.com/Librelancer/Librelancer) — architectural reference.
+- [dr_libs](https://github.com/mackron/dr_libs) — pinned dr_mp3 source for native
+  compressed-audio integration, under MIT-0; runtime integration is in progress.
 
 ## Support the upstream project
 
