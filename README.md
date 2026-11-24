@@ -37,8 +37,10 @@ factory activation. The separate synchronous ACM provider uses the system
 libmpg123 feed decoder. Synthetic tests verify MP3 input byte by byte and PCM
 draining through small buffers, without automatic gapless trimming; original
 consumers own encoder-delay/fact trimming. Asynchronous conversion and resampling
-are unsupported. SoundManager/SoundStreamer integration, broader ACM lifecycle
-coverage and client activation remain unfinished.
+are unsupported. SoundManager/SoundStreamer now build and link against the
+shared native PCM/ACM providers; both module load orders and ordinary teardown
+pass with local/global symbol scopes. Actual consumer device/stream activation,
+RIFF delay/fact/seek/loop scenarios and client audio activation remain unfinished.
 The standalone WAV decoder needs no audio device; direct ALSA development
 packages are optional and a direct PulseAudio SDK is not required.
 

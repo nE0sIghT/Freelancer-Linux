@@ -74,6 +74,11 @@ if(FL_BUILD_LINUX_CORE)
   fl_native_module(dacom "${PROJECT_SOURCE_DIR}/src/dacom/dacom.cpp")
   target_sources(dacom PRIVATE src/dacom_exports.cpp)
   target_compile_definitions(dacom PRIVATE FL_NATIVE_DACOM)
+  fl_native_module(SoundManager "${PROJECT_SOURCE_DIR}/src/SoundManager/SoundManager.cpp")
+  fl_native_module(SoundStreamer "${PROJECT_SOURCE_DIR}/src/SoundStreamer/SoundStreamer.cpp")
+  foreach(sound_module SoundManager SoundStreamer)
+    target_link_libraries(${sound_module} PRIVATE dacom fl-native-audio fl-native-acm)
+  endforeach()
   fl_native_module(ReadFile "${PROJECT_SOURCE_DIR}/src/ReadFile/ReadFile.cpp"
     "${PROJECT_SOURCE_DIR}/src/ReadFile/DacomStricmp.cpp")
   fl_native_module(x86math "${PROJECT_SOURCE_DIR}/src/x86math/x86math.cpp"

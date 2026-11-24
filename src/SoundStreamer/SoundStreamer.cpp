@@ -153,7 +153,7 @@ namespace
     {
         if (Stream->Buffer != nullptr)
         {
-            long Queried = 0;
+            LONG Queried = 0;
             if (Stream->Buffer->GetVolume(&Queried) >= 0)
                 return Queried;
         }
@@ -164,7 +164,7 @@ namespace
     {
         if (Stream->Buffer != nullptr)
         {
-            long Queried = 0;
+            LONG Queried = 0;
             if (Stream->Buffer->GetPan(&Queried) >= 0)
                 return Queried;
         }
@@ -420,9 +420,12 @@ namespace
             Stream->WriteCursor = 0;
         if (Want != 0)
         {
+            DWORD Bytes1 = static_cast<DWORD>(Stream->LockBytes1);
+            DWORD Bytes2 = static_cast<DWORD>(Stream->LockBytes2);
             const HRESULT Hr = Stream->Buffer->Lock(Stream->WriteCursor, Want, &Stream->LockPtr1,
-                                                    &Stream->LockBytes1, &Stream->LockPtr2,
-                                                    &Stream->LockBytes2, 0);
+                                                    &Bytes1, &Stream->LockPtr2, &Bytes2, 0);
+            Stream->LockBytes1 = Bytes1;
+            Stream->LockBytes2 = Bytes2;
             if (Hr >= 0)
                 return 1;
         }

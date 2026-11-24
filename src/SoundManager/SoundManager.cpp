@@ -1917,7 +1917,11 @@ GENRESULT DACOM_API FSoundManager::EaxGetInstance(void* Id, GUID* Set, unsigned 
                 PropertySet->QuerySupport(*Set, Prop, &Support);
                 if ((Support & 1) != 0)
                 {
-                    PropertySet->Get(*Set, Prop, nullptr, 0, Buf, Cb, Pcb);
+                    ULONG ReturnedBytes = 0;
+                    const HRESULT GetResult = PropertySet->Get(*Set, Prop, nullptr, 0, Buf, Cb,
+                                                              Pcb ? &ReturnedBytes : nullptr);
+                    if (Pcb != nullptr && GetResult >= 0)
+                        *Pcb = ReturnedBytes;
                     Result = GR_OK;
                 }
                 PropertySet->Release();
@@ -1990,7 +1994,11 @@ GENRESULT DACOM_API FSoundManager::EaxGetPrimary(GUID* Set, unsigned long Prop, 
             PropertySet->QuerySupport(*Set, Prop, &Support);
             if ((Support & 1) != 0)
             {
-                PropertySet->Get(*Set, Prop, nullptr, 0, Buf, Cb, Pcb);
+                ULONG ReturnedBytes = 0;
+                const HRESULT GetResult = PropertySet->Get(*Set, Prop, nullptr, 0, Buf, Cb,
+                                                          Pcb ? &ReturnedBytes : nullptr);
+                if (Pcb != nullptr && GetResult >= 0)
+                    *Pcb = ReturnedBytes;
                 Result = GR_OK;
             }
             PropertySet->Release();
@@ -2428,7 +2436,7 @@ unsigned char FSoundManager::MixerApplyInstance(FSoundInstanceNode* Node)
                                     static_cast<double>(Node->Direction.Y) * RightY) +
                                    static_cast<double>(Node->Direction.X) * RightX;
                 const long WantPan = static_cast<long>(Ftol32(Dot * Max3dPan));
-                long CurrentPan = 0;
+                LONG CurrentPan = 0;
                 Node->Buffer->GetPan(&CurrentPan);
                 if (WantPan != CurrentPan)
                 {
@@ -2453,7 +2461,7 @@ unsigned char FSoundManager::MixerApplyInstance(FSoundInstanceNode* Node)
                     ClientPan = -10000;
                 else if (ClientPan > 10000)
                     ClientPan = 10000;
-                long CurrentPan = 0;
+                LONG CurrentPan = 0;
                 Node->Buffer->GetPan(&CurrentPan);
                 if (ClientPan != CurrentPan)
                 {
@@ -2503,7 +2511,7 @@ unsigned char FSoundManager::MixerApplyInstance(FSoundInstanceNode* Node)
     else if (Volume < -10000.0)
         Volume = -10000.0;
     const long WantVolume = static_cast<long>(Ftol32(Volume));
-    long CurrentVolume = 0;
+    LONG CurrentVolume = 0;
     Node->Buffer->GetVolume(&CurrentVolume);
     if (WantVolume != CurrentVolume)
     {
