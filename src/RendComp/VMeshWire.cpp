@@ -115,6 +115,21 @@ public:
     }
 };
 
+// Native C++ QI must not return an IEngineComponent as IAggregateComponent.
+#if defined(__linux__)
+class FVMeshWire;
+
+struct FVMeshWireAggregate : public IAggregateComponent
+{
+    FVMeshWire* Object = nullptr;
+
+    GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override;
+    unsigned long DACOM_API AddRef() override;
+    unsigned long DACOM_API Release() override;
+    GENRESULT DACOM_API Initialize() override;
+};
+#endif
+
 // The VMeshWire engine component, 0x28 bytes: {vtable PTR_LAB_06c36530, archetype map at +4
 // (VC6 std::map<int, smart ptr>, 0x14), Outer +0x18, non-delegating unknown +0x1C}.
 class FVMeshWire : public IEngineComponent
@@ -135,6 +150,9 @@ public:
     std::map<int, FVmeshWireInstance*> Archetypes;
     IDAComponent* Outer;        // +0x18 AGGDESC+8, or &Inner when not aggregated
     FInner Inner;
+#if defined(__linux__)
+    FVMeshWireAggregate Aggregate;
+#endif
 
     // Releases every value, then drops the nodes (the map clear in LAB_06c306c0).
     void ClearArchetypes()
@@ -219,17 +237,56 @@ public:
 // and returns -3.
 GENRESULT DACOM_API FVMeshWire::FInner::QueryInterface(const char* Iid, void** Out)
 {
+    IDAComponent* Face = nullptr;
+#if defined(__linux__)
+    if (std::strcmp(Iids::AggregateComponent, Iid) == 0)
+    {
+        Face = (IAggregateComponent*)&Owner->Aggregate;
+    }
+    else if (std::strcmp(Iids::EngineComponent, Iid) == 0)
+    {
+        Face = (IEngineComponent*)Owner;
+    }
+    else
+    {
+        *Out = nullptr;
+        return GR_INTERFACE_UNSUPPORTED;
+    }
+#else
     if (std::strcmp(Iids::EngineComponent, Iid) != 0 &&
         std::strcmp(Iids::AggregateComponent, Iid) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
     }
-    IEngineComponent* Face = (IEngineComponent*)Owner;
+    Face = (IEngineComponent*)Owner;
+#endif
     Face->AddRef();
     *Out = Face;
     return GR_OK;
 }
+
+#if defined(__linux__)
+GENRESULT DACOM_API FVMeshWireAggregate::QueryInterface(const char* Iid, void** Out)
+{
+    return Object->QueryInterface(Iid, Out);
+}
+
+unsigned long DACOM_API FVMeshWireAggregate::AddRef()
+{
+    return Object->AddRef();
+}
+
+unsigned long DACOM_API FVMeshWireAggregate::Release()
+{
+    return Object->Release();
+}
+
+GENRESULT DACOM_API FVMeshWireAggregate::Initialize()
+{
+    return static_cast<GENRESULT>(Object->Initialize());
+}
+#endif
 
 // LAB_06c306b0.
 unsigned long DACOM_API FVMeshWire::FInner::AddRef()
@@ -397,6 +454,9 @@ GENRESULT DACOM_API VMeshWireFactoryCreate(FDacomFactory* This, AGGDESC* Desc, v
     }
     Object->Inner.RefCount = 1;
     Object->Inner.Owner = Object;
+#if defined(__linux__)
+    Object->Aggregate.Object = Object;
+#endif
     Object->Outer = Extended->Outer;
     if (Object->Outer == nullptr)
         Object->Outer = &Object->Inner;

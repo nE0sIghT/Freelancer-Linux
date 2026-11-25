@@ -51,6 +51,21 @@ static int ArchetypeKey(void* Handle)
 
 static void* const kNoArchetype = (void*)((intptr_t)-1);
 
+// Native C++ QI targets cannot alias the IEngineComponent base as IAggregateComponent.
+#if defined(__linux__)
+class FRenderManager;
+
+struct FRenderManagerAggregate : public IAggregateComponent
+{
+    FRenderManager* Object = nullptr;
+
+    GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override;
+    unsigned long DACOM_API AddRef() override;
+    unsigned long DACOM_API Release() override;
+    GENRESULT DACOM_API Initialize() override;
+};
+#endif
+
 class FRenderManager : public IEngineComponent, public IRenderer2
 {
 public:
@@ -114,6 +129,9 @@ public:
     unsigned char bPluginsLoaded;
     FPluginNode PluginSentinel;
     unsigned long PluginCount;
+#if defined(__linux__)
+    FRenderManagerAggregate Aggregate;
+#endif
 
     FLodSet* FindSet(int Id);
     int MultiLevel(int Id, void* File);
@@ -185,6 +203,9 @@ FRenderManager::FRenderManager()
 {
     Inner.RefCount = 1;
     Inner.Owner = this;
+#if defined(__linux__)
+    Aggregate.Object = this;
+#endif
     PluginSentinel.Next = &PluginSentinel;
     PluginSentinel.Prev = &PluginSentinel;
     PluginSentinel.Plugin = nullptr;
@@ -236,19 +257,52 @@ unsigned long DACOM_API FRenderManager::Release()
     return Outer->Release();
 }
 
+#if defined(__linux__)
+GENRESULT DACOM_API FRenderManagerAggregate::QueryInterface(const char* Iid, void** Out)
+{
+    return Object->QueryInterface(Iid, Out);
+}
+
+unsigned long DACOM_API FRenderManagerAggregate::AddRef()
+{
+    return Object->AddRef();
+}
+
+unsigned long DACOM_API FRenderManagerAggregate::Release()
+{
+    return Object->Release();
+}
+
+GENRESULT DACOM_API FRenderManagerAggregate::Initialize()
+{
+    return static_cast<GENRESULT>(Object->Initialize());
+}
+#endif
+
 // The renderer and engine facets share the controlling outer.
+enum ERenderManagerIidTarget
+{
+    kTargetEngineComponent = 0,
+    kTargetRenderer2 = 1,
+    kTargetAggregate = 2,
+};
+
 struct FRenderManagerIidEntry
 {
     const char* Iid;
-    int bRenderer; // 1 = the +4 base (IRenderer2), 0 = the +0 base (IEngineComponent)
+    int Target;
 };
 
 static const FRenderManagerIidEntry G_RenderManagerIidMap[] = {
-    {Iids::Renderer2, 1},
-    {Iids::Renderer, 1},
-    {Iids::EngineComponent, 0},
-    {Iids::AggregateComponent, 0},
-    {nullptr, 0},
+    {Iids::Renderer2, kTargetRenderer2},
+    {Iids::Renderer, kTargetRenderer2},
+    {Iids::EngineComponent, kTargetEngineComponent},
+#if defined(__linux__)
+    {Iids::AggregateComponent, kTargetAggregate},
+#else
+    {Iids::AggregateComponent, kTargetEngineComponent},
+#endif
+    {nullptr, kTargetEngineComponent},
 };
 
 GENRESULT DACOM_API FRenderManager::FInner::QueryInterface(const char* Iid, void** Out)
@@ -258,10 +312,20 @@ GENRESULT DACOM_API FRenderManager::FInner::QueryInterface(const char* Iid, void
         if (std::strcmp(G_RenderManagerIidMap[Index].Iid, Iid) != 0)
             continue;
         IDAComponent* Found = nullptr;
-        if (G_RenderManagerIidMap[Index].bRenderer != 0)
+        switch (G_RenderManagerIidMap[Index].Target)
+        {
+        case kTargetRenderer2:
             Found = (IRenderer2*)Owner;
-        else
+            break;
+#if defined(__linux__)
+        case kTargetAggregate:
+            Found = (IAggregateComponent*)&Owner->Aggregate;
+            break;
+#endif
+        default:
             Found = (IEngineComponent*)Owner;
+            break;
+        }
         Found->AddRef();
         *Out = Found;
         return GR_OK;

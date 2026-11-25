@@ -5251,7 +5251,11 @@ static const FInnerIidEntry G_InnerIidTable[] = {
     {G_IidEngineComponentShort, 4},
     {Iids::Deformable, 0},
     {Iids::EngineComponent, 4},
+#if defined(__linux__)
+    {Iids::AggregateComponent, static_cast<int>(offsetof(FDeformableObject, Aggregate))},
+#else
     {Iids::AggregateComponent, 4},
+#endif
     {nullptr, 0},
 };
 
@@ -5591,6 +5595,28 @@ unsigned long DACOM_API FDeformableObject::Release()
 {
     return DeformableRelease(this);
 }
+
+#if defined(__linux__)
+GENRESULT DACOM_API FDeformableAggregate::QueryInterface(const char* Iid, void** Out)
+{
+    return Object->QueryInterface(Iid, Out);
+}
+
+unsigned long DACOM_API FDeformableAggregate::AddRef()
+{
+    return Object->AddRef();
+}
+
+unsigned long DACOM_API FDeformableAggregate::Release()
+{
+    return Object->Release();
+}
+
+GENRESULT DACOM_API FDeformableAggregate::Initialize()
+{
+    return static_cast<GENRESULT>(Object->Initialize());
+}
+#endif
 
 // FUN_065f1810 (thiscall, RET 0), 065f1810..1852: +4 = 066011ac (IEngineComponent's own
 // table), +0 = 06601110, +4 = 066010dc (the compiler installs its three tables), then
@@ -6234,6 +6260,9 @@ static GENRESULT DACOM_API FactoryCreateInstance(FDeformableFactory* This, AGGDE
     // FUN_065f1810 is FDeformable's constructor (it zeroes the module caches); the final
     Object->Inner.RefCount = 1;                                  // 065f2366
     Object->Inner.Owner = Object;                                // 065f236d
+#if defined(__linux__)
+    Object->Aggregate.Object = Object;
+#endif
     IDAComponent* const InnerUnknown = &Object->Inner;
 
     if (Extended->Outer == nullptr)

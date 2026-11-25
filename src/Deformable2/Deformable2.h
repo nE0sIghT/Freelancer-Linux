@@ -361,11 +361,27 @@ struct FDeformableInner : IDAComponent
     unsigned long DACOM_API Release() override;
 };
 
+// Native C++ needs a real aggregate subobject with the same controlling owner.
+#if defined(__linux__)
+struct FDeformableAggregate : IAggregateComponent
+{
+    FDeformableObject* Object = nullptr;
+
+    GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override;
+    unsigned long DACOM_API AddRef() override;
+    unsigned long DACOM_API Release() override;
+    GENRESULT DACOM_API Initialize() override;
+};
+#endif
+
 // Component FUN_065f22f0: operator_new(0x18). IDeformable @ +0, IEngineComponent @ +4.
 struct FDeformableObject : FDeformable
 {
     IDAComponent* Controlling; // +0x08 descriptor outer or the inner unknown
     FDeformableInner Inner;  // +0x0C
+#if defined(__linux__)
+    FDeformableAggregate Aggregate;
+#endif
 
     GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override;
     unsigned long DACOM_API AddRef() override;
@@ -593,7 +609,13 @@ struct FDeformInstance : IChannelSink
 };
 
 static_assert(sizeof(FDeformableFactory) == 0x0C, "factory must be 0xC");
+#if defined(__linux__)
+static_assert(sizeof(FDeformableAggregate) == 0x08, "native aggregate must be a vptr plus owner");
+static_assert(offsetof(FDeformableObject, Aggregate) == 0x18, "native aggregate tail starts after the retail 0x18 body");
+static_assert(sizeof(FDeformableObject) == 0x20, "native component adds the aggregate tail");
+#else
 static_assert(sizeof(FDeformableObject) == 0x18, "component must be 0x18");
+#endif
 static_assert(offsetof(FDeformableObject, Controlling) == 0x08, "deformable Controlling +8");
 static_assert(offsetof(FDeformableObject, Inner) == 0x0C, "deformable inner +C");
 static_assert(sizeof(FDeformableInner) == 0x0C, "deformable inner is 0xC (ref +0x10, owner +0x14)");

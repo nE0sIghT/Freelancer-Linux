@@ -389,6 +389,20 @@ namespace
         ((IMaterialLibrary*)Library)->SetGlobalRecord(4, Reserve);
     }
 
+    class FFLAppearanceBase;
+
+#if defined(__linux__)
+    struct FFLAppearanceAggregate : public IAggregateComponent
+    {
+        FFLAppearanceBase* Object = nullptr;
+
+        GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override;
+        unsigned long DACOM_API AddRef() override;
+        unsigned long DACOM_API Release() override;
+        GENRESULT DACOM_API Initialize() override;
+    };
+#endif
+
     class FFLAppearanceBase : public IFLAppearance
     {
     public:
@@ -463,6 +477,9 @@ namespace
         void* Scratch88_;
         IDAComponent* Outer_;
         FInner Inner_;
+#if defined(__linux__)
+        FFLAppearanceAggregate Aggregate_;
+#endif
     };
 
     // Native C++ installs the retail pure QI/refcount base phase before callbacks.
@@ -500,6 +517,9 @@ namespace
     {
         Inner_.RefCount = 1;
         Inner_.Owner = this;
+#if defined(__linux__)
+        Aggregate_.Object = this;
+#endif
     }
 
     FFLAppearanceBase::~FFLAppearanceBase() noexcept(false)
@@ -536,15 +556,44 @@ namespace
             (int)((unsigned long)(Instance)));
     }
 
+#if defined(__linux__)
+    GENRESULT DACOM_API FFLAppearanceAggregate::QueryInterface(const char* Iid, void** Out)
+    {
+        return Object->QueryInterface(Iid, Out);
+    }
+
+    unsigned long DACOM_API FFLAppearanceAggregate::AddRef()
+    {
+        return Object->AddRef();
+    }
+
+    unsigned long DACOM_API FFLAppearanceAggregate::Release()
+    {
+        return Object->Release();
+    }
+
+    GENRESULT DACOM_API FFLAppearanceAggregate::Initialize()
+    {
+        return Object->EngineInitialize();
+    }
+#endif
+
     GENRESULT DACOM_API FFLAppearanceBase::FInner::QueryInterface(const char* Iid, void** Out)
     {
         // LAB_066ff810: the immutable map contains these three owner faces only.
         IDAComponent* Face;
         if (std::strcmp(Iid, Iids::FLAppearance) == 0)
             Face = (IFLAppearance*)Owner;
+#if defined(__linux__)
+        else if (std::strcmp(Iid, Iids::AggregateComponent) == 0)
+            Face = (IAggregateComponent*)(&Owner->Aggregate_);
+        else if (std::strcmp(Iid, Iids::EngineComponent) == 0)
+            Face = (IEngineComponent*)(&Owner->EngineFace_);
+#else
         else if (std::strcmp(Iid, Iids::AggregateComponent) == 0 ||
                  std::strcmp(Iid, Iids::EngineComponent) == 0)
             Face = (IEngineComponent*)(&Owner->EngineFace_);
+#endif
         else
         {
             *Out = nullptr;
