@@ -127,6 +127,10 @@ if(TARGET SoundManager AND TARGET SoundStreamer)
   add_test(NAME native-sound-consumers COMMAND native-sound-consumers "${FL_BIN_DIR}")
   set_tests_properties(native-sound-consumers PROPERTIES TIMEOUT 15 ENVIRONMENT
     "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=disk;SDL_AUDIO_DISK_OUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/sound-consumers.raw")
+  add_test(NAME native-sound-consumers-own-device
+    COMMAND native-sound-consumers "${FL_BIN_DIR}" --own-device)
+  set_tests_properties(native-sound-consumers-own-device PROPERTIES TIMEOUT 15 ENVIRONMENT
+    "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=disk;SDL_AUDIO_DISK_OUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/sound-consumers-own-device.raw")
 endif()
 
 if(TARGET fl-linux-platform)

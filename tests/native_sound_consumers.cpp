@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <string>
 
@@ -16,7 +17,9 @@ static void require(bool ok, const char* reason)
 }
 int main(int argc, char** argv)
 {
-    require(argc == 2, "module directory argument");
+    require(argc == 2 || (argc == 3 && std::strcmp(argv[2], "--own-device") == 0),
+        "module directory and optional own-device mode");
+    const bool own_device = argc == 3;
     const auto directory = std::filesystem::absolute(argv[1]);
     require(SDL_Init(SDL_INIT_VIDEO), "actual SDL video initialization");
     auto window = SDL_CreateWindow("Native sound consumer acceptance", 64, 64, SDL_WINDOW_HIDDEN);
@@ -46,9 +49,10 @@ int main(int argc, char** argv)
     IStreamer2* streamer{};
     require(components->CreateInstance(reinterpret_cast<AGGDESC*>(&streamer_desc),
         reinterpret_cast<void**>(&streamer)) == GR_OK && streamer, "actual SoundStreamer instance");
-    FStreamerInitDesc initialize{sizeof(FStreamerInitDesc), direct,
+    FStreamerInitDesc initialize{sizeof(FStreamerInitDesc), own_device ? nullptr : direct,
         reinterpret_cast<HWND>(window), 0, 0, 1.0f};
-    require(streamer->InitializeDevice(&initialize) != 0, "actual streamer worker activates");
+    require(streamer->InitializeDevice(&initialize) != 0,
+        own_device ? "streamer opens its own device and activates worker" : "actual streamer worker activates");
     direct->Release();
     require(streamer->Release() == 0, "ordinary streamer release stops and joins worker");
     require(sound->ShutdownDevice() == GR_OK, "actual manager device shutdown");
