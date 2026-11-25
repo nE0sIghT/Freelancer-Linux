@@ -398,6 +398,9 @@ FHardpointRecord::~FHardpointRecord()
 static void HardpointConstruct(FHardpointObject* Object)
 {
     new (Object) FHardpointObject();
+#if defined(__linux__)
+    Object->Aggregate.Object = Object;
+#endif
     Object->LookupCount = 0;
     Object->CacheHits = 0;
     Object->Field_0x24 = 0;
@@ -500,7 +503,11 @@ static const FInnerIidEntry G_AnimationInnerIids[] = {
 static const FInnerIidEntry G_HardpointInnerIids[] = {
     {Iids::Hardpoint, 0},
     {Iids::EngineComponent, FL_FACET_OFFSET(0x04, FHardpointObject, IEngineComponent)},
+#if defined(__linux__)
+    {Iids::AggregateComponent, offsetof(FHardpointObject, Aggregate)},
+#else
     {Iids::AggregateComponent, FL_FACET_OFFSET(0x04, FHardpointObject, IEngineComponent)},
+#endif
     {nullptr, 0},
 };
 
@@ -8045,6 +8052,25 @@ int DACOM_API FHardpointObject::Initialize()
 {
     return (int)(HardpointEngineComponentInitialize(NestedThis(this, 4)));
 }
+#if defined(__linux__)
+GENRESULT DACOM_API FHardpointAggregate::QueryInterface(const char* Iid, void** Out)
+{
+    return Object->QueryInterface(Iid, Out);
+}
+unsigned long DACOM_API FHardpointAggregate::AddRef()
+{
+    return Object->AddRef();
+}
+unsigned long DACOM_API FHardpointAggregate::Release()
+{
+    return Object->Release();
+}
+GENRESULT DACOM_API FHardpointAggregate::Initialize()
+{
+    return static_cast<GENRESULT>(Object->Initialize());
+}
+#endif
+
 int DACOM_API FHardpointObject::CreateArchetype(void* Arg1, void* Arg2)
 {
     return (int)(

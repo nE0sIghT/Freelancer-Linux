@@ -533,3 +533,13 @@ if(TARGET fl-client-objects AND TARGET RP8)
   set_tests_properties(native-font-consumer PROPERTIES TIMEOUT 45 LABELS "gpu"
     ENVIRONMENT "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null")
 endif()
+
+if(TARGET EngBase AND TARGET system)
+  add_executable(native-engine-aggregation native_engine_aggregation.cpp)
+  target_include_directories(native-engine-aggregation PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+  target_link_libraries(native-engine-aggregation PRIVATE dacom fl-linux-platform)
+  target_compile_options(native-engine-aggregation PRIVATE -fms-extensions -fdeclspec)
+  add_dependencies(native-engine-aggregation EngBase system ReadFile x86math)
+  add_test(NAME native-engine-aggregation COMMAND native-engine-aggregation "${FL_BIN_DIR}")
+  set_tests_properties(native-engine-aggregation PROPERTIES TIMEOUT 15)
+endif()

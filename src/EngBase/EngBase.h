@@ -826,6 +826,19 @@ struct FAnimationObject : FAnimation2Facet, IAggregateComponent, FAnimationChann
 };
 
 // Hardpoint and EngineComponent facets share a cache and nondelegating inner unknown.
+#if defined(__linux__)
+// The retail QI table aliases IAggregateComponent to IEngineComponent. Native
+// C++ calls require a real aggregate subobject, with the same controlling owner.
+struct FHardpointAggregate : IAggregateComponent
+{
+    FHardpointObject* Object = nullptr;
+    GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override;
+    unsigned long DACOM_API AddRef() override;
+    unsigned long DACOM_API Release() override;
+    GENRESULT DACOM_API Initialize() override;
+};
+#endif
+
 struct FHardpointObject : IHardpoint, IEngineComponent
 {
     unsigned long LookupCount;
@@ -837,6 +850,9 @@ struct FHardpointObject : IHardpoint, IEngineComponent
     IEngine* Engine;
     IDAComponent* Controller;    // desc +8 (the aggregating outer) or &Inner
     FHardpointInner Inner;
+#if defined(__linux__)
+    FHardpointAggregate Aggregate;
+#endif
 
     GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override;
     unsigned long DACOM_API AddRef() override;
