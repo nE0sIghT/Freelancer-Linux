@@ -1393,8 +1393,9 @@ namespace
         {
             const float maxRangeSq = maxRange * maxRange;
 
-            // Preserve original assembly comparison.
-            if (!(maxRangeSq < distSq))
+            // FCOMP DistSq; TEST AH,5; SETNP: ordered less-than means outside.
+            // Greater/equal and unordered comparisons leave this gate open.
+            if (maxRangeSq < distSq)
             {
                 MixerScale = kMixerNoScore;
                 return;

@@ -28,6 +28,7 @@ if(TARGET fl-native-acm)
   endforeach()
   set(acm_fixture "${CMAKE_CURRENT_BINARY_DIR}/native-acm-synthetic.mp3")
   add_custom_command(OUTPUT "${acm_fixture}"
+    BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/native-acm-synthetic.wav"
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_acm_fixture.py"
       "${LAME_EXECUTABLE}" "${acm_fixture}"
     DEPENDS generate_acm_fixture.py VERBATIM)
@@ -44,6 +45,7 @@ if(TARGET fl-native-acm)
   set_tests_properties(native-acm-reset PROPERTIES TIMEOUT 20)
   set(acm_stereo_fixture "${CMAKE_CURRENT_BINARY_DIR}/native-acm-stereo.mp3")
   add_custom_command(OUTPUT "${acm_stereo_fixture}"
+    BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/native-acm-stereo.wav"
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_acm_fixture.py"
       "${LAME_EXECUTABLE}" "${acm_stereo_fixture}" stereo
     DEPENDS generate_acm_fixture.py VERBATIM)
@@ -553,4 +555,28 @@ if(TARGET RP8 AND TARGET EngBase AND TARGET Deformable2 AND TARGET RendComp AND 
     SoundManager SoundStreamer Deformable2 Thorn Shading RendComp alchemy ximage flmaterials)
   add_test(NAME native-engine-facet-lifetime COMMAND native-engine-facet-lifetime "${FL_BIN_DIR}")
   set_tests_properties(native-engine-facet-lifetime PROPERTIES TIMEOUT 20)
+endif()
+
+if(TARGET fl-client-objects AND TARGET SoundManager AND TARGET SoundStreamer)
+  set(client_sound_fixtures "${CMAKE_CURRENT_BINARY_DIR}/client-sound-fixtures")
+  add_custom_command(OUTPUT "${client_sound_fixtures}/sound_arch.ini"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/generate_client_sound_fixtures.py"
+      "${acm_fixture}" "${acm_stereo_fixture}" "${client_sound_fixtures}"
+    DEPENDS generate_client_sound_fixtures.py native-acm-fixture native-acm-stereo-fixture
+      "${acm_fixture}" "${acm_stereo_fixture}" VERBATIM)
+  add_custom_target(native-client-sound-fixtures DEPENDS "${client_sound_fixtures}/sound_arch.ini")
+  add_executable(native-client-sound-source native_client_sound_source.cpp
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp"
+    $<TARGET_OBJECTS:fl-client-objects>)
+  target_include_directories(native-client-sound-source PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
+    "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+  target_compile_options(native-client-sound-source PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-client-sound-source PRIVATE Common DALib dacom imeui
+    fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
+  target_link_options(native-client-sound-source PRIVATE -Wl,--no-undefined)
+  set_target_properties(native-client-sound-source PROPERTIES ENABLE_EXPORTS ON)
+  add_dependencies(native-client-sound-source SoundManager SoundStreamer ReadFile native-client-sound-fixtures)
+  add_test(NAME native-client-sound-source COMMAND native-client-sound-source
+    "${FL_BIN_DIR}" "${client_sound_fixtures}")
+  set_tests_properties(native-client-sound-source PROPERTIES TIMEOUT 30)
 endif()
