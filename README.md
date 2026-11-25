@@ -40,8 +40,11 @@ consumers own encoder-delay/fact trimming. Asynchronous conversion and resamplin
 are unsupported. SoundManager/SoundStreamer now build and link against the
 shared native PCM/ACM providers; both module load orders and ordinary teardown
 pass with local/global symbol scopes. Actual consumer device and worker startup
-and standard PCM WAV metadata/lifecycle are tested. RIFF delay/fact/seek/loop
-scenarios and client audio activation remain unfinished.
+and PCM/MP3-in-RIFF formats, exact frame counts and trim/fact lengths are tested.
+The native client starts the audio backend after DATA/EULA validation and keeps
+it alive through original client exit cleanup. Missing host devices follow the
+existing DALib no-sound behavior. Actual source playback, streaming seek/loops
+and game sound remain unverified.
 The standalone WAV decoder needs no audio device; direct ALSA development
 packages are optional and a direct PulseAudio SDK is not required.
 

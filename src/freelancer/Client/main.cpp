@@ -13,6 +13,7 @@
 #if defined(__linux__)
 #include "linux_port/crash.h"
 #include "linux_port/client_startup.h"
+#include "linux_port/client_audio.h"
 #include "linux_port/client_license.h"
 #endif
 
@@ -781,6 +782,16 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
         // still holds the 1 loaded at 0x005b2f79.
         if (!RunEulaGate())
             return 1;
+
+#if !defined(_WIN32)
+        std::string AudioError;
+        if (!fl_port::initialize_client_audio(AudioError))
+        {
+            // DALib already drops failed sound devices and their streamer.
+            // Keep that existing policy when the host has no audio device.
+            std::fprintf(stderr, "freelancer: native audio unavailable: %s\n", AudioError.c_str());
+        }
+#endif
 
         // Global DALib data exports ?FatalErrorFn@@3P6AXIPBD@ZA / ?CriticalWarningFn@@3P6A_NIPBD@ZA
         // (not in namespace DALib), stored at 0x005b30e2 / 0x005b30ee.

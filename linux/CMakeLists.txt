@@ -43,6 +43,8 @@ if(FL_BUILD_LINUX_CORE)
   target_link_libraries(fl-native-audio PUBLIC fl-linux-platform PkgConfig::SDL3)
   target_link_options(fl-native-audio PRIVATE -Wl,--no-undefined)
   set_target_properties(fl-native-audio PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
+  add_library(fl-client-audio STATIC src/client_audio.cpp)
+  target_link_libraries(fl-client-audio PUBLIC fl-native-audio)
   # Direct ALSA is optional: SDL already supplies the production device backend.
   # Keep file-PCM regression probes available without requiring PulseAudio SDKs.
   pkg_check_modules(ALSA QUIET IMPORTED_TARGET alsa)
@@ -183,7 +185,7 @@ if(FL_BUILD_LINUX_CORE)
   add_executable(freelancer src/client_entry.cpp src/client_startup.cpp
     $<TARGET_OBJECTS:fl-client-objects>)
   target_compile_options(freelancer PRIVATE -fms-extensions -fdeclspec)
-  target_link_libraries(freelancer PRIVATE Common DALib dacom imeui fl-linux-platform fl-client-license)
+  target_link_libraries(freelancer PRIVATE Common DALib dacom imeui fl-linux-platform fl-client-license fl-client-audio)
   target_link_options(freelancer PRIVATE -Wl,--no-undefined)
   set_target_properties(freelancer PROPERTIES ENABLE_EXPORTS ON
     RUNTIME_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
