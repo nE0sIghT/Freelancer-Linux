@@ -195,3 +195,6 @@ void OpenSpewLog();               // FUN_005b2800
 // Retail calls this every frame (Enable=false in TryBeginFrame/FUN_00424f30, Enable=true at the end
 // of FinishPresentFrame's first half/FUN_00425080), not just once at WinMain startup.
 void SetFpuExceptionTrap(bool Enable);
+
+// Initial render-mode ladder; also usable by data-free native startup fixtures.
+bool SelectInitialRenderMode(HWND Hwnd, const DisplaySettings* Mode, char bFullscreen);

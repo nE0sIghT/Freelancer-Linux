@@ -623,3 +623,21 @@ if(TARGET fl-client-objects AND TARGET SoundManager AND TARGET SoundStreamer)
     "${FL_BIN_DIR}" "${client_sound_fixtures}")
   set_tests_properties(native-client-sound-source PROPERTIES TIMEOUT 30)
 endif()
+
+if(TARGET fl-client-objects AND TARGET RP8)
+  add_executable(native-client-display-mode native_client_display_mode.cpp
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp" $<TARGET_OBJECTS:fl-client-objects>)
+  target_include_directories(native-client-display-mode PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
+    "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+  target_compile_options(native-client-display-mode PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-client-display-mode PRIVATE Common DALib dacom imeui
+    fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
+  target_link_options(native-client-display-mode PRIVATE -Wl,--no-undefined)
+  set_target_properties(native-client-display-mode PROPERTIES ENABLE_EXPORTS ON)
+  add_dependencies(native-client-display-mode freelancer)
+  add_test(NAME native-client-display-mode COMMAND "${FL_XVFB_RUN}" -a
+    -s "-screen 0 1600x1080x24 -nolisten tcp"
+    "$<TARGET_FILE:native-client-display-mode>" "${FL_BIN_DIR}")
+  set_tests_properties(native-client-display-mode PROPERTIES TIMEOUT 45 LABELS "gpu"
+    ENVIRONMENT "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;SDL_AUDIODRIVER=disk;SDL_AUDIO_DISK_OUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/client-display.raw;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null")
+endif()

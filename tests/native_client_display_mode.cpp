@@ -1,0 +1,66 @@
+// Original client mode selection against actual DALib/RP8, without game DATA.
+#include "globals.h"
+#include "DALib.h"
+#include "font_imp.h"
+#include "common_text.h"
+#include "linux_port/client_audio.h"
+#include <SDL3/SDL.h>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+
+static void require(bool ok, const char* message)
+{
+    if (!ok) { std::fprintf(stderr, "client display mode: %s\n", message); std::exit(1); }
+}
+
+int main(int argc, char** argv)
+{
+    require(argc == 2, "module directory");
+    std::filesystem::current_path(std::filesystem::absolute(argv[1]));
+    require(SDL_Init(SDL_INIT_VIDEO), "SDL video initialization");
+    WNDCLASSA klass{};
+    klass.lpszClassName = "client-display-acceptance";
+    klass.lpfnWndProc = DefWindowProcA;
+    require(RegisterClassA(&klass), "native window class");
+    HWND window = CreateWindowExA(0, klass.lpszClassName, "client display fixture",
+        WS_VISIBLE, 0, 0, 64, 64, nullptr, nullptr, nullptr, nullptr);
+    require(window, "native window");
+    std::string error;
+    require(fl_port::initialize_client_audio(error), "synthetic audio device");
+    require(DALib::Startup(window, "DACOM.INI"), "actual DALib startup");
+    require(DALib::Pipeline->Startup(nullptr) == GR_OK, "actual RP8 startup");
+    unsigned long memory = 1, tnl = 0;
+    require(DALib::Pipeline->QueryDeviceAbility(3, &memory) == GR_OK && memory == 0,
+        "native video memory is unknown before first device creation");
+    require(DALib::Pipeline->QueryDeviceAbility(4, &tnl) == GR_OK && tnl,
+        "actual hardware transform capability");
+    DisplaySettings mode{};
+    require(SelectInitialRenderMode(window, &mode, 0), "original initial windowed mode ladder");
+    require(g_display.width == 1024 && g_display.height == 768 && g_display.color_bpp == 32,
+        "unknown native memory must select a 32-bit 1024x768 initial surface");
+    // Xvfb's 24-bit desktop has no usable legacy 800x600x16 fullscreen rung.
+    DisplaySettings legacy{};
+    legacy.width = 773;
+    legacy.height = 517;
+    legacy.color_bpp = 16;
+    legacy.depth_bpp = -1;
+    legacy.refresh_rate = 60;
+    legacy.interval = 1;
+    legacy.buffer_count = 2;
+    legacy.fullscreen = 1;
+    require(SelectInitialRenderMode(window, &legacy, 1),
+        "unavailable legacy fullscreen modes recover to a windowed device");
+    require(g_display.width == 773 && g_display.height == 517 &&
+        g_display.color_bpp == 32 && !g_display.fullscreen,
+        "windowed recovery keeps requested dimensions and uses desktop color");
+    // These client caches are created by RenderMgrCreateBuffers. Follow the
+    // client exit order before releasing its underlying pipeline.
+    FontShutdown();
+    ShutdownRichText();
+    DALib::Shutdown(window);
+    fl_port::shutdown_client_audio();
+    DestroyWindow(window);
+    SDL_Quit();
+    std::puts("original client unknown-memory initial mode passed");
+}

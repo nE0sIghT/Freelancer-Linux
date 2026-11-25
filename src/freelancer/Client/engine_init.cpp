@@ -185,9 +185,7 @@ namespace
         return bOk;
     }
 
-namespace
-{
-    // FUN_00424dd0 (.text:00424dd0-00424f2a), cdecl(hwnd, mode, fullscreen). With a sized mode
+// FUN_00424dd0 (.text:00424dd0-00424f2a), cdecl(hwnd, mode, fullscreen). With a sized mode
     // the ladder is {mode size and Format, 800x600 at that Format, 800x600x16}; without one the
     // first rung is 800x600x16, or 1024x768x32 on an adapter reporting more than 16 MB of video
     // memory (QueryDeviceAbility 3, >> 20) and ability 4. WantedZ is always "any".
@@ -220,8 +218,17 @@ namespace
             Width = 0x320;
             Height = 0x258;
             Format = 0x10;
+#if defined(__linux__)
+            // Native RP8 cannot query DirectDraw memory before creating its first
+            // device. Zero means unknown, not an adapter limited to 16-bit modes.
+            const bool bMemoryUnknown = VideoMemory == 0;
+#endif
             VideoMemory >>= 20;
-            if (VideoMemory >= 0x11)
+            if (VideoMemory >= 0x11
+#if defined(__linux__)
+                || bMemoryUnknown
+#endif
+            )
             {
                 unsigned long Ability4 = 0;
                 DALib::Pipeline->QueryDeviceAbility(4, &Ability4);
@@ -264,9 +271,22 @@ namespace
             if (bOk)
                 break;
         }
+#if defined(__linux__)
+        if (!bOk && Local.fullscreen != 0)
+        {
+            // A compositor need not expose the old exclusive display modes.
+            // Keep the requested size and recover through the desktop format.
+            Local.width = static_cast<int>(Width);
+            Local.height = static_cast<int>(Height);
+            Local.fullscreen = 0;
+            bOk = RenderMgrCreateBuffers(Hwnd, &Local, &g_display);
+        }
+#endif
         return bOk;
     }
 
+namespace
+{
     // FUN_005b1300's three [Startup] movies (0x005b18c0..0x005b19bc).
     // DEVIATION (existing): retail imports MOVIE.DLL statically; the port binds MediaPlayer by
     // GetProcAddress because src/movie publishes no header in src/include. A missing movie.dll

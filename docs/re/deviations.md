@@ -270,3 +270,41 @@ Rule for new code: a port of a call to `MSVCRT.DLL::atoi`/`atol`/`_wtoi`/`_wtol`
 **Retail.** `WinMain` starts with `CreateMutexA(NULL, FALSE, "FreelancerClient")` (.text:005b2f87..005b2fac); a null handle or `GetLastError() == ERROR_ALREADY_EXISTS` (0xb7) jumps to the exit (LAB_005b3385) and returns 1, so only one client runs per machine.
 **Port.** The same code, compiled only when `FL_SINGLE_INSTANCE` is defined. Nothing defines it, so by default the client creates no mutex and any number of instances start.
 **Why.** The owner tests multiplayer by running several local clients against one FLServer.
+
+## Linux client: unknown video memory does not imply a 16-bit default
+
+> **Status:** OPEN (native renderer capability reporting)
+> **Owner:** client `SelectInitialRenderMode`, `engine_init.cpp`
+> **Removal condition:** RP8 reports a real pre-device video-memory estimate,
+> allowing the original threshold to choose the initial mode correctly.
+
+**Retail.** Before device creation, DirectDraw supplies a memory estimate. An
+adapter reporting at most 16 MiB starts with 800x600x16; larger adapters use
+32-bit color and, with hardware transform capability, 1024x768.
+**Linux.** RP8 has no DirectDraw memory query and returns zero until a device
+exists. Treat that zero as unknown for initial mode selection and use the
+32-bit branch. Do not invent a memory estimate or alter the reported ability.
+Known nonzero estimates, explicit dimensions and Windows keep their existing
+behavior. The desktop trial exposed the old choice failing fullscreen
+800x600x16 despite Vulkan recognizing the GPU. A data-free fixture exercises
+the original client mode ladder, DALib and RP8 against a real DXVK device.
+This change does not supply unsupported compositor display modes or resolve
+the separately reported exit failure.
+
+## Linux client: unavailable fullscreen modes fall back to a window
+
+> **Status:** OPEN (compositor display-mode availability)
+> **Owner:** client `SelectInitialRenderMode`, `engine_init.cpp`
+> **Removal condition:** every supported native desktop can supply the legacy
+> fullscreen modes, or a separate native fullscreen presentation policy replaces
+> the original exclusive-mode ladder.
+
+**Retail.** Exhausting the initial fullscreen ladder is fatal, with a generic
+message saying no 3D-capable video card was detected.
+**Linux.** After that ladder fails, try the originally requested dimensions in
+windowed mode with the desktop format. Successful fullscreen selection is not
+changed. A failed windowed attempt still follows the original fatal path.
+**Why.** Mode enumeration can omit legacy resolutions and 16-bit color while a
+working Vulkan device remains available. The data-free original-client fixture
+first reproduces the failed 16-bit fullscreen ladder, then verifies windowed
+recovery and dimensions through actual RP8/DXVK buffers.
