@@ -50,6 +50,10 @@
 #include <wchar.h>
 #include <stdarg.h>
 #include <algorithm>
+#if defined(__linux__)
+#include <filesystem>
+#include "linux_port/path_util.h"
+#endif
 
 #pragma comment(lib, "winmm.lib")
 
@@ -3564,7 +3568,14 @@ bool PlayerDB::create_restart_file(const char* AccountDir) {
         char WorldPath[0x104];
         _makepath(WorldPath, nullptr, DataPath, g_InitialWorldPath, nullptr); // .text:06d53909
 
-        FILE* World = fopen(WorldPath, "rt");                               // .text:06d53915
+        FILE* World = nullptr;
+#if defined(__linux__)
+        if (auto const ResolvedWorld =
+                fl_port::resolve_path_case_insensitive(std::filesystem::current_path(), WorldPath))
+            World = fopen(ResolvedWorld->c_str(), "rt");
+#else
+        World = fopen(WorldPath, "rt");
+#endif                                       // .text:06d53915
         if (World != nullptr) {
             char Block[0x200];
             size_t Got;

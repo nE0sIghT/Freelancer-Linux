@@ -203,6 +203,29 @@ std::optional<std::filesystem::path> resolve_path_case_insensitive(
   return current.lexically_normal();
 }
 
+std::optional<std::filesystem::path> resolve_data_relative_path(
+    const std::string& data_root,
+    std::string_view path,
+    const ResolveOptions& options) {
+  const std::string normalized = normalize_path_separators(path);
+  if (normalized.empty())
+    return std::filesystem::path();
+
+  std::string joined = normalized;
+  constexpr std::string_view prefix = "../data";
+  const bool retail_prefix = normalized.size() >= prefix.size() &&
+      to_lower_ascii(std::string_view(normalized).substr(0, prefix.size())) == prefix &&
+      (normalized.size() == prefix.size() || normalized[prefix.size()] == '/');
+  if (!data_root.empty() && retail_prefix) {
+    std::filesystem::path target(normalize_path_separators(data_root));
+    if (normalized.size() > prefix.size())
+      target /= normalized.substr(prefix.size() + 1);
+    joined = target.string();
+  }
+
+  return resolve_path_case_insensitive(std::filesystem::current_path(), joined, options);
+}
+
 void clear_path_resolve_cache() {
   std::unique_lock<std::shared_mutex> lock(g_cache_mutex);
   g_dir_cache.clear();

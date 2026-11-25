@@ -42,6 +42,15 @@ std::optional<std::filesystem::path> resolve_path_case_insensitive(
     std::string_view path,
     const ResolveOptions& options = {});
 
+// Replace only a leading `../Data` or `..\Data` retail data prefix with the
+// configured DATA root, then resolve the remaining components case-insensitively.
+// Paths that do not begin with `..` followed by ASCII-case-insensitive `Data`
+// are resolved unchanged against the current working directory.
+std::optional<std::filesystem::path> resolve_data_relative_path(
+    const std::string& data_root,
+    std::string_view path,
+    const ResolveOptions& options = {});
+
 // Clear internal directory-entry caches used by case-insensitive resolution.
 // Call after filesystem mutations in directories that may be re-resolved.
 void clear_path_resolve_cache();

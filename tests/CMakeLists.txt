@@ -293,6 +293,9 @@ if(TARGET fl-linux-platform)
     "${CMAKE_CURRENT_SOURCE_DIR}/native_dialog_gui.py" "$<TARGET_FILE:native-dialog-contracts>")
   set_tests_properties(native-dialog-gui PROPERTIES TIMEOUT 90 ENVIRONMENT
     "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11")
+  add_executable(native-data-path-resolver native_data_path_resolver.cpp)
+  target_link_libraries(native-data-path-resolver PRIVATE fl-linux-platform)
+  add_test(NAME native-data-path-resolver COMMAND native-data-path-resolver)
   add_executable(native-path-symlinks native_path_symlinks.cpp)
   target_link_libraries(native-path-symlinks PRIVATE fl-linux-platform)
   add_test(NAME native-path-symlinks COMMAND native-path-symlinks)
@@ -560,6 +563,31 @@ if(TARGET fl-client-objects AND TARGET RP8)
     "$<TARGET_FILE:native-font-consumer>" "${FL_BIN_DIR}")
   set_tests_properties(native-font-consumer PROPERTIES TIMEOUT 45 LABELS "gpu"
     ENVIRONMENT "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null")
+endif()
+
+if(TARGET fl-client-objects AND TARGET Common AND TARGET DALib AND TARGET Server AND TARGET RP8)
+  add_executable(native-data-path-data-root native_data_path_data_root.cpp
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp"
+    $<TARGET_OBJECTS:fl-client-objects>)
+  target_include_directories(native-data-path-data-root PRIVATE
+    "${PROJECT_SOURCE_DIR}/src/include"
+    "${PROJECT_SOURCE_DIR}/src/RP8"
+    "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+  target_compile_options(native-data-path-data-root PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-data-path-data-root PRIVATE
+    Common DALib dacom Server imeui fl-linux-platform
+    fl-client-license fl-client-audio PkgConfig::SDL3)
+  target_link_options(native-data-path-data-root PRIVATE -Wl,--no-undefined)
+  set_target_properties(native-data-path-data-root PROPERTIES ENABLE_EXPORTS ON)
+  add_dependencies(native-data-path-data-root RP8 ReadFile x86math)
+  add_custom_command(TARGET native-data-path-data-root POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${FL_BIN_DIR}/NewPlayer.fl"
+      "$<TARGET_FILE_DIR:native-data-path-data-root>/NewPlayer.fl")
+  foreach(mode preferences server)
+    add_test(NAME native-data-path-${mode} COMMAND native-data-path-data-root
+      ${mode} "${FL_BIN_DIR}")
+    set_tests_properties(native-data-path-${mode} PROPERTIES TIMEOUT 30)
+  endforeach()
 endif()
 
 if(TARGET EngBase AND TARGET system)

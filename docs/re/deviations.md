@@ -327,3 +327,18 @@ normal GPU startup and the existing audio-failure policy remain separate.
 **Verification.** The unchanged synthetic DALib fixture fails with the original
 module when RP8 registration is removed; the corrected module exits cleanly.
 The same fixture's headless profile starts and shuts down with either module.
+
+### Linux configured DATA paths for preferences and restart saves
+
+The Linux preference loader resolves the retail `../Data/` prefix against the
+configured DATA root for optlist.ini and keylist.ini. Component lookup retains
+the existing ASCII case-insensitive filesystem policy. A missing configured file
+does not fall back to a different sibling DATA directory. Unrelated relative
+paths and save creation keep their existing locations. Windows paths are unchanged.
+
+The Linux restart-save builder resolves the initial-world input path before its
+raw fopen call, so `InitialWorld.ini` can open `initialworld.ini` on Linux. Its
+save serialization and write destination are unchanged. Synthetic regressions
+exercise the original preference consumer and PlayerDB save writer with an
+external mixed-case data tree; no game assets are required. This does not
+establish the cause or resolution of the observed desktop allocator abort.

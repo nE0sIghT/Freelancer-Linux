@@ -55,8 +55,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
 #include <wchar.h>
 #include <windows.h>
+
+#if defined(__linux__)
+#include "linux_port/path_util.h"
+#endif
 
 // Retail DAT_006721d0 -- WINFACTORY<NN_Preferences> (LAB_004a9270 -> FUN_004b28e0; Create
 // FUN_004b2950; atexit LAB_004a9290 -> FUN_00579380).
@@ -73,6 +78,16 @@ namespace
 
     char const kKeyListPath[] = "../Data/interface/keylist.ini"; // 0x005d4cbc
     char const kPerfOptionsFile[] = "PerfOptions.ini";           // 0x005d5088
+
+#if defined(__linux__)
+    std::string NativeDataRelativePath(char const* Path)
+    {
+        std::string const DataRoot = g_display.data_path.c_str();
+        auto const Resolved = fl_port::resolve_data_relative_path(
+            DataRoot, Path ? Path : "", {true});
+        return Resolved ? Resolved->string() : std::string(Path ? Path : "");
+    }
+#endif
 
     void ShowControl(Win3D* Control)
     {
@@ -1587,12 +1602,18 @@ void NnPreferences::LoadKeyList(char const* Path)
     KeyGroups[1].clear();
     KeyGroups[2].clear();
     INI_Reader Reader;
+#if defined(__linux__)
+    // Keep the configured root authoritative even when the requested file is absent.
+    std::string const ResolvedPath = NativeDataRelativePath(Path);
+    Path = ResolvedPath.c_str();
+#endif
     if (!Reader.open(Path, false))
     {
         FDUMP(0x100001, "%s(%d) : *** ERROR: Could not open %s",
               "E:\\FL\\Scratch\\Source\\Client\\nn\\NN_Preferences.cpp", 0x910, Path);
         return;
     }
+
     int Group = 0; // retail: uninitialised until the first [Group]
     while (Reader.read_header())
     {
@@ -1893,6 +1914,11 @@ bool NnPreferences::LoadOptList(char const* Path)
 {
     // FUN_004afe30 (RET 4). The vectors are appended to, never cleared.
     INI_Reader Reader;
+#if defined(__linux__)
+    // Keep the configured root authoritative even when the requested file is absent.
+    std::string const ResolvedPath = NativeDataRelativePath(Path);
+    Path = ResolvedPath.c_str();
+#endif
     bool const bOpened = Reader.open(Path, false);
     if (!bOpened)
     {
@@ -1900,6 +1926,7 @@ bool NnPreferences::LoadOptList(char const* Path)
               "E:\\FL\\Scratch\\Source\\Client\\nn\\NN_Preferences.cpp", 0x9f5, Path);
         return bOpened;
     }
+
     while (Reader.read_header())
     {
         if (Reader.is_header("Interface"))
