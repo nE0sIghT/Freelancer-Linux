@@ -44,7 +44,6 @@ namespace
     {
         std::atomic<unsigned> references{2}; // handle and callback
         std::atomic<bool> scheduled{false};
-        std::atomic<bool> completed{false};
         std::uint32_t (*run)(void*);
         void* context;
         void (*destroy)(void*);
@@ -70,7 +69,6 @@ namespace
         auto* start = static_cast<ThreadStart*>(argument);
         const auto result = start->run(start->context);
         start->destroy(start->context);
-        start->completed.store(true);
         changed.notify_all();
         Release(start);
         return result;
@@ -138,12 +136,50 @@ extern "C" std::uint32_t fl_sync_wait(std::uint32_t count, void* const* handles,
             { SetLastError(ERROR_INVALID_PARAMETER); return WAIT_FAILED; }
     const auto began = std::chrono::steady_clock::now();
     std::unique_lock<std::mutex> lock(registryMutex);
+    const auto threadStatus = [&](void* handle) {
+        // WinPR has no native thread to join before the initial ResumeThread.
+        const auto candidate = registry.find(handle);
+        if (!candidate->second.thread->scheduled.load()) return DWORD{WAIT_TIMEOUT};
+        // WinPR can join here; thread-local destructors may use our events.
+        lock.unlock();
+        const DWORD status = WaitForSingleObject(handle, 0);
+        lock.lock();
+        const auto current = registry.find(handle);
+        if (current == registry.end() || current->second.closed)
+        {
+            SetLastError(ERROR_INVALID_HANDLE);
+            return DWORD{WAIT_FAILED};
+        }
+        return status;
+    };
     for (;;)
     {
         bool allReady = true;
         bool abandoned = false;
         std::vector<void*> acquiredMutexes;
-        for (std::uint32_t i = 0; i < count; ++i)
+        bool threadsReady = true;
+        if (all)
+        {
+            // Finish thread waits before taking any candidate mutex. A thread's
+            // TLS cleanup may need the same mutex that WaitAll will acquire.
+            for (std::uint32_t i = 0; i < count; ++i)
+            {
+                const auto current = registry.find(handles[i]);
+                if (current == registry.end() || current->second.closed)
+                {
+                    SetLastError(ERROR_INVALID_HANDLE);
+                    return WAIT_FAILED;
+                }
+                if (current->second.thread)
+                {
+                    const DWORD status = threadStatus(handles[i]);
+                    if (status == WAIT_FAILED) return WAIT_FAILED;
+                    threadsReady = threadsReady && status == WAIT_OBJECT_0;
+                }
+            }
+        }
+        allReady = threadsReady;
+        for (std::uint32_t i = 0; threadsReady && i < count; ++i)
         {
             const auto it = registry.find(handles[i]);
             if (it == registry.end() || it->second.closed)
@@ -152,9 +188,9 @@ extern "C" std::uint32_t fl_sync_wait(std::uint32_t count, void* const* handles,
                 SetLastError(ERROR_INVALID_HANDLE);
                 return WAIT_FAILED;
             }
-            const auto& entry = it->second;
+            const auto entry = it->second;
             const DWORD status = entry.thread ?
-                (entry.thread->completed.load() ? WAIT_OBJECT_0 : WAIT_TIMEOUT) :
+                (all ? WAIT_OBJECT_0 : threadStatus(handles[i])) :
                 WaitForSingleObject(handles[i], 0);
             if (status == WAIT_FAILED)
             {
