@@ -339,6 +339,17 @@ if(TARGET RP8)
 endif()
 
 if(TARGET fl-d3dx8)
+  add_executable(native-d3dx8-codecs native_d3dx8_codecs.cpp)
+  target_include_directories(native-d3dx8-codecs PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+  target_link_libraries(native-d3dx8-codecs PRIVATE fl-d3dx8 PkgConfig::SDL3 ${CMAKE_DL_LIBS})
+  add_test(NAME native-d3dx8-codecs COMMAND native-d3dx8-codecs)
+  if(FL_DXVK_D3D8_LIBRARY)
+    add_test(NAME native-d3dx8-codecs-gpu COMMAND "${FL_XVFB_RUN}" -a
+      -s "-screen 0 1600x1080x24 -nolisten tcp"
+      "$<TARGET_FILE:native-d3dx8-codecs>" "${FL_DXVK_D3D8_LIBRARY}")
+    set_tests_properties(native-d3dx8-codecs-gpu PROPERTIES TIMEOUT 45 LABELS "gpu"
+      ENVIRONMENT "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;LD_LIBRARY_PATH=${dxvk_directory}")
+  endif()
   foreach(probe dds_masks formats)
     add_executable(native-d3dx8-${probe} native_d3dx8_${probe}.cpp)
     target_include_directories(native-d3dx8-${probe} PRIVATE "${PROJECT_SOURCE_DIR}/src/include")

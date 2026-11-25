@@ -10,7 +10,7 @@ Russian: [README.ru.md](README.ru.md). Documentation: [docs/README.md](docs/READ
 ## Native Linux development build
 
 CMake 3.27+, Ninja, Python 3, Clang, multilib C/C++, LLVM RC/LLD,
-WinPR 3, SDL3, Expat, FreeType, Fontconfig and libmpg123 development packages
+WinPR 3, SDL3, SDL3_image, Expat, FreeType, Fontconfig and libmpg123 development packages
 are needed. Tests also need the LAME command-line encoder.
 Install the native libraries for i386 when using the current Linux presets.
 Resource generation needs MinGW headers, GNU UnRTF and Zenity; GUI tests also
@@ -39,8 +39,9 @@ draining through small buffers, without automatic gapless trimming; original
 consumers own encoder-delay/fact trimming. Asynchronous conversion and resampling
 are unsupported. SoundManager/SoundStreamer now build and link against the
 shared native PCM/ACM providers; both module load orders and ordinary teardown
-pass with local/global symbol scopes. Actual consumer device/stream activation,
-RIFF delay/fact/seek/loop scenarios and client audio activation remain unfinished.
+pass with local/global symbol scopes. Actual consumer device and worker startup
+and standard PCM WAV metadata/lifecycle are tested. RIFF delay/fact/seek/loop
+scenarios and client audio activation remain unfinished.
 The standalone WAV decoder needs no audio device; direct ALSA development
 packages are optional and a direct PulseAudio SDK is not required.
 
@@ -82,13 +83,16 @@ ctest --preset linux-core -R 'native-(dxvk-device|rp8-frame)' --output-on-failur
 This opt-in GPU test checks state blocks, GPU clear/readback, Present and Reset.
 The same setting builds the real `libRP8.so` with strict symbol resolution and
 checks its DACOM factory, interface facets and object lifetime. The bounded
-D3DX adapter handles DDS/BMP/TGA/PPM; PNG/JPEG remain unsupported. Complete
+D3DX adapter handles DDS/BMP/TGA/PPM and PNG/JPEG through SDL3_image.
+PNG/JPEG tests check independent pixel fixtures, source alpha-channel identity,
+default texture format selection and a PNG save/reload round trip. Complete
 scene/menu startup and audio integration are still unfinished. A separate
 `native-rp8-frame` test exercises actual RP8 texture upload, alpha test/blend,
 depth, vertex fog, world/view/projection transforms, GPU readback, Present and
 resize/reset, without game assets. The GPU shutdown sanitizer gate remains
-open: both GPU fixtures report allocations originating in Mesa llvmpipe after
-driver teardown. Allocation origins alone do not establish ownership; no
+open: RP8/device checks report Mesa-related allocations, and the codec GPU
+fixture reports an additional unattributed allocation after teardown.
+Allocation origins alone do not establish ownership; no
 blanket factory or driver suppression is applied.
 
 ## Upstream Windows build and running instructions

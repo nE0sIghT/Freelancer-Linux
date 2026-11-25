@@ -10,7 +10,7 @@ English: [README.md](README.md). Документация: [docs/ru/README.md](d
 ## Нативная Linux-сборка для разработки
 
 Нужны CMake 3.27+, Ninja, Python 3, Clang, multilib C/C++, LLVM RC/LLD,
-заголовки MinGW и dev-пакеты WinPR 3, SDL3, Expat, FreeType, Fontconfig
+заголовки MinGW и dev-пакеты WinPR 3, SDL3, SDL3_image, Expat, FreeType, Fontconfig
 и libmpg123. Тесты также используют консольный энкодер LAME.
 Для текущих Linux presets нативные библиотеки устанавливаются для i386.
 Генерация ресурсов использует GNU UnRTF и Zenity; GUI-тесты также требуют
@@ -56,8 +56,9 @@ pkg-config и i386 SDL3 dev/runtime. Он проверяет семь исход
 команда приведена в английской инструкции. Он проверяет state blocks,
 GPU clear/readback, Present и Reset. Тот же параметр собирает настоящий
 `libRP8.so` со строгой линковкой и проверяет его DACOM-фабрику, интерфейсы и
-время жизни объекта. D3DX-адаптер поддерживает DDS/BMP/TGA/PPM; PNG/JPEG пока
-не поддерживаются. Тест `native-rp8-frame` проверяет настоящие RP8 texture upload,
+время жизни объекта. D3DX-адаптер поддерживает DDS/BMP/TGA/PPM и PNG/JPEG
+через SDL3_image. Проверки сравнивают пиксели с независимыми fixtures, сохраняют
+наличие альфа-канала, проверяют выбор формата текстуры и PNG save/reload. Тест `native-rp8-frame` проверяет настоящие RP8 texture upload,
 alpha test/blend, глубину, вершинный туман, world/view/projection transforms,
 чтение пикселей, Present и resize/reset без игровых данных. Сцены, меню и
 интеграция звука ещё открыты.

@@ -1,6 +1,6 @@
 // Native D3DX 8.1 texture/surface subset used by RP8. Supported filters:
-// NONE, POINT and TRIANGLE. DDS/BMP/TGA/PPM codecs; other codecs fail explicitly.
-// images are decoded against standard DDS/BMP/TGA/PPM layout facts, converted
+// NONE, POINT and TRIANGLE. DDS/BMP/TGA/PPM plus SDL3_image PNG/JPEG codecs.
+// Images are decoded with format-specific readers or SDL3_image, converted
 // with the project's portable TexConvert (src/TexConvert/TexConvert.cpp) and
 // moved through the real D3D8 COM objects (LockRect/UnlockRect,
 // CreateTexture, CreateCubeTexture). Unsupported codecs/filters fail with an
@@ -10,6 +10,9 @@
 #include "d3dx8tex.h"
 
 #include "TexConvert.h"
+
+#include <SDL3/SDL.h>
+#include <SDL3_image/SDL_image.h>
 
 #include <algorithm>
 #include <cmath>
@@ -693,12 +696,168 @@ static bool decode_ppm(const uint8_t* d, size_t n, ImageData& out) {
   return true;
 }
 
+static constexpr uint64_t kReadyMaxPixels = 16ull * 1024ull * 1024ull;
+
+static bool is_png_magic(const uint8_t* d, size_t n) {
+  static const uint8_t png_magic[8] = {0x89u, 'P', 'N', 'G', 0x0du, 0x0au, 0x1au, 0x0au};
+  return n >= 8u && std::memcmp(d, png_magic, 8u) == 0;
+}
+
+static bool is_jpg_magic(const uint8_t* d, size_t n) {
+  return n >= 2u && d[0] == 0xffu && d[1] == 0xd8u;
+}
+
+static bool source_format_has_alpha_channel(Uint32 format) {
+  const SDL_PixelFormatDetails* details = SDL_GetPixelFormatDetails((SDL_PixelFormat)format);
+  return details != nullptr && details->Amask != 0u;
+}
+
+static bool fill_ready_surface(SDL_Surface* s, Uint32 source_format, unsigned file_format,
+                               ImageData& out) {
+  if (!s || s->w <= 0 || s->h <= 0 || !s->pixels || s->pitch <= 0)
+    return false;
+  const unsigned w = (unsigned)s->w;
+  const unsigned h = (unsigned)s->h;
+  const uint64_t pitch = (uint64_t)s->pitch;
+  if (w > 32768u || h > 32768u)
+    return false;
+  if (pitch < (uint64_t)w * 4ull || (uint64_t)h * pitch > std::numeric_limits<size_t>::max())
+    return false;
+
+  uint64_t pixels = 0;
+  uint64_t bytes4 = 0;
+  if (!safe_uint64_mul((uint64_t)w, (uint64_t)h, &pixels) || pixels > kReadyMaxPixels)
+    return false;
+  if (!safe_uint64_mul(pixels, 4ull, &bytes4) || bytes4 > std::numeric_limits<size_t>::max())
+    return false;
+
+  const bool source_alpha = source_format_has_alpha_channel(source_format);
+  bool has_alpha = source_alpha;
+  uint8_t alpha_mod = 255u;
+  if (!SDL_GetSurfaceAlphaMod(s, &alpha_mod))
+    return false;
+  if (alpha_mod != 255u)
+    has_alpha = true;
+
+  const uint8_t* p = (const uint8_t*)s->pixels;
+  for (unsigned y = 0; y < h && !has_alpha; ++y) {
+    const uint8_t* row = p + (size_t)y * (size_t)pitch;
+    for (unsigned x = 0; x < w; ++x) {
+      if (row[(size_t)x * 4u + 3u] != 255u) {
+        has_alpha = true;
+        break;
+      }
+    }
+  }
+
+  const unsigned bpp = has_alpha ? 4u : 3u;
+  uint64_t bytes = 0;
+  if (!safe_uint64_mul(pixels, (uint64_t)bpp, &bytes) || bytes > std::numeric_limits<size_t>::max())
+    return false;
+
+  try {
+    out.bits.assign((size_t)bytes, 0u);
+  } catch (...) {
+    return false;
+  }
+
+  out.w = w;
+  out.h = h;
+  out.mips = 1u;
+  out.cube = false;
+  out.file_format = file_format;
+  out.pf = has_alpha ? TexConvert::kA8R8G8B8 : TexConvert::kR8G8B8;
+
+  for (unsigned y = 0; y < h; ++y) {
+    const uint8_t* row = p + (size_t)y * (size_t)pitch;
+    for (unsigned x = 0; x < w; ++x) {
+      uint8_t* d = &out.bits[((size_t)y * (size_t)w + x) * bpp];
+      d[0] = row[(size_t)x * 4u + 0u];
+      d[1] = row[(size_t)x * 4u + 1u];
+      d[2] = row[(size_t)x * 4u + 2u];
+      if (has_alpha)
+        d[3] = row[(size_t)x * 4u + 3u];
+    }
+  }
+  return true;
+}
+
+static bool load_ready_surface(const uint8_t* d, size_t n, bool png, ImageData& out) {
+  SDL_IOStream* io = SDL_IOFromConstMem(d, n);
+  if (!io)
+    return false;
+
+  SDL_Surface* loaded = png ? IMG_LoadPNG_IO(io) : IMG_LoadJPG_IO(io);
+  if (!loaded) {
+    SDL_ClearError();
+    SDL_CloseIO(io);
+    return false;
+  }
+
+  SDL_Surface* bgra = loaded;
+  bool converted = false;
+  if (loaded->format != SDL_PIXELFORMAT_BGRA32) {
+    bgra = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_BGRA32);
+    converted = true;
+    if (!bgra) {
+      SDL_DestroySurface(loaded);
+      SDL_ClearError();
+      SDL_CloseIO(io);
+      return false;
+    }
+  }
+
+  const bool ok = fill_ready_surface(bgra, loaded->format, png ? D3DXIFF_PNG : D3DXIFF_JPG, out);
+  if (converted)
+    SDL_DestroySurface(loaded);
+  SDL_DestroySurface(bgra);
+  SDL_CloseIO(io);
+  if (!ok)
+    SDL_ClearError();
+  return ok;
+}
+
+static bool decode_png(const uint8_t* d, size_t n, ImageData& out) {
+  if (!is_png_magic(d, n))
+    return false;
+  return load_ready_surface(d, n, true, out);
+}
+
+static bool decode_jpg(const uint8_t* d, size_t n, ImageData& out) {
+  if (!is_jpg_magic(d, n))
+    return false;
+  return load_ready_surface(d, n, false, out);
+}
+
+static HRESULT save_ready_surface(const char* filename, bool png, unsigned w, unsigned h,
+                                  const std::vector<uint8_t>& bits, size_t pitch) {
+  if (!filename || w == 0u || h == 0u || pitch != (size_t)w * 4u)
+    return D3DERR_INVALIDCALL;
+  if (w > (unsigned)std::numeric_limits<int>::max() ||
+      h > (unsigned)std::numeric_limits<int>::max() ||
+      pitch > (size_t)std::numeric_limits<int>::max())
+    return D3DERR_INVALIDCALL;
+
+  SDL_Surface* s = SDL_CreateSurfaceFrom((int)w, (int)h, SDL_PIXELFORMAT_BGRA32,
+                                         (void*)bits.data(), (int)pitch);
+  if (!s)
+    return E_OUTOFMEMORY;
+
+  const bool ok = png ? IMG_SavePNG(s, filename) : IMG_SaveJPG(s, filename, 75);
+  SDL_DestroySurface(s);
+  if (!ok) {
+    SDL_ClearError();
+    return D3DERR_NOTAVAILABLE;
+  }
+  return 0;
+}
+
 static bool decode_image(const void* data, size_t size, ImageData& out) {
   const uint8_t* d = (const uint8_t*)data;
   if (!d || size == 0)
     return false;
   if (!(decode_dds(d, size, out) || decode_bmp(d, size, out) || decode_tga(d, size, out) ||
-        decode_ppm(d, size, out)))
+        decode_ppm(d, size, out) || decode_png(d, size, out) || decode_jpg(d, size, out)))
     return false;
   if (!out.cube && out.mip_bits.empty())
     out.mip_bits.push_back(out.bits);
@@ -1797,6 +1956,12 @@ HRESULT D3DXSaveSurfaceToFileA(const char* filename, D3DXIMAGE_FILEFORMAT format
   if (hr < 0)
     return hr;
 
+  if (format == D3DXIFF_PNG || format == D3DXIFF_JPG) {
+    if (desc.Format != D3DFMT_A8R8G8B8)
+      return D3DERR_NOTAVAILABLE;
+    return save_ready_surface(filename, format == D3DXIFF_PNG, w, h, bits, pitch);
+  }
+
   FILE* f = fopen(filename, "wb");
   if (!f)
     return D3DERR_NOTFOUND;
@@ -2001,6 +2166,33 @@ HRESULT D3DXSaveSurfaceToFileA(const char* filename, D3DXIMAGE_FILEFORMAT format
   return 0;
 }
 
+static bool convert_rgb_mips_to_rgba(ImageData& img) {
+  for (unsigned level = 0; level < img.mips; ++level) {
+    const unsigned level_w = std::max(1u, img.w >> level);
+    const unsigned level_h = std::max(1u, img.h >> level);
+    const size_t src_pitch = TexConvert::RowPitch(TexConvert::kR8G8B8, level_w);
+    const size_t src_bytes = (size_t)level_w * (size_t)level_h * 3u;
+    if (img.mip_bits[level].size() < src_bytes)
+      return false;
+    std::vector<uint8_t> dst;
+    dst.assign((size_t)level_w * (size_t)level_h * 4u, 0u);
+    const uint8_t* src = img.mip_bits[level].data();
+    for (unsigned y = 0; y < level_h; ++y) {
+      const uint8_t* s = src + (size_t)y * src_pitch;
+      uint8_t* d = dst.data() + (size_t)y * (size_t)level_w * 4u;
+      for (unsigned x = 0; x < level_w; ++x) {
+        d[x * 4u + 0u] = s[x * 3u + 0u];
+        d[x * 4u + 1u] = s[x * 3u + 1u];
+        d[x * 4u + 2u] = s[x * 3u + 2u];
+        d[x * 4u + 3u] = 255u;
+      }
+    }
+    img.mip_bits[level].swap(dst);
+  }
+  img.pf = TexConvert::kA8R8G8B8;
+  return true;
+}
+
 HRESULT D3DXCreateTextureFromFileInMemory(IDirect3DDevice8* device, const void* source,
                                           UINT bytes, IDirect3DTexture8** texture) {
   if (!device || !source || !texture)
@@ -2010,7 +2202,7 @@ HRESULT D3DXCreateTextureFromFileInMemory(IDirect3DDevice8* device, const void* 
     return D3DERR_NOTAVAILABLE;
   if (img.cube)
     return D3DERR_NOTAVAILABLE;
-  const D3DFORMAT fmt = d3d_for_pf(img.pf);
+  D3DFORMAT fmt = d3d_for_pf(img.pf);
   if (fmt == D3DFMT_UNKNOWN)
     return D3DERR_NOTAVAILABLE;
   if (img.mip_bits.size() < img.mips)
@@ -2018,6 +2210,17 @@ HRESULT D3DXCreateTextureFromFileInMemory(IDirect3DDevice8* device, const void* 
 
   IDirect3DTexture8* tex = nullptr;
   HRESULT hr = device->CreateTexture(img.w, img.h, img.mips, 0, fmt, D3DPOOL_MANAGED, &tex);
+  if (hr < 0 || !tex) {
+    if (hr < 0 && tex) {
+      tex->Release();
+      tex = nullptr;
+    }
+    const bool unsupported_source_format = hr < 0 && fmt == D3DFMT_R8G8B8;
+    if (unsupported_source_format && convert_rgb_mips_to_rgba(img)) {
+      fmt = D3DFMT_A8R8G8B8;
+      hr = device->CreateTexture(img.w, img.h, img.mips, 0, fmt, D3DPOOL_MANAGED, &tex);
+    }
+  }
   if (hr < 0 || !tex)
     return hr < 0 ? hr : E_OUTOFMEMORY;
 
