@@ -7,6 +7,9 @@
 #include "dacom.h"
 #include "luaprofile.h"
 #include "msvcrt_compat.h"
+#if defined(__linux__)
+#include "linux_port/module_loader.h"
+#endif
 
 #include <cctype>
 #include <cstdarg>
@@ -1322,8 +1325,15 @@ namespace
         HMODULE Module = LoadLibraryA(FoundPath);
         if (Module == nullptr)
         {
+#if defined(__linux__)
+            const std::string LoaderError = fl_port::module_loader_last_error();
+            FDUMP(DumpError, GErrorFormat, GDacomSourceFile, 0x264,
+                  FormatDumpText(Message, "DACOM: AddLibrary: unable to load dll '%s': %s\n",
+                                 DllName, LoaderError.c_str()));
+#else
             FDUMP(DumpError, GErrorFormat, GDacomSourceFile, 0x264,
                   FormatDumpText(Message, "DACOM: AddLibrary: unable to load dll '%s', ignoring...\n", DllName));
+#endif
             return GR_INVALID_PARMS;
         }
 
