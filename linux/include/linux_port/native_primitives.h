@@ -3,8 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// WinPR types stay in its implementation TU: they differ from the engine's
-// native facade (notably WCHAR and the i386 callback calling convention).
+// Narrow native primitive backend. Engine Win32 types stay in the public facade.
 extern "C"
 {
     void* fl_sync_event(int manualReset, int initialState, const char* name);

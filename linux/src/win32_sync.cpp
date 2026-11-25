@@ -1,5 +1,5 @@
 #include "linux_port/win32_sync.h"
-#include "linux_port/winpr_bridge.h"
+#include "linux_port/native_primitives.h"
 #include <sys/syscall.h>
 #include <unistd.h>
 

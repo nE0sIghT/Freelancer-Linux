@@ -54,7 +54,7 @@ int main(int argc,char** argv)
                 first && n1==sizeof(pcm) && n2==0,"lock actual DirectSound upload buffer");
         std::memcpy(first,pcm.data(),sizeof(pcm));
         require(buffer->Unlock(first,n1,second,n2)>=0,"commit actual DirectSound PCM upload");
-        marker=fl_sync_event(0,0,nullptr);require(marker,"create actual WinPR consumption marker");
+        marker=fl_sync_event(0,0,nullptr);require(marker,"create native consumption marker");
         require(buffer->QueryInterface(IID_IDirectSoundNotify,reinterpret_cast<void**>(&notify))>=0 && notify,
                 "query actual DirectSound notification facet");
         DSBPOSITIONNOTIFY position{128,marker};
@@ -87,7 +87,7 @@ int main(int argc,char** argv)
             ring->write_bytes_at(0,reinterpret_cast<const unsigned char*>(pcm.data()),pcm.size()*2),
             "upload actual streaming ring source");
     auto offset=fl_sync_event(0,0,nullptr),stop=fl_sync_event(0,0,nullptr);
-    require(offset && stop,"actual main WinPR notification events");
+    require(offset && stop,"native main notification events");
     auto group=std::make_shared<fl_port::AudioNotifyGroup>(pcm.size()*2);
     group->attach(alignment*2,std::make_shared<fl_port::AudioNotifyHandle>(offset));
     group->attach_stop(std::make_shared<fl_port::AudioNotifyHandle>(stop));

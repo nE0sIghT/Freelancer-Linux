@@ -10,7 +10,7 @@ English: [README.md](README.md). Документация: [docs/ru/README.md](d
 ## Нативная Linux-сборка для разработки
 
 Нужны CMake 3.27+, Ninja, Python 3, Clang, multilib C/C++, LLVM RC/LLD,
-заголовки MinGW и dev-пакеты WinPR 3, SDL3, SDL3_image, Expat, FreeType, Fontconfig
+заголовки MinGW и dev-пакеты SDL3, SDL3_image, Expat, FreeType, Fontconfig
 и libmpg123. Тесты также используют консольный энкодер LAME.
 Для текущих Linux presets нативные библиотеки устанавливаются для i386.
 Генерация ресурсов использует GNU UnRTF и Zenity; GUI-тесты также требуют
@@ -30,7 +30,7 @@ build/linux-core/bin/freelancer --data /путь/к/DATA --check-data
 старта игры. Linux использует только игровые данные, без retail EXE/DLL.
 
 Нативная PCM-библиотека выводит звук через callback SDL3 и использует события
-WinPR для кольцевых буферов независимо от рендера. Проверки используют
+нативной синхронизации для кольцевых буферов независимо от рендера. Проверки используют
 синтетические сэмплы и файловый драйвер SDL; они не доказывают звук в игре.
 DirectSound-адаптер использует общий PCM runtime и явную COM-фабрику.
 Отдельный синхронный ACM provider использует системный потоковый libmpg123.
@@ -49,6 +49,9 @@ Streaming seek/loops, движение пространственных исто
 прохождении ещё не проверены.
 WAV-декодер
 не требует устройства; прямой ALSA SDK необязателен, PulseAudio SDK не нужен.
+Узкий backend на pthread/std не требует WinPR/FreeRDP. Ожидание потока
+включает завершение TLS-деструкторов; event leases и атомарный WaitAll
+сохраняют владение уведомлениями. Named/interprocess-синхронизация не реализована.
 
 Нативная зависимость D3D8 — [DXVK](https://github.com/doitsujin/dxvk) с SDL3 WSI.
 Команды получения закреплённых исходников и сборки приведены в

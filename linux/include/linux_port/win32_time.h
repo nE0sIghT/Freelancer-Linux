@@ -8,7 +8,7 @@
 
 #include "linux_port/win32_compat.h"
 #include "linux_port/win32_file.h"
-#include "linux_port/winpr_bridge.h"
+#include "linux_port/native_primitives.h"
 
 #include <chrono>
 #include <cstdint>
@@ -33,7 +33,7 @@ inline void GetLocalTime(SYSTEMTIME* value) {
 
 inline BOOL SystemTimeToFileTime(const SYSTEMTIME* input, FILETIME* output) {
   if (!input || !output) { SetLastError(87); return FALSE; }
-  // WinPR 3.15 leaves this function unimplemented. Compute Gregorian days directly,
+  // Compute Gregorian days directly,
   // without local timezone rules or the i686 time_t/2038 limitation.
   const unsigned year = input->wYear, month = input->wMonth;
   const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);

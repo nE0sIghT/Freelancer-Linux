@@ -2,7 +2,6 @@ include(cmake/PEResources.cmake)
 
 find_package(Threads REQUIRED)
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(WINPR REQUIRED IMPORTED_TARGET winpr3)
 pkg_check_modules(FREETYPE REQUIRED IMPORTED_TARGET freetype2)
 pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
 pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET GLOBAL sdl3)
@@ -24,10 +23,10 @@ add_library(fl-linux-platform SHARED
   src/win32_memory.cpp
   src/win32_system.cpp
   src/user_paths.cpp
-  src/winpr_bridge.cpp)
+  src/native_primitives.cpp)
 target_include_directories(fl-linux-platform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_include_directories(fl-linux-platform SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/directx-headers")
-target_link_libraries(fl-linux-platform PRIVATE PkgConfig::SDL3 fl-pe-resources Threads::Threads PkgConfig::WINPR PkgConfig::FREETYPE PkgConfig::FONTCONFIG ${CMAKE_DL_LIBS})
+target_link_libraries(fl-linux-platform PRIVATE PkgConfig::SDL3 fl-pe-resources Threads::Threads PkgConfig::FREETYPE PkgConfig::FONTCONFIG ${CMAKE_DL_LIBS})
 set_target_properties(fl-linux-platform PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
 

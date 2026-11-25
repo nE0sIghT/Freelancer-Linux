@@ -1,6 +1,6 @@
 #include <windows.h>
 #include "linux_port/win32_sync.h"
-#include "linux_port/winpr_bridge.h"
+#include "linux_port/native_primitives.h"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -29,7 +29,7 @@ int main()
     require(mutex && !retain(mutex) && !isOpen(mutex), "event leases reject mutex handles");
     require(CloseHandle(mutex), "ordinary mutex lifetime preserved");
     auto event = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-    require(event && isOpen(event) && retain(event) && retain(event), "retain actual WinPR event twice");
+    require(event && isOpen(event) && retain(event) && retain(event), "retain actual native event twice");
     require(retain(event) && release(event) && isOpen(event), "release open lease preserves public event");
     require(SetEvent(event) && WaitForSingleObject(event, 0) == WAIT_OBJECT_0 &&
             WaitForSingleObject(event, 0) == WAIT_TIMEOUT, "preserve auto-reset consumption");
@@ -66,5 +66,5 @@ int main()
         closed.store(true);
         callback.join();
     }
-    std::printf("Actual WinPR retained-event contracts: %u checks passed\n", checks);
+    std::printf("Actual native retained-event contracts: %u checks passed\n", checks);
 }

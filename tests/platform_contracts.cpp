@@ -352,7 +352,7 @@ int main()
     UUID first{}, second{};
     Check(UuidCreate(nullptr) == RPC_S_INVALID_ARG, "UUID invalid parameter");
     Check(UuidCreate(&first) == RPC_S_OK && UuidCreate(&second) == RPC_S_OK,
-          "real WinPR UUID creation");
+          "native UUID creation");
     Check(first != second && (first.Data3 & 0xf000) == 0x4000 &&
           (first.Data4[0] & 0xc0) == 0x80, "UUID version and variant");
     TIMECAPS caps{};

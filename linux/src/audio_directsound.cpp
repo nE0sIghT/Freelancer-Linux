@@ -1,7 +1,7 @@
 #include "linux_port/native_audio_factory.h"
 #include "linux_port/native_com.h"
 #include "linux_port/win32_sync.h"
-#include "linux_port/winpr_bridge.h"
+#include "linux_port/native_primitives.h"
 #include "linux_port/audio_backend.h"
 #include "ole2.h"
 #include "mmreg.h"

@@ -10,7 +10,7 @@ Russian: [README.ru.md](README.ru.md). Documentation: [docs/README.md](docs/READ
 ## Native Linux development build
 
 CMake 3.27+, Ninja, Python 3, Clang, multilib C/C++, LLVM RC/LLD,
-WinPR 3, SDL3, SDL3_image, Expat, FreeType, Fontconfig and libmpg123 development packages
+SDL3, SDL3_image, Expat, FreeType, Fontconfig and libmpg123 development packages
 are needed. Tests also need the LAME command-line encoder.
 Install the native libraries for i386 when using the current Linux presets.
 Resource generation needs MinGW headers, GNU UnRTF and Zenity; GUI tests also
@@ -29,8 +29,11 @@ link; renderer/audio integration and full game startup remain in progress.
 `--check-data` checks configuration and required file availability, without
 starting a game. Linux uses game data only, without retail EXE/DLL components.
 
-The native PCM library uses SDL3's device callback for playback and WinPR
-events for ring-buffer notifications, independently of rendering. CPU/audio
+The native PCM library uses SDL3's device callback for playback and native
+events for ring-buffer notifications, independently of rendering.
+The narrow pthread/std backend has no WinPR/FreeRDP dependency. Thread waits
+include TLS destruction; event leases and atomic WaitAll preserve notification
+ownership. Named/interprocess synchronization is unsupported. CPU/audio
 tests use synthetic PCM and SDL's disk driver; they do not prove audible game
 sound. DirectSound interfaces now use the shared PCM runtime and explicit COM
 factory activation. The separate synchronous ACM provider uses the system

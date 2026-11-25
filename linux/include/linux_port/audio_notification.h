@@ -8,7 +8,7 @@
 #include <memory>
 #include <vector>
 
-#include "linux_port/winpr_bridge.h"
+#include "linux_port/native_primitives.h"
 
 namespace fl_port {
 
