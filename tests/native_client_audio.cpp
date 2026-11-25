@@ -59,6 +59,8 @@ int main(int argc, char** argv) {
             require(fl_port::initialize_client_audio(error), "ordinary reinitialization");
         }
     }
+    // WinMain registers client cleanup before DALib loads the sound modules.
+    if (!failed_device) require(std::atexit(client_exit) == 0, "early client exit registration");
     require(SDL_Init(SDL_INIT_VIDEO), "video initialization");
     window = SDL_CreateWindow("Client audio exit", 64, 64, SDL_WINDOW_HIDDEN);
     require(window, "actual SDL window");
@@ -89,6 +91,5 @@ int main(int argc, char** argv) {
         reinterpret_cast<void**>(&streamer)) == GR_OK && streamer, "actual streamer");
     FStreamerInitDesc init{sizeof(FStreamerInitDesc), direct, reinterpret_cast<HWND>(window), 0,0,1.f};
     require(streamer->InitializeDevice(&init) != 0, "actual worker activation"); direct->Release();
-    require(std::atexit(client_exit) == 0, "client exit callback registration");
     // Main returns without manual owner teardown: exit registration owns order.
 }
