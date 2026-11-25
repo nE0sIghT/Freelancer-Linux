@@ -277,7 +277,8 @@ void __cdecl DALib::CloseData()
 }
 
 // Retail .text:065c16b0 DALib::Shutdown. DALib::Data is not touched (CloseData is the host's
-// job); MatAnimLibrary and VMeshLibrary are neither released nor cleared.
+// job); retail neither releases nor clears MatAnimLibrary and VMeshLibrary. Native
+// Shutdown balances those acquired references before dropping the system controller.
 void __cdecl DALib::Shutdown(HWND /*Hwnd*/)
 {
     OutputDebugStringA("DALib::Shutdown () ENTER\n");
@@ -311,6 +312,11 @@ void __cdecl DALib::Shutdown(HWND /*Hwnd*/)
         ReleaseGlobal(Alchemy);
     }
 
+#if defined(__linux__)
+    // Startup acquired both interfaces. ClientAtExitTeardown does not release them.
+    ReleaseGlobal(VMeshLibrary);
+    ReleaseGlobal(MatAnimLibrary);
+#endif
     ReleaseGlobal(FxRuntime);
 
     if (VertexBuffer != nullptr)

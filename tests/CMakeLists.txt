@@ -555,6 +555,23 @@ if(TARGET RP8 AND TARGET EngBase AND TARGET Deformable2 AND TARGET RendComp AND 
     SoundManager SoundStreamer Deformable2 Thorn Shading RendComp alchemy ximage flmaterials)
   add_test(NAME native-engine-facet-lifetime COMMAND native-engine-facet-lifetime "${FL_BIN_DIR}")
   set_tests_properties(native-engine-facet-lifetime PROPERTIES TIMEOUT 20)
+
+  add_executable(native-dalib-lifecycle native_dalib_lifecycle.cpp)
+  target_include_directories(native-dalib-lifecycle PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+  target_compile_options(native-dalib-lifecycle PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-dalib-lifecycle PRIVATE DALib dacom fl-linux-platform
+    fl-client-audio PkgConfig::SDL3)
+  add_dependencies(native-dalib-lifecycle native-engine-facet-lifetime)
+  foreach(mode success no-device-continue no-device-abort)
+    if(mode STREQUAL "success")
+      set(audio_driver disk)
+    else()
+      set(audio_driver fl-no-such-audio-driver)
+    endif()
+    add_test(NAME native-dalib-${mode} COMMAND native-dalib-lifecycle "${FL_BIN_DIR}" ${mode})
+    set_tests_properties(native-dalib-${mode} PROPERTIES TIMEOUT 25 ENVIRONMENT
+      "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=${audio_driver};SDL_AUDIO_DISK_OUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/dalib-${mode}.raw")
+  endforeach()
 endif()
 
 if(TARGET fl-client-objects AND TARGET SoundManager AND TARGET SoundStreamer)

@@ -1142,13 +1142,24 @@ bool FSoundStreamer::OpenOwnDirectSound()
         return false;
     }
 
+#if defined(__linux__)
+    bCoInitialized = 1;
+#endif
     const HRESULT CreateHr =
         CoCreateInstance(kClsidDirectSound, nullptr, CLSCTX_INPROC_SERVER, kIidDirectSoundRetail,
                          reinterpret_cast<void**>(&DirectSound));
-    // 06ef2e76..2eb5: a failed CoCreateInstance is only reported; Initialize (+0x28) is then
-    // called through +8 unchecked.
+    // Retail reports failed creation then still calls Initialize. The native factory
+    // can fail when no audio device is available; balance CoInit and return to DALib.
     if (CreateHr != 0)
+    {
         FdumpDsound(0x1BB, CreateHr);
+#if defined(__linux__)
+        DirectSound = nullptr;
+        CoUninitialize();
+        bCoInitialized = 0;
+        return false;
+#endif
+    }
 
     if (DirectSound->Initialize(nullptr) != 0)
     {

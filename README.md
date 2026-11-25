@@ -43,8 +43,10 @@ pass with local/global symbol scopes. Actual consumer device and worker startup
 and PCM/MP3-in-RIFF formats, exact frame counts and trim/fact lengths are tested.
 The native client starts the audio backend after DATA/EULA validation and keeps
 it alive through original client exit cleanup. Missing host devices follow the
-existing DALib no-sound behavior. Actual source playback, streaming seek/loops
-and game sound remain unverified.
+existing DALib no-sound policy. Tests linked with the complete original client
+verify Source, Source3D and StreamedSource playback using synthetic PCM/MP3,
+captured stereo channels and the spatial range boundary. Streaming seek/loops,
+spatial movement and sound during actual gameplay remain unverified.
 The standalone WAV decoder needs no audio device; direct ALSA development
 packages are optional and a direct PulseAudio SDK is not required.
 
