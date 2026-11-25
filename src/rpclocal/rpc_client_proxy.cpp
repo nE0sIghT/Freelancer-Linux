@@ -1170,8 +1170,15 @@ private:
 // instance. extern "C" because the export name is the bare C name -- which is also why it
 // cannot carry the G prefix. Its class is private to this file, so the declaration lives
 // here rather than in src/include/rpc_iserver.h.
+#if defined(__linux__)
+// ELF symbols can be preempted by the executable. Keep the proxy separate from
+// freelancer's Client singleton, as for the local Server proxy in rpclocal.cpp.
+namespace FlLocalRpc { FLocalClientProxy Client; }
+using FlLocalRpc::Client;
+#else
 extern "C" RPCLOCAL_API FLocalClientProxy Client;
 FLocalClientProxy Client;
+#endif
 
 IClient* RpcGetClientProxy() {
     return static_cast<IClient*>(&Client);

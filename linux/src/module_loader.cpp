@@ -4,20 +4,54 @@
 #include "linux_port/resource_module.h"
 
 #include <cctype>
+#include <algorithm>
+#include <cstring>
 #include <mutex>
 #include <unordered_map>
 
 #if !defined(_WIN32)
 #include <dlfcn.h>
+#if defined(__linux__)
+#include <link.h>
+#endif
 #endif
 
 namespace fl_port {
 namespace {
 #if !defined(_WIN32)
 thread_local std::string g_last_loader_error;
-struct LoadedModule { unsigned references; void (*shutdown)(); };
+struct LoadedModule { unsigned references; void (*shutdown)(); std::filesystem::path path; };
 std::recursive_mutex loader_mutex;
 std::unordered_map<void*, LoadedModule> loaded_modules;
+
+std::filesystem::path executable_path() {
+  std::error_code error;
+  return std::filesystem::read_symlink("/proc/self/exe", error);
+}
+
+void* process_module() {
+  // A borrowed process handle remains valid after temporary LoadLibrary references.
+  static void* handle = dlopen(nullptr, RTLD_NOW | RTLD_LOCAL);
+  return handle;
+}
+
+bool is_executable(const std::filesystem::path& path) {
+  std::error_code error;
+  return std::filesystem::equivalent(path, executable_path(), error) && !error;
+}
+
+std::filesystem::path loaded_path(void* handle, const std::filesystem::path& requested) {
+  auto path = requested;
+#if defined(__linux__)
+  link_map* mapping = nullptr;
+  if (dlinfo(handle, RTLD_DI_LINKMAP, &mapping) == 0 && mapping && mapping->l_name[0])
+    path = mapping->l_name;
+#endif
+  std::error_code error;
+  const auto canonical = std::filesystem::canonical(path, error);
+  if (!error) return canonical;
+  return std::filesystem::absolute(path);
+}
 #endif
 
 std::string ascii_lower_copy(std::string s) {
@@ -79,7 +113,8 @@ std::optional<ModuleHandle> load_module(const std::filesystem::path& path) {
 #else
   std::lock_guard<std::recursive_mutex> lock(loader_mutex);
   dlerror();
-  void* handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+  const bool main_program = is_executable(path);
+  void* handle = dlopen(main_program ? nullptr : path.c_str(), RTLD_NOW | RTLD_LOCAL);
   if (!handle) {
     const char* err = dlerror();
     g_last_loader_error = err ? std::string(err) : "unknown dlopen failure";
@@ -88,9 +123,14 @@ std::optional<ModuleHandle> load_module(const std::filesystem::path& path) {
   auto it = loaded_modules.find(handle);
   if (it != loaded_modules.end()) ++it->second.references;
   else {
-    const auto initialize = reinterpret_cast<int (*)(void*)>(dlsym(handle, "FL_ModuleInitialize"));
-    const auto shutdown = reinterpret_cast<void (*)()>(dlsym(handle, "FL_ModuleShutdown"));
-    loaded_modules.emplace(handle, LoadedModule{1, shutdown});
+    // dlsym on the process searches its dependencies too. Their module hooks
+    // belong to those DSOs and must not be invoked as executable entry points.
+    const auto initialize = main_program ? nullptr :
+      reinterpret_cast<int (*)(void*)>(dlsym(handle, "FL_ModuleInitialize"));
+    const auto shutdown = main_program ? nullptr :
+      reinterpret_cast<void (*)()>(dlsym(handle, "FL_ModuleShutdown"));
+    loaded_modules.emplace(handle, LoadedModule{1, shutdown,
+      main_program ? executable_path() : loaded_path(handle, path)});
     if (initialize && !initialize(handle)) {
       loaded_modules.erase(handle);
       dlclose(handle);
@@ -164,6 +204,55 @@ HMODULE LoadLibraryA(const char* requested)
   return module->native;
 }
 
+DWORD GetModuleFileNameA(HMODULE handle, char* output, DWORD capacity)
+{
+  if (!output || !capacity) { SetLastError(87); return 0; }
+  std::lock_guard<std::recursive_mutex> lock(fl_port::loader_mutex);
+  std::filesystem::path path;
+  if (!handle || handle == fl_port::process_module()) path = fl_port::executable_path();
+  else {
+    const auto found = fl_port::loaded_modules.find(handle);
+    if (found != fl_port::loaded_modules.end()) path = found->second.path;
+  }
+  if (path.empty()) { output[0] = 0; SetLastError(6); return 0; }
+  const auto text = path.string();
+  const auto count = std::min(text.size(), static_cast<std::size_t>(capacity - 1));
+  std::memcpy(output, text.data(), count);
+  output[count] = 0;
+  if (text.size() >= capacity) { SetLastError(122); return capacity; }
+  return static_cast<DWORD>(count);
+}
+
+HMODULE GetModuleHandleA(const char* requested)
+{
+  std::lock_guard<std::recursive_mutex> lock(fl_port::loader_mutex);
+  if (!requested) return fl_port::process_module();
+  const std::filesystem::path request(fl_port::normalize_path_separators(requested));
+  if (request.has_parent_path()) {
+    if (fl_port::is_executable(request)) return fl_port::process_module();
+    const auto resolved = fl_port::resolve_module_path(request.string(), std::filesystem::current_path());
+    if (resolved) {
+      for (const auto& [handle, module] : fl_port::loaded_modules) {
+        std::error_code error;
+        if (std::filesystem::equivalent(*resolved, module.path, error) && !error) return handle;
+      }
+    }
+  } else {
+    const auto name = fl_port::ascii_lower_copy(request.filename().string());
+    auto native_name = name;
+    if (fl_port::ascii_lower_copy(request.extension().string()) == ".dll")
+      native_name = "lib" + fl_port::ascii_lower_copy(request.stem().string()) + ".so";
+    if (!name.empty() && name == fl_port::ascii_lower_copy(fl_port::executable_path().filename().string()))
+      return fl_port::process_module();
+    for (const auto& [handle, module] : fl_port::loaded_modules) {
+      const auto filename = fl_port::ascii_lower_copy(module.path.filename().string());
+      if (filename == name || filename == native_name) return handle;
+    }
+  }
+  SetLastError(126);
+  return nullptr;
+}
+
 BOOL FreeLibrary(HMODULE handle)
 {
   if (!handle) { SetLastError(6); return FALSE; }
@@ -182,7 +271,8 @@ BOOL FreeLibrary(HMODULE handle)
 FARPROC GetProcAddress(HMODULE handle, const char* name) {
   std::lock_guard<std::recursive_mutex> lock(fl_port::loader_mutex);
   if (!handle || reinterpret_cast<std::uintptr_t>(name) <= 0xffff ||
-      fl_port::loaded_modules.find(handle) == fl_port::loaded_modules.end()) {
+      (handle != fl_port::process_module() &&
+       fl_port::loaded_modules.find(handle) == fl_port::loaded_modules.end())) {
     SetLastError(6);
     return nullptr;
   }

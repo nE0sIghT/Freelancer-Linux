@@ -64,6 +64,23 @@ if(TARGET fl-native-acm)
   endforeach()
 endif()
 
+if(TARGET fl-client-objects AND TARGET rpclocal)
+  add_executable(native-client-module-identity native_client_module_identity.cpp
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp" $<TARGET_OBJECTS:fl-client-objects>)
+  target_include_directories(native-client-module-identity PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
+    "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+  target_compile_options(native-client-module-identity PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-client-module-identity PRIVATE Common DALib dacom imeui
+    fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
+  target_link_options(native-client-module-identity PRIVATE -Wl,--no-undefined)
+  set_target_properties(native-client-module-identity PROPERTIES ENABLE_EXPORTS ON)
+  add_dependencies(native-client-module-identity rpclocal)
+  foreach(mode main main-load module)
+    add_test(NAME native-client-module-${mode} COMMAND native-client-module-identity "${FL_BIN_DIR}" ${mode})
+    set_tests_properties(native-client-module-${mode} PROPERTIES TIMEOUT 15)
+  endforeach()
+endif()
+
 if(TARGET SoundManager AND TARGET SoundStreamer)
   add_executable(native-client-audio native_client_audio.cpp)
   target_include_directories(native-client-audio PRIVATE "${PROJECT_SOURCE_DIR}/src/include")

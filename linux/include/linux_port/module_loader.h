@@ -1,8 +1,7 @@
 #pragma once
 
-// Module loading abstraction skeleton for DACOM/Linux bring-up (#1).
-// Early bring-up may prefer static-linked modules or explicit init functions;
-// dynamic loading via dlopen/dlsym is the eventual compatibility path.
+// Native DACOM module loading, explicit initialization and reference ownership.
+// The process executable can also be reopened to obtain its client interfaces.
 
 #include "linux_port/win32_compat.h"
 
@@ -43,8 +42,7 @@ struct ModuleHandle {
 };
 
 // Resolve/map a requested module name (e.g. "ReadFile.dll", "ReadFile") to a
-// Linux candidate path/name according to policy (TBD: .so mapping, search dirs,
-// case-insensitive resolution, static-module registry).
+// Linux candidate path/name, including case-insensitive .dll -> lib*.so mapping.
 std::optional<std::filesystem::path> resolve_module_path(
     std::string_view requested_name,
     const std::filesystem::path& search_dir);

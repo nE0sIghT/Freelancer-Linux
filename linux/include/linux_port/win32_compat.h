@@ -377,20 +377,7 @@ HMODULE LoadLibraryA(const char*);
 HMODULE LoadLibraryExA(const char*, HANDLE, DWORD);
 FARPROC GetProcAddress(HMODULE, const char*);
 BOOL FreeLibrary(HMODULE);
-inline DWORD GetModuleFileNameA(HMODULE hModule, char* lpFilename, DWORD nSize) {
-  if (!lpFilename || nSize == 0) return 0;
-  if (hModule == nullptr) {
-#if !defined(_WIN32)
-    const ssize_t len = ::readlink("/proc/self/exe", lpFilename, static_cast<size_t>(nSize - 1));
-    if (len > 0) {
-      lpFilename[len] = '\0';
-      return static_cast<DWORD>(len);
-    }
-#endif
-  }
-  lpFilename[0] = '\0';
-  return 0;
-}
+DWORD GetModuleFileNameA(HMODULE, char*, DWORD);
 
 struct OSVERSIONINFOA {
   DWORD dwOSVersionInfoSize;
@@ -409,7 +396,7 @@ inline BOOL GetVersionExA(OSVERSIONINFOA* vi) {
   vi->szCSDVersion[0] = '\0';
   return 1;
 }
-inline HMODULE GetModuleHandleA(const char*) { return nullptr; }
+HMODULE GetModuleHandleA(const char*);
 inline DWORD SearchPathA(const char* lpPath, const char* lpFileName, const char* lpExtension,
                           DWORD nBufferLength, char* lpBuffer, char** lpFilePart) {
   // Engine-facing shim: perform minimal search with normalization/case-insensitive resolution.
