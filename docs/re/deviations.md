@@ -308,3 +308,22 @@ changed. A failed windowed attempt still follows the original fatal path.
 working Vulkan device remains available. The data-free original-client fixture
 first reproduces the failed 16-bit fullscreen ladder, then verifies windowed
 recovery and dimensions through actual RP8/DXVK buffers.
+
+## Linux DALib: preflight configured render factories
+
+> **Status:** OPEN (native dependency failure reporting)
+> **Owner:** `DALib::Startup`, `src/DALib/DALib.cpp`
+> **Removal condition:** system component loading propagates mandatory renderer
+> failures before constructing dependent components through a shared contract.
+
+**Retail.** Missing renderer registration is allowed past system loading and
+can reach Alchemy initialization without a pipeline.
+**Linux.** After loading configured libraries, check only DirectX8/DirectX9
+entries actually requested in [System]. If their factory is absent, report
+failure, release the manager's loaded modules and return false before creating
+system consumers. A profile with no configured renderer still starts its
+headless engine. Factory registration does not establish device readiness;
+normal GPU startup and the existing audio-failure policy remain separate.
+**Verification.** The unchanged synthetic DALib fixture fails with the original
+module when RP8 registration is removed; the corrected module exits cleanly.
+The same fixture's headless profile starts and shuts down with either module.

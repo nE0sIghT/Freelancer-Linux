@@ -10,6 +10,10 @@
 #include "soundmanager.h"
 #include "soundstreamer.h"
 #include "system.h"
+#if defined(__linux__)
+#include "luaprofile.h"
+#include "render/factory_names.h"
+#endif
 
 #include <io.h>
 #include <stdarg.h>
@@ -34,6 +38,52 @@ namespace
         va_end(Args);
         OutputDebugStringA(Buffer);
     }
+
+#if defined(__linux__)
+    int __cdecl CountRenderFactories(IDAComponent*, const char*, void*, void* Context)
+    {
+        ++*static_cast<unsigned*>(Context);
+        return 1;
+    }
+
+    bool ConfiguredRenderFactoriesAvailable(ICOManager* Manager)
+    {
+        IProfileParser* Parser = nullptr;
+        if (Manager->QueryInterface(Iids::ProfileParser, reinterpret_cast<void**>(&Parser)) != GR_OK)
+            return false;
+        bool Available = true;
+        void* Section = Parser->OpenSection("System", 3);
+        if (Section != nullptr)
+        {
+            char Line[256];
+            unsigned Index = 0;
+            while (Parser->ReadLine(Section, Index++, Line, sizeof(Line)))
+            {
+                char* Name = Line + strspn(Line, " \t");
+                Name[strcspn(Name, " \t=\r\n")] = '\0';
+                const char* Renderer = nullptr;
+                if (_stricmp(Name, Render::Factory::DirectX8) == 0)
+                    Renderer = Render::Factory::DirectX8;
+                else if (_stricmp(Name, Render::Factory::DirectX9) == 0)
+                    Renderer = Render::Factory::DirectX9;
+                if (Renderer == nullptr)
+                    continue; // A headless profile need not configure a renderer.
+                unsigned Count = 0;
+                Manager->EnumerateComponents(Renderer, CountRenderFactories, &Count);
+                if (Count == 0)
+                {
+                    DebugPrint("ERROR: configured render component '%s' is unavailable; check module load errors\n",
+                               Renderer);
+                    Available = false;
+                    break;
+                }
+            }
+            Parser->CloseSection(Section);
+        }
+        Parser->Release();
+        return Available;
+    }
+#endif
 
     // SystemContainer uses the extended descriptor; other factories consume its prefix.
     struct FNamedAggDesc
@@ -135,6 +185,17 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
         DebugPrint("ERROR: creating DACOM with INI file\n");
         return false;
     }
+
+#if defined(__linux__)
+    // Stop before Alchemy/FxRuntime aggregate a missing configured pipeline.
+    // Factory registration is only a dependency preflight, not GPU readiness.
+    if (!ConfiguredRenderFactoriesAvailable(Dacom))
+    {
+        Dacom->Shutdown();
+        Dacom = nullptr;
+        return false;
+    }
+#endif
 
     // .text:065c1220-12ae. The SystemContainer instance is released only once ISystemContainer
     // was obtained from it; retail leaks it on every earlier failure.

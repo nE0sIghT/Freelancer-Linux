@@ -641,3 +641,17 @@ if(TARGET fl-client-objects AND TARGET RP8)
   set_tests_properties(native-client-display-mode PROPERTIES TIMEOUT 45 LABELS "gpu"
     ENVIRONMENT "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;SDL_AUDIODRIVER=disk;SDL_AUDIO_DISK_OUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/client-display.raw;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null")
 endif()
+
+if(TARGET DALib AND TARGET RP8)
+  add_executable(native-dalib-missing-renderer native_dalib_missing_renderer.cpp)
+  target_include_directories(native-dalib-missing-renderer PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+  target_compile_options(native-dalib-missing-renderer PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-dalib-missing-renderer PRIVATE DALib dacom fl-linux-platform PkgConfig::SDL3)
+  add_dependencies(native-dalib-missing-renderer freelancer)
+  foreach(scenario missing headless)
+    add_test(NAME native-dalib-renderer-${scenario} COMMAND native-dalib-missing-renderer
+      "${FL_BIN_DIR}" ${scenario})
+    set_tests_properties(native-dalib-renderer-${scenario} PROPERTIES TIMEOUT 20
+      ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+  endforeach()
+endif()
