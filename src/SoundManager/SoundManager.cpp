@@ -519,6 +519,14 @@ namespace
         }
     };
 
+    static uint32_t ReadUnalignedU32(const unsigned char* Bytes)
+    {
+        uint32_t Value = 0;
+        if (Bytes != nullptr)
+            std::memcpy(&Value, Bytes, sizeof(Value));
+        return Value;
+    }
+
     // FUN_06ee86c0 cdecl: whole-file ACM decode of a compressed WAV; the PCM goes to the sink
     // and is freed afterwards. Trim (encoder delay) and fact (sample count) are honoured only
     // when positive.
@@ -631,24 +639,25 @@ namespace
         Map.Cursor = 0;
         if (Map.View == nullptr)
             return 0;
-        const unsigned long* Riff = reinterpret_cast<const unsigned long*>(Map.Range(0, 0xC));
+        const unsigned char* Riff = Map.Range(0, 0xC);
         if (Riff == nullptr)
             return 0;
         Map.Cursor += 0xC;
-        if (Riff[0] != 0x46464952 || Riff[2] != 0x45564157) // "RIFF" / "WAVE"
+        if (ReadUnalignedU32(Riff) != 0x46464952 || ReadUnalignedU32(Riff + 8) != 0x45564157) // "RIFF" / "WAVE"
             return 0;
         // A chunk pointer addresses its 8-byte header; the last chunk of each kind wins.
-        const unsigned long* FmtChunk = nullptr;  // ESI
-        const unsigned long* FactChunk = nullptr; // EBP
-        const unsigned long* TrimChunk = nullptr; // [ESP+0x3C]
-        const unsigned long* DataChunk = nullptr; // EBX
+        const unsigned char* FmtChunk = nullptr;  // ESI
+        const unsigned char* FactChunk = nullptr; // EBP
+        const unsigned char* TrimChunk = nullptr; // [ESP+0x3C]
+        const unsigned char* DataChunk = nullptr; // EBX
         for (;;)
         {
-            const unsigned long* Chunk = reinterpret_cast<const unsigned long*>(Map.Range(Map.Cursor, 8));
+            const unsigned char* Chunk = Map.Range(Map.Cursor, 8);
             if (Chunk == nullptr)
                 break;
             Map.Cursor += 8;
-            const unsigned long Id = Chunk[0];
+            const unsigned long Id = ReadUnalignedU32(Chunk);
+            const unsigned long Size = ReadUnalignedU32(Chunk + 4);
             if (Id == 0x74636166) // "fact"
                 FactChunk = Chunk;
             else if (Id == 0x6D697274) // "trim"
@@ -658,7 +667,7 @@ namespace
             else if (Id == 0x61746164) // "data"
                 DataChunk = Chunk;
             // No even-size padding; JNS clamps a negative sum to 0, JLE clamps to the mapped size.
-            long Next = static_cast<long>(Chunk[1] + Map.Cursor);
+            long Next = static_cast<long>(Size + Map.Cursor);
             if (Next < 0)
                 Next = 0;
             if (Next > static_cast<long>(Map.Size))
@@ -667,25 +676,26 @@ namespace
         }
         if (FmtChunk == nullptr || DataChunk == nullptr)
             return 0;
-        const WAVEFORMATEX* Format = reinterpret_cast<const WAVEFORMATEX*>(FmtChunk + 2);
+        const WAVEFORMATEX* Format = reinterpret_cast<const WAVEFORMATEX*>(FmtChunk + 8);
         const unsigned short Tag = Format->wFormatTag;
-        if (FmtChunk[1] < (Tag == WAVE_FORMAT_PCM ? 0xEu : 0x12u))
+        if (ReadUnalignedU32(FmtChunk + 4) < (Tag == WAVE_FORMAT_PCM ? 0xEu : 0x12u))
             return 0;
         unsigned long FactSamples = 0xFFFFFFFF;
-        if (FactChunk != nullptr && FactChunk[1] >= 4)
-            FactSamples = FactChunk[2];
+        if (FactChunk != nullptr && ReadUnalignedU32(FactChunk + 4) >= 4)
+            FactSamples = ReadUnalignedU32(FactChunk + 8);
         unsigned long TrimSamples = 0xFFFFFFFF;
-        if (TrimChunk != nullptr && TrimChunk[1] == 4)
-            TrimSamples = TrimChunk[2];
-        const unsigned char* Samples = reinterpret_cast<const unsigned char*>(DataChunk + 2);
+        if (TrimChunk != nullptr && ReadUnalignedU32(TrimChunk + 4) == 4)
+            TrimSamples = ReadUnalignedU32(TrimChunk + 8);
+        const unsigned char* Samples = DataChunk + 8;
         if (Tag != WAVE_FORMAT_PCM)
-            return WavLibAcmDecode(Format, Samples, DataChunk[1], TrimSamples, FactSamples, Sink);
+            return WavLibAcmDecode(Format, Samples, ReadUnalignedU32(DataChunk + 4), TrimSamples,
+                                   FactSamples, Sink);
         unsigned short Fmt8[4];
         Fmt8[0] = Format->nChannels;
         Fmt8[1] = static_cast<unsigned short>(Format->wBitsPerSample >> 3);
         Fmt8[2] = static_cast<unsigned short>(Format->nSamplesPerSec);
         Fmt8[3] = static_cast<unsigned short>(Fmt8[1] * Fmt8[0]);
-        return Sink->Consume(Fmt8, Samples, DataChunk[1]);
+        return Sink->Consume(Fmt8, Samples, ReadUnalignedU32(DataChunk + 4));
     }
 
     // Stack object of FUN_06ee1240 (06ee126a): {vtable PTR_LAB_06ee9210, archetype, DirectSound,

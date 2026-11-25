@@ -89,6 +89,15 @@ if(TARGET SoundManager AND TARGET SoundStreamer)
   target_link_libraries(native-sound-consumers PRIVATE dacom fl-linux-platform fl-native-audio)
   target_compile_options(native-sound-consumers PRIVATE -fms-extensions -fdeclspec)
   add_dependencies(native-sound-consumers SoundManager SoundStreamer ReadFile)
+  add_executable(native-sound-riff native_sound_riff.cpp)
+  target_include_directories(native-sound-riff PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+  target_link_libraries(native-sound-riff PRIVATE dacom fl-linux-platform fl-native-audio)
+  target_compile_options(native-sound-riff PRIVATE -fms-extensions -fdeclspec)
+  add_dependencies(native-sound-riff SoundManager ReadFile)
+  add_test(NAME native-sound-riff COMMAND native-sound-riff "${FL_BIN_DIR}"
+    "${CMAKE_CURRENT_BINARY_DIR}/sound-riff-fixtures")
+  set_tests_properties(native-sound-riff PROPERTIES TIMEOUT 15 ENVIRONMENT
+    "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=disk;SDL_AUDIO_DISK_OUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/sound-riff.raw")
   add_test(NAME native-sound-consumers COMMAND native-sound-consumers "${FL_BIN_DIR}")
   set_tests_properties(native-sound-consumers PROPERTIES TIMEOUT 15 ENVIRONMENT
     "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=disk;SDL_AUDIO_DISK_OUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/sound-consumers.raw")

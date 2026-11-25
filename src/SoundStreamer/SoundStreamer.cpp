@@ -13,6 +13,7 @@
 #include <mmsystem.h>
 #include <new>
 #include <stddef.h>
+#include <stdint.h>
 
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "dsound.lib")
@@ -267,6 +268,22 @@ namespace
     void ReopenAcmStream(FStreamingSound* Stream);
     void AdvanceSourceOrDrain(FStreamingSound* Stream, unsigned long Used);
     void SilenceLocked(FStreamingSound* Stream);
+
+    uint16_t ReadUnalignedU16(const unsigned char* Bytes)
+    {
+        uint16_t Value = 0;
+        if (Bytes != nullptr)
+            std::memcpy(&Value, Bytes, sizeof(Value));
+        return Value;
+    }
+
+    uint32_t ReadUnalignedU32(const unsigned char* Bytes)
+    {
+        uint32_t Value = 0;
+        if (Bytes != nullptr)
+            std::memcpy(&Value, Bytes, sizeof(Value));
+        return Value;
+    }
 
     // Retail copies with inline MOVSD/MOVSB or memcpy and no pointer tests.
     void CopyBytes(void* Dest, const void* Src, unsigned long Count)
@@ -540,8 +557,8 @@ namespace
         PrepareAcmSource(Stream, SrcWant);
         if (Stream->AcmHeader.pbSrc == nullptr || Stream->AcmHeader.cbSrcLength == 0)
             return 0;
-        WAVEFORMATEX* Fmt = reinterpret_cast<WAVEFORMATEX*>(Stream->FmtBlob);
-        if (Fmt->wFormatTag == 0x55 &&
+        const unsigned short SrcTag = ReadUnalignedU16(Stream->FmtBlob);
+        if (SrcTag == 0x55 &&
             Stream->AcmHeader.pbSrc == Stream->DataPtr && Stream->EncoderDelayBytes == -1)
             Stream->EncoderDelayBytes = static_cast<long>(PcmFrameBytes(Stream) * Stream->TrimSamples);
         Stream->AcmHeader.cbDstLength = DestBytes;
@@ -1333,7 +1350,7 @@ bool FSoundStreamer::OpenAcmStream(FStreamingSound* Stream)
         return false;
     memset(&Stream->AcmHeader, 0, sizeof(Stream->AcmHeader));
     Stream->AcmHeader.cbStruct = 0x54;
-    const unsigned long Avg = *reinterpret_cast<unsigned long*>(Stream->FmtBlob + 8);
+    const unsigned long Avg = ReadUnalignedU32(Stream->FmtBlob + 8);
     // 06ef1468..147d: ftol(FILD qword(u32 avg) * float +0xC4) - low dword of the int64 truncation.
     const double Scaled = static_cast<double>(static_cast<unsigned long long>(Avg)) *
                           static_cast<double>(Stream->Threshold);
@@ -1346,7 +1363,7 @@ bool FSoundStreamer::OpenAcmStream(FStreamingSound* Stream)
                       ACM_STREAMSIZEF_DESTINATION) != 0)
         return false;
     DWORD Block = 0;
-    const unsigned short SrcAlign = *reinterpret_cast<unsigned short*>(Stream->FmtBlob + 0xC);
+    const unsigned short SrcAlign = ReadUnalignedU16(Stream->FmtBlob + 0xC);
     if (acmStreamSize(Stream->AcmStream, SrcAlign, &Block, ACM_STREAMSIZEF_SOURCE) != 0)
         Block = 0x1000;
     Stream->SourceBlock = Block;
@@ -1512,9 +1529,9 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
     if (Riff == nullptr)
         return false;
     Stream->ReadCursor += 0xC;
-    if (*reinterpret_cast<unsigned long*>(Riff) != 0x46464952)
+    if (ReadUnalignedU32(Riff) != 0x46464952)
         return false;
-    if (*reinterpret_cast<unsigned long*>(Riff + 8) != 0x45564157)
+    if (ReadUnalignedU32(Riff + 8) != 0x45564157)
         return false;
 
     unsigned char* FmtHdr = nullptr;
@@ -1527,8 +1544,8 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
         if (Chunk == nullptr)
             break;
         Stream->ReadCursor += 8;
-        const unsigned long Id = *reinterpret_cast<unsigned long*>(Chunk);
-        const unsigned long Size = *reinterpret_cast<unsigned long*>(Chunk + 4);
+        const unsigned long Id = ReadUnalignedU32(Chunk);
+        const unsigned long Size = ReadUnalignedU32(Chunk + 4);
         if (Id == 0x6D697274)
             TrimHdr = Chunk;
         else if (Id == 0x20746D66)
@@ -1550,14 +1567,14 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
     if (FmtHdr == nullptr || DataHdr == nullptr)
         return false;
 
-    if (FactHdr != nullptr && *reinterpret_cast<unsigned long*>(FactHdr + 4) >= 4)
-        Stream->FactSamples = *reinterpret_cast<unsigned long*>(FactHdr + 8);
+    if (FactHdr != nullptr && ReadUnalignedU32(FactHdr + 4) >= 4)
+        Stream->FactSamples = ReadUnalignedU32(FactHdr + 8);
     else
         Stream->FactSamples = 0xFFFFFFFF;
 
     Stream->FmtBlob = FmtHdr + 8;
-    const unsigned short Tag = *reinterpret_cast<unsigned short*>(Stream->FmtBlob);
-    const unsigned long FmtSize = *reinterpret_cast<unsigned long*>(FmtHdr + 4);
+    const unsigned short Tag = ReadUnalignedU16(Stream->FmtBlob);
+    const unsigned long FmtSize = ReadUnalignedU32(FmtHdr + 4);
     if (Tag == 1)
     {
         if (FmtSize < 0x10)
@@ -1566,15 +1583,15 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
     else if (FmtSize < 0x12)
         return false;
 
-    if (TrimHdr != nullptr && *reinterpret_cast<unsigned long*>(TrimHdr + 4) == 4)
-        Stream->TrimSamples = *reinterpret_cast<unsigned long*>(TrimHdr + 8);
+    if (TrimHdr != nullptr && ReadUnalignedU32(TrimHdr + 4) == 4)
+        Stream->TrimSamples = ReadUnalignedU32(TrimHdr + 8);
     else
         Stream->TrimSamples = 0;
 
     Stream->DataPtr = DataHdr + 8;
-    Stream->DataSize = *reinterpret_cast<unsigned long*>(DataHdr + 4);
-    const unsigned short BlockAlign = *reinterpret_cast<unsigned short*>(Stream->FmtBlob + 0xC);
-    const unsigned long Avg = *reinterpret_cast<unsigned long*>(Stream->FmtBlob + 8);
+    Stream->DataSize = ReadUnalignedU32(DataHdr + 4);
+    const unsigned short BlockAlign = ReadUnalignedU16(Stream->FmtBlob + 0xC);
+    const unsigned long Avg = ReadUnalignedU32(Stream->FmtBlob + 8);
     Stream->AlignedSize = AlignUp(Avg, BlockAlign);
 
     unsigned long BufferBytes = 0;
