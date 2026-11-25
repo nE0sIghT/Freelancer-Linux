@@ -566,8 +566,11 @@ namespace
                 }
 
                 // 0x0040447d..0x00404497: the rotated vertices copied after them (REP MOVSD/B).
-                memcpy(Dst, Node->RotatedVerts,
-                       static_cast<size_t>(Node->RotVertCount) * sizeof(FScreenQuadGpuVert));
+                if (Node->RotVertCount != 0)
+                {
+                    memcpy(Dst, Node->RotatedVerts,
+                           static_cast<size_t>(Node->RotVertCount) * sizeof(FScreenQuadGpuVert));
+                }
 
 #ifdef FREELANCER_WALK_MODE
                 // Fade the GPU copy only: cached font records and rotated atlas icons keep their colours.

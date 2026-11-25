@@ -489,3 +489,23 @@ if(TARGET native-license-data)
     "${PROJECT_SOURCE_DIR}/linux/tools/generate_eula_text.py"
     "${FL_UNRTF_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/EULA.RTF")
 endif()
+
+if(TARGET fl-client-objects AND TARGET RP8)
+  add_executable(native-font-consumer native_font_consumer.cpp
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp"
+    $<TARGET_OBJECTS:fl-client-objects>)
+  target_include_directories(native-font-consumer PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
+    "${PROJECT_SOURCE_DIR}/src/RP8"
+    "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+  target_compile_options(native-font-consumer PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-font-consumer PRIVATE Common DALib dacom imeui
+    fl-linux-platform fl-client-license PkgConfig::SDL3)
+  target_link_options(native-font-consumer PRIVATE -Wl,--no-undefined)
+  set_target_properties(native-font-consumer PROPERTIES ENABLE_EXPORTS ON)
+  add_dependencies(native-font-consumer RP8 ReadFile x86math)
+  add_test(NAME native-font-consumer COMMAND "${FL_XVFB_RUN}" -a
+    -s "-screen 0 1600x1080x24 -nolisten tcp"
+    "$<TARGET_FILE:native-font-consumer>" "${FL_BIN_DIR}")
+  set_tests_properties(native-font-consumer PROPERTIES TIMEOUT 45 LABELS "gpu"
+    ENVIRONMENT "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null")
+endif()
