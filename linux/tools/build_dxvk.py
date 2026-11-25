@@ -65,7 +65,8 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     extracted = work / "source"
     extracted.mkdir()
-    manifest = {"pins": [], "commands": [], "architecture": "i686"}
+    manifest = {"pins": [], "commands": [], "architecture": "i686",
+                "debug_symbols": True, "frame_pointers": True}
 
     def run(command, log):
         with (work / log).open("wb") as output:
@@ -117,8 +118,8 @@ endian = 'little'
 needs_exe_wrapper = false
 
 [built-in options]
-c_args = ['-m32']
-cpp_args = ['-m32']
+c_args = ['-m32', '-g', '-fno-omit-frame-pointer']
+cpp_args = ['-m32', '-g', '-fno-omit-frame-pointer']
 c_link_args = ['-m32']
 cpp_link_args = ['-m32']
 """)
@@ -127,7 +128,7 @@ cpp_link_args = ['-m32']
     run(["meson", "setup", str(work / "build"), str(extracted),
          "--cross-file", str(cross), "--prefix", str(work / "install"),
          "--libdir", "lib", "--buildtype", "release", "--wrap-mode=nodownload",
-         "-Denable_d3d8=true", "-Denable_d3d9=true", "-Denable_d3d10=false",
+         "-Ddebug=true", "-Dstrip=false", "-Denable_d3d8=true", "-Denable_d3d9=true", "-Denable_d3d10=false",
          "-Denable_d3d11=false", "-Denable_dxgi=false", "-Dnative_sdl3=enabled",
          "-Dnative_sdl2=disabled", "-Dnative_xcb=disabled", "-Dnative_wayland=disabled",
          "-Dnative_glfw=disabled"], "configure.log")

@@ -73,6 +73,12 @@ python3 linux/tools/build_dxvk.py --source build/dxvk-source \
   --work-dir build/dxvk-native-i686 --jobs 4
 ```
 
+Native CMake builds keep debug information and frame pointers by default,
+including optimized Release builds (`FL_NATIVE_DEBUG_INFO=ON`). The pinned
+DXVK recipe also retains symbols and frame pointers. Keep experimental ELF
+packages unstripped: `readelf -S` should show `.debug_info` and `.debug_line`,
+and `readelf -n` should show a build ID.
+
 The builder verifies all seven source revisions, archives committed files into
 a fresh directory and builds ELF32 D3D8/D3D9 libraries without downloads or
 changes to the checkout. Logs, exit codes and source/library hashes are written
