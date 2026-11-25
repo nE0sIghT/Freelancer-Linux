@@ -552,7 +552,11 @@ SERVER_API int __cdecl ReportFreeTerminal(unsigned int P1, int P2) {
 
 SERVER_API HINSTANCE __cdecl DLL_LoadLibrary(const char* DllPath) {
     char FullPath[0x104];
-    if (DllPath[0] == '\\' || DllPath[1] == ':') {
+    bool AbsolutePath = DllPath[0] == '\\' || DllPath[1] == ':';
+#if defined(__linux__)
+    AbsolutePath = AbsolutePath || DllPath[0] == '/';
+#endif
+    if (AbsolutePath) {
         strcpy(FullPath, DllPath);
     } else {
         char Joined[0x104];

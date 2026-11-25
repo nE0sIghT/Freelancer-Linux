@@ -1,5 +1,6 @@
 #include "server_iserverimpl.h"
 #include "content.h"
+#include "common_server.h"
 #include "DALib.h"
 #include "dacom.h"
 #include "linux_port/module_loader.h"
@@ -12,6 +13,8 @@
 #include <vector>
 #include <string>
 #include <unistd.h>
+
+extern char GDllPath[260];
 
 static int Checks, Failures;
 #define CHECK(expr) do { ++Checks; if (!(expr)) { \
@@ -53,6 +56,32 @@ int main(int argc, char** argv)
     DALib::OpenData(temporary);
     CHECK(DALib::Data);
     if (!DALib::Data) return 1;
+    // Exercise the real mission loader, not only the lower-level ELF loader.
+    // Absolute ELF and retail DLL aliases must ignore the configured prefix;
+    // relative mission names must keep using it, independent of cwd.
+    const auto previous_cwd = std::filesystem::current_path();
+    std::filesystem::current_path(temporary);
+    char previous_dll_path[sizeof(GDllPath)];
+    std::memcpy(previous_dll_path, GDllPath, sizeof(GDllPath));
+    const std::string mission_directory = std::filesystem::absolute(directory).string();
+    CHECK(mission_directory.size() < sizeof(GDllPath));
+    std::snprintf(GDllPath, sizeof(GDllPath), "%s", mission_directory.c_str());
+    const std::string paths[] = {
+        (directory / "libContent.so").string(),
+        (directory / "Content.dll").string(),
+        "Content.dll"
+    };
+    for (const auto& path : paths) {
+        HMODULE module = pub::DLL_LoadLibrary(path.c_str());
+        CHECK(module != nullptr);
+        if (module) {
+            CHECK(GetProcAddress(module, "CreateInstance") != nullptr);
+            CHECK(GetProcAddress(module, "DestroyInstance") != nullptr);
+            CHECK(FreeLibrary(module));
+        }
+    }
+    std::memcpy(GDllPath, previous_dll_path, sizeof(GDllPath));
+    std::filesystem::current_path(previous_cwd);
     auto content = fl_port::load_module(directory/"libContent.so");
     CHECK(content);
     if (content) {

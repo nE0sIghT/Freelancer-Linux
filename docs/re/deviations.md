@@ -342,3 +342,14 @@ save serialization and write destination are unchanged. Synthetic regressions
 exercise the original preference consumer and PlayerDB save writer with an
 external mixed-case data tree; no game assets are required. This does not
 establish the cause or resolution of the observed desktop allocator abort.
+
+
+### Linux absolute mission-module paths
+
+The server mission loader recognizes a leading slash as an absolute path on
+Linux, in addition to the original Windows path forms. Otherwise a native
+Content module's absolute path was prefixed with the configured DLL directory
+a second time. Relative mission names still use that directory; Windows keeps
+the original detection rules. The regression uses the actual server mission
+loader and source-built Content module, including absolute ELF names, absolute
+retail DLL aliases and relative aliases with an unrelated working directory.
