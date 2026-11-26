@@ -60,7 +60,7 @@ namespace
         {
             List.Capacity = Capacity;
             List.Count = 0;
-            List.Elems = static_cast<void**>(std::malloc(static_cast<size_t>(Capacity) * 4u));
+            List.Elems = static_cast<void**>(std::malloc(static_cast<size_t>(Capacity) * sizeof(void*)));
         }
 
         ~FLedgeSoupLeafList()

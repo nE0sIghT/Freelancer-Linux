@@ -16,8 +16,6 @@
 
 #include <cstdlib>
 
-static_assert(sizeof(IVP_SurfaceManager_OutList) == 0xc, "the inline buffer starts right after the 12-byte header");
-
 // Common.dll.txt 0635d3e0-0635d43d (XREF 0634aadb, 0634ab2e, 0634e357,
 // 06350597, 0635abd2, 06362445, 0636247c), thiscall on the vector. Mallocs a
 // new buffer sized OldCapacity*8+8 bytes (`LEA ECX,[EAX*8+8]`), stores the
@@ -27,10 +25,10 @@ static_assert(sizeof(IVP_SurfaceManager_OutList) == 0xc, "the inline buffer star
 // then installs the new buffer.
 void __fastcall IVP_U_BigVector_Grow(IVP_SurfaceManager_OutList* Vector) // formerly extern "C" FUN_0635d3e0
 {
-    void* newBuffer = malloc(static_cast<size_t>(Vector->Capacity) * 8 + 8); // FUN_06343f70
+    const size_t slots = static_cast<size_t>(Vector->Capacity) * 2 + 2;
+    void** newElems = static_cast<void**>(malloc(slots * sizeof(void*))); // FUN_06343f70
     Vector->Capacity = Vector->Capacity * 2 + 1;
     int count = Vector->Count;
-    void** newElems = (void**)newBuffer;
     void** oldElems = Vector->Elems;
     for (int i = 0; i < count; ++i)
     {
