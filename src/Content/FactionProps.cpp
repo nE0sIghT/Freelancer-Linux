@@ -26,6 +26,7 @@
 #include "common_server_controller.h"   // pub::SetTimer, pub::Controller::TimerExpired
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <utility>
@@ -49,11 +50,11 @@ namespace
     unsigned int const GFactionNameMsgLargeShip = GContentNextUniqueId++;
     unsigned int const GFactionNameMsgFormation = GContentNextUniqueId++;
 
-    // The random draw of TU48: rand() * Count, then the signed division by 32768 of the
-    // CDQ / AND 0x7fff / ADD / SAR 0xf idiom.
+    // Scale by the host CRT range. On Windows RAND_MAX + 1 is 32768.
     int FactionRandIndex(int Count)
     {
-        return (rand() * Count) / 32768;
+        return static_cast<int>((std::int64_t{rand()} * Count) /
+                                (std::int64_t{RAND_MAX} + 1));
     }
 
     // FUN_06f53ab0 / the inlined FUN_06f55310 loops: find by the pair only.
@@ -263,7 +264,7 @@ bool FFactionProps::PickSpaceCostume(int Gender, Costume* Out) const
         return false;
 
     int const MatchCount = static_cast<int>(Matches.size());
-    int const Pick = (rand() * MatchCount) / 32768;
+    int const Pick = FactionRandIndex(MatchCount);
     Costume const& Source = SpaceCostumes[Matches[Pick]];
     Out->PartIds[0] = Source.PartIds[0];
     Out->PartIds[1] = Source.PartIds[1];
@@ -287,7 +288,7 @@ bool FFactionProps::PickVoice(unsigned int Roles, unsigned int* Out) const
         int const Count = static_cast<int>(Candidates.size());
         int Pick = 0;
         if (Count != 1)
-            Pick = (rand() * Count) / 32768;
+            Pick = FactionRandIndex(Count);
 
         FVoiceProperties* Props = FindVoiceProperties(&Candidates[Pick]);   // FUN_06fa6e50
         if (Props != nullptr && Props->SupportsRoles(Roles))                // FUN_06fa6e30
@@ -317,7 +318,7 @@ bool FFactionProps::PickGender(int* Out) const
 
     // 06f4f839-06f4f85b: CMP + SBB: an unsigned draw below MaleCount -> 1, else 2.
     int const Count = static_cast<int>(Voices.size());
-    unsigned int const Draw = static_cast<unsigned int>((rand() * Count) / 32768);
+    unsigned int const Draw = static_cast<unsigned int>(FactionRandIndex(Count));
     *Out = (Draw < MaleCount) ? 1 : 2;
     return true;
 }
@@ -585,7 +586,7 @@ bool FFactionNames::PickFormationDesig(int* OutDesig, int* OutNumber, bool bRese
             {
                 *OutDesig = FormationDesigs.GetName(static_cast<unsigned int>((Start + Outer) % Count));
                 int Inner = 0;
-                int const NumberStart = (rand() * 20) / 32768;
+                int const NumberStart = FactionRandIndex(20);
                 for (;;)
                 {
                     int const Number = (NumberStart + Inner) % 20;
@@ -612,7 +613,7 @@ bool FFactionNames::PickFormationDesig(int* OutDesig, int* OutNumber, bool bRese
 
     // 06f51a85-06f51b67.
     *OutDesig = FormationDesigs.GetName(static_cast<unsigned int>(FactionRandIndex(Count)));
-    int const Number = (rand() * 20) / 32768;
+    int const Number = FactionRandIndex(20);
     *OutNumber = Number;
     if (bReserve)
         AddPairUse(&FormationDesigUses, *OutDesig, Number);                 // FUN_06f52ff0

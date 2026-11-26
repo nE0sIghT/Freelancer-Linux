@@ -2,10 +2,14 @@
 #include "content.h"
 #include "common_server.h"
 #include "DALib.h"
+#include "FactionProps.h"
+#include "RandomMissionGen.h"
+#include "common_ini.h"
 #include "dacom.h"
 #include "linux_port/module_loader.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -96,6 +100,37 @@ int main(int argc, char** argv)
             fl_port::get_module_symbol(*content,"GRmDiff2Money"));
         CHECK(ranks && ranks->count(3) == 1 && ranks->at(3) == std::vector<float>({1.25f,2.5f}));
         CHECK(money && money->size() == 2 && money->at(1.f) == 100 && money->at(3.f) == 500);
+        using LoadFaction = void (*)(INI_Reader*);
+        using PickVoice = bool (*)(const FFactionProps*, unsigned int, unsigned int*);
+        auto loadFaction = reinterpret_cast<LoadFaction>(
+            fl_port::get_module_symbol(*content, "_Z16LoadFactionPropsP10INI_Reader"));
+        auto pickVoice = reinterpret_cast<PickVoice>(
+            fl_port::get_module_symbol(*content, "_ZNK13FFactionProps9PickVoiceEjPj"));
+        auto* factions = static_cast<FFactionPropsMap*>(
+            fl_port::get_module_symbol(*content, "GFactionProps"));
+        auto* voices = static_cast<std::vector<FVoiceProperties>*>(
+            fl_port::get_module_symbol(*content, "GVoiceProperties"));
+        CHECK(loadFaction && pickVoice && factions && voices);
+        if (loadFaction && pickVoice && factions && voices) {
+            constexpr char fixture[] = "[FactionProps]\nscan_announce = false\n";
+            INI_Reader reader;
+            CHECK(reader.open_memory(fixture, sizeof(fixture) - 1));
+            loadFaction(&reader);
+            const auto group = factions->find(0);
+            CHECK(group != factions->end());
+            if (group != factions->end()) {
+                group->second.Voices = {91, 92};
+                voices->push_back({91, 1, {}});
+                voices->push_back({92, 2, {}});
+                for (unsigned int seed = 0; seed < 8; ++seed) {
+                    std::srand(seed);
+                    unsigned int voice = 0;
+                    CHECK(pickVoice(&group->second, 1, &voice) && voice == 91);
+                    CHECK(pickVoice(&group->second, 2, &voice) && voice == 92);
+                    CHECK(!pickVoice(&group->second, 4, &voice));
+                }
+            }
+        }
         if (create && destroy) {
             CHECK(create(1,"native-missing-controller",nullptr) == nullptr);
             destroy(nullptr);
