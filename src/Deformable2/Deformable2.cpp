@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "Deformable2.h"
+#include "PartName.h"
 #include "EyeMaterial.h"     // RegisterEyeMaterialFactory (FUN_065fdfd0)
 #include "common_misc.h"   // ICamera (GetViewTransform +0x40, ClassifySphere +0x3C)
 #include "msvcrt_compat.h" // MsvcrtAtoi: retail MSVCRT.DLL wraps mod 2^32, the UCRT saturates
@@ -5024,16 +5025,10 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
             continue;
         }
 
-        char BaseName[0x104];
-        std::strncpy(BaseName, std::strrchr(Path, '\\') + 1, 0x104);
-        char* Dot = std::strchr(BaseName, '.');
-        Dot[0] = '\0';
-        Dot[1] = '\0';
-        char SkelName[0x100];
-        _snprintf(SkelName, 0x100, "skel_%s", BaseName);
-
+        const std::string PartStem = DeformPartStem(Path);
+        const std::string SkelName = "skel_" + PartStem;
         FSkeleton* Skel = ConstructSkeleton();
-        if (!LoadSkeleton(Skel, SkelName, RootFs))
+        if (!LoadSkeleton(Skel, SkelName.c_str(), RootFs))
         {
             FDUMP(0x100002, "%s(%d) : WARNING:General:%s", G_FdumpFileDeformableObject, 0xB0,
                   "couldnt load skeleton");
@@ -5089,6 +5084,7 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
                 }
                 else
                 {
+                    std::string MeshName = PartStem + '0';
                     FDeformMesh* Loaded[8];
                     int LoadedCount = 0;
                     WIN32_FIND_DATAA FindData;
@@ -5113,10 +5109,11 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
                                 if (RootFs->CreateInstance((AGGDESC*)(&MeshDesc),
                                                            (void**)(&MeshFs)) >= 0)
                                 {
-                                    Dot[0] = (char)('0' + LodIndex);
+                                    MeshName.back() = static_cast<char>('0' + LodIndex);
                                     const unsigned char bFlag70 =
                                         (LodIndex < Entry->LodLimit) ? 1 : 0;
-                                    FDeformMesh* Mesh = LoadDeformMesh(Holder, MeshFs, BaseName, bFlag70);
+                                    FDeformMesh* Mesh = LoadDeformMesh(Holder, MeshFs, MeshName.c_str(),
+                                                                     bFlag70);
                                     if (Mesh != nullptr)
                                     {
                                         Loaded[LoadedCount] = Mesh;

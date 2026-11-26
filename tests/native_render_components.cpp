@@ -1,4 +1,5 @@
 #include "dacom.h"
+#include "PartName.h"
 #include "linux_port/module_loader.h"
 #include "linux_port/win32_fp.h"
 #include "alchemy_math.h"
@@ -35,6 +36,14 @@ int main(int argc,char** argv)
         require(manager->EnumerateComponents(name,count_factory,&count) == GR_OK && count,
                 name);
     }
+    require(DeformPartStem("/tmp/game.v1/characters/pilot.dfm") == "pilot",
+            "Linux asset paths select the skeleton by leaf name");
+    require(DeformPartStem(R"(DATA\CHARACTERS\pilot.dfm)") == "pilot",
+            "Windows asset paths select the same skeleton");
+    require(DeformPartStem("pilot.skin.dfm") == "pilot",
+            "archive-local names use the first extension separator");
+    require(DeformPartStem("pilot") == "pilot",
+            "archive-local names without an extension keep the full leaf");
     const auto control = _control87(0,0);
     unsigned mxcsrBefore, mxcsrAfter;
     __asm__ __volatile__("stmxcsr %0" : "=m"(mxcsrBefore));
