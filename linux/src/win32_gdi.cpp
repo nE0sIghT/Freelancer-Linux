@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
 #include <fstream>
 #include <limits>
 #include <memory>
@@ -79,7 +80,19 @@ template<class T> void* Register(const std::shared_ptr<T>& value) {
 }
 std::shared_ptr<Font> MakeFont(const LOGFONTA& desc) {
     if (desc.lfEscapement || desc.lfOrientation || desc.lfWidth) { Fail(50); return {}; }
-    if (!state.config) state.config = FcInitLoadConfigAndFonts();
+    if (!state.config) {
+        state.config = FcInitLoadConfigAndFonts();
+        if (state.config) {
+            // The original installer supplied the game's fonts separately.
+            // Load copies placed alongside DATA/FONTS for this process only.
+            const char* data = std::getenv("FREELANCER_DATA");
+            if (data && *data) {
+                const auto dir = fl_port::resolve_path_case_insensitive(data, "FONTS");
+                if (dir) FcConfigAppFontAddDir(state.config,
+                    reinterpret_cast<const FcChar8*>(dir->c_str()));
+            }
+        }
+    }
     if (!state.config) { Fail(8); return {}; }
     using Pattern = std::unique_ptr<FcPattern, decltype(&FcPatternDestroy)>;
     Pattern pattern(FcPatternCreate(), FcPatternDestroy);
