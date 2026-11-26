@@ -58,8 +58,8 @@
 //                 06344025/0634402f), so each chunk carries its `next` inline.
 //   +0x08 char*   Cursor         : the 32-byte-aligned first usable byte of
 //                 the current chunk, `(block + 0x23) & ~0x1F` (0634403d-
-//                 06344043). +0x23 == +0x20 (one chunk header) + 0x1F
-//                 (round-up slack), so the header is 32 bytes.
+//                 06344043). For the aligned blocks supplied by callers,
+//                 this leaves space for the next link within a 32-byte budget.
 //   +0x0C char*   End            : Cursor + UsableSize (06344048-0634404a).
 //   +0x10 uint16  State          : 0 once a real block is installed
 //                 (0634401b); FUN_06344130 leaves it at 3 on a fresh object,
@@ -141,7 +141,7 @@ struct IVP_U_Memory
         *(void**)Block = ChunkListHead;
         ChunkListHead = Block;
 
-        // 32-byte-aligned first usable byte, past the 32-byte chunk header.
+        // 32-byte-aligned first usable byte after the next link.
         Cursor = ChunkPayload(Block); // 0634403d-06344043
         End = Cursor + UsableSize;      // 06344048-0634404a
         ChunkListStart = ChunkListHead; // 0634403a/06344046
@@ -246,9 +246,9 @@ struct IVP_U_Memory
     }
 };
 
-static_assert(sizeof(IVP_U_Memory) == 0x14, "IVP_U_Memory must be 0x14 bytes");
-static_assert(offsetof(IVP_U_Memory, ChunkListHead) == 0x04, "IVP_U_Memory+0x04");
-static_assert(offsetof(IVP_U_Memory, Cursor) == 0x08, "IVP_U_Memory+0x08");
-static_assert(offsetof(IVP_U_Memory, End) == 0x0C, "IVP_U_Memory+0x0C");
-static_assert(offsetof(IVP_U_Memory, State) == 0x10, "IVP_U_Memory+0x10");
-static_assert(offsetof(IVP_U_Memory, UsableSize) == 0x12, "IVP_U_Memory+0x12");
+static_assert(sizeof(IVP_U_Memory) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(IVP_U_Memory, ChunkListHead) == sizeof(void*));
+static_assert(offsetof(IVP_U_Memory, Cursor) == 2 * sizeof(void*));
+static_assert(offsetof(IVP_U_Memory, End) == 3 * sizeof(void*));
+static_assert(offsetof(IVP_U_Memory, State) == 4 * sizeof(void*));
+static_assert(offsetof(IVP_U_Memory, UsableSize) == 4 * sizeof(void*) + 2);
