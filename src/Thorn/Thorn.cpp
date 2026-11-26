@@ -57,10 +57,7 @@ I3DMathEngine* ThornAcquire3DMathEngine()
     I3DMathEngine* MathEngine;
     ICOManager* Manager = DACOM_Acquire();
 
-    FAggDescC Desc;
-    Desc.Size = G_AggDescSizeMath;
-    Desc.NameAt4 = G_Name3DMathEngine;
-    Desc.Field8 = nullptr;
+    FMathDesc Desc{sizeof(FMathDesc), G_Name3DMathEngine, nullptr};
     Manager->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc),
                             reinterpret_cast<void**>(&MathEngine));
     return MathEngine;

@@ -200,10 +200,7 @@ void ReleaseIf(IDAComponent* Object)
 I3DMathEngine* AcquireMathEngine()
 {
     ICOManager* Manager = DACOM_Acquire();
-    FMathDesc Desc;
-    Desc.Size = 0xC;
-    Desc.InterfaceName = "3DMathEngine";
-    Desc.Implementation = nullptr;
+    FMathDesc Desc{sizeof(FMathDesc), "3DMathEngine", nullptr};
     void* Math = nullptr;
     Manager->CreateInstance((AGGDESC*)(&Desc), &Math);
     return (I3DMathEngine*)Math;

@@ -100,7 +100,6 @@ static const unsigned long G_AnimFirstPlaybackId = 0xED;
 static const unsigned long G_EngineInstanceSize = 0xEC;
 static const unsigned long G_TransformObjectSize = 0x48;
 static const unsigned long G_InstanceFlagOwnedTransform = 2;
-static const unsigned long G_AggDescSizeMath = 0xC;
 
 static const unsigned long G_PriorityEngine = 0x40000000;
 static const unsigned long G_PriorityAnimation = 0x40000000;
@@ -302,13 +301,6 @@ struct FEngineInstance
     float Extent;
     float ExtentVec[3];
     FArchetypeChild* PartChild;
-};
-
-struct FAggDescC
-{
-    unsigned long Size;
-    const char* Name;
-    unsigned long Extra;
 };
 
 // Engine component lists, archetype map and root-instance cache.

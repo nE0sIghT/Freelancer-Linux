@@ -51,7 +51,8 @@ struct FMathDesc
     const char* Implementation;
 };
 
-static_assert(sizeof(FMathDesc) == 0xC, "retail AGGDESC / DA3DMATHDESC size 0xC");
+static_assert(sizeof(FMathDesc) == (sizeof(void*) == 4 ? 0x0C : 0x18),
+              "native 3DMathEngine factory descriptor layout");
 
 // Retail vtable slots 0–25. Overload grouping does not match reconstructed Liberty 3dMath.h.
 struct I3DMathEngine : IDAComponent

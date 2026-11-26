@@ -289,7 +289,7 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
     }
 };
 
-static_assert(sizeof(FMathEngine) == 8, "retail DllMain allocates operator_new(8) — two vfptrs");
+static_assert(sizeof(FMathEngine) == 2 * sizeof(void*), "math singleton has two vtable pointers");
 
 FMathEngine* G_Engine = nullptr;
 
@@ -309,13 +309,9 @@ BOOL WINAPI DllMain(HINSTANCE Module, DWORD Reason, LPVOID /*Reserved*/)
     {
         DisableThreadLibraryCalls(Module);
         // FUN_06f71090: PUSH 8 / operator_new. Null returns TRUE without registration.
-        void* Memory = ::operator new(8, std::nothrow);
-        if (Memory == nullptr)
-        {
-            G_Engine = nullptr;
+        G_Engine = new (std::nothrow) FMathEngine();
+        if (G_Engine == nullptr)
             return TRUE;
-        }
-        G_Engine = new (Memory) FMathEngine();
         // 06f71107: DACOM_Acquire; JZ 06f71145 skips registration silently (no log in retail).
         ICOManager* Dacom = DACOM_Acquire();
         if (Dacom != nullptr)

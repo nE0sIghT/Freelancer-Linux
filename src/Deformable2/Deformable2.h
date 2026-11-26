@@ -535,15 +535,6 @@ struct FIkApplyGate
 
 static_assert(offsetof(FIkApplyGate, JointAt0C) == 0x0C, "IK apply gate +C");
 
-struct FIkMathDesc
-{
-    unsigned long Size;
-    const char* Name;
-    void* Extra;
-};
-
-static_assert(sizeof(FIkMathDesc) == 0xC, "3DMathEngine desc must be 0xC");
-
 // Material-context VB listing followed by its allocation capacity.
 struct FDeformVbDesc
 {

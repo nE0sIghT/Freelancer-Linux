@@ -1246,7 +1246,7 @@ namespace
 
 I3DMathEngine* FlmCreateMathEngine() // FUN_067006d0, shared by all three retail callers
 {
-    FMathDesc Desc = {0x0C, G_Name3DMathEngine, nullptr};
+    FMathDesc Desc{sizeof(FMathDesc), G_Name3DMathEngine, nullptr};
     ICOManager* Manager = DACOM_Acquire();
     void* Created = nullptr;
     Manager->CreateInstance((AGGDESC*)(&Desc), &Created);

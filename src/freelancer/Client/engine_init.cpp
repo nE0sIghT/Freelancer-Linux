@@ -13,6 +13,7 @@
 #include "alchemy.h"
 #include "client_cliobj.h"
 #include "common_csys.h" // Acquire3DMathEngine (this module's own copy, defined below)
+#include "x86math.h"
 #include "common_id.h"
 #include "common_ini.h"
 #include "common_async.h"      // Async::Startup
@@ -1078,17 +1079,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
 // own DAT_ statics. No null check on the manager, as retail.
 I3DMathEngine* __cdecl Acquire3DMathEngine()
 {
-    struct FMathEngineDesc
-    {
-        unsigned long Size;
-        const char* Name;
-        void* Implementation;
-    };
-
-    FMathEngineDesc Desc;
-    Desc.Size = 0xC;
-    Desc.Name = "3DMathEngine";
-    Desc.Implementation = nullptr;
+    FMathDesc Desc{sizeof(FMathDesc), "3DMathEngine", nullptr};
 
     void* Instance = nullptr;
     DACOM_Acquire()->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc), &Instance);

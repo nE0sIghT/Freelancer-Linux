@@ -21,7 +21,6 @@ static const char* const G_Name3DMathEngine = "3DMathEngine";
 static const unsigned long G_ThornRegisterPriority = 0x40000000;
 static const unsigned long G_FactoryIidCompareBytes = 0x17; // "1.11_IComponentFactory" + NUL
 static const unsigned long G_AggDescSizeThorn = 0x14;
-static const unsigned long G_AggDescSizeMath = 0xC;
 
 // x86math.h's FVector, which Thorn and SoundManager each used to redeclare.
 typedef FVector FVec3;
@@ -32,14 +31,6 @@ struct FQuat
     float X;
     float Y;
     float Z;
-};
-
-// Retail FUN_06f57de0 stack desc (size + name + unused +8).
-struct FAggDescC
-{
-    unsigned long Size;
-    const char* NameAt4;
-    void* Field8;
 };
 
 // Thorn factories: size 0x14, +4 name, +8 outer, +0xC inner-out (not FAGGDESC14 IID layout).

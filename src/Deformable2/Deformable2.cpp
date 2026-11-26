@@ -2724,10 +2724,7 @@ static I3DMathEngine* AcquireMathEngine()
     if (G_MathEngine != nullptr)
         return G_MathEngine;
     ICOManager* Manager = DACOM_Acquire();
-    FIkMathDesc Desc;
-    Desc.Size = 0xC;
-    Desc.Name = G_Name3DMathEngine;
-    Desc.Extra = nullptr;
+    FMathDesc Desc{sizeof(FMathDesc), G_Name3DMathEngine, nullptr};
     void* Instance = nullptr;
     Manager->CreateInstance((AGGDESC*)(&Desc), &Instance);
     G_MathEngine = (I3DMathEngine*)Instance;

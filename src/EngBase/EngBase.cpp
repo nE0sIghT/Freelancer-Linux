@@ -153,7 +153,6 @@ static_assert(sizeof(FInstanceTransform) == G_TransformObjectSize, "transform si
 static_assert(offsetof(FInstanceTransform, Matrix) == 0x04, "transform.Matrix");
 static_assert(offsetof(FInstanceTransform, Extra) == 0x34, "transform.Extra");
 static_assert(offsetof(FInstanceTransform, User) == 0x44, "transform.User");
-static_assert(sizeof(FAggDescC) == 0xC, "AGGDESC 0xC");
 
 struct FInnerIidEntry
 {
@@ -6832,9 +6831,7 @@ static I3DMathEngine* G_MathEngine = nullptr;
 // retail, 0 here). No other tests.
 I3DMathEngine* Create3DMathEngine()
 {
-    FAggDescC Desc = {};
-    Desc.Size = G_AggDescSizeMath;
-    Desc.Name = G_Name3DMathEngine;
+    FMathDesc Desc{sizeof(FMathDesc), G_Name3DMathEngine, nullptr};
     void* Created = nullptr;
     DACOM_Acquire()->CreateInstance((AGGDESC*)(&Desc), &Created);
     return (I3DMathEngine*)Created;

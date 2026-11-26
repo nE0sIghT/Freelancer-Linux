@@ -929,16 +929,7 @@ namespace AlchemyImpl
         ICOManager* Manager = DACOM_Acquire();
         if (Manager == nullptr)
             return nullptr;
-        struct FMathDesc12
-        {
-            unsigned long Size;
-            const char* NameAt4;
-            const char* Field8;
-        };
-        FMathDesc12 Desc;
-        Desc.Size = 0xC;
-        Desc.NameAt4 = "3DMathEngine";
-        Desc.Field8 = nullptr;
+        FMathDesc Desc{sizeof(FMathDesc), "3DMathEngine", nullptr};
         void* Instance = nullptr;
         if (Manager->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc), &Instance) != GR_OK)
             return nullptr;
