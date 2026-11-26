@@ -610,6 +610,9 @@ namespace
         StringShutdown();
         ReleaseClientIMEFocus(); // FUN_005641d0 (0x005b2349): delete DAT_0067a4a4
         CoUninitialize();
+#if defined(__linux__)
+        fl_port::shutdown_client_audio();
+#endif
     }
 }
 

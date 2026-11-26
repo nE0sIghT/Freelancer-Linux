@@ -39,7 +39,8 @@ class MoviePlayer {
  public:
   ~MoviePlayer() { close(); }
 
-  long play(const char* requested_path, MovieFrameSink sink, void* context) {
+  long play(const char* requested_path, MovieFrameSink sink, void* context,
+            SDL_AudioDeviceID audio_device) {
     close();
     if (!requested_path || !requested_path[0] || !sink) return -1;
     sink_ = sink;
@@ -66,19 +67,12 @@ class MoviePlayer {
       close();
       return -1;
     }
-    if (audio_index_ >= 0 && !open_codec(audio_index_, audio_codec_)) audio_index_ = -1;
-
-    sws_ = sws_getContext(video_codec_->width, video_codec_->height,
-        video_codec_->pix_fmt, video_codec_->width, video_codec_->height,
-        AV_PIX_FMT_BGRA, SWS_BILINEAR, nullptr, nullptr, nullptr);
-    if (!sws_) {
-      std::fprintf(stderr, "movie: cannot create video converter\n");
-      close();
-      return -1;
+    if (audio_index_ >= 0 && !open_codec(audio_index_, audio_codec_)) {
+      audio_codec_.reset();
+      audio_index_ = -1;
     }
-    bgra_.resize(static_cast<std::size_t>(video_codec_->width) * video_codec_->height * 4);
 
-    if (audio_codec_) open_audio();
+    if (audio_codec_) open_audio(audio_device);
     packet_.reset(av_packet_alloc());
     video_frame_.reset(av_frame_alloc());
     audio_frame_.reset(av_frame_alloc());
@@ -89,6 +83,7 @@ class MoviePlayer {
 
     wall_start_ = Clock::now();
     playing_ = true;
+    std::fprintf(stderr, "movie: playing '%s'\n", open_path.c_str());
     return 0;
   }
 
@@ -121,7 +116,7 @@ class MoviePlayer {
         if (wait.count() > 0) SDL_Delay(static_cast<Uint32>(wait.count()));
         return true;
       }
-      if (!sink_(sink_context_, bgra_.data(), video_codec_->width, video_codec_->height)) {
+      if (!sink_(sink_context_, bgra_.data(), frame_width_, frame_height_)) {
         std::fprintf(stderr, "movie: could not present frame in the game window\n");
         close();
         return false;
@@ -129,8 +124,10 @@ class MoviePlayer {
       pending_video_ = false;
     }
 
-    while (playing_ && !pending_video_) {
+    // A packet-only interval must still return to the game's message pump.
+    for (int packets = 0; playing_ && !pending_video_ && packets < 64; ++packets) {
       if (receive_video()) break;
+      if (!playing_) return false;
       receive_audio();
 
       if (input_eof_) {
@@ -138,14 +135,12 @@ class MoviePlayer {
         if (receive_video()) break;
         receive_audio();
         if (video_drained_ && audio_drained_) {
-          if (audio_stream_ && SDL_GetAudioStreamQueued(audio_stream_) > 0) {
-            SDL_Delay(5);
-            return true;
-          }
+          if (wait_for_audio()) return true;
           playing_ = false;
+          std::fprintf(stderr, "movie: playback finished\n");
           return false;
         }
-        continue;
+        return playing_;
       }
 
       const int result = av_read_frame(format_, packet_.get());
@@ -195,6 +190,7 @@ class MoviePlayer {
     have_audio_start_ = false;
     audio_start_seconds_ = 0.0;
     audio_submitted_bytes_ = 0;
+    last_queued_audio_ = -1;
     bgra_.clear();
     audio_buffer_.clear();
   }
@@ -209,7 +205,7 @@ class MoviePlayer {
         avcodec_open2(out.get(), decoder, nullptr) >= 0;
   }
 
-  void open_audio() {
+  void open_audio(SDL_AudioDeviceID device) {
     AVChannelLayout stereo;
     av_channel_layout_default(&stereo, 2);
     if (swr_alloc_set_opts2(&swr_, &stereo, AV_SAMPLE_FMT_S16, 48000,
@@ -224,8 +220,20 @@ class MoviePlayer {
     }
     av_channel_layout_uninit(&stereo);
     SDL_AudioSpec spec{SDL_AUDIO_S16, 2, 48000};
-    audio_stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
-        &spec, nullptr, nullptr);
+    if (device) {
+      audio_stream_ = SDL_CreateAudioStream(&spec, nullptr);
+      if (audio_stream_ && !SDL_BindAudioStream(device, audio_stream_)) {
+        SDL_DestroyAudioStream(audio_stream_);
+        audio_stream_ = nullptr;
+      }
+    } else {
+      audio_stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
+          &spec, nullptr, nullptr);
+      if (audio_stream_ && !SDL_ResumeAudioStreamDevice(audio_stream_)) {
+        SDL_DestroyAudioStream(audio_stream_);
+        audio_stream_ = nullptr;
+      }
+    }
     if (!audio_stream_) {
       std::fprintf(stderr, "movie: audio output unavailable: %s\n", SDL_GetError());
       swr_free(&swr_);
@@ -234,14 +242,13 @@ class MoviePlayer {
       audio_drained_ = true;
       return;
     }
-    SDL_ResumeAudioStreamDevice(audio_stream_);
     audio_drained_ = false;
   }
 
   bool receive_video() {
     if (!video_codec_ || video_drained_) return false;
     const int result = avcodec_receive_frame(video_codec_.get(), video_frame_.get());
-    if (result == AVERROR_EOF) {
+    if (result == AVERROR_EOF || (video_flush_sent_ && result < 0)) {
       video_drained_ = true;
       return false;
     }
@@ -254,10 +261,21 @@ class MoviePlayer {
       wall_start_ = Clock::now();
       have_media_start_ = true;
     }
+    frame_width_ = video_frame_->width;
+    frame_height_ = video_frame_->height;
+    sws_ = sws_getCachedContext(sws_, frame_width_, frame_height_,
+        static_cast<AVPixelFormat>(video_frame_->format), frame_width_, frame_height_,
+        AV_PIX_FMT_BGRA, SWS_BILINEAR, nullptr, nullptr, nullptr);
+    bgra_.resize(static_cast<std::size_t>(frame_width_) * frame_height_ * 4 +
+                 AV_INPUT_BUFFER_PADDING_SIZE);
     std::uint8_t* output[] = {bgra_.data(), nullptr, nullptr, nullptr};
-    int strides[] = {video_codec_->width * 4, 0, 0, 0};
-    sws_scale(sws_, video_frame_->data, video_frame_->linesize, 0,
-        video_codec_->height, output, strides);
+    int strides[] = {frame_width_ * 4, 0, 0, 0};
+    if (!sws_ || sws_scale(sws_, video_frame_->data, video_frame_->linesize, 0,
+                          frame_height_, output, strides) != frame_height_) {
+      std::fprintf(stderr, "movie: video conversion failed\n");
+      playing_ = false;
+      return false;
+    }
     pending_video_ = true;
     av_frame_unref(video_frame_.get());
     return true;
@@ -267,7 +285,8 @@ class MoviePlayer {
     if (!audio_codec_ || audio_drained_) return;
     for (;;) {
       const int result = avcodec_receive_frame(audio_codec_.get(), audio_frame_.get());
-      if (result == AVERROR_EOF) {
+      if (result == AVERROR_EOF || (audio_flush_sent_ && result < 0)) {
+        flush_audio();
         audio_drained_ = true;
         return;
       }
@@ -288,12 +307,43 @@ class MoviePlayer {
               timestamp * av_q2d(format_->streams[audio_index_]->time_base);
           have_audio_start_ = true;
         }
-        const int bytes = converted * 4;
-        if (SDL_PutAudioStreamData(audio_stream_, audio_buffer_.data(), bytes))
-          audio_submitted_bytes_ += static_cast<std::uint64_t>(bytes);
+        queue_audio(converted);
       }
       av_frame_unref(audio_frame_.get());
     }
+  }
+
+  void queue_audio(int samples) {
+    const int bytes = samples * 4;
+    if (SDL_PutAudioStreamData(audio_stream_, audio_buffer_.data(), bytes))
+      audio_submitted_bytes_ += static_cast<std::uint64_t>(bytes);
+  }
+
+  void flush_audio() {
+    // Drain both resamplers. SDL may otherwise retain input below its lookahead
+    // requirement when the output device runs at a different sample rate.
+    if (!audio_stream_) return;
+    audio_buffer_.resize(256 * 2);
+    std::uint8_t* output[] = {reinterpret_cast<std::uint8_t*>(audio_buffer_.data())};
+    for (int converted; (converted = swr_convert(swr_, output, 256, nullptr, 0)) > 0;)
+      queue_audio(converted);
+    SDL_FlushAudioStream(audio_stream_);
+  }
+
+  bool wait_for_audio() {
+    if (!audio_stream_) return false;
+    const int queued = SDL_GetAudioStreamQueued(audio_stream_);
+    if (queued <= 0) return false;
+    const auto now = Clock::now();
+    if (queued != last_queued_audio_) {
+      last_queued_audio_ = queued;
+      audio_progress_ = now;
+    } else if (now - audio_progress_ > std::chrono::seconds(2)) {
+      std::fprintf(stderr, "movie: audio stopped draining (%d bytes queued)\n", queued);
+      return false;
+    }
+    SDL_Delay(5);
+    return true;
   }
 
   std::optional<double> audio_clock() const {
@@ -306,14 +356,10 @@ class MoviePlayer {
   }
 
   void drain_decoders() {
-    if (!video_flush_sent_) {
-      avcodec_send_packet(video_codec_.get(), nullptr);
-      video_flush_sent_ = true;
-    }
-    if (audio_codec_ && !audio_flush_sent_) {
-      avcodec_send_packet(audio_codec_.get(), nullptr);
-      audio_flush_sent_ = true;
-    }
+    if (!video_drained_ && !video_flush_sent_)
+      video_flush_sent_ = avcodec_send_packet(video_codec_.get(), nullptr) != AVERROR(EAGAIN);
+    if (audio_codec_ && !audio_drained_ && !audio_flush_sent_)
+      audio_flush_sent_ = avcodec_send_packet(audio_codec_.get(), nullptr) != AVERROR(EAGAIN);
     if (!audio_codec_) audio_drained_ = true;
   }
 
@@ -330,6 +376,9 @@ class MoviePlayer {
   SDL_AudioStream* audio_stream_ = nullptr;
   int video_index_ = -1;
   int audio_index_ = -1;
+  int frame_width_ = 0;
+  int frame_height_ = 0;
+  int last_queued_audio_ = -1;
   bool playing_ = false;
   bool input_eof_ = false;
   bool video_flush_sent_ = false;
@@ -344,6 +393,7 @@ class MoviePlayer {
   double audio_start_seconds_ = 0.0;
   std::uint64_t audio_submitted_bytes_ = 0;
   Clock::time_point wall_start_{};
+  Clock::time_point audio_progress_{};
   std::vector<std::uint8_t> bgra_;
   std::vector<std::int16_t> audio_buffer_;
 };
@@ -355,8 +405,8 @@ MoviePlayer g_player;
 extern "C" __attribute__((visibility("default"))) void MediaPlayer_SetApproach(int) {}
 extern "C" __attribute__((visibility("default"))) void MediaPlayer_Startup() {}
 extern "C" __attribute__((visibility("default"))) long MediaPlayer_PlayMovieInGame(
-    const char* path, MovieFrameSink sink, void* context) {
-  return g_player.play(path, sink, context);
+    const char* path, MovieFrameSink sink, void* context, std::uint32_t audio_device) {
+  return g_player.play(path, sink, context, audio_device);
 }
 extern "C" __attribute__((visibility("default"))) bool MediaPlayer_UpdateMovie() {
   return g_player.update();

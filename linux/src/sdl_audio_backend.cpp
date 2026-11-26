@@ -39,10 +39,13 @@ bool SdlAudioBackend::init(const AudioConfig& config)
     mixer_.set_master_gain(config.master_volume);
     failed_ = false;
     SDL_AudioSpec spec{SDL_AUDIO_F32, config.channels, config.sample_rate};
-    stream_ = SDL_OpenAudioDeviceStream(selected, &spec, fill, this);
-    if (!stream_) { shutdown(); return false; }
+    device_ = SDL_OpenAudioDevice(selected, &spec);
+    if (!device_) { shutdown(); return false; }
+    stream_ = SDL_CreateAudioStream(&spec, nullptr);
+    if (!stream_ || !SDL_SetAudioStreamGetCallback(stream_, fill, this) ||
+        !SDL_BindAudioStream(device_, stream_)) { shutdown(); return false; }
     initialized_ = true;
-    if (!SDL_ResumeAudioStreamDevice(stream_)) { shutdown(); return false; }
+    if (!SDL_ResumeAudioDevice(device_)) { shutdown(); return false; }
     return true;
 }
 void SdlAudioBackend::shutdown()
@@ -54,6 +57,7 @@ void SdlAudioBackend::shutdown()
         SDL_SetAudioStreamGetCallback(stream_, nullptr, nullptr);
         SDL_DestroyAudioStream(stream_); stream_ = nullptr;
     }
+    if (device_) { SDL_CloseAudioDevice(device_); device_ = 0; }
     mixer_.stop_all();
     scratch_.clear(); channels_ = 0;
     if (audio_reference_) { SDL_QuitSubSystem(SDL_INIT_AUDIO); audio_reference_ = false; }

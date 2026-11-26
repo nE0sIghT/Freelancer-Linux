@@ -37,6 +37,7 @@ public:
         if (default_audio_backend() == &backend_) set_default_audio_backend(nullptr);
         backend_.shutdown();
     }
+    SDL_AudioDeviceID playback_device() const { return backend_.playback_device(); }
 private:
     SdlAudioBackend backend_;
     bool owns_factory_ = false;
@@ -49,5 +50,6 @@ ClientAudio& owner() {
 }
 }
 bool initialize_client_audio(std::string& error) { return owner().initialize(error); }
+std::uint32_t client_audio_playback_device() { return owner().playback_device(); }
 void shutdown_client_audio() { owner().shutdown(); }
 }

@@ -64,6 +64,7 @@
 
 #if defined(__linux__)
 #include <SDL3/SDL_events.h>
+#include "linux_port/client_audio.h"
 #include "linux_port/movie.h"
 #endif
 
@@ -397,7 +398,8 @@ namespace
             char Path[0x2000];
             _snprintf(Path, 0x2000, "%s\\%s", g_display.data_path.Text, Movie.Text);
 #if defined(__linux__)
-            const long PlayResult = PlayMovie(Path, PresentMovieFrame, &Blit);
+            const long PlayResult = PlayMovie(Path, PresentMovieFrame, &Blit,
+                                              fl_port::client_audio_playback_device());
 #else
             const long PlayResult = PlayMovie(g_client.window, g_display.fullscreen != 0, Path);
 #endif

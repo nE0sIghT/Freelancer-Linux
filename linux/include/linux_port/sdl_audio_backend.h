@@ -12,6 +12,7 @@ public:
     bool init(const AudioConfig& config = {}) override;
     void shutdown() override;
     bool is_initialized() const override { return initialized_.load() && !failed_.load(); }
+    SDL_AudioDeviceID playback_device() const { return device_; }
     int play_sound(const std::string&, float, bool) override { return -1; }
     int play_pcm(const float*, std::size_t, unsigned, float, float, bool,
                  std::uint32_t) override;
@@ -29,6 +30,7 @@ public:
     void update() override {} // SDL owns the device clock and requests PCM itself.
 private:
     static void SDLCALL fill(void*, SDL_AudioStream*, int, int);
+    SDL_AudioDeviceID device_ = 0;
     SDL_AudioStream* stream_ = nullptr;
     bool audio_reference_ = false;
     std::atomic<bool> initialized_{false}, failed_{false};
