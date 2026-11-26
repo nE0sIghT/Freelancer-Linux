@@ -328,12 +328,14 @@ void IVP_U_Active_Value_Manager::InsertActiveFloat(IVP_U_Active_Float* Value)
         printf("insert_active_float: tried to insert active_IVP_FLOAT without name!\n");
         return;
     }
-    if (FloatHash->FindElem(Value, FloatHash->GetHashIndex(Value)) != nullptr)
+    IVP_U_Active_Value* const Key = Value;
+    const unsigned HashIndex = FloatHash->GetHashIndex(Key);
+    if (FloatHash->FindElem(Key, HashIndex) != nullptr)
     {
         printf("insert_active_float: name '%s' already exists in name_hash!\n", ValueName);
         return;
     }
-    FloatHash->AddElem(Value, FloatHash->GetHashIndex(Value));
+    FloatHash->AddElem(Key, HashIndex);
     Value->Manager = this;
     Value->ReferenceCount = Value->ReferenceCount + 1;
 }
@@ -344,8 +346,9 @@ void IVP_U_Active_Value_Manager::InsertActiveFloat(IVP_U_Active_Float* Value)
 // removed pointer, as in retail.
 void IVP_U_Active_Value_Manager::RemoveActiveFloat(IVP_U_Active_Float* Value)
 {
-    IVP_U_Active_Value* Removed =
-        static_cast<IVP_U_Active_Value*>(FloatHash->RemoveElem(Value, FloatHash->GetHashIndex(Value)));
+    IVP_U_Active_Value* const Key = Value;
+    auto* Removed = static_cast<IVP_U_Active_Value*>(
+        FloatHash->RemoveElem(Key, FloatHash->GetHashIndex(Key)));
     Removed->ReferenceCount = Removed->ReferenceCount - 1;
     if (Removed->ReferenceCount == 0 && Removed != nullptr)
     {
@@ -365,12 +368,14 @@ void IVP_U_Active_Value_Manager::InsertActiveInt(IVP_U_Active_Int* Value)
         printf("insert_active_int: tried to insert active_int without name!\n");
         return;
     }
-    if (IntHash->FindElem(Value, IntHash->GetHashIndex(Value)) != nullptr)
+    IVP_U_Active_Value* const Key = Value;
+    const unsigned HashIndex = IntHash->GetHashIndex(Key);
+    if (IntHash->FindElem(Key, HashIndex) != nullptr)
     {
         printf("insert_active_int: name '%s' already exists in name_hash!\n", ValueName);
         return;
     }
-    IntHash->AddElem(Value, IntHash->GetHashIndex(Value));
+    IntHash->AddElem(Key, HashIndex);
     Value->Manager = this;
     Value->ReferenceCount = Value->ReferenceCount + 2;
 }
@@ -378,8 +383,9 @@ void IVP_U_Active_Value_Manager::InsertActiveInt(IVP_U_Active_Int* Value)
 // LAB_063619c0 (.text:063619c0-063619f1): RemoveActiveFloat on IntHash.
 void IVP_U_Active_Value_Manager::RemoveActiveInt(IVP_U_Active_Int* Value)
 {
-    IVP_U_Active_Value* Removed =
-        static_cast<IVP_U_Active_Value*>(IntHash->RemoveElem(Value, IntHash->GetHashIndex(Value)));
+    IVP_U_Active_Value* const Key = Value;
+    auto* Removed = static_cast<IVP_U_Active_Value*>(
+        IntHash->RemoveElem(Key, IntHash->GetHashIndex(Key)));
     Removed->ReferenceCount = Removed->ReferenceCount - 1;
     if (Removed->ReferenceCount == 0 && Removed != nullptr)
     {

@@ -99,7 +99,7 @@ public:
     // slot 0: FUN_06361e30 (deleting) -> FUN_06361e50.
     virtual ~IVP_U_Active_Value();
 };
-static_assert(sizeof(IVP_U_Active_Value) == 0x0c, "IVP_U_Active_Value is operator_new(0xc)");
+static_assert(sizeof(IVP_U_Active_Value) == (sizeof(void*) == 4 ? 0x0c : 0x18));
 
 class IVP_U_Active_Float : public IVP_U_Active_Value
 {
@@ -123,10 +123,10 @@ public:
     // FUN_06362060: calls every listener, highest index first.
     void FireListeners();
 };
-static_assert(offsetof(IVP_U_Active_Float, Listeners) == 0x0c, "IVP_U_Active_Float+0x0c");
-static_assert(offsetof(IVP_U_Active_Float, Manager) == 0x14, "IVP_U_Active_Float+0x14");
-static_assert(offsetof(IVP_U_Active_Float, DoubleValue) == 0x1c, "IVP_U_Active_Float+0x1c");
-static_assert(sizeof(IVP_U_Active_Float) == 0x20, "IVP_U_Active_Float is 0x20 bytes");
+static_assert(offsetof(IVP_U_Active_Float, Listeners) == (sizeof(void*) == 4 ? 0x0c : 0x18));
+static_assert(offsetof(IVP_U_Active_Float, Manager) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(IVP_U_Active_Float, DoubleValue) == (sizeof(void*) == 4 ? 0x1c : 0x34));
+static_assert(sizeof(IVP_U_Active_Float) == (sizeof(void*) == 4 ? 0x20 : 0x38));
 
 class IVP_U_Active_Int : public IVP_U_Active_Value
 {
@@ -146,9 +146,9 @@ public:
     // FUN_06362060 (the same body as the float version, folded by the linker).
     void FireListeners();
 };
-static_assert(offsetof(IVP_U_Active_Int, Manager) == 0x14, "IVP_U_Active_Int+0x14");
-static_assert(offsetof(IVP_U_Active_Int, IntValue) == 0x1c, "IVP_U_Active_Int+0x1c");
-static_assert(sizeof(IVP_U_Active_Int) == 0x20, "IVP_U_Active_Int is 0x20 bytes");
+static_assert(offsetof(IVP_U_Active_Int, Manager) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(IVP_U_Active_Int, IntValue) == (sizeof(void*) == 4 ? 0x1c : 0x34));
+static_assert(sizeof(IVP_U_Active_Int) == (sizeof(void*) == 4 ? 0x20 : 0x38));
 
 class IVP_U_Active_Terminal_Double : public IVP_U_Active_Float, public IVP_U_Active_Float_Delayed
 {
@@ -166,8 +166,8 @@ public:
     // secondary slot 0: LAB_06362160 (this adjusted by -0x20).
     virtual void FireIfChanged() override;
 };
-static_assert(sizeof(IVP_U_Active_Terminal_Double) == 0x28, "IVP_U_Active_Terminal_Double is operator_new(0x28)");
-static_assert(offsetof(IVP_U_Active_Terminal_Double, LastFiredValue) == 0x24, "IVP_U_Active_Terminal_Double+0x24");
+static_assert(sizeof(IVP_U_Active_Terminal_Double) == (sizeof(void*) == 4 ? 0x28 : 0x48));
+static_assert(offsetof(IVP_U_Active_Terminal_Double, LastFiredValue) == (sizeof(void*) == 4 ? 0x24 : 0x40));
 
 class IVP_U_Active_Terminal_Int : public IVP_U_Active_Int, public IVP_U_Active_Int_Delayed
 {
@@ -185,8 +185,8 @@ public:
     // secondary slot 0: LAB_06362180.
     virtual void FireIfChanged() override;
 };
-static_assert(sizeof(IVP_U_Active_Terminal_Int) == 0x28, "IVP_U_Active_Terminal_Int is operator_new(0x28)");
-static_assert(offsetof(IVP_U_Active_Terminal_Int, LastFiredValue) == 0x24, "IVP_U_Active_Terminal_Int+0x24");
+static_assert(sizeof(IVP_U_Active_Terminal_Int) == (sizeof(void*) == 4 ? 0x28 : 0x48));
+static_assert(offsetof(IVP_U_Active_Terminal_Int, LastFiredValue) == (sizeof(void*) == 4 ? 0x24 : 0x40));
 
 // The name-keyed set both manager hashes use (one vtable for both).
 class IVP_U_Active_Value_Hash : public IVP_VHash
@@ -207,7 +207,7 @@ public:
     // value's name | 0x80000000.
     unsigned GetHashIndex(IVP_U_Active_Value* Value);
 };
-static_assert(sizeof(IVP_U_Active_Value_Hash) == 0x10, "IVP_U_Active_Value_Hash is operator_new(0x10)");
+static_assert(sizeof(IVP_U_Active_Value_Hash) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 class IVP_U_Active_Value_Manager
 {
@@ -258,7 +258,7 @@ public:
     // slot 14: LAB_06361cc0 (RET 8). PORT-LOCAL NAME.
     virtual IVP_U_Active_Int* CreateActiveInt(const char* Name, int32_t Value);
 };
-static_assert(offsetof(IVP_U_Active_Value_Manager, DeleteOnEnvDelete) == 0x04, "Manager+0x04");
-static_assert(offsetof(IVP_U_Active_Value_Manager, DelayedFloats) == 0x10, "Manager+0x10");
-static_assert(offsetof(IVP_U_Active_Value_Manager, CurrentTime) == 0x20, "Manager+0x20");
-static_assert(sizeof(IVP_U_Active_Value_Manager) == 0x28, "IVP_U_Active_Value_Manager is operator_new(0x28)");
+static_assert(offsetof(IVP_U_Active_Value_Manager, DeleteOnEnvDelete) == (sizeof(void*) == 4 ? 0x04 : 0x8));
+static_assert(offsetof(IVP_U_Active_Value_Manager, DelayedFloats) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(IVP_U_Active_Value_Manager, CurrentTime) == (sizeof(void*) == 4 ? 0x20 : 0x40));
+static_assert(sizeof(IVP_U_Active_Value_Manager) == (sizeof(void*) == 4 ? 0x28 : 0x50));
