@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <windows.h>
 
 // Client BSS / globals recovered from freelancer.exe WinMain (FUN_005b2f50).
@@ -76,7 +77,9 @@ struct FClientCommandLine
     FClientCommandLine();                // FUN_005b33f0
     void Parse(const char* CommandLine); // FUN_005b3400
 };
-static_assert(sizeof(FClientCommandLine) == 0x244, "WinMain local_5e4 is 0x244 bytes");
+static_assert(offsetof(FClientCommandLine, Argv) == (sizeof(void*) == 4 ? 0x4 : 0x8));
+static_assert(offsetof(FClientCommandLine, Buffer) == (sizeof(void*) == 4 ? 0x44 : 0x88));
+static_assert(sizeof(FClientCommandLine) == (sizeof(void*) == 4 ? 0x244 : 0x288));
 
 struct IEnvironment;
 
