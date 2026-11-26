@@ -26,6 +26,7 @@ struct FEngineName
 static void* const G_InvalidEngineHandle = (void*)((ptrdiff_t)-1);
 
 // Joint payload contains 23 DWORDs; mixed values are copied without numeric conversion.
+using FEngineJointWord = std::conditional_t<sizeof(unsigned long) == 4, unsigned long, std::uint32_t>;
 static const unsigned long G_EngineJointPayloadDwords = 0x17;
 
 // Transform callbacks carry an instance argument and have no IDAComponent prefix.
@@ -115,10 +116,10 @@ struct IEngine : IDAComponent
     virtual GENRESULT DACOM_API SetTransformUser(void* Instance, unsigned long User) = 0; // 45
     virtual unsigned long DACOM_API GetTransformUser(void* Instance) = 0;               // 46
     virtual unsigned long DACOM_API CreateJoint(void* Parent, void* Child,
-                                                 const unsigned long* Payload) = 0;     // 47
+                                                 const FEngineJointWord* Payload) = 0;     // 47
     // Detach Child from its current parent; Parent is diagnostic context.
     virtual unsigned long DACOM_API DestroyJoint(void* Parent, void* Child) = 0;        // 48
-    virtual unsigned long* DACOM_API GetInstanceRelative(void* Instance) = 0;         // 49
+    virtual FEngineJointWord* DACOM_API GetInstanceRelative(void* Instance) = 0;         // 49
     virtual unsigned long DACOM_API SetJointParams(void* Instance, unsigned long Index,
                                                     const float* Values) = 0;          // 50
     virtual unsigned long DACOM_API GetJointParams(void* Instance, unsigned long Index,

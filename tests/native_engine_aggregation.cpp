@@ -3,14 +3,44 @@
 #include "engine/engbase.h"
 #include "system.h"
 #include "linux_port/module_loader.h"
+#include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <string>
 
 static void require(bool ok, const char* reason) {
     if (!ok) { std::fprintf(stderr, "engine aggregation: %s\n", reason); std::abort(); }
 }
+
+static void check_joint_payload(IEngine* engine) {
+    FEngineName name{"synthetic joint", 0x12345678};
+    void* archetype = engine->CreateCompoundArchetype(&name);
+    require(archetype && archetype != G_InvalidEngineHandle, "create empty archetype");
+    void* parent = engine->CreateInstance(archetype, nullptr);
+    void* child = engine->CreateInstance(archetype, nullptr);
+    require(parent && parent != G_InvalidEngineHandle && child && child != G_InvalidEngineHandle,
+            "create real parent and child instances");
+
+    std::array<FEngineJointWord, G_EngineJointPayloadDwords> payload{};
+    const float translation[] = {1.5f, -2.0f, 3.25f};
+    const float identity[] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    std::memcpy(&payload[4], translation, sizeof(translation));
+    std::memcpy(&payload[7], identity, sizeof(identity));
+    payload.back() = 0x12345678;
+    require(engine->CreateJoint(parent, child, payload.data()) == 1, "create fixed joint");
+    require(engine->GetInstanceParent(child) == parent, "fixed joint links the child");
+    const auto* relative = engine->GetInstanceRelative(child);
+    require(relative && std::memcmp(relative, payload.data(),
+        payload.size() * sizeof(FEngineJointWord)) == 0, "fixed joint preserves all 23 words");
+    const auto* position = engine->GetInstancePosition(child);
+    require(position && position[0] == translation[0] && position[1] == translation[1] &&
+            position[2] == translation[2], "fixed joint applies its translation");
+    require(engine->DestroyInstance(parent) == GR_OK, "destroy joint and both instances");
+    engine->ReleaseHandle(archetype);
+}
+
 int main(int argc, char** argv) {
     require(argc == 2, "module directory");
     const auto modules = std::filesystem::absolute(argv[1]);
@@ -46,6 +76,7 @@ int main(int argc, char** argv) {
         identity, "hardpoint controlling engine interface");
     require(identity == engine, "hardpoint delegates identity to actual engine");
     identity->Release(); hardpoint->Release();
+    check_joint_payload(engine);
     engine->Release(); system->Release();
     require(manager->Shutdown() == GR_OK, "ordinary component shutdown");
     fl_port::unload_module(*dacom);

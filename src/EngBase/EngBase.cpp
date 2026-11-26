@@ -85,13 +85,13 @@ static const char* const G_StatusFailed = "[FAILED]";
 // FEngineObject holds a real std::map (the instance-root map), so only the facet offset is
 // asserted; the retail byte layout is documented on the struct.
 static_assert(offsetof(FEngineObject, SearchPath) == 0x04, "Engine.SearchPath");
-static_assert(sizeof(FConstraintRecord) == 0x64, "constraint record 0x64");
+static_assert(sizeof(FConstraintRecord) == (sizeof(void*) == 4 ? 0x64 : 0x70), "constraint record 0x64");
 static_assert(offsetof(FConstraintRecord, ChildPart) == 0x00, "constraint.ChildPart");
-static_assert(offsetof(FConstraintRecord, ParentPart) == 0x04, "constraint.ParentPart");
-static_assert(offsetof(FConstraintRecord, Payload) == 0x08, "constraint.Payload");
-static_assert(sizeof(FArchetypeChild) == 0x48, "archetype child size");
+static_assert(offsetof(FConstraintRecord, ParentPart) == (sizeof(void*) == 4 ? 0x04 : 0x08), "constraint.ParentPart");
+static_assert(offsetof(FConstraintRecord, Payload) == (sizeof(void*) == 4 ? 0x08 : 0x10), "constraint.Payload");
+static_assert(sizeof(FArchetypeChild) == (sizeof(void*) == 4 ? 0x48 : 0x50), "archetype child size");
 static_assert(offsetof(FArchetypeChild, Crc) == 0x40, "child.Crc");
-static_assert(offsetof(FArchetypeChild, Handle) == 0x44, "child.Handle");
+static_assert(offsetof(FArchetypeChild, Handle) == (sizeof(void*) == 4 ? 0x44 : 0x48), "child.Handle");
 static_assert(sizeof(FHardpointRecord) == 0x50, "hardpoint list value 0x50 (node 0x58)");
 static_assert(offsetof(FEngineChildNode, Name) == 0x08, "child node Name");
 static_assert(offsetof(FEngineChildNode, Object) == 0x38, "child node Object");
@@ -108,23 +108,23 @@ static_assert(offsetof(FChannelArchetypeObject, Duration) == 0x18, "ChannelArche
 static_assert(sizeof(FChannelArchetypeObject) == G_ChannelArchetypeObjectSize,
               "ChannelArchetype object size");
 static_assert(sizeof(FAggDesc18) == 0x18, "AGGDESC 0x18");
-static_assert(sizeof(FEngineInstance) == G_EngineInstanceSize, "instance size");
-static_assert(offsetof(FEngineInstance, Archetype) == 0x08, "instance.Archetype");
-static_assert(offsetof(FEngineInstance, ParentArchetype) == 0x0C, "instance.ParentArchetype");
-static_assert(offsetof(FEngineInstance, Parent) == 0x10, "instance.Parent");
-static_assert(offsetof(FEngineInstance, NextSibling) == 0x14, "instance.NextSibling");
-static_assert(offsetof(FEngineInstance, FirstChild) == 0x1C, "instance.FirstChild");
-static_assert(offsetof(FEngineInstance, LastChild) == 0x20, "instance.LastChild");
-static_assert(offsetof(FEngineInstance, UserData) == 0x28, "instance.UserData");
-static_assert(offsetof(FEngineInstance, Matrix) == 0x2C, "instance.Matrix");
-static_assert(offsetof(FEngineInstance, Relative) == 0x5C, "instance.Relative");
-static_assert(offsetof(FEngineInstance, JointState) == 0xB8, "instance.JointState");
-static_assert(offsetof(FEngineInstance, bWorldDirty) == 0xD4, "instance.bWorldDirty");
-static_assert(offsetof(FEngineInstance, PartChild) == 0xE8, "instance.PartChild");
-static_assert(sizeof(FInstanceTransform) == G_TransformObjectSize, "transform size");
-static_assert(offsetof(FInstanceTransform, Matrix) == 0x04, "transform.Matrix");
-static_assert(offsetof(FInstanceTransform, Extra) == 0x34, "transform.Extra");
-static_assert(offsetof(FInstanceTransform, User) == 0x44, "transform.User");
+static_assert(sizeof(FEngineInstance) == (sizeof(void*) == 4 ? 0xEC : 0x120), "instance size");
+static_assert(offsetof(FEngineInstance, Archetype) == (sizeof(void*) == 4 ? 0x08 : 0x10), "instance.Archetype");
+static_assert(offsetof(FEngineInstance, ParentArchetype) == (sizeof(void*) == 4 ? 0x0C : 0x18), "instance.ParentArchetype");
+static_assert(offsetof(FEngineInstance, Parent) == (sizeof(void*) == 4 ? 0x10 : 0x20), "instance.Parent");
+static_assert(offsetof(FEngineInstance, NextSibling) == (sizeof(void*) == 4 ? 0x14 : 0x28), "instance.NextSibling");
+static_assert(offsetof(FEngineInstance, FirstChild) == (sizeof(void*) == 4 ? 0x1C : 0x38), "instance.FirstChild");
+static_assert(offsetof(FEngineInstance, LastChild) == (sizeof(void*) == 4 ? 0x20 : 0x40), "instance.LastChild");
+static_assert(offsetof(FEngineInstance, UserData) == (sizeof(void*) == 4 ? 0x28 : 0x50), "instance.UserData");
+static_assert(offsetof(FEngineInstance, Matrix) == (sizeof(void*) == 4 ? 0x2C : 0x58), "instance.Matrix");
+static_assert(offsetof(FEngineInstance, Relative) == (sizeof(void*) == 4 ? 0x5C : 0x88), "instance.Relative");
+static_assert(offsetof(FEngineInstance, JointState) == (sizeof(void*) == 4 ? 0xB8 : 0xE4), "instance.JointState");
+static_assert(offsetof(FEngineInstance, bWorldDirty) == (sizeof(void*) == 4 ? 0xD4 : 0x100), "instance.bWorldDirty");
+static_assert(offsetof(FEngineInstance, PartChild) == (sizeof(void*) == 4 ? 0xE8 : 0x118), "instance.PartChild");
+static_assert(sizeof(FInstanceTransform) == (sizeof(void*) == 4 ? 0x48 : 0x50), "transform size");
+static_assert(offsetof(FInstanceTransform, Matrix) == (sizeof(void*) == 4 ? 0x04 : 0x08), "transform.Matrix");
+static_assert(offsetof(FInstanceTransform, Extra) == (sizeof(void*) == 4 ? 0x34 : 0x38), "transform.Extra");
+static_assert(offsetof(FInstanceTransform, User) == (sizeof(void*) == 4 ? 0x44 : 0x48), "transform.User");
 
 struct FInnerIidEntry
 {
@@ -1424,7 +1424,7 @@ static unsigned long DACOM_API TypedBindMap(FTypedChannel* This, const FAnimBind
     const unsigned long Bytes = ChannelPayloadBytesFromFlags(Flags);
     if (This->Binding.Kind == 0 && G_AnimEngine != nullptr)
     {
-        unsigned long* Relative = G_AnimEngine->GetInstanceRelative(
+        FEngineJointWord* Relative = G_AnimEngine->GetInstanceRelative(
             This->Binding.Instance);
         unsigned long MixKind = 0;
         if (Relative != nullptr)
@@ -1455,8 +1455,7 @@ static unsigned long DACOM_API TypedBindMapType1(FScalarTypedChannel* This, cons
     const unsigned long bBound = TypedBindMap(This, Map, Bind);
     if (bBound != 0)
     {
-        unsigned long* Relative = (unsigned long*)(
-            G_AnimEngine->GetInstanceRelative(Map->Instance));
+        const FEngineJointWord* Relative = G_AnimEngine->GetInstanceRelative(Map->Instance);
         if (Relative != nullptr)
             This->JointType = Relative[0];
     }
@@ -5084,41 +5083,33 @@ static unsigned long JointTypeFromName(const char* Name)
     return 0xFFFFFFFF;
 }
 
-static void CopyPayloadDwords(unsigned long* Dest, const unsigned long* Source,
-                              unsigned long Count)
-{
-    unsigned long Index = 0;
-    while (Index < Count)
-    {
-        Dest[Index] = Source[Index];
-        Index += 1;
-    }
-}
-
 // Decode the type-specific joint payload from the UTF record.
 static void RemapJointPayload(unsigned long Type, const unsigned char* UtfExtra,
-                              unsigned long* Payload)
+                              FEngineJointWord* Payload)
 {
-    const unsigned long* Source = (const unsigned long*)UtfExtra;
+    const auto CopyWords = [UtfExtra](FEngineJointWord* Dest, unsigned Start, unsigned Count)
+    {
+        std::memcpy(Dest, UtfExtra + Start * sizeof(FEngineJointWord),
+                    Count * sizeof(FEngineJointWord));
+    };
     switch (Type)
     {
     case G_JointTypeFix:
     case G_JointTypeTrans:
     case G_JointTypeLoose:
-        CopyPayloadDwords(Payload + 4, Source, 12);
+        CopyWords(Payload + 4, 0, 12);
         break;
     case G_JointTypePris:
     case G_JointTypeRev:
-        CopyPayloadDwords(Payload + 1, Source, 20);
+        CopyWords(Payload + 1, 0, 20);
         break;
     case G_JointTypeCyl:
-        CopyPayloadDwords(Payload + 1, Source, 22);
+        CopyWords(Payload + 1, 0, 22);
         break;
     case G_JointTypeSphere:
-        CopyPayloadDwords(Payload + 1, Source, 15);
-        Payload[16] = Source[19];
-        Payload[17] = Source[20];
-        CopyPayloadDwords(Payload + 19, Source + 15, 4);
+        CopyWords(Payload + 1, 0, 15);
+        CopyWords(Payload + 16, 19, 2);
+        CopyWords(Payload + 19, 15, 4);
         break;
     default:
         break;
@@ -5792,7 +5783,7 @@ static unsigned long ApplyJointToLocal(FEngineInstance* Instance, unsigned char 
 
 // FUN_0661ec90: memcpy 0x17 dwords from constraint+8 → inst+0x5C, then link.
 static unsigned char ConnectInstanceChild(FEngineInstance* Parent, FEngineInstance* Child,
-                                          const unsigned long* Payload)
+                                          const FEngineJointWord* Payload)
 {
     Child->bWorldDirty = 1;                                             // 0661eca4 [child+0xD4]
     std::memcpy(Child->Relative, Payload, sizeof(Child->Relative));     // 0661eca8 REP MOVSD 0x17
@@ -5819,7 +5810,7 @@ static unsigned char EngineInvalidateExtentChain(FEngineInstance* This, unsigned
         Cursor = Cursor->Parent;
     while (Cursor != nullptr)
     {
-        unsigned long Bits = 0;
+        FEngineJointWord Bits = 0;
         std::memcpy(&Bits, &Cursor->Extent, sizeof(Bits));
         if (Bits == 0xBF800000)
             break;
@@ -6550,7 +6541,7 @@ static unsigned long DACOM_API EngineGetTransformUser(FEngineObject* This, FEngi
 }
 
 // LAB_06622580 / IEngine+0xC4 RET 8: parent ? inst+0x5C : 0.
-static unsigned long* DACOM_API EngineGetInstanceRelative(FEngineObject* This,
+static FEngineJointWord* DACOM_API EngineGetInstanceRelative(FEngineObject* This,
                                                          FEngineInstance* Instance)
 {
     (void)This;
@@ -6980,7 +6971,7 @@ static unsigned long DACOM_API HardpointConnect(FHardpointObject* This, FEngineI
         HandleB = Engine->GetInstanceArchetype(InstB);
         if (HandleB != G_InvalidArchetype && This->GetHardpoint(HandleB, NameB, DataB) != 0)
         {
-            unsigned long Payload[G_EngineJointPayloadDwords];
+            FEngineJointWord Payload[G_EngineJointPayloadDwords];
             std::memset(Payload, 0, sizeof(Payload));
             Status = 3;
             const unsigned long TypeB = *(unsigned long*)DataB;
@@ -7031,7 +7022,7 @@ static unsigned long DACOM_API HardpointConnect(FHardpointObject* This, FEngineI
 
 // LAB_06621f90 / IEngine+0xBC (stdcall RET 0x10), listing 34640-34796:
 static unsigned long DACOM_API EngineCreateJoint(FEngineObject* This, FEngineInstance* Parent,
-                                                FEngineInstance* Child, const unsigned long* Payload)
+                                                FEngineInstance* Child, const FEngineJointWord* Payload)
 {
     if (Parent == G_InvalidInstance || Parent == nullptr)
         return 0;
@@ -7744,7 +7735,7 @@ unsigned long DACOM_API FEngineObject::GetTransformUser(void* Instance)
     return EngineGetTransformUser(this, (FEngineInstance*)Instance);
 }
 unsigned long DACOM_API FEngineObject::CreateJoint(void* Parent, void* Child,
-                                                     const unsigned long* Payload)
+                                                     const FEngineJointWord* Payload)
 {
     return EngineCreateJoint(this, (FEngineInstance*)Parent,
                               (FEngineInstance*)Child, Payload);
@@ -7754,7 +7745,7 @@ unsigned long DACOM_API FEngineObject::DestroyJoint(void* Parent, void* Child)
     return EngineDestroyJoint(this, (FEngineInstance*)Parent,
                               (FEngineInstance*)Child);
 }
-unsigned long* DACOM_API FEngineObject::GetInstanceRelative(void* Instance)
+FEngineJointWord* DACOM_API FEngineObject::GetInstanceRelative(void* Instance)
 {
     return EngineGetInstanceRelative(this, (FEngineInstance*)Instance);
 }

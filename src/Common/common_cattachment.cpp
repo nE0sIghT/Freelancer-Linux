@@ -88,10 +88,10 @@ namespace
     // that frame) through IEngine::CreateJoint; otherwise IHardpoint::ConnectHardpoints. Returns
     // the child's IEngine::GetInstanceRelative block, or null when either archetype or
     // hardpoint lookup fails. Both archetype handles are released, also when they are -1.
-    unsigned long* ConnectAttachedHardpoints(long ParentInst, char const* ParentHp, long ChildInst,
+    FEngineJointWord* ConnectAttachedHardpoints(long ParentInst, char const* ParentHp, long ChildInst,
                                              char const* ChildHp)
     {
-        unsigned long* Result = nullptr;
+        FEngineJointWord* Result = nullptr;
         void* ParentHandle = DALib::Engine->GetInstanceArchetype((void*)ParentInst); // +0x64
         if (ParentHandle != (void*)-1)
         {
@@ -165,7 +165,7 @@ namespace
                                 Joint.Max = ChildData.Max;
                             }
                             DALib::Engine->CreateJoint((void*)ParentInst, (void*)ChildInst,
-                                                       (unsigned long const*)&Joint); // +0xbc
+                                                       reinterpret_cast<const FEngineJointWord*>(&Joint)); // +0xbc
                         }
                         else
                         {

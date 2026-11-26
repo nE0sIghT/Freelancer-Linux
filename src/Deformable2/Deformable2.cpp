@@ -4367,7 +4367,7 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
             Chain.push_back(Cursor);
             void* const CursorInstance = (void*)((ptrdiff_t)Cursor);
             Parent = (int)((ptrdiff_t)(G_Engine->GetInstanceParent(CursorInstance)));
-            const unsigned long* Relative = G_Engine->GetInstanceRelative(CursorInstance);
+            const FEngineJointWord* Relative = G_Engine->GetInstanceRelative(CursorInstance);
             if (Relative[0] == 4)
             {
                 const float* Axis = (const float*)(Relative + 4);

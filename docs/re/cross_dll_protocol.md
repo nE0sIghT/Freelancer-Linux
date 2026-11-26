@@ -43,6 +43,9 @@ From cheap to expensive; do not jump straight to the last steps.
 - `IEngine::QueryEngineComponent` (slot 18) accepts an archetype handle as
   `std::intptr_t`. EngBase converts it back to a pointer before dispatching
   `IEngineComponent::QueryArchetype`. The invalid-handle value is `-1`.
+- The joint payload at `IEngine` slots 47 and 49 is 23 four-byte words.
+  EngBase keeps those words in each instance and decodes the UTF constraint
+  records at the same width on both architectures.
 - `IChannel` slots 3, 4 and 16 share `FAnimBindOut`. Its sink, context and
   instance fields carry native pointers. Channel and mixer share the same
   descriptor type, with the original slot order and argument count.

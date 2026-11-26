@@ -378,7 +378,7 @@ FMixerOverlay::FMixerOverlay(const FAnimBindOut* Desc)
     Type = MixerOverlayNode;                                                    // 0661d5cd
     if (Desc->Kind == 0)                                         // 0661d5d8 -> 0661d678
     {
-        const unsigned long* Relative = G_AnimEngine->GetInstanceRelative(Desc->Instance);
+        const FEngineJointWord* Relative = G_AnimEngine->GetInstanceRelative(Desc->Instance);
         if (Relative != nullptr)                                 // 0661d68a
         {
             Count = MixerJointValueCount(Relative[0]);           // 0661d68e..c5
@@ -673,7 +673,7 @@ void MixerWalkPlayback(FAnimationObject* Animation, const FAnimBindOut* Desc, FM
         unsigned long Kind = 0;
         if (Desc->Kind == 0)                                     // 06615578..94
         {
-            const unsigned long* Relative = G_AnimEngine->GetInstanceRelative(Desc->Instance);
+            const FEngineJointWord* Relative = G_AnimEngine->GetInstanceRelative(Desc->Instance);
             if (Relative != nullptr)
                 Kind = MixerJointValueCount(Relative[0]);
         }

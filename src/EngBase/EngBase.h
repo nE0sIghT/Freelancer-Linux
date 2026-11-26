@@ -97,8 +97,6 @@ static const unsigned long G_ChannelHoldFlag = 0x4;
 // FUN_06616c10 06616d32: the first playback id IAnimation2::PlayScript hands out.
 static const unsigned long G_AnimFirstPlaybackId = 0xED;
 
-static const unsigned long G_EngineInstanceSize = 0xEC;
-static const unsigned long G_TransformObjectSize = 0x48;
 static const unsigned long G_InstanceFlagOwnedTransform = 2;
 
 static const unsigned long G_PriorityEngine = 0x40000000;
@@ -200,7 +198,7 @@ struct FConstraintRecord
 {
     FArchetypeChild* ChildPart;
     FArchetypeChild* ParentPart;
-    unsigned long Payload[G_EngineJointPayloadDwords];  // 0x17, engine/engbase.h
+    FEngineJointWord Payload[G_EngineJointPayloadDwords];  // 0x17, engine/engbase.h
 };
 
 // Pooled archetype handle; destroy members before returning storage.
@@ -294,7 +292,7 @@ struct FEngineInstance
     void* UserData;
     float Matrix[12];
     // FUN_06625560: type[0], rest pos[1..3], T[4..6], 3x3[7..15], axis[16..18].
-    unsigned long Relative[G_EngineJointPayloadDwords];  // 0x17, engine/engbase.h
+    FEngineJointWord Relative[G_EngineJointPayloadDwords];  // 0x17, engine/engbase.h
     float JointState[7];
     unsigned char bWorldDirty;
     unsigned char PadD5[3];
@@ -376,9 +374,9 @@ struct FEngineObject : IEngine
     GENRESULT DACOM_API SetTransformUser(void* Instance, unsigned long User) override;
     unsigned long DACOM_API GetTransformUser(void* Instance) override;
     unsigned long DACOM_API CreateJoint(void* Parent, void* Child,
-                                         const unsigned long* Payload) override;
+                                         const FEngineJointWord* Payload) override;
     unsigned long DACOM_API DestroyJoint(void* Parent, void* Child) override;
-    unsigned long* DACOM_API GetInstanceRelative(void* Instance) override;
+    FEngineJointWord* DACOM_API GetInstanceRelative(void* Instance) override;
     unsigned long DACOM_API SetJointParams(void* Instance, unsigned long Index,
                                             const float* Values) override;
     unsigned long DACOM_API GetJointParams(void* Instance, unsigned long Index,

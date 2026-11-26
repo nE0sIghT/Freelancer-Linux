@@ -138,7 +138,7 @@ namespace
     // FUN_062883c0 reads it. common_cattachment.cpp's file-local FRevoluteJoint is the same block.
     struct FPhySysJointBlock
     {
-        unsigned long Type;  // +0x00  0, 1 or 2 (anything else: the pose is left as the parent's)
+        FEngineJointWord Type; // +0x00  0, 1 or 2 (anything else: the pose is left as the parent's)
         FVector ParentPoint; // +0x04
         FVector ChildPoint;  // +0x10
         FMatrix Orient;      // +0x1c
@@ -207,7 +207,7 @@ namespace CmnPhySys
             Engine->GetInstanceRelative(PhySys_InstanceHandle(Child));
 
             // .text:06288441..06288474: start from the parent's transform; keep its rotation.
-            // IEngine +0xc4 hands back the child's joint block (typed unsigned long* there).
+            // IEngine +0xc4 hands back the child's joint block.
             FTransform Local = *ParentTransform;
             FPhySysJointBlock const* const Joint =
                 (FPhySysJointBlock const*)Engine->GetInstanceRelative(PhySys_InstanceHandle(Child));
