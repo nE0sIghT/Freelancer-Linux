@@ -68,16 +68,6 @@ namespace
     {
         return reinterpret_cast<IVP_Contact_Point*>(Node + *reinterpret_cast<int16_t*>(Node + 0xc)); // `MOVSX ESI,word [EAX+0xc]; ADD ESI,EAX`
     }
-
-    // FUN_06346770 (thiscall): the long-term impact info's constructor body
-    // -- Status (+0x52) word = 0, the dword at +0x54 &= 0xfffffc00. 063464a0
-    // inlines the same two stores (:06346534-:0634654e).
-    void IVP_Mindist_Reset_Long_Term_State(IVP_Impact_Solver_Long_Term* Info)
-    {
-        uint32_t* const Dword54 = reinterpret_cast<uint32_t*>(&Info->StateProcessed);
-        *Dword54 &= 0xfffffc00u;
-        Info->Status = 0;
-    }
 }
 
 // ============================================================================
@@ -169,7 +159,7 @@ static void IVP_Core_Recalc_Contact_Points_Of_Fixed_Core(IVP_Core* Core)
             {
                 OtherCore->ensure_objects_in_simulation();  // :06346528 FUN_06347db0 (ECX = the other core)
                 IVP_UpdatePairRecordContactFrame(Record);   // :0634652f FUN_0635a1e0
-                IVP_Mindist_Reset_Long_Term_State(&Info);   // :06346534-:0634654e
+                Info.ResetContactState();   // :06346534-:0634654e
                 IVP_PopulatePairRecordIntoOwner(Record, &Info); // :06346552 FUN_06358c50
                 IVP_ComputePairRecordMassFactor(Record);    // :06346559 FUN_063562d0
             }
@@ -251,7 +241,7 @@ void __fastcall FUN_063465a0(IVP_Core* Core)
             // :06346690-:063466d6: a fresh stack long-term info per contact
             // point (three trivial vector ctor iterators 06273bc0, then 06346770).
             IVP_Impact_Solver_Long_Term Info;
-            IVP_Mindist_Reset_Long_Term_State(&Info);
+            Info.ResetContactState();
             IVP_UpdatePairRecordContactFrame(Record);       // :063466dd FUN_0635a1e0
             IVP_PopulatePairRecordIntoOwner(Record, &Info);  // :063466e9 FUN_06358c50
             IVP_ComputePairRecordMassFactor(Record);         // :063466f0 FUN_063562d0

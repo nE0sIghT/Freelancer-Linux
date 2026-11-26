@@ -510,25 +510,41 @@ public:
     // and +0xc8 are 0x10 apart), and two of them end exactly at +0xd8 = the
     // confirmed retail allocation size, with no trailing bytes left over.
     IVP_Mindist_PadVec CoordOSCrossNormal[2]; // +0xB8 / +0xC8
+
+    void ResetContactState()
+    {
+        // The arena and stack supply uninitialized storage. The friction
+        // flags use only bits 0 and 1, so there is no old value to read.
+        Status = 0;
+        StateProcessed = 0;
+        FrictionIsBroken = 0;
+    }
+
+    void MarkBrokenFriction()
+    {
+        FrictionIsBroken = (FrictionIsBroken & 0xfcu) | 1u;
+    }
+
+    bool HasBrokenFriction() const
+    {
+        return (FrictionIsBroken & 3u) == 1u;
+    }
 };
-static_assert(sizeof(IVP_Impact_Solver_Long_Term) >= 0xD8, "IVP_Impact_Solver_Long_Term must be at least as large as its confirmed retail fields (D-item3301 pass, 2026-09-10: FUN_0635a1e0's own operator_new(0xd8) call site confirms the real retail alloc size)");
 static_assert(offsetof(IVP_Impact_Solver_Long_Term, SolverContactPointWS) == 0x20, "IVP_Impact_Solver_Long_Term+0x20");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, Feature0) == 0x38, "IVP_Impact_Solver_Long_Term+0x38");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, Feature1) == 0x3C, "IVP_Impact_Solver_Long_Term+0x3C");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, Materials) == 0x40, "IVP_Impact_Solver_Long_Term+0x40");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, LastImpactTimeStep) == 0x58, "IVP_Impact_Solver_Long_Term+0x58");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, TangentAxis0) == 0x78, "IVP_Impact_Solver_Long_Term+0x78");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, TangentAxis1) == 0x88, "IVP_Impact_Solver_Long_Term+0x88");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, CoordOS) == 0x98, "IVP_Impact_Solver_Long_Term+0x98");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, EffectiveMassDenomRecip) == 0x68, "IVP_Impact_Solver_Long_Term+0x68");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, EffectiveMassDenom) == 0x6C, "IVP_Impact_Solver_Long_Term+0x6C");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, ChildCandidate) == 0x70, "IVP_Impact_Solver_Long_Term+0x70");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, CoordOSCrossNormal) == 0xB8, "IVP_Impact_Solver_Long_Term+0xB8");
-// Upper bound: retail allocates exactly 0xD8 bytes for this class
-// (Common.dll.txt:0635a1f9, `PUSH 0xd8` into FUN_06347380). A field declared
-// PAST the end of the retail object is a real, shipped-before bug class, so the
-// size is pinned from both sides now that the trailing span is named.
-static_assert(sizeof(IVP_Impact_Solver_Long_Term) <= 0xE0, "IVP_Impact_Solver_Long_Term must fit retail's 0xD8-byte allocation (rounded up to this class's own 16-byte alignment)");
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, Feature0) == (sizeof(void*) == 4 ? 0x38 : 0x40));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, Feature1) == (sizeof(void*) == 4 ? 0x3c : 0x48));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, Materials) == (sizeof(void*) == 4 ? 0x40 : 0x50));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, LastImpactTimeStep) == (sizeof(void*) == 4 ? 0x58 : 0x70));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, TangentAxis0) == (sizeof(void*) == 4 ? 0x78 : 0xa0));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, TangentAxis1) == (sizeof(void*) == 4 ? 0x88 : 0xb0));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, CoordOS) == (sizeof(void*) == 4 ? 0x98 : 0xc0));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, EffectiveMassDenomRecip) == (sizeof(void*) == 4 ? 0x68 : 0x88));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, EffectiveMassDenom) == (sizeof(void*) == 4 ? 0x6c : 0x8c));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, ChildCandidate) == (sizeof(void*) == 4 ? 0x70 : 0x90));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, CoordOSCrossNormal) == (sizeof(void*) == 4 ? 0xb8 : 0xe0));
+// The retail i686 allocation of 0xd8 bytes rounds up to 0xe0 in the arena.
+static_assert(sizeof(IVP_Impact_Solver_Long_Term) == (sizeof(void*) == 4 ? 0xe0 : 0x100));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, StateProcessed) == (sizeof(void*) == 4 ? 0x54 : 0x6c));
 
 // Complete IVP_Impact_Solver context structure (size ~0x110 = 272 bytes)
 class alignas(16) IVP_Impact_Solver
@@ -1421,11 +1437,11 @@ static_assert(offsetof(IVP_Contact_Point, GapDistance) == 0x58, "IVP_Contact_Poi
 static_assert(offsetof(IVP_Contact_Point, _const5c) == 0x5C, "IVP_Contact_Point+0x5C");
 static_assert(offsetof(IVP_Contact_Point, _flags60) == 0x60, "IVP_Contact_Point+0x60");
 static_assert(offsetof(IVP_Contact_Point, HasNegativePullSince) == 0x64, "IVP_Contact_Point+0x64");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, IndexInFs) == 0x50, "IVP_Impact_Solver_Long_Term+0x50");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, FrictionIsBroken) == 0x55, "IVP_Impact_Solver_Long_Term+0x55");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, FrictionInfos) == 0x58, "IVP_Impact_Solver_Long_Term+0x58");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, HasNegativePullSince) == 0x60, "IVP_Impact_Solver_Long_Term+0x60");
-static_assert(offsetof(IVP_Impact_Solver_Long_Term, GapDistance) == 0x64, "IVP_Impact_Solver_Long_Term+0x64");
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, IndexInFs) == (sizeof(void*) == 4 ? 0x50 : 0x68));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, FrictionIsBroken) == (sizeof(void*) == 4 ? 0x55 : 0x6d));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, FrictionInfos) == (sizeof(void*) == 4 ? 0x58 : 0x70));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, HasNegativePullSince) == (sizeof(void*) == 4 ? 0x60 : 0x80));
+static_assert(offsetof(IVP_Impact_Solver_Long_Term, GapDistance) == (sizeof(void*) == 4 ? 0x64 : 0x84));
 static_assert(offsetof(IVP_Contact_Point, _envTick68) == 0x68, "IVP_Contact_Point+0x68");
 static_assert(offsetof(IVP_Contact_Point, _envTick6c) == 0x6C, "IVP_Contact_Point+0x6C");
 static_assert(offsetof(IVP_Contact_Point, ListManagerOwner) == 0x70, "IVP_Contact_Point+0x70");

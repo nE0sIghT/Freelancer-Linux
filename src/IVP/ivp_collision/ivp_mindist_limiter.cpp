@@ -788,55 +788,28 @@ namespace
     // the temporary contact frame (FUN_06347380, 0xd8 bytes). The callers
     // reset this arena after the impact/recalculation pass; a standalone new
     // would escape that reset every time Candidate->Owner is overwritten.
-    // Preserve the reused block: only Status+0x52 = 0 and the dword at +0x54
-    // &= 0xfffffc00, then publish Owner and increment environment+0x80.
+    // Reset the contact's status and flags, then publish it and increment
+    // the environment's contact count.
     inline IVP_Impact_Solver_Long_Term* IVP_AllocatePairRecordOwner(IVP_Contact_Point* Candidate)
     {
         static_assert(std::is_trivially_default_constructible<IVP_Impact_Solver_Long_Term>::value &&
                       std::is_trivially_destructible<IVP_Impact_Solver_Long_Term>::value,
                       "Contact frames must not construct or retain owned resources in the scratch arena");
-        // The modern alignas(16) object has tail padding; both sizeof(T) and
-        // retail's 0xd8 request consume the same 0xe0-byte arena slot.
-        static_assert(((sizeof(IVP_Impact_Solver_Long_Term) + 0x1fu) & ~size_t(0x1f)) == 0xe0u,
-                      "Contact frame must retain the listing's rounded arena stride");
         IVP_Environment* const Environment = Candidate->Object1->environment;
         void* const Storage = Environment->vector_cores_frozen->GetMem(
             static_cast<int>(sizeof(IVP_Impact_Solver_Long_Term)));
         IVP_Impact_Solver_Long_Term* const Owner = ::new (Storage) IVP_Impact_Solver_Long_Term;
-        uint32_t PackedState;
-        std::memcpy(&PackedState, &Owner->StateProcessed, sizeof(PackedState));
-        Owner->Status = 0;
-        PackedState &= 0xfffffc00u;
-        std::memcpy(&Owner->StateProcessed, &PackedState, sizeof(PackedState));
+        Owner->ResetContactState();
         Candidate->Owner = Owner;
         ++Environment->counter_80;
         return Owner;
     }
 
-    // Offsets this cluster's three contact-frame builders reach through raw
-    // casts or read as a wider type than the header declares. Pinned here
-    // rather than in ivp_mindist.h because this file is the only consumer.
+    // Retail offsets for the contact point fields used by the frame builders.
     static_assert(offsetof(IVP_Contact_Point, _field4c) == 0x4C, "IVP_Contact_Point+0x4C");
     static_assert(offsetof(IVP_Contact_Point, GapDistance) == 0x58, "IVP_Contact_Point+0x58");
     static_assert(offsetof(IVP_Contact_Point, _flags60) == 0x60, "IVP_Contact_Point+0x60");
     static_assert(offsetof(IVP_Impact_Solver_Long_Term, ContactNormalWS) == 0x00, "IVP_Impact_Solver_Long_Term+0x00");
-    static_assert(offsetof(IVP_Impact_Solver_Long_Term, StateProcessed) == 0x54, "IVP_Impact_Solver_Long_Term+0x54");
-
-    // Common.dll.txt:063598cc-063598d9 and :06359ceb-06359cfa, byte-identical
-    // in both leaves: `EAX = [Owner+0x54]; AND EAX,0xfffffdff; OR EAX,0x100;
-    // MOV [Owner+0x54],EAX`. A FULL DWORD read/modify/write at the offset
-    // ivp_mindist.h declares as the single byte `StateProcessed` (06358ee0 in
-    // ivp_impact.cpp reads the same packed dword), reached the same way (a raw
-    // offset cast) rather than widening a shared struct's field for one caller.
-    // Meaning of the bit pair: bit 0x200 cleared, bit 0x100 set, on the branch
-    // where the closest point falls OUTSIDE the feature it was matched
-    // against -- outside the triangle in the poly case below, outside the
-    // segment's [0,1] parameter range in the edge case.
-    inline void IVP_FlagOwnerContactOutsideFeature(IVP_Impact_Solver_Long_Term* Owner)
-    {
-        uint32_t* const State = reinterpret_cast<uint32_t*>(reinterpret_cast<char*>(Owner) + 0x54);
-        *State = (*State & 0xFFFFFDFFu) | 0x00000100u;
-    }
 
     // The owner's ContactNormalWS (+0x00) and TangentAxis0 (+0x78) are 16-byte
     // slots that retail hands to IVP_U_Float_Point methods (FUN_06347ef0 with
@@ -941,7 +914,7 @@ namespace
             const uint32_t SignBits = (IVP_ContactFrameFloatBits(Qr.Checks[1]) | IVP_ContactFrameFloatBits(Qr.Checks[2])) |
                                       IVP_ContactFrameFloatBits(Qr.Checks[0]);
             if ((SignBits & 0x80000000u) != 0u)
-                IVP_FlagOwnerContactOutsideFeature(Owner);
+                Owner->MarkBrokenFriction();
         }
 
         IVP_U_Point Normal;
@@ -1061,7 +1034,7 @@ namespace
                                (double)(ToPoint.x) * EdgeDir.x;
             const double Along = Dot * ((double)(InvEdgeLength) * InvEdgeLength);
             if (!(Along >= 0.0) || Along > 1.0)
-                IVP_FlagOwnerContactOutsideFeature(Owner);
+                Owner->MarkBrokenFriction();
         }
     }
 
@@ -3568,9 +3541,7 @@ int IVP_ListManager_RefreshAttachedCtxAndCountLive(IVP_ListManager_CorePairEntry
         IVP_Impact_Solver_Long_Term* Owner = Record->Owner;
         IVP_PopulatePairRecordIntoOwner(Record, Owner);
 
-        const uint32_t PackedState = *reinterpret_cast<uint32_t*>(
-            reinterpret_cast<char*>(Owner) + offsetof(IVP_Impact_Solver_Long_Term, StateProcessed));
-        if ((PackedState & 0x300) == 0x100)
+        if (Owner->HasBrokenFriction())
         {
             --LiveCount;
             Manager->RemoveDistFromSystem(Record);

@@ -2077,7 +2077,7 @@ void IVP_Contact_Point_Calc_Friction_Edge_Edge(IVP_Contact_Point* Cp, const IVP_
     if (!(QuadLength > (double)(0x1.197998p-40f)))                         // DAT_063a5494 (0x2b8cbccc, 1e-12f)
     {
         // :0635a0ef-0635a14d -- parallel edges.
-        LongTerm->FrictionIsBroken = (uint8_t)((LongTerm->FrictionIsBroken & 0xfdu) | 0x01u);
+        LongTerm->MarkBrokenFriction();
         OutScratch->x = 0.0f;
         OutScratch->y = 0.0f;
         OutScratch->z = 0.0f;
@@ -2144,7 +2144,7 @@ void IVP_Contact_Point_Calc_Friction_Edge_Edge(IVP_Contact_Point* Cp, const IVP_
     Cp->_flags60 &= 0xffffff00u;
     if (!(TL >= 0.0f) || TL > 1.0f || !(TK >= 0.0f) || TK > 1.0f)
     {
-        LongTerm->FrictionIsBroken = (uint8_t)((LongTerm->FrictionIsBroken & 0xfdu) | 0x01u);
+        LongTerm->MarkBrokenFriction();
     }
 }
 

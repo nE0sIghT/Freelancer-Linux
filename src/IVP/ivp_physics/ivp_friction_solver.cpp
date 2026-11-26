@@ -718,7 +718,7 @@ void IVP_ListManager::RecheckFrDistsBeforeSolve()
         bool bRemove = true;
         if (!(Dist->GapDistance >= G_IVP_MindistSettings.max_distance_for_friction))
         {
-            bRemove = (Dist->Owner->FrictionIsBroken & 0x3) == 0x1;
+            bRemove = Dist->Owner->HasBrokenFriction();
         }
 
         if (bRemove)
@@ -1052,9 +1052,7 @@ void IVP_Friction_Sys_Static::DoSimulationSingleFriction(IVP_Event_Sim* EventSim
 
     if (!(Dist->GapDistance >= G_IVP_MindistSettings.max_distance_for_friction))
     {
-        const uint32_t OwnerState = *reinterpret_cast<const uint32_t*>(
-            reinterpret_cast<const char*>(Dist->Owner) + offsetof(IVP_Impact_Solver_Long_Term, StateProcessed));
-        if ((OwnerState & 0x300u) != 0x100u)
+        if (!Dist->Owner->HasBrokenFriction())
         {
             return;
         }

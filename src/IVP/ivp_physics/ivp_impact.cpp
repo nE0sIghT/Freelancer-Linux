@@ -344,7 +344,7 @@ void IVP_Impact_System::recalc_pair_dists_except(IVP_ListManager_CorePairEntry* 
         IVP_UpdatePairRecordContactFrame(Cp);            // FUN_0635a1e0
         IVP_Impact_Solver_Long_Term* const LongTerm = Cp->Owner;
         IVP_PopulatePairRecordIntoOwner(Cp, LongTerm);   // FUN_06358c50
-        if ((LongTerm->FrictionIsBroken & 0x3u) == 0x1u)
+        if (LongTerm->HasBrokenFriction())
         {
             AssociatedFs->RemoveDistFromSystem(Cp);      // FUN_06355490
         }
