@@ -37,7 +37,15 @@ int main()
     {
         SaveGame_Writer writer;
         if (!writer.Open(path)) return 4;
-        for (int i = 0; i < 4; ++i) Reputation::Save(&writer);
+        Reputation::Relation updates[] = {{b, 0.75f}, {c, -0.75f}, {d, 0.25f}};
+        for (int i = 0; i < 4; ++i) {
+            // The client replaces a group's relation set when receiving updates.
+            Reputation::set(first, updates, 3);
+            float feeling = 0;
+            if (Reputation::get_feelings_towards(a, b, feeling) != 0 ||
+                feeling != 0.75f) return 7;
+            Reputation::Save(&writer);
+        }
         if (writer.HadWriteError()) return 5;
         writer.Close();
     }
