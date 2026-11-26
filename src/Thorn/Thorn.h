@@ -20,7 +20,6 @@ static const char* const G_Name3DMathEngine = "3DMathEngine";
 
 static const unsigned long G_ThornRegisterPriority = 0x40000000;
 static const unsigned long G_FactoryIidCompareBytes = 0x17; // "1.11_IComponentFactory" + NUL
-static const unsigned long G_AggDescSizeThorn = 0x14;
 
 // x86math.h's FVector, which Thorn and SoundManager each used to redeclare.
 typedef FVector FVec3;
@@ -32,17 +31,6 @@ struct FQuat
     float Y;
     float Z;
 };
-
-// Thorn factories: size 0x14, +4 name, +8 outer, +0xC inner-out (not FAGGDESC14 IID layout).
-struct FThornAggDesc14
-{
-    unsigned long Size;
-    const char* NameAt4;
-    IDAComponent* Outer;
-    IDAComponent** InnerOut;
-    unsigned int Field_0x10; // TODO: meaning unknown; Lua producers store zero.
-};
-static_assert(sizeof(FThornAggDesc14) == 0x14, "Thorn creation descriptor size");
 
 // Retail COM aggregation shape shared by the CV_CRSplinePath object
 // (controlling unknown at +0x70, embedded inner unknown at +0x74) and the

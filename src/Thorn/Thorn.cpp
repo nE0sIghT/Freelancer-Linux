@@ -823,13 +823,13 @@ namespace
         // already passes the exact-case names.
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
-            if (Desc->size != G_AggDescSizeThorn)
+            if (Desc->size != sizeof(FAGGDESC14))
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
             }
 
-            FThornAggDesc14* Extended = reinterpret_cast<FThornAggDesc14*>(Desc);
+            const auto* Extended = reinterpret_cast<const FAGGDESC14*>(Desc);
             if (std::strcmp(Extended->NameAt4, Name_) != 0)
             {
                 *Instance = nullptr;
@@ -846,7 +846,7 @@ namespace
                     *Instance = nullptr;
                     return GR_OUT_OF_MEMORY;
                 }
-                Inner = Engine->Aggregate(Extended->Outer);
+                Inner = Engine->Aggregate(Extended->OuterUnknown);
                 Object = static_cast<IScriptEngine*>(Engine);
             }
             else if (Kind_ == KindParamCurve)
@@ -864,7 +864,7 @@ namespace
             {
                 // LAB_06f37400: only allocation failure returns -4 here;
                 // math is acquired lazily by spline operations.
-                Object = ThornCreateSplinePath(Name_, Kind_ == KindSplineOrient, Extended->Outer,
+                Object = ThornCreateSplinePath(Name_, Kind_ == KindSplineOrient, Extended->OuterUnknown,
                                                &Inner);
                 if (Object == nullptr)
                 {
@@ -877,8 +877,8 @@ namespace
                 return GR_GENERIC;
             }
 
-            if (Kind_ != KindParamCurve && Extended->Outer != nullptr)
-                *Extended->InnerOut = Inner;
+            if (Kind_ != KindParamCurve && Extended->OuterUnknown != nullptr)
+                *Extended->InnerUnknown = Inner;
 
             *Instance = Object;
             return GR_OK;

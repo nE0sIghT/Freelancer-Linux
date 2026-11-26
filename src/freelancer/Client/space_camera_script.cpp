@@ -511,30 +511,9 @@ void* ScriptCameraWatchedObject(const FScriptCamera* Cam)
 
 bool ScriptCameraActivate(FScriptCamera* Cam, const int* ViewRect4)
 {
-    // 0x0051e4d9 .. 0x0051e515: build an IScriptEngine through DACOM and query the interface off
-    // it. Retail's descriptor says 0x14 bytes even though dacom.h's plain AGGDESC is 0xC, which
-    // is the same five-dword shape ThornScriptLoad uses -- declared locally at the retail size so
-    // the callee cannot read past the end.
-    struct FScriptAggDesc
-    {
-        unsigned long Size;
-        const char* Name;
-        void* Field08;
-        void* Field0C;
-        void* Field10;
-    };
-    static_assert(sizeof(FScriptAggDesc) == 0x14, "retail descriptor is 0x14 bytes");
-
-    // 0x0051e4d9: DALib::Dacom is read and used with no null test.
+    // 0x0051e4d9 .. 0x0051e515: create IScriptEngine and query its interface.
     ICOManager* const Manager = DALib::Dacom;
-
-    // 0x0051e4c9 .. 0x0051e4eb: the out slot and the three trailing descriptor dwords are zeroed.
-    FScriptAggDesc Desc;
-    Desc.Size = 0x14;
-    Desc.Name = kScriptEngineFactory;
-    Desc.Field08 = nullptr;
-    Desc.Field0C = nullptr;
-    Desc.Field10 = nullptr;
+    FAGGDESC14 Desc{sizeof(FAGGDESC14), kScriptEngineFactory, nullptr, nullptr, 0};
 
     // 0x0051e4ff: ICOManager slot 3 (CreateInstance); the result is not tested.
     void* Instance = nullptr;

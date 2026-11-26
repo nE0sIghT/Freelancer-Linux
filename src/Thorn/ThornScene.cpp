@@ -7298,17 +7298,20 @@ namespace
     int SaveBufAppendIntegerAsDouble(FThornSaveBuf* Buf, unsigned int IntegerWord,
                                     const FThornEntitySnap* SecondaryDesc)
     {
-        static_assert(sizeof(SecondaryDesc) == 4, "Thorn writer requires Win32 pointers");
+        // Preserve the word order and the low 32 bits of the descriptor pointer.
         const unsigned int Words[2] = {IntegerWord,
             static_cast<unsigned int>(reinterpret_cast<ULONG_PTR>(SecondaryDesc))};
         double Payload;
         std::memcpy(&Payload, Words, sizeof(Payload));
         char Temporary[512];
-        // Native current-MSVC Win32 va_list reads the actual double object.
-        // Passing it by value would add FLD64/FSTP64 before CRT consumption.
+#if defined(_M_IX86) || defined(__i386__)
+        // Let the CRT read the assembled bits without an intermediate x87 load/store.
         va_list Args = reinterpret_cast<va_list>(&Payload);
         std::vsprintf(Temporary, "%.6f", Args);
         va_end(Args);
+#else
+        std::sprintf(Temporary, "%.6f", Payload);
+#endif
         return SaveBufAppendText(Buf, Temporary);
     }
 
@@ -7681,10 +7684,10 @@ namespace
         Arguments[2] = static_cast<double>(M20);
         Arguments[1] = static_cast<double>(M10);
         Arguments[0] = static_cast<double>(M00);
-        // Current x86 va_list reads these nine actual double objects in order.
-        va_list Args = reinterpret_cast<va_list>(const_cast<double*>(Arguments));
-        std::vsprintf(Temporary, Format, Args);
-        va_end(Args);
+        // The quaternion formats consume only the first four staged values.
+        std::sprintf(Temporary, Format,
+                     Arguments[0], Arguments[1], Arguments[2], Arguments[3], Arguments[4],
+                     Arguments[5], Arguments[6], Arguments[7], Arguments[8]);
         return SaveBufAppendText(Buf, Temporary);
     }
 

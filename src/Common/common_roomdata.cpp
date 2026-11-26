@@ -203,15 +203,7 @@ IScriptEngine* __cdecl ThornScriptLoad(char const* Path)
     // IScriptEngine, Release of the instance -- none of the three results is tested.
     ICOManager* const Manager = DALib::Dacom;
 
-    // The descriptor retail builds at 0627b929 is five dwords with Size 0x14 -- dacom.h's
-    // aggregate descriptor, here with no outer / inner unknown.
-    static_assert(sizeof(FAGGDESC14) == 0x14, "retail descriptor is 0x14 bytes");
-    FAGGDESC14 Desc;
-    Desc.Size = 0x14;
-    Desc.NameAt4 = "IScriptEngine";
-    Desc.OuterUnknown = nullptr;
-    Desc.InnerUnknown = nullptr;
-    Desc.Reserved10 = 0;
+    FAGGDESC14 Desc{sizeof(FAGGDESC14), "IScriptEngine", nullptr, nullptr, 0};
 
     void* Instance = nullptr;
     Manager->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc), &Instance);
