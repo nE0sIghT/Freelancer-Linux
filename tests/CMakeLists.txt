@@ -479,6 +479,14 @@ if(TARGET dacom)
   target_compile_options(native-reputation-save PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(native-reputation-save PRIVATE Server Common DALib dacom)
   add_test(NAME native-reputation-save COMMAND native-reputation-save)
+  # Watchable/BaseWatcher + CommReferrable + MarshalBuffer layout family check
+  # (results/amd64-watchable-layout-6c231f7, baseline 5912463): intrusive watcher
+  # chain semantics, wire-format goldens, LP64 get_U32 slot fix, clone path.
+  add_executable(native-watchable-layout native_watchable_layout.cpp)
+  target_include_directories(native-watchable-layout PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+  target_compile_options(native-watchable-layout PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-watchable-layout PRIVATE Common)
+  add_test(NAME native-watchable-layout COMMAND native-watchable-layout)
   add_executable(native-reputation-layout native_reputation_layout.cpp)
   target_include_directories(native-reputation-layout PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
   target_compile_options(native-reputation-layout PRIVATE -fms-extensions -fdeclspec)

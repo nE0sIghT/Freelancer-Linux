@@ -913,7 +913,8 @@ private:
     BaseWatcher* Next;          // +0x04  next in watcher chain
 };
 
-static_assert(sizeof(BaseWatcher) == 0x08, "BaseWatcher sizeof 0x08 (two 4-byte pointers)");
+static_assert(sizeof(BaseWatcher) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "Unexpected native layout: sizeof(BaseWatcher)");
 
 // ---------------------------------------------------------------------------
 // EquipDesc — sizeof 0x20. ctor 0xa9ae0. Hardpoint "BAY" = internal cargo.

@@ -1536,9 +1536,12 @@ struct COMMON_API ScanList
     int Capacity;               // +0x804  always 256 in practice (retail never resizes)
 };
 
-static_assert(offsetof(ScanList, Count) == 0x800, "ScanList+0x800 Count");
-static_assert(offsetof(ScanList, Capacity) == 0x804, "ScanList+0x804 Capacity");
-static_assert(sizeof(ScanList) == 0x808, "ScanList sizeof 0x808 (256 * sizeof(BaseWatcher) + 2 ints)");
+static_assert(offsetof(ScanList, Count) == sizeof(ScanList::Entries),
+              "ScanList Count follows watcher entries");
+static_assert(offsetof(ScanList, Capacity) == sizeof(ScanList::Entries) + sizeof(int),
+              "ScanList Capacity follows Count");
+static_assert(sizeof(ScanList) == (sizeof(void*) == 4 ? 0x808 : 0x1008),
+              "Unexpected native layout: sizeof(ScanList)");
 
 // Listing CEScanner operator_new(0x840). Type 0x80000. Two bases, per retail's
 // ??_7CEScanner@@6BCInternalEquip@@@ and ??_7CEScanner@@6BFilter@ScanList@@@ (.rdata 0639cac0):

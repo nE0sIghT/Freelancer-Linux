@@ -38,6 +38,7 @@ class IVP_Controller;               // CObject::GolemController (+0x60)
 #include <list>
 #include <map>
 #include <set>
+#include <type_traits>
 #include <vector>
 
 struct IObjDB;
@@ -1966,8 +1967,12 @@ struct TWatcher : public BaseWatcher
         Watchable const* const Watched = target();
         if (Watched == nullptr)
             return nullptr;
-        return reinterpret_cast<T*>(
-            reinterpret_cast<char*>(const_cast<Watchable*>(Watched)) - WatchableOffset);
+        auto* Mutable = const_cast<Watchable*>(Watched);
+        if constexpr (std::is_same_v<T, CSimple>)
+            return reinterpret_cast<T*>(reinterpret_cast<char*>(Mutable) -
+                                        WatchableOffset);
+        else
+            return static_cast<T*>(Mutable);
     }
 
     // `EAX = Object ? Object + WatchableOffset : 0; CMP EAX,[this]; JZ; set_pointer(EAX)`.
@@ -1978,14 +1983,18 @@ struct TWatcher : public BaseWatcher
 
     static Watchable const* WatchableOf(T* Object)
     {
-        return reinterpret_cast<Watchable const*>(reinterpret_cast<char*>(Object) + WatchableOffset);
+        if constexpr (std::is_same_v<T, CSimple>)
+            return &Object->SelfWatchable;
+        else
+            return Object;
     }
 };
 
-using FObjRWWatcher = TWatcher<IObjRW, 0x08>;
-using FSimpleWatcher = TWatcher<CSimple, 0x9c>;
+using FObjRWWatcher = TWatcher<IObjRW, 2 * sizeof(void*)>;
+using FSimpleWatcher = TWatcher<CSimple, offsetof(CSimple, SelfWatchable)>;
 
-static_assert(sizeof(FObjRWWatcher) == 0x08, "TWatcher adds no data to BaseWatcher");
+static_assert(sizeof(FObjRWWatcher) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "Unexpected native layout: sizeof(FObjRWWatcher)");
 
 // FAnimScriptRef (CShip +0x22c BayAnim, CSolar +0x1c0 / +0x1cc) is declared in common_cequip.h,
 // next to its third owner CEInternalFX.

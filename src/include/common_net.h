@@ -57,7 +57,8 @@ struct COMMON_API Watchable
     unsigned int unwatch();
 };
 
-static_assert(sizeof(Watchable) == 0x04, "Watchable size");
+static_assert(sizeof(Watchable) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "Unexpected native layout: sizeof(Watchable)");
 
 // ---------------------------------------------------------------------------
 // CommReferrable - holder of a voice "msg_id_prefix" (base of Archetype::Ship at +0x94 and
@@ -85,8 +86,10 @@ struct COMMON_API CommReferrable
     TString<64> MsgIdPrefix;    // +0x04
 };
 
-static_assert(sizeof(CommReferrable) == 0x48, "CommReferrable size");
-static_assert(offsetof(CommReferrable, MsgIdPrefix) == 0x04, "CommReferrable+0x04 msg_id_prefix");
+static_assert(sizeof(CommReferrable) == (sizeof(void*) == 4 ? 0x48 : 0x50),
+              "Unexpected native layout: sizeof(CommReferrable)");
+static_assert(offsetof(CommReferrable, MsgIdPrefix) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "Unexpected native layout: offsetof(CommReferrable, MsgIdPrefix)");
 
 // ---------------------------------------------------------------------------
 // MPCritSec — lazy-initialized CRITICAL_SECTION wrapper
@@ -117,9 +120,12 @@ private:
     bool bInitialized;                // +0x18
 };
 
-// The two asserts together pin bInitialized at +0x18 (offsetof cannot name the private field here).
-static_assert(sizeof(CRITICAL_SECTION) == 0x18, "CRITICAL_SECTION is 0x18 bytes on x86");
-static_assert(sizeof(MPCritSec) == 0x1C, "MPCritSec size");
+// The two asserts together pin bInitialized right behind CRITICAL_SECTION
+// (+0x18 on i686, +0x28 on LP64 hosts; offsetof cannot name the private field here).
+static_assert(sizeof(CRITICAL_SECTION) == (sizeof(void*) == 4 ? 0x18 : 0x28),
+              "Unexpected native layout: sizeof(CRITICAL_SECTION)");
+static_assert(sizeof(MPCritSec) == (sizeof(void*) == 4 ? 0x1C : 0x30),
+              "Unexpected native layout: sizeof(MPCritSec)");
 
 // ---------------------------------------------------------------------------
 // MarshalBuffer — binary serialization buffer
@@ -224,7 +230,8 @@ private:
     // padding to 0x18
 };
 
-static_assert(sizeof(MarshalBuffer) == 0x18, "MarshalBuffer size");
+static_assert(sizeof(MarshalBuffer) == (sizeof(void*) == 4 ? 0x18 : 0x28),
+              "Unexpected native layout: sizeof(MarshalBuffer)");
 
 // ---------------------------------------------------------------------------
 // STATE_MACHINE_EVENT_TYPE enum
@@ -265,7 +272,8 @@ struct SMEventData
     STATE_MACHINE_EVENT_TYPE EventType;  // +0x04
 };
 
-static_assert(sizeof(SMEventData) == 0x08, "SMEventData size");
+static_assert(sizeof(SMEventData) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "Unexpected native layout: sizeof(SMEventData)");
 
 // ---------------------------------------------------------------------------
 // SMControllerEvent — controller-type event (type==4)
@@ -280,7 +288,8 @@ struct SMControllerEvent : SMEventData
     COMMON_API SMControllerEvent(int Id, const void* Data);           // 0x06333180
 };
 
-static_assert(sizeof(SMControllerEvent) == 0x10, "SMControllerEvent size");
+static_assert(sizeof(SMControllerEvent) == (sizeof(void*) == 4 ? 0x10 : 0x18),
+              "Unexpected native layout: sizeof(SMControllerEvent)");
 
 // ---------------------------------------------------------------------------
 // SMMessage — wraps a StateMachineMessage* as an event (type==3)
@@ -296,7 +305,8 @@ struct SMMessage : SMEventData
     COMMON_API SMMessage(StateMachineMessage* Msg);                    // 0x06333160
 };
 
-static_assert(sizeof(SMMessage) == 0x0C, "SMMessage size");
+static_assert(sizeof(SMMessage) == (sizeof(void*) == 4 ? 0x0C : 0x18),
+              "Unexpected native layout: sizeof(SMMessage)");
 
 // ---------------------------------------------------------------------------
 // SM_MESSAGE_SCOPE enum
@@ -374,7 +384,8 @@ private:
     COMMON_API static unsigned int s_unique_message_type_generator;
 };
 
-static_assert(sizeof(StateMachineMessage) == 0x1C, "StateMachineMessage size");
+static_assert(sizeof(StateMachineMessage) == (sizeof(void*) == 4 ? 0x1C : 0x20),
+              "Unexpected native layout: sizeof(StateMachineMessage)");
 
 // ---------------------------------------------------------------------------
 // SMMChangeState — change-state message (extends StateMachineMessage)
@@ -391,7 +402,8 @@ public:
     int NewState;   // +0x1C
 };
 
-static_assert(sizeof(SMMChangeState) == 0x20, "SMMChangeState size");
+static_assert(sizeof(SMMChangeState) == (sizeof(void*) == 4 ? 0x20 : 0x28),
+              "Unexpected native layout: sizeof(SMMChangeState)");
 
 // ---------------------------------------------------------------------------
 // IMessageRouter — abstract message routing interface. Nothing of it is exported and nothing
@@ -447,7 +459,8 @@ protected:
     unsigned int    HandlerId;      // +0x08
 };
 
-static_assert(sizeof(MessageHandler) == 0x0C, "MessageHandler size");
+static_assert(sizeof(MessageHandler) == (sizeof(void*) == 4 ? 0x0C : 0x18),
+              "Unexpected native layout: sizeof(MessageHandler)");
 
 // ---------------------------------------------------------------------------
 // StateMachine — simple two-state FSM
@@ -491,7 +504,8 @@ protected:
     unsigned char bProcessing;      // +0x0D
 };
 
-static_assert(sizeof(StateMachine) == 0x10, "StateMachine size");
+static_assert(sizeof(StateMachine) == (sizeof(void*) == 4 ? 0x10 : 0x18),
+              "Unexpected native layout: sizeof(StateMachine)");
 
 // ---------------------------------------------------------------------------
 // StateMachineMessageHandler — receives messages, extends MessageHandler
@@ -521,7 +535,8 @@ protected:
                                                SM_MESSAGE_SCOPE Scope, int TargetId); // 0x063334b0
 };
 
-static_assert(sizeof(StateMachineMessageHandler) == 0x1C, "StateMachineMessageHandler size");
+static_assert(sizeof(StateMachineMessageHandler) == (sizeof(void*) == 4 ? 0x1C : 0x30),
+              "Unexpected native layout: sizeof(StateMachineMessageHandler)");
 
 // ---------------------------------------------------------------------------
 // StateMachineGroup — manages multiple StateMachineMessageHandlers
@@ -614,7 +629,8 @@ protected:
     static unsigned long g_dwAccountIndex;
 };
 
-static_assert(sizeof(CPlayerAccount) == 0x0C, "CPlayerAccount size");
+static_assert(sizeof(CPlayerAccount) == (sizeof(void*) == 4 ? 0x0C : 0x18),
+              "Unexpected native layout: sizeof(CPlayerAccount)");
 
 // ---------------------------------------------------------------------------
 // Exclusion namespace classes
@@ -688,7 +704,8 @@ struct COMMON_API AsteroidExclusionZone
     Universe::IZone const* get_zone();
 };
 
-static_assert(sizeof(AsteroidExclusionZone) == 0x14, "AsteroidExclusionZone size");
+static_assert(sizeof(AsteroidExclusionZone) == (sizeof(void*) == 4 ? 0x14 : 0x18),
+              "Unexpected native layout: sizeof(AsteroidExclusionZone)");
 
 // NebulaExclusionZone -- sizeof 0x10. The ctor (.text:062bcbc0) and the inlined copy in
 // NebulaExclusionZoneMgr::push_back (.text:062bc73b: operator_new(0x10)) write +0x00 = 0,
@@ -729,7 +746,8 @@ struct COMMON_API NebulaExclusionZone
     void set_zone_shell_name(const char* Name);
 };
 
-static_assert(sizeof(NebulaExclusionZone) == 0x10, "NebulaExclusionZone size");
+static_assert(sizeof(NebulaExclusionZone) == (sizeof(void*) == 4 ? 0x10 : 0x18),
+              "Unexpected native layout: sizeof(NebulaExclusionZone)");
 
 // ExclusionZoneMgr -- the abstract base of both managers (RTTI '.?AVExclusionZoneMgr@Exclusion@@',
 // COL .rdata:063a80b4 at vftable [-4]). Its vftable .rdata:0639dcf0 holds three _purecall slots
@@ -807,7 +825,8 @@ private:
     float                   MaxDynDist;           // +0x18 — default 250000.0f (500^2)
 };
 
-static_assert(sizeof(AsteroidExclusionZoneMgr) == 0x1C, "AsteroidExclusionZoneMgr size");
+static_assert(sizeof(AsteroidExclusionZoneMgr) == (sizeof(void*) == 4 ? 0x1C : 0x30),
+              "Unexpected native layout: sizeof(AsteroidExclusionZoneMgr)");
 
 // NebulaExclusionZoneMgr — same shape as AsteroidExclusionZoneMgr but only
 // ONE distance float (+0x14) — copy ctor 0x42dc0 copies through +0x14 only.
@@ -850,7 +869,8 @@ private:
     float                 MaxDist;                // +0x14
 };
 
-static_assert(sizeof(NebulaExclusionZoneMgr) == 0x18, "NebulaExclusionZoneMgr size");
+static_assert(sizeof(NebulaExclusionZoneMgr) == (sizeof(void*) == 4 ? 0x18 : 0x30),
+              "Unexpected native layout: sizeof(NebulaExclusionZoneMgr)");
 
 #pragma warning(pop)
 

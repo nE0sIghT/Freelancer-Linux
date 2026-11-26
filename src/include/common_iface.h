@@ -569,16 +569,6 @@ inline IObjInspect const* ObjInspectOf(void const* Object)
     return static_cast<IObjInspect const*>(Object);
 }
 
-// `Watchable` is IObjRW's third base and sits at +8, so the `- 8` the AI state machines
-// do on a watcher target is a downcast to the whole object. The AI TUs (common_aisteer.cpp,
-// common_behaviormanager.cpp, common_targetmanager.cpp, ...) all spell it out by hand; this names it.
-inline IObjRW* ObjRwFromWatchable(void* WatchableSubObject)
-{
-    if (WatchableSubObject == nullptr)
-        return nullptr;
-    return reinterpret_cast<IObjRW*>(static_cast<char*>(WatchableSubObject) - 8);
-}
-
 // IObjAffect abstract interface — mutation methods.
 struct IObjAffect
 {
@@ -785,22 +775,21 @@ struct IObjAffect
 //
 // That table of 30 identical LAB_06391fb0 entries is not a porting gap: IObjRW is abstract and
 // implements none of IObjAffect, so a table of pure-virtual stubs is what retail emits.
-// The IObjAffect sub-object of an IObjRW, which retail reaches as `(char*)ObjRw + 4` -- the
-// offset the CompleteObjectLocator at .rdata:063a8b9c fixes. Spelled as a cast here because
-// every caller still holds the object as a void*; once they hold a real IObjRW*, a plain
-// `static_cast<IObjAffect*>` does the same adjustment and this helper can go.
-inline IObjAffect* ObjAffectOf(void* ObjRw)
-{
-    if (ObjRw == nullptr)
-        return nullptr;
-    return reinterpret_cast<IObjAffect*>(static_cast<char*>(ObjRw) + 4);
-}
-
 struct IObjRW : IObjInspect, IObjAffect, Watchable
 {
 };
 
-static_assert(sizeof(IObjRW) == 0x0C, "IObjRW is two vtable pointers plus Watchable");
+static_assert(sizeof(IObjRW) == 3 * sizeof(void*), "IObjRW is two vtable pointers plus Watchable");
+
+inline IObjAffect* ObjAffectOf(void* ObjRw)
+{
+    return static_cast<IObjRW*>(ObjRw);
+}
+
+inline IObjRW* ObjRwFromWatchable(void* WatchableSubObject)
+{
+    return static_cast<IObjRW*>(static_cast<Watchable*>(WatchableSubObject));
+}
 
 // ============================================================================
 // IObjInspectImpl — concrete implementation delegating to CObject/CSimple/CShip

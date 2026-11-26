@@ -193,9 +193,18 @@ void MarshalBuffer::put_U32(unsigned long Value)
 
 unsigned long MarshalBuffer::get_U32()
 {
-    unsigned long V = (unsigned long)(std::uintptr_t)this;
+    // VC6 stack-slot quirk preserved: an underflowing read returns the low
+    // dword of `this` that sits in the PUSH ECX slot (06263af0). The slot and
+    // the wire read are both 32-bit, so hold the value in a fixed-width
+    // uint32_t: on i686 (unsigned long == 32 bits) the output is bit-identical
+    // to the previous code; on LP64 hosts this keeps the upper 32 bits clear
+    // instead of leaking the high half of `this` into every NORMAL 4-byte read
+    // (the old unsigned-long slot made get_U32 return 0x00007fXX_xxxxxxxx for
+    // ASLR heap addresses -- the wire bytes themselves are unchanged either
+    // way; put_U32 has always written exactly 4 bytes).
+    std::uint32_t V = std::uint32_t((std::uintptr_t)this);
     get_void(&V, 4);
-    return V;
+    return (unsigned long)V;
 }
 
 void MarshalBuffer::put_int(int Value)
