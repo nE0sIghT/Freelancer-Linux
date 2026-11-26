@@ -17,6 +17,7 @@
 #include "../ivp_collision/ivp_oo_watcher.h" // IVP_OO_Watcher (delegate_collisions_for_object)
 #include "../ivp_utility/ivp_core_trap.h" // IVP_CoreTrap (LAB_0634dc00)
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -63,10 +64,12 @@ namespace
     // i.e. (h >> 8) * 0x3ff + h. Appears inline at Common.dll.txt:0634edee-
     // :0634edfa and :0634eee9-:0634eef3, and as the tail of FUN_0634f140.
     // Returned UNMASKED at every one of those three sites.
-    inline uint32_t SpreadHash(uint32_t Value)
+    inline uint32_t SpreadHash(uintptr_t PointerBits)
     {
+        const uint64_t Bits = PointerBits;
+        const auto Value = static_cast<uint32_t>(Bits ^ (Bits >> 32));
         const int32_t Shifted = static_cast<int32_t>(Value) >> 8;
-        return static_cast<uint32_t>(Shifted * 0x3ff) + Value;
+        return static_cast<uint32_t>(Shifted) * 0x3ffu + Value;
     }
 
     // FUN_063505a0 (Common.dll.txt:063505a0-063505de). Swaps two slots of an
@@ -141,26 +144,18 @@ namespace
     const OvCrc32Table g_OvCrc32Table;
 
     // ------------------------------------------------------------------------
-    // Retail indexes IVP_OV_Tree_Manager's power-of-two table straight off the
-    // manager base with no bound check -- `LEA ECX,[ESI + EAX*4]` at
-    // :0635c653 and `FLD [ECX + EDX*4 + 0xa0]` at :0635cca1 / :0635d367. Both
-    // index expressions can, at the extreme ends of their input range
-    // (a radius that underflows past 2^-41), step one slot outside the 81-entry
-    // table and read QueryCell.CellX or the dword in front of the object. These
-    // two helpers reproduce that addressing exactly, through the object base,
-    // rather than indexing the array out of bounds.
-    //   ScaleAt  : the raw table slot, as FUN_0635c620 addresses it.
-    //   CellSizeAt: CellSizeTable[Level + 40] == 2^Level == one cell's world
-    //               size at that level, as FUN_0635cbd0/FUN_0635d360 address it.
-    // ------------------------------------------------------------------------
+    // The table covers powers of two from -40 through 40. The solver
+    // can ask for one more level at the boundary.
     inline float ScaleAt(const IVP_OV_Tree_Manager* Self, int32_t Index)
     {
-        return reinterpret_cast<const float*>(Self)[Index];
+        if (Index >= 0 && Index < 81)
+            return Self->CellSizeTable[Index];
+        return std::ldexp(1.0f, Index - 40);
     }
 
     inline float CellSizeAt(const IVP_OV_Tree_Manager* Self, int32_t Level)
     {
-        return reinterpret_cast<const float*>(Self)[Level + 40];
+        return ScaleAt(Self, Level + 40);
     }
 
     // `CALL floor` / `CALL ceil` followed by `CALL ftol`. ftol truncates toward
@@ -222,9 +217,9 @@ uint32_t IVP_HashCollisionPartner(IVP_Collision* Collision, IVP_Real_Object* Obj
     // :0634f151-:0634f15f. One of the two IS `Object`, so the XOR cancels it
     // and what is left is the PARTNER object's pointer -- which is exactly the
     // key the lookup side of RecheckOvElement hashes directly.
-    const uint32_t Key = reinterpret_cast<uint32_t>(Pair[1])
-                       ^ reinterpret_cast<uint32_t>(Pair[0])
-                       ^ reinterpret_cast<uint32_t>(Object);
+    const uintptr_t Key = reinterpret_cast<uintptr_t>(Pair[1])
+                       ^ reinterpret_cast<uintptr_t>(Pair[0])
+                       ^ reinterpret_cast<uintptr_t>(Object);
     return SpreadHash(Key); // :0634f161-:0634f16d
 }
 
@@ -234,17 +229,10 @@ uint32_t IVP_HashCollisionPartner(IVP_Collision* Collision, IVP_Real_Object* Obj
 
 // FUN_0635c020 (decomp-tracker item 3330).
 IVP_OV_Element::IVP_OV_Element(IVP_Real_Object* Owner)
+    : collision_fvector(16)
 {
     // :0635c024 / :0635c047 -- the two vptr stores (IVP_Listener_Hull's
     // 063a5694, then 063a5680) are the compiler's.
-
-    // :0635c02e-:0635c03d. NOTE the element's collision vector does NOT use an
-    // inline buffer: retail malloc's 0x40 bytes (16 slots) up front, which is
-    // why the destructor's `elems != this+0x30` inline-buffer guard always
-    // takes the free path in practice.
-    collision_fvector.memsize = 0x10;
-    collision_fvector.n_elems = 0;
-    collision_fvector.elems = static_cast<IVP_Collision**>(std::malloc(0x40));
 
     node = nullptr;         // :0635c044
     CenterX = 0.0f;         // :0635c04d
@@ -1377,9 +1365,8 @@ void IVP_Mindist_Manager::RecheckOvElement(IVP_Real_Object* Object)
         Table = static_cast<uint16_t*>(std::malloc(static_cast<size_t>(TableSize) * 2u)); // :0634ed5e-:0634ed63
     }
 
-    // :0634ed99-:0634edb9 -- fill the table with 0xffff, a dword at a time.
-    for (int32_t I = (Mask >> 1); I >= 0; --I)
-        reinterpret_cast<uint32_t*>(Table)[I] = 0xffffffffu;
+    // :0634ed99-:0634edb9 -- 0xffff marks vacant slots.
+    std::fill_n(Table, TableSize, uint16_t{0xffff});
 
     int32_t KeptCount = 0; // :0634ed9d (the compaction cursor)
 
@@ -1387,13 +1374,7 @@ void IVP_Mindist_Manager::RecheckOvElement(IVP_Real_Object* Object)
     for (int32_t I = static_cast<int32_t>(Element->collision_fvector.n_elems) - 1; I >= 0; --I)
     {
         IVP_Collision* Coll = Element->collision_fvector.elems[I]; // :0634edcb-:0634edce
-        IVP_Real_Object* Pair[2];
-        Coll->get_objects(Pair); // :0634edd1-:0634edd8
-
-        const uint32_t Key = reinterpret_cast<uint32_t>(Pair[1])
-                           ^ reinterpret_cast<uint32_t>(Pair[0])
-                           ^ reinterpret_cast<uint32_t>(Object); // :0634eddb-:0634edec
-        uint32_t Slot = SpreadHash(Key) & static_cast<uint32_t>(Mask); // :0634edee-:0634ee00
+        uint32_t Slot = IVP_HashCollisionPartner(Coll, Object) & static_cast<uint32_t>(Mask);
 
         while (Table[Slot] != 0xffff) // :0634ee02-:0634ee11 (linear probing)
             Slot = (Slot + 1) & static_cast<uint32_t>(Mask);
@@ -1449,7 +1430,7 @@ void IVP_Mindist_Manager::RecheckOvElement(IVP_Real_Object* Object)
         // :0634eee3-:0634ef39 -- look the partner up in the table. The lookup
         // key is the partner pointer itself, because the build-side XOR above
         // cancelled `Object` out of every entry.
-        uint32_t Slot = SpreadHash(reinterpret_cast<uint32_t>(OtherObj)) & static_cast<uint32_t>(Mask);
+        uint32_t Slot = SpreadHash(reinterpret_cast<uintptr_t>(OtherObj)) & static_cast<uint32_t>(Mask);
         int32_t Found = static_cast<int16_t>(Table[Slot]); // :0634eef7 (MOVSX -- 0xffff means empty)
 
         while (Found != -1)
@@ -1540,10 +1521,7 @@ void IVP_Mindist_Manager::RebuildOvElement(IVP_Real_Object* Object)
 
     Object->ov_element = nullptr; // :0634f1b0
 
-    void* Raw = ::operator new(0x30);                    // :0634f1ae-:0634f1ba
-    Object->ov_element = (Raw != nullptr)                 // :0634f1c6/:0634f1d0
-                       ? new (Raw) IVP_OV_Element(Object) // :0634f1d5
-                       : nullptr;                         // LAB_0634f1dc
+    Object->ov_element = new IVP_OV_Element(Object);
 
     RecheckOvElement(Object); // :0634f1ef
 }
