@@ -31,6 +31,7 @@
 #include "dacom.h"
 #include "common_ivp_controller.h"  // IVP_Controller_Golem, CRemotePhysicsController's first base
 #include <cmath>     // sqrt (CRemotePhysicsSimulation::CalcPositionError)
+#include <cstdint>
 #include <new>
 #include <string>
 #include <cstring>   // _strnicmp (ci_char_traits)
@@ -1182,7 +1183,7 @@ public:
     Quaternion m_Orientation;                 // +0x29C
     // Mirror of m_PositionDRV.ProjectedPosition (.text:062922b7..062922cd).
     Vector m_ProjectedPosition;               // +0x2AC
-    unsigned long m_SampleCount;              // +0x2B8
+    std::uint32_t m_SampleCount;             // +0x2B8
     // (+0x2BC: alignment padding, not copied by the copy ctor / operator=)
     alignas(8) double m_SimulationTime;       // +0x2C0, MSVC alignment on native i686
     // The blend window: RemoteUpdate copies m_PositionDRV.ConvergeWindow here
@@ -1190,7 +1191,7 @@ public:
     double m_ConvergeWindow;                  // +0x2C8
     // Eight bytes the copy ctor and operator= copy as two dwords; no other Common.dll code
     // reads or writes them (the ctor and Reset leave them alone). Their type is unknown.
-    unsigned long m_Unread2D0[2];             // +0x2D0
+    std::uint32_t m_Unread2D0[2];            // +0x2D0
     // "Force a resync" backoff timer used by CheckForSync (retail 0x325c0). Seeded to 5.0 by
     // the ctor/Reset; CheckForSync doubles it each time m_SimulationTime outgrows it
     // (geometric backoff) and resets it back to 5.0 once a resync is actually forced.
@@ -1208,6 +1209,7 @@ static_assert(offsetof(CRemotePhysicsSimulation, m_ProjectedPosition) == 0x2AC, 
 static_assert(offsetof(CRemotePhysicsSimulation, m_SampleCount) == 0x2B8, "CRPS +0x2b8");
 static_assert(offsetof(CRemotePhysicsSimulation, m_SimulationTime) == 0x2C0, "CRPS +0x2c0");
 static_assert(offsetof(CRemotePhysicsSimulation, m_ConvergeWindow) == 0x2C8, "CRPS +0x2c8");
+static_assert(offsetof(CRemotePhysicsSimulation, m_Unread2D0) == 0x2D0, "CRPS +0x2d0");
 static_assert(offsetof(CRemotePhysicsSimulation, m_SyncBackoff) == 0x2D8, "CRPS +0x2d8");
 static_assert(offsetof(CRemotePhysicsSimulation, m_bLogging) == 0x2E0, "CRPS +0x2e0");
 
