@@ -2405,7 +2405,7 @@ void IVP_Mindist_Manager::recalc_all_exact_wheel_mindist()
             Other = Tmp;
         }
 
-        if (static_cast<int32_t>(reinterpret_cast<uintptr_t>(Other->edge)) == Mindist->Field_0x7c)
+        if (Other->edge == Mindist->PretensionEdge)
             continue;
         if (Other->status != IVP_SYNAPSE_POLY)
             continue;
@@ -2418,7 +2418,7 @@ void IVP_Mindist_Manager::recalc_all_exact_wheel_mindist()
             continue;
 
         IVP_Create_Cp_In_Advance_Pretension(Mindist, Ball->l_obj, Gap); // FUN_0634fd10
-        Mindist->Field_0x7c = static_cast<int32_t>(reinterpret_cast<uintptr_t>(Other->edge));
+        Mindist->PretensionEdge = Other->edge;
     }
 }
 
@@ -3200,7 +3200,7 @@ IVP_Ledge_Mindist::IVP_Ledge_Mindist(IVP_Environment* Environment, IVP_Collision
     , LastDispatchTick(0)                                        // :0634dd1f
     , ManagerNext(nullptr)
     , ManagerPrev(nullptr)
-    , Field_0x7c(0)                                              // :0634dd22
+    , PretensionEdge(nullptr)                                  // :0634dd22
 {
     ++Environment->sum_of_mindists;                              // :0634dd2f
     ++Environment->mindists_generated;                           // :0634dd32

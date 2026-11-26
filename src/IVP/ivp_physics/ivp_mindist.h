@@ -1910,7 +1910,13 @@ class IVP_Mindist_Manager; // src/IVP/ivp_physics/ivp_ov_element.h
 // destructors. IVP_Ledge_Mindist's dtor 0634dd60 inlines the same tail
 // (:0634de1e-:0634de40).
 // ============================================================================
+// The i686 layouts use four-byte packing. On LP64 the embedded synapses
+// and the secondary delegator base require native pointer alignment.
+#if defined(__LP64__)
+#pragma pack(push, 8)
+#else
 #pragma pack(push, 4)
+#endif
 class IVP_Mindist_Base : public IVP_Collision
 {
 public:
@@ -1984,14 +1990,14 @@ public:
     // tagged edge. Defined in ivp_mindist_limiter.cpp.
     void GetLedges(const IVP_Compact_Ledge* Out[2]) const;
 };
-#pragma pack(pop)
-static_assert(offsetof(IVP_Mindist_Base, StateFlags) == 0x14, "IVP_Mindist_Base+0x14 (0634db70 :0634dbdb)");
-static_assert(offsetof(IVP_Mindist_Base, synapse) == 0x18, "IVP_Mindist_Base::synapse[0] at +0x18 (0634db70 :0634dbb1)");
-static_assert(offsetof(IVP_Mindist_Base, CombinedRadius) == 0x50, "IVP_Mindist_Base+0x50");
-static_assert(offsetof(IVP_Mindist_Base, CombinedHullSpread) == 0x5c, "IVP_Mindist_Base+0x5c (0634db70 :0634dbde)");
-static_assert(sizeof(IVP_Mindist_Base) == 0x70, "IVP_Ledge_Mindist's own fields start at +0x70 (0634dd10 :0634dd1f)");
+static_assert(offsetof(IVP_Mindist_Base, StateFlags) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(offsetof(IVP_Mindist_Base, synapse) == (sizeof(void*) == 4 ? 0x18 : 0x28));
+static_assert(offsetof(IVP_Mindist_Base, CombinedRadius) == (sizeof(void*) == 4 ? 0x50 : 0x98));
+static_assert(offsetof(IVP_Mindist_Base, CombinedHullSpread) == (sizeof(void*) == 4 ? 0x5c : 0xa4));
+static_assert(sizeof(IVP_Mindist_Base) == (sizeof(void*) == 4 ? 0x70 : 0xb8));
+static_assert(alignof(IVP_Mindist_Base) >= alignof(IVP_Synapse_Real));
+static_assert(offsetof(IVP_Mindist_Base, synapse) % alignof(IVP_Synapse_Real) == 0);
 
-#pragma pack(push, 4)
 class IVP_Ledge_Mindist : public IVP_Mindist_Base
 {
 public:
@@ -2035,7 +2041,7 @@ public:
     // so only a node with a NULL +0x78 is the head -- +0x78 is prev, +0x74 next.
     IVP_Ledge_Mindist* ManagerNext;        // +0x74
     IVP_Ledge_Mindist* ManagerPrev;        // +0x78
-    int32_t Field_0x7c;                    // +0x7c: zeroed by FUN_0634dd10 (:0634dd22); TODO: no reader traced yet.
+    IVP_Compact_Edge* PretensionEdge;      // +0x7c: last edge used to create a pretension contact.
 
     // FUN_0634dd10 (.text:0634dd10-0634dd38, RET 8): IVP_Mindist_Base's ctor
     // FUN_0634db70 first. Defined in ivp_mindist_limiter.cpp.
@@ -2131,10 +2137,9 @@ public:
     // deferral with a different event mode.
     void UpdatePerTick();
 };
-#pragma pack(pop)
-static_assert(offsetof(IVP_Ledge_Mindist, LastDispatchTick) == 0x70, "IVP_Ledge_Mindist+0x70 (0634dd10 :0634dd1f)");
-static_assert(sizeof(IVP_Ledge_Mindist) == 0x80,
-              "IVP_Ledge_Mindist must be retail's 0x80 bytes: IVP_Complex_Mindist's delegator vptr sits at +0x80");
+static_assert(offsetof(IVP_Ledge_Mindist, LastDispatchTick) == (sizeof(void*) == 4 ? 0x70 : 0xb8));
+static_assert(offsetof(IVP_Ledge_Mindist, PretensionEdge) == (sizeof(void*) == 4 ? 0x7c : 0xd0));
+static_assert(sizeof(IVP_Ledge_Mindist) == (sizeof(void*) == 4 ? 0x80 : 0xd8));
 
 // Derived: the library's IVP_Mindist_Recursive (retail 0x94 bytes, vtable
 // 063a5878). 2026-10-08 (cmn-phy5): it is ALSO an IVP_Collision_Delegator --
@@ -2142,7 +2147,6 @@ static_assert(sizeof(IVP_Ledge_Mindist) == 0x80,
 // 06362ec0) -- and the delegator of every child mindist it spawns. Base order
 // matters: IVP_Ledge_Mindist is exactly 0x80 bytes, so the delegator vptr
 // lands at +0x80 and WinnerFlag at +0x84 as in retail.
-#pragma pack(push, 4)
 class IVP_Complex_Mindist : public IVP_Ledge_Mindist, public IVP_Collision_Delegator
 {
 public:
@@ -2210,6 +2214,8 @@ public:
     // object +0x64, see IVP_Synapse_Real.)
 };
 #pragma pack(pop)
+static_assert(alignof(IVP_Complex_Mindist) >= alignof(IVP_Collision_Delegator));
+static_assert(offsetof(IVP_Complex_Mindist, Children) % alignof(IVP_U_Vector<IVP_Collision>) == 0);
 
 // (IVP_SpawnLedgeMindist, the FUN_0634e0b0 lookalike, removed 2026-10-08 by
 // cmn-ivp2c: SpawnOrDeferChild calls the real IVP_Create_Exact_Mindists,
