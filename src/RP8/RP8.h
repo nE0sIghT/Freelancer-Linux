@@ -662,6 +662,11 @@ public:
     unsigned char Pad22E2_[0x22FC - 0x22E2];
     IDAComponent* Outer_;
     FRp8Inner Inner_;
+#ifdef __linux__
+    IDirect3DTexture8* MovieTexture_ = nullptr;
+    int MovieWidth_ = 0;
+    int MovieHeight_ = 0;
+#endif
 };
 
 static_assert(offsetof(FDirectX8, Parser_) == 0x20, "Parser +0x20");
@@ -711,4 +716,9 @@ static_assert(offsetof(FDirectX8, bDepthRangeValid_) == 0x22E0, "bDepthRangeVali
 static_assert(offsetof(FDirectX8, bViewportRectValid_) == 0x22E1, "bViewportRectValid +0x22E1");
 static_assert(offsetof(FDirectX8, Outer_) == 0x22FC, "Outer +0x22FC");
 static_assert(offsetof(FDirectX8, Inner_) == 0x2300, "Inner +0x2300");
+#ifdef __linux__
+static_assert(offsetof(FDirectX8, MovieTexture_) == kRp8ObjectSize,
+              "Movie texture follows the retail DirectX8 object");
+#else
 static_assert(sizeof(FDirectX8) == kRp8ObjectSize, "DirectX8 object 0x230C");
+#endif

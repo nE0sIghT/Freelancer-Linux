@@ -295,11 +295,13 @@ namespace
 #if defined(__linux__)
     bool PresentMovieFrame(void* Context, const std::uint8_t* Bgra, int Width, int Height)
     {
-        if (!ClientAppIsActive())
-            return true;
-        if (!G_bRenderPostCreate &&
-            !RenderMgrCreateBuffers(G_RenderMgrWindow, &g_display, &g_display))
-            return false;
+        if (!G_bRenderPostCreate)
+        {
+            if (!ClientAppIsActive())
+                return true;
+            if (!RenderMgrCreateBuffers(G_RenderMgrWindow, &g_display, &g_display))
+                return false;
+        }
         const auto Blit = *static_cast<MovieFrameBlit*>(Context);
         if (!Blit(DALib::Pipeline, Bgra, Width, Height))
             return false;
@@ -420,6 +422,7 @@ namespace
                     {
                         StopMovie();
 #if defined(__linux__)
+                        Blit(DALib::Pipeline, nullptr, 0, 0);
                         Shutdown();
                         FreeLibrary(MovieDll);
 #endif
@@ -432,6 +435,7 @@ namespace
 
         Shutdown();
 #if defined(__linux__)
+        Blit(DALib::Pipeline, nullptr, 0, 0);
         FreeLibrary(MovieDll);
 #endif
         return true;

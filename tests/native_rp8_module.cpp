@@ -3,12 +3,14 @@
 #include "linux_port/module_loader.h"
 #include "linux_port/movie.h"
 #include <cstdio>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <SDL3/SDL.h>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 static void require(bool condition, const char* message)
 {
@@ -46,6 +48,29 @@ static void movie_frame_pixels(IRenderPipeline* pipeline)
             "movie letterbox is black");
     require(pipeline->UnlockBuffer() == GR_OK, "unlock movie readback");
     require(pipeline->SwapBuffers() == GR_OK, "present movie in original game window");
+}
+
+static void movie_frame_sequence(IRenderPipeline* pipeline, HWND window, FRp8Mode& mode)
+{
+    require(SetWindowPos(window, nullptr, 0, 0, 1024, 768, SWP_NOMOVE | SWP_NOZORDER),
+            "size game window for startup movie");
+    mode.Width = 1024;
+    mode.Height = 768;
+    require(pipeline->CreateBuffers(window, reinterpret_cast<int*>(&mode), nullptr) == GR_OK,
+            "create the normal startup movie back buffer");
+    const auto blit = reinterpret_cast<MovieFrameBlit>(
+        GetProcAddress(GetModuleHandleA("RP8.dll"), "FlRp8BlitMovieFrame"));
+    require(blit != nullptr, "resolve movie upload");
+    std::vector<std::uint8_t> frame(720 * 480 * 4, 255);
+    const auto start = std::chrono::steady_clock::now();
+    for (unsigned i = 0; i < 24; ++i) {
+        frame[0] = static_cast<std::uint8_t>(i);
+        require(blit(pipeline, frame.data(), 720, 480) && pipeline->SwapBuffers() == GR_OK,
+                "upload and present consecutive movie frames");
+    }
+    const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start);
+    std::printf("24 movie frames at 1024x768 in %.3f seconds\n", elapsed.count());
+    require(blit(pipeline, nullptr, 0, 0), "release streaming movie texture");
 }
 
 static void material_pixels(IRenderPipeline* pipeline)
@@ -296,6 +321,7 @@ int main(int argc, char** argv)
                 "resized RP8 frame pixel matches expected color");
         require(pipeline->UnlockBuffer() == GR_OK && pipeline->SwapBuffers() == GR_OK,
                 "present actual RP8 after resize");
+        movie_frame_sequence(pipeline, window, mode);
         require(pipeline->DestroyGpuResources()==GR_OK,"actual RP8 destroy resources");
         require(pipeline->ShutdownPipeline()==GR_OK,"actual RP8 ShutdownPipeline");
         DestroyWindow(window);SDL_Quit();

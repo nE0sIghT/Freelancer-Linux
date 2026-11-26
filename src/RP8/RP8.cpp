@@ -1003,7 +1003,7 @@ GENRESULT DACOM_API FRp8Factory::CreateInstance(AGGDESC* Desc, void** Instance)
     }
     else
     {
-        void* Memory = calloc(kRp8ObjectSize, 1);
+        void* Memory = calloc(1, sizeof(FDirectX8));
         if (Memory != nullptr)
         {
             Object = new (Memory) FDirectX8();
@@ -3131,6 +3131,9 @@ GENRESULT DACOM_API FDirectX8::CreateBuffers(HWND Hwnd, int* Mode, int* OutMode)
 // IDirect3D8 stay alive; only the D3DPOOL_DEFAULT resources go.
 GENRESULT DACOM_API FDirectX8::DestroyGpuResources()
 {
+#ifdef __linux__
+    BlitMovieFrame(nullptr, 0, 0);
+#endif
     unsigned char* Base = ObjectBase();
     // 06d09988: stream cache +0x138 = {0, 0, 0, -1, 0}.
     StreamCache_.Reset();
@@ -3190,42 +3193,86 @@ GENRESULT DACOM_API FDirectX8::ClearBuffers(unsigned long Flags, const void* Rec
 #ifdef __linux__
 bool FDirectX8::BlitMovieFrame(const std::uint8_t* Bgra, int Width, int Height)
 {
-    if (Device_ == nullptr || !Bgra || Width <= 0 || Height <= 0)
+    if (MovieTexture_ && (!Bgra || Width != MovieWidth_ || Height != MovieHeight_))
+    {
+        MovieTexture_->Release();
+        MovieTexture_ = nullptr;
+    }
+    if (!Bgra)
+        return true;
+    if (Device_ == nullptr || Width <= 0 || Height <= 0)
         return false;
 
-    IDirect3DSurface8* Back = nullptr;
-    HRESULT Result = Device_->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &Back);
+    HRESULT Result = D3D_OK;
+    if (!MovieTexture_)
+    {
+        Result = Device_->CreateTexture(Width, Height, 1, D3DUSAGE_DYNAMIC,
+                                        D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &MovieTexture_);
+        if (FAILED(Result))
+            return false;
+        MovieWidth_ = Width;
+        MovieHeight_ = Height;
+    }
+
+    D3DLOCKED_RECT Locked{};
+    Result = MovieTexture_->LockRect(0, &Locked, nullptr, D3DLOCK_DISCARD);
     if (FAILED(Result))
         return false;
-    D3DSURFACE_DESC Desc{};
-    Result = Back->GetDesc(&Desc);
-    IDirect3DSurface8* Upload = nullptr;
+    const auto RowBytes = std::size_t(Width) * 4;
+    for (int Y = 0; Y < Height; ++Y)
+        std::memcpy(static_cast<std::uint8_t*>(Locked.pBits) + Y * Locked.Pitch,
+                    Bgra + Y * RowBytes, RowBytes);
+    if (FAILED(MovieTexture_->UnlockRect(0)))
+        return false;
+
+    const D3DVIEWPORT8 Viewport{0, 0, DWORD(ModeBlob_[2]), DWORD(ModeBlob_[3]), 0.0f, 1.0f};
+    const float Scale = std::min(float(Viewport.Width) / Width, float(Viewport.Height) / Height);
+    const float Left = (Viewport.Width - Width * Scale) * 0.5f - 0.5f;
+    const float Top = (Viewport.Height - Height * Scale) * 0.5f - 0.5f;
+    const float Right = Left + Width * Scale;
+    const float Bottom = Top + Height * Scale;
+    struct Vertex { float X, Y, Z, Rhw, U, V; };
+    const Vertex Quad[] = {
+        {Left, Top, 0, 1, 0, 0}, {Right, Top, 0, 1, 1, 0},
+        {Left, Bottom, 0, 1, 0, 1}, {Right, Bottom, 0, 1, 1, 1},
+    };
+
+    // Preserve the device state seen by RP8's regular state caches.
+    DWORD Saved = 0;
+    if (FAILED(Device_->CreateStateBlock(D3DSBT_ALL, &Saved)))
+        return false;
+    for (auto State : {D3DRS_ZENABLE, D3DRS_ZWRITEENABLE, D3DRS_STENCILENABLE,
+                       D3DRS_FOGENABLE, D3DRS_ALPHABLENDENABLE, D3DRS_ALPHATESTENABLE})
+        Device_->SetRenderState(State, FALSE);
+    Device_->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    Device_->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+    Device_->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    Device_->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    Device_->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    Device_->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+    Device_->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+    Device_->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+    Device_->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+    Device_->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+    Device_->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    Device_->SetViewport(&Viewport);
+    Device_->SetPixelShader(0);
+    Device_->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX1);
+    Device_->SetTexture(0, MovieTexture_);
+
+    Result = Device_->Clear(0, nullptr, D3DCLEAR_TARGET, 0xff000000, 1.0f, 0);
+    if (SUCCEEDED(Result))
+        Result = Device_->BeginScene();
     if (SUCCEEDED(Result))
     {
-        const double Scale = std::min(double(Desc.Width) / Width, double(Desc.Height) / Height);
-        const LONG W = std::max<LONG>(1, static_cast<LONG>(Width * Scale));
-        const LONG H = std::max<LONG>(1, static_cast<LONG>(Height * Scale));
-        const RECT Src{0, 0, Width, Height};
-        const RECT Copy{0, 0, W, H};
-        const POINT Center{(LONG(Desc.Width) - W) / 2, (LONG(Desc.Height) - H) / 2};
-
-        // The swapchain buffer may be non-lockable. Fill a matching system
-        // surface, then upload to the active game swapchain through DXVK.
-        Result = Device_->CreateImageSurface(W, H, Desc.Format, &Upload);
+        Result = Device_->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, Quad, sizeof(Vertex));
+        const HRESULT End = Device_->EndScene();
         if (SUCCEEDED(Result))
-            Result = D3DXLoadSurfaceFromMemory(Upload, nullptr, nullptr, Bgra,
-                D3DFMT_A8R8G8B8, UINT(Width) * 4, nullptr, &Src, D3DX_FILTER_TRIANGLE, 0);
-        if (SUCCEEDED(Result))
-            Result = Device_->Clear(0, nullptr, D3DCLEAR_TARGET, 0xff000000, 1.0f, 0);
-        if (SUCCEEDED(Result))
-            Result = Device_->CopyRects(Upload, &Copy, 1, Back, &Center);
+            Result = End;
     }
-    if (Upload)
-        Upload->Release();
-    Back->Release();
-    if (FAILED(Result))
-        FdumpHr("blit movie frame: %s", Result, 0);
-    return SUCCEEDED(Result);
+    const HRESULT Restored = Device_->ApplyStateBlock(Saved);
+    Device_->DeleteStateBlock(Saved);
+    return SUCCEEDED(Result) && SUCCEEDED(Restored);
 }
 
 extern "C" __attribute__((visibility("default"))) bool FlRp8BlitMovieFrame(
