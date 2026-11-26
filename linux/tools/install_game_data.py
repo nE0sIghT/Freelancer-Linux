@@ -16,10 +16,11 @@ from prepare_game_resources import MODULES
 
 
 CABINETS = {"data1.cab", "data1.hdr", "data2.cab"}
+RUS_CABINETS = CABINETS | {"data3.cab"}
 NON_DATA = {".exe", ".dll", ".ax", ".ocx", ".sys", ".drv", ".com", ".scr",
             ".bat", ".cmd", ".ps1", ".msi", ".msp"}
 ROOT_FILES = {"eula.rtf"}
-GAME_FONTS = {"agencyb.ttf", "agencyr.ttf", "arialuni.ttf"}
+GAME_FONTS = {"agencyb.ttf", "agencyr.ttf", "arialuni.ttf", "arialnew.ttf"}
 EXE_FILES = {"newplayer.fl", "mpnewcharacter.fl", *(f"{name}.dll" for name in MODULES)}
 
 
@@ -54,6 +55,7 @@ def copy_iso_cabinets(image, output):
             raise RuntimeError(os.fsdecode(message) if message else "Cannot read ISO")
 
     found = set()
+    russian = set()
     try:
         require(archive.read_support_format_iso9660(reader))
         require(archive.read_open_filename(reader, os.fsencode(image), 64 * 1024))
@@ -61,23 +63,63 @@ def copy_iso_cabinets(image, output):
         while (status := archive.read_next_header(reader, c.byref(entry))) != 1:
             require(status)
             path = PurePosixPath(os.fsdecode(archive.entry_pathname(entry)))
+            parts = tuple(part.lower() for part in path.parts)
             name = path.name.lower()
-            if len(path.parts) != 1 or name not in CABINETS:
+            if len(parts) == 1 and name in CABINETS:
+                directory, seen = output, found
+            elif len(parts) == 2 and parts[0] == "rus" and name in RUS_CABINETS:
+                directory, seen = output / "rus", russian
+                directory.mkdir(exist_ok=True)
+            else:
                 continue
-            if name in found or not stat.S_ISREG(archive.entry_mode(entry)):
+            if name in seen or not stat.S_ISREG(archive.entry_mode(entry)):
                 raise RuntimeError(f"Unexpected disc entry: {path}")
-            with (output / name).open("xb") as stream:
+            with (directory / name).open("xb") as stream:
                 require(archive.read_data_into_fd(reader, stream.fileno()))
-            found.add(name)
-            if found == CABINETS:
+            seen.add(name)
+            if found == CABINETS and russian == RUS_CABINETS:
                 break
     finally:
         archive.read_free(reader)
     if found != CABINETS:
         raise RuntimeError("ISO root must contain data1.cab, data1.hdr and data2.cab")
+    if russian and russian != RUS_CABINETS:
+        raise RuntimeError("The RUS directory contains an incomplete set of cabinets")
+    return bool(russian)
 
 
-def extract_cabinet(cabinet, game, work):
+def copy_mounted_cabinets(source, output):
+    for path in source.iterdir():
+        name = path.name.lower()
+        if name in CABINETS and path.is_file():
+            with path.open("rb") as original, (output / name).open("xb") as target:
+                shutil.copyfileobj(original, target)
+        elif name == "rus" and path.is_dir():
+            russian = output / "rus"
+            russian.mkdir()
+            for item in path.iterdir():
+                filename = item.name.lower()
+                if filename in RUS_CABINETS and item.is_file():
+                    with item.open("rb") as original, (russian / filename).open("xb") as target:
+                        shutil.copyfileobj(original, target)
+    if any(not (output / name).is_file() for name in CABINETS):
+        raise RuntimeError("Disc folder must contain data1.cab, data1.hdr and data2.cab")
+    russian = output / "rus"
+    if russian.is_dir() and any(not (russian / name).is_file() for name in RUS_CABINETS):
+        raise RuntimeError("The RUS directory contains an incomplete set of cabinets")
+    return russian.is_dir()
+
+
+def variant_path(root, relative):
+    for part in relative.parts:
+        if root.is_dir() and not (root / part).exists():
+            part = next((entry.name for entry in root.iterdir()
+                         if entry.name.lower() == part.lower()), part)
+        root = root / part
+    return root
+
+
+def extract_cabinet(cabinet, game, work, *, overlay=False):
     p, i, s = c.c_void_p, c.c_int, c.c_char_p
     unshield = api("unshield", "unshield_", {
         "set_log_level": (None, i), "open": (p, s), "close": (None, p), "file_count": (i, p),
@@ -118,6 +160,11 @@ def extract_cabinet(cabinet, game, work):
             if parts in seen:
                 raise RuntimeError(f"Duplicate cabinet entry: {rel}")
             seen.add(parts)
+            if overlay and dest.is_relative_to(game):
+                dest = variant_path(game, dest.relative_to(game))
+                # The shared English files are hard links. Replace this link
+                # before Unshield opens the localized destination for writing.
+                dest.unlink(missing_ok=True)
             dest.parent.mkdir(parents=True, exist_ok=True)
             if not unshield.file_save(handle, index, os.fsencode(dest)):
                 raise RuntimeError(f"Cannot extract {rel}")
@@ -128,12 +175,20 @@ def extract_cabinet(cabinet, game, work):
                     raise RuntimeError(f"Unexpected executable in DATA: {rel}")
     finally:
         unshield.close(handle)
-    required = {"data/characters/animations/facialmale.anm",
-                "exe/newplayer.fl", "exe/mpnewcharacter.fl", "eula.rtf"}
+    required = set() if overlay else {"data/characters/animations/facialmale.anm",
+                                     "exe/newplayer.fl", "exe/mpnewcharacter.fl", "eula.rtf"}
     required.update(f"exe/{name}.dll" for name in MODULES)
     missing = required - {"/".join(parts) for parts in seen}
     if missing:
         raise RuntimeError("Missing disc files: " + ", ".join(sorted(missing)))
+
+
+def import_resources(importer, work, game):
+    (game / "RESOURCES").mkdir(exist_ok=True)
+    for module in MODULES:
+        output = game / "RESOURCES" / f"{module}.flres"
+        output.unlink(missing_ok=True)
+        subprocess.run([importer, work / f"{module}.dll", output], check=True)
 
 
 def default_installation():
@@ -182,21 +237,19 @@ def main():
         with tempfile.TemporaryDirectory(prefix=".fl-install-", dir=destination.parent) as directory:
             work = Path(directory)
             game = work / "game"
-            if source.is_dir():
-                for path in source.iterdir():
-                    if path.name.lower() in CABINETS and path.is_file():
-                        with path.open("rb") as source_file, (work / path.name.lower()).open("xb") as target:
-                            shutil.copyfileobj(source_file, target)
-                if any(not (work / name).is_file() for name in CABINETS):
-                    raise RuntimeError("Disc folder must contain data1.cab, data1.hdr and data2.cab")
-            else:
-                copy_iso_cabinets(source, work)
+            russian = (copy_mounted_cabinets(source, work) if source.is_dir()
+                       else copy_iso_cabinets(source, work))
             extract_cabinet(work / "data1.cab", game, work)
             (game / "EULA.txt").write_text(convert(work / "eula.rtf", "unrtf"), encoding="utf-8")
-            (game / "RESOURCES").mkdir()
-            for module in MODULES:
-                subprocess.run([importer, work / f"{module}.dll",
-                                game / "RESOURCES" / f"{module}.flres"], check=True)
+            import_resources(importer, work, game)
+            if russian:
+                variant = work / "localized"
+                russian_work = work / "rus"
+                shutil.copytree(game, variant, copy_function=os.link)
+                extract_cabinet(russian_work / "data1.cab", variant, russian_work, overlay=True)
+                import_resources(importer, russian_work, variant)
+                (game / "languages").mkdir()
+                variant.rename(game / "languages" / "ru")
             game.rename(destination)
         print(f"Freelancer data installed in {destination / 'DATA'}")
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:

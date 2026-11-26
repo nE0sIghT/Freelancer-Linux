@@ -751,12 +751,25 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
         FClientCommandLine CommandLine;
         CommandLine.Parse(cmd);
         LoadStartupConfig(&g_display, &CommandLine);
+        bool CheckData = false;
+        for (unsigned Index = 0; Index < CommandLine.Count; ++Index)
+            CheckData |= std::strcmp(CommandLine.Argv[Index], "--check-data") == 0;
         std::string DataPath, DataError;
         if (!fl_port::probe_client_data(g_display.data_path.c_str(), DataPath, DataError))
         {
             std::fprintf(stderr, "freelancer: %s\nUse --data DIRECTORY or FREELANCER_DATA.\n",
                          DataError.c_str());
             return 2;
+        }
+        switch (fl_port::select_client_data_language(DataPath, !CheckData, DataError))
+        {
+        case fl_port::DataLanguageResult::Cancelled:
+            return 0;
+        case fl_port::DataLanguageResult::Error:
+            std::fprintf(stderr, "freelancer: %s\n", DataError.c_str());
+            return 2;
+        case fl_port::DataLanguageResult::Ready:
+            break;
         }
         // Platform consumers such as the process-local font configuration need
         // the resolved DATA path even when it came from freelancer.ini.
@@ -767,14 +780,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
         }
         g_display.data_path.Length = CopyBoundedString(g_display.data_path.Text,
             sizeof(g_display.data_path.Text), DataPath.c_str());
-        for (unsigned Index = 0; Index < CommandLine.Count; ++Index)
+        if (CheckData)
         {
-            if (std::strcmp(CommandLine.Argv[Index], "--check-data") == 0)
-            {
-                std::printf("DATA directory: %s\nStartup marker found; game startup not performed.\n",
-                            DataPath.c_str());
-                return 0;
-            }
+            std::printf("DATA directory: %s\nStartup marker found; game startup not performed.\n",
+                        DataPath.c_str());
+            return 0;
         }
 #else
         // Retail probes ..\DATA after the chdir above (DebugASan runs from binasan\, a sibling of bin\).

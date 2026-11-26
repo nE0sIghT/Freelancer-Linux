@@ -72,6 +72,12 @@ libunshield and GNU UnRTF. The default destination is
 With a source build, run `python3 linux/tools/install_game_data.py SOURCE
 --importer build/linux-core/linux/import-game-resources`.
 
+The New Disc edition installs both English and Russian data when its disc
+includes the `RUS/` cabinets. The client offers a language picker at graphical
+startup. Pass `--language en` or `--language ru` to select the language directly.
+For an existing English-only installation, import the disc into a new
+destination and point `--data` at that installation's `DATA/`.
+
 The client honors `--data`, then `FREELANCER_DATA`, then a custom
 `data path` in `freelancer.ini`. With the stock INI value it searches
 `freelancer/game/DATA` under `XDG_DATA_HOME`, the optional runtime

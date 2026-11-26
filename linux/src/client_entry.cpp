@@ -10,8 +10,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int);
 
 int main(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--help")) {
-        std::puts("Usage: freelancer [--data DIRECTORY] [original game options]\n"
-                  "       freelancer --check-data [--data DIRECTORY]\n"
+        std::puts("Usage: freelancer [--data DIRECTORY] [--language en|ru] [game options]\n"
+                  "       freelancer --check-data [--data DIRECTORY] [--language en|ru]\n"
                   "       freelancer --version\n"
                   "\nNative Linux client. Game DATA is required for startup.\n"
                   "DATA: --data, FREELANCER_DATA, configured INI, then XDG/system discovery.\n"
@@ -24,6 +24,7 @@ int main(int argc, char** argv) {
     }
     std::vector<const char*> arguments;
     const char* dataOverride = nullptr;
+    const char* language = nullptr;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--data")) {
             if (++i == argc) {
@@ -32,7 +33,18 @@ int main(int argc, char** argv) {
             }
             dataOverride = argv[i];
         } else if (!std::strncmp(argv[i], "--data=", 7)) dataOverride = argv[i] + 7;
+        else if (!std::strcmp(argv[i], "--language")) {
+            if (++i == argc) {
+                std::fputs("freelancer: --language requires en or ru\n", stderr);
+                return 2;
+            }
+            language = argv[i];
+        } else if (!std::strncmp(argv[i], "--language=", 11)) language = argv[i] + 11;
         else arguments.push_back(argv[i]);
+    }
+    if (language && setenv("FREELANCER_LANGUAGE", language, 1) != 0) {
+        std::fputs("freelancer: cannot store language override\n", stderr);
+        return 2;
     }
     if (!dataOverride) dataOverride = std::getenv("FREELANCER_DATA");
     if (dataOverride) {

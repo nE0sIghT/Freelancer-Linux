@@ -1,6 +1,7 @@
 #include "linux_port/client_startup.h"
 #include "linux_port/path_util.h"
 #include "linux_port/xdg_config.h"
+#include <SDL3/SDL.h>
 #include <cstdlib>
 #include <filesystem>
 #include <system_error>
@@ -51,6 +52,71 @@ bool default_ini_path(const std::string& path) {
     for (auto& ch : normalized) if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
     return normalized == "../data" || normalized == "../data/";
 }
+
+DataLanguageResult choose_language(std::string& language, std::string& error) {
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+        error = SDL_GetError();
+        return DataLanguageResult::Error;
+    }
+    SDL_Window* window = SDL_CreateWindow("Freelancer - Game language", 360, 132, 0);
+    SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, "software") : nullptr;
+    auto result = DataLanguageResult::Error;
+    if (renderer) {
+        constexpr SDL_FRect buttons[] = {{20, 66, 152, 44}, {188, 66, 152, 44}};
+        const char* labels[] = {"English", "Russian"};
+        int selected = 0;
+        for (;;) {
+            SDL_SetRenderDrawColor(renderer, 20, 26, 35, 255);
+            SDL_RenderClear(renderer);
+            for (int i = 0; i < 2; ++i) {
+                SDL_SetRenderDrawColor(renderer, 38, i == selected ? 98 : 49, 120, 255);
+                SDL_RenderFillRect(renderer, &buttons[i]);
+            }
+            SDL_SetRenderScale(renderer, 2, 2);
+            SDL_SetRenderDrawColor(renderer, 234, 240, 249, 255);
+            SDL_RenderDebugText(renderer, 10, 14, "Choose game language");
+            for (int i = 0; i < 2; ++i)
+                SDL_RenderDebugText(renderer, (buttons[i].x + 20) / 2, 40, labels[i]);
+            SDL_SetRenderScale(renderer, 1, 1);
+            if (!SDL_RenderPresent(renderer)) break;
+
+            SDL_Event event;
+            if (!SDL_WaitEvent(&event)) break;
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
+                (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)) {
+                result = DataLanguageResult::Cancelled;
+                break;
+            }
+            if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_LEFT) {
+                const SDL_FPoint click{event.button.x, event.button.y};
+                for (int i = 0; i < 2; ++i) {
+                    if (SDL_PointInRectFloat(&click, &buttons[i])) {
+                        selected = i;
+                        result = DataLanguageResult::Ready;
+                    }
+                }
+            } else if (event.type == SDL_EVENT_KEY_DOWN) {
+                switch (event.key.key) {
+                case SDLK_LEFT: selected = 0; break;
+                case SDLK_RIGHT: selected = 1; break;
+                case SDLK_TAB: selected = 1 - selected; break;
+                case SDLK_RETURN:
+                case SDLK_KP_ENTER: result = DataLanguageResult::Ready; break;
+                default: break;
+                }
+            }
+            if (result == DataLanguageResult::Ready) {
+                language = selected == 0 ? "en" : "ru";
+                break;
+            }
+        }
+    }
+    if (result == DataLanguageResult::Error) error = SDL_GetError();
+    if (renderer) SDL_DestroyRenderer(renderer);
+    if (window) SDL_DestroyWindow(window);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    return result;
+}
 }
 
 bool probe_client_data(const char* configured,std::string& resolved,std::string& error) {
@@ -88,5 +154,39 @@ bool probe_client_data(const char* configured,std::string& resolved,std::string&
         start = end + 1;
     }
     return probe_directory(ini, resolved, error);
+}
+
+DataLanguageResult select_client_data_language(std::string& resolved, bool interactive,
+                                               std::string& error) {
+    const auto installation = std::filesystem::path(resolved).parent_path();
+    const bool alreadyRussian = installation.filename() == "ru" &&
+        installation.parent_path().filename() == "languages";
+    const auto base = alreadyRussian
+        ? installation.parent_path().parent_path() : installation;
+    const auto russian = base / "languages/ru/DATA";
+    std::string language;
+    if (const auto* requested = std::getenv("FREELANCER_LANGUAGE")) {
+        language = requested;
+        if (language != "en" && language != "ru") {
+            error = "language must be en or ru";
+            return DataLanguageResult::Error;
+        }
+    } else if (!alreadyRussian && interactive &&
+               (std::getenv("WAYLAND_DISPLAY") || std::getenv("DISPLAY")) &&
+               std::filesystem::is_directory(russian)) {
+        const auto result = choose_language(language, error);
+        if (result == DataLanguageResult::Error) {
+            error = "cannot open the language selector: " + error +
+                ". Use --language en or --language ru";
+            return DataLanguageResult::Error;
+        }
+        if (result == DataLanguageResult::Cancelled) return result;
+    }
+    if (language.empty() || (language == "en" && !alreadyRussian))
+        return DataLanguageResult::Ready;
+    if (probe_directory((language == "ru" ? russian : base / "DATA").string(), resolved, error))
+        return DataLanguageResult::Ready;
+    if (language == "ru") error = "Russian game data is unavailable: " + error;
+    return DataLanguageResult::Error;
 }
 }
