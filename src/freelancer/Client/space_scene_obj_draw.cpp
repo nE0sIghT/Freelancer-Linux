@@ -259,8 +259,8 @@ namespace
         int CellZ;                // +0x18
         int HalfSize;             // +0x1c
     };
-    static_assert(sizeof(FLightGridPayload) == 0x14, "payload node 0x14");
-    static_assert(sizeof(FLightGridNode) == 0x20, "tree node 0x20");
+    static_assert(sizeof(FLightGridPayload) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+    static_assert(sizeof(FLightGridNode) == (sizeof(void*) == 4 ? 0x20 : 0x38));
 
     FLightGridNode G_LightGridRoot = {};
     // DAT_00675578 — 256×0x14 payload pool; free head DAT_00676978.
@@ -579,17 +579,17 @@ namespace
     }
 
     // FUN_00537d20 — insert light record into the XZ quadtree (thiscall on pool owner).
-    void LightGridInsert(FLightGridNode* Node, int const* Record5)
+    void LightGridInsert(FLightGridNode* Node, const FLightGridPayload& Record)
     {
-        if (Node == nullptr || Record5 == nullptr)
+        if (Node == nullptr)
             return;
 
-        int Radius = Record5[4];
+        int Radius = Record.Range;
         FLightGridNode* Cur = Node;
         while (Radius <= Cur->HalfSize)
         {
-            int RelX = Record5[2] - Cur->CellX;
-            int RelZ = Record5[3] - Cur->CellZ;
+            int RelX = Record.Ix - Cur->CellX;
+            int RelZ = Record.Iz - Cur->CellZ;
 
             if (RelX < Radius)
             {
@@ -607,7 +607,7 @@ namespace
                         Child->CellZ = Cur->CellZ - Half;
                         Cur->Child[1] = Child;
                     }
-                    LightGridInsert(Child, Record5);
+                    LightGridInsert(Child, Record);
                 }
             AfterChild1:
                 if (-RelZ < Radius)
@@ -624,7 +624,7 @@ namespace
                         Child->CellZ = Cur->CellZ + Half;
                         Cur->Child[3] = Child;
                     }
-                    LightGridInsert(Child, Record5);
+                    LightGridInsert(Child, Record);
                 }
             }
         AfterChild3:
@@ -644,7 +644,7 @@ namespace
                     Child->CellZ = Cur->CellZ - Half;
                     Cur->Child[0] = Child;
                 }
-                LightGridInsert(Child, Record5);
+                LightGridInsert(Child, Record);
             }
         AfterChild0:
             if (Radius <= -RelZ)
@@ -662,7 +662,7 @@ namespace
                     Child->CellZ = Cur->CellZ + Half;
                     Cur->Child[2] = Child;
                 }
-                Radius = Record5[4];
+                Radius = Record.Range;
                 Cur = Child;
             }
         }
@@ -670,13 +670,8 @@ namespace
         FLightGridPayload* Payload = LightGridAllocPayload();
         if (Payload == nullptr)
             return;
+        *Payload = Record;
         Payload->Next = Cur->Payload;
-        Payload->Light = reinterpret_cast<FEngineLight*>(static_cast<uintptr_t>(
-            static_cast<unsigned>(Record5[1])));
-        Payload->Ix = Record5[2];
-        Payload->Iz = Record5[3];
-        Payload->Range = Record5[4];
-        // Listing copies 5 dwords then sets Next = old head — Light already from Record5[1].
         Cur->Payload = Payload;
     }
 
@@ -692,12 +687,9 @@ namespace
         {
             if ((Light->Flags & 8u) == 0)
                 continue;
-            int Record[5];
-            Record[0] = 0;
-            Record[1] = static_cast<int>(reinterpret_cast<uintptr_t>(Light));
-            Record[2] = static_cast<int>(Light->Position[0]);
-            Record[3] = static_cast<int>(Light->Position[2]);
-            Record[4] = static_cast<int>(Light->D3d.Range);
+            const FLightGridPayload Record = {nullptr, Light, static_cast<int>(Light->Position[0]),
+                                              static_cast<int>(Light->Position[2]),
+                                              static_cast<int>(Light->D3d.Range)};
             LightGridInsert(&G_LightGridRoot, Record);
         }
     }

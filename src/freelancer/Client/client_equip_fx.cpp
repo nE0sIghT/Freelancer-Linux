@@ -142,7 +142,7 @@ namespace
         void Tick(float Dt) override;
         FCliEquipLight* Owner;              // +0x12c
     };
-    static_assert(sizeof(FCliEquipGameLight) == 0x130, "CliEquipLight GameLight 0x130");
+    static_assert(sizeof(FCliEquipGameLight) == (sizeof(void*) == 4 ? 0x130 : 0x170));
 
     // EquippedObj+0xb8 list node (FUN_0042a7e0 operator_new(0xc)), published as FEquipFxListNode.
     using FCliEquipFxListNode = FEquipFxListNode;

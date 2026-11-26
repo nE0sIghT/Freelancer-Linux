@@ -68,7 +68,7 @@ namespace
         case 2:
         case 3:
             if (bAlsoD3dType)
-                Light->D3d.Type = static_cast<unsigned long>(LightType);
+                Light->D3d.Type = static_cast<std::uint32_t>(LightType);
             Light->Type = LightType;
             break;
         case -2:
@@ -81,7 +81,7 @@ namespace
     }
 
     // DAT_006164e0/e4/e8 — global intrusive list of registered lights (head/tail/count),
-    // linked through FEngineLight::Field04 (next) / Field08 (prev). Insert via
+    // linked through NextRegisteredLight and PrevRegisteredLight. Insert via
     // LinkIntoRegisteredList (FUN_004104e0 bit4 arm).
     FEngineLight* G_LightListHead = nullptr;
     FEngineLight* G_LightListTail = nullptr;
@@ -89,11 +89,6 @@ namespace
 
     // DAT_006164ec — soft-light 3DMathEngine cache (FUN_005b73e0).
     I3DMathEngine* G_SoftLightMath = nullptr;
-
-    FEngineLight* ListNext(FEngineLight const* L) { return reinterpret_cast<FEngineLight*>(static_cast<uintptr_t>(L->Field04)); }
-    FEngineLight* ListPrev(FEngineLight const* L) { return reinterpret_cast<FEngineLight*>(static_cast<uintptr_t>(L->Field08)); }
-    void SetListNext(FEngineLight* L, FEngineLight* V) { L->Field04 = static_cast<unsigned>(reinterpret_cast<uintptr_t>(V)); }
-    void SetListPrev(FEngineLight* L, FEngineLight* V) { L->Field08 = static_cast<unsigned>(reinterpret_cast<uintptr_t>(V)); }
 
     I3DMathEngine* AcquireSoftLightMath()
     {
@@ -145,10 +140,10 @@ namespace
     // RemoveLight-shaped call taking the D3DLIGHT8 pointer plus a trailing 0).
     void UnlinkFromList(FEngineLight* Light)
     {
-        FEngineLight* const Next = ListNext(Light);
-        FEngineLight* const Prev = ListPrev(Light);
-        if (Prev == nullptr) G_LightListHead = Next; else SetListNext(Prev, Next);
-        if (Next == nullptr) G_LightListTail = Prev; else SetListPrev(Next, Prev);
+        FEngineLight* const Next = Light->NextRegisteredLight;
+        FEngineLight* const Prev = Light->PrevRegisteredLight;
+        if (Prev == nullptr) G_LightListHead = Next; else Prev->NextRegisteredLight = Next;
+        if (Next == nullptr) G_LightListTail = Prev; else Next->PrevRegisteredLight = Prev;
         --G_LightListCount;
 
         // 00410b44..00410b5b: PUSH 0, PUSH &D3d, PUSH this -- args are (Handle, Enable).
@@ -1005,12 +1000,12 @@ namespace
         // FUN_004104e0 list-insert arm (0041078e..004107c4): append at tail.
         FEngineLight* const OldTail = G_LightListTail;
         if (OldTail != nullptr)
-            SetListNext(OldTail, Light);
+            OldTail->NextRegisteredLight = Light;
         else
             G_LightListHead = Light;
         G_LightListTail = Light;
-        SetListPrev(Light, OldTail);
-        SetListNext(Light, nullptr);
+        Light->PrevRegisteredLight = OldTail;
+        Light->NextRegisteredLight = nullptr;
         ++G_LightListCount;
 
         // 004107c5..004107dc: vt+0xa4 SetLightEnable(&D3d, 1), unconditional in retail.
@@ -1128,7 +1123,7 @@ void EngineLightClearRegisteredList()
         // 004101f0..00410200: vt+0xa4 SetLightEnable(&D3d, 0), unconditional in retail.
         DALib::Pipeline->SetLightEnable(&Light->D3d, 0);
         Light->Flags = static_cast<unsigned char>(Light->Flags & 0xefu);
-        Light = ListNext(Light);
+        Light = Light->NextRegisteredLight;
     }
     G_LightListHead = nullptr;
     G_LightListTail = nullptr;
@@ -1312,7 +1307,7 @@ namespace
     // CurrentFreeCount 0}, stored by the static initializer LAB_005374b0. FUN_00537a90 and
     // FUN_00537af0 allocate from it, FUN_005375a0 returns every deleted GameLight to it, and
     // FUN_00537ab0 shrinks it.
-    Heap G_GameLightHeap(0x12cu, -1);
+    Heap G_GameLightHeap(sizeof(FGameLight), -1);
 
 }
 
@@ -1756,7 +1751,7 @@ void* GameLightHeapAlloc(size_t Size)
 {
     // FUN_00537a90 — GameLight::operator new: size==0x12c → Heap::Malloc(DAT_006789a4); else
     // malloc.
-    if (Size != 0x12c)
+    if (Size != sizeof(FGameLight))
         return malloc(Size);
     return G_GameLightHeap.Malloc();
 }

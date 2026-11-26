@@ -974,7 +974,7 @@ namespace
     {
         // LAB_00513480 (slot 2 of every factory): FUN_00537a90(0x12c), then FUN_005374e0 on the
         // memory when there is some.
-        void* const Mem = GameLightHeapAlloc(0x12c);
+        void* const Mem = GameLightHeapAlloc(sizeof(FGameLight));
         if (Mem == nullptr)
             return nullptr;
         return GameLightConstruct(static_cast<FGameLight*>(Mem));
