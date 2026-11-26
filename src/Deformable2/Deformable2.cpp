@@ -5033,6 +5033,26 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
             LogDeformError(0xB0, Path);
             return false;
         }
+        // A MultiLevel part needs at least one distance before a holder can
+        // be attached. Reject incomplete sources before constructing parts.
+        if (Entry.LodCount <= 0)
+            return false;
+        if (RootFs->OpenNode("MultiLevel") != 0)
+        {
+            FFileSystemDesc FractionDesc;
+            FillFileDesc(&FractionDesc, "Fractions");
+            const int Handle = RootFs->OpenByDesc(&FractionDesc);
+            const bool HasFraction = Handle != -1 &&
+                RootFs->GetSize((unsigned long)Handle, 0) >= sizeof(float);
+            if (Handle != -1)
+                RootFs->CloseFile((unsigned long)Handle);
+            RootFs->OpenNode(G_ParentNode);
+            if (!HasFraction)
+            {
+                LogDeformError(0xB0, Path);
+                return false;
+            }
+        }
         Sources.push_back(std::move(Source));
     }
 

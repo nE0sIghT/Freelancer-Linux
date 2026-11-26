@@ -9,9 +9,38 @@
 #include <fstream>
 #include <unistd.h>
 #include <string>
+#include <vector>
+#include <cstring>
 
 static void require(bool ok, const char* reason) {
     if (!ok) { std::fprintf(stderr, "engine aggregation: %s\n", reason); std::abort(); }
+}
+static void write_boned_part_without_fractions(const std::filesystem::path& path)
+{
+    // UTF archive containing a bone and an empty MultiLevel directory.
+    const std::string names("bone.3db\0MultiLevel\0unused.3db\0Bone to root\0", 44);
+    constexpr unsigned tree = 0x38;
+    const unsigned strings = tree + 5 * 12;
+    const unsigned data = (strings + 4 + names.size() + 3) & ~3u;
+    std::vector<unsigned char> bytes(data + 48, 0);
+    auto put = [&](unsigned offset, unsigned value) {
+        for (unsigned i = 0; i < 4; ++i)
+            bytes[offset + i] = static_cast<unsigned char>(value >> (8 * i));
+    };
+    put(0, 0x20465455); put(4, 0x101); put(8, tree); put(0x14, 12);
+    put(0x18, strings); put(0x24, data);
+    put(tree, 0x80000000); put(tree + 4, 12); put(tree + 8, 3);
+    put(tree + 12, 0x80000000); put(tree + 16, 48);
+    put(tree + 20, 1);
+    put(tree + 24, 0x80000000u | 9u); put(tree + 28, 0); put(tree + 32, 0);
+    put(tree + 36, 20); put(tree + 44, 0);
+    put(tree + 48, 31); put(tree + 52, 0); put(tree + 56, 48);
+    std::memcpy(bytes.data() + strings + 4, names.data(), names.size());
+    const float identity[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1};
+    std::memcpy(bytes.data() + data, identity, sizeof(identity));
+    std::ofstream stream(path, std::ios::binary);
+    stream.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    require(stream.good(), "write synthetic bone archive");
 }
 static void check_part_load_recovery(IDeformable* deform)
 {
@@ -56,6 +85,16 @@ static void check_part_load_recovery(IDeformable* deform)
                 GR_GENERIC && instance == nullptr,
             "a body without a readable skeleton is rejected");
     require(parts[0].LodCount == 1, "empty skeleton preserves the part descriptor");
+
+    const auto noFractions = root / "no-fractions.3d";
+    write_boned_part_without_fractions(noFractions);
+    const std::string noFractionsPath = noFractions.string();
+    parts[0].Path = noFractionsPath.c_str();
+    parts[0].LodCount = 1;
+    instance = nullptr;
+    require(deform->Create(&instance, reinterpret_cast<int*>(&table), nullptr, nullptr, nullptr) ==
+                GR_GENERIC && instance == nullptr,
+            "a part with missing fractions is rejected");
     std::filesystem::remove_all(root);
 }
 
