@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+appdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+payload="$appdir/usr/lib/freelancer-linux"
+bin="$payload/bin"
+
+export DXVK_WSI_DRIVER=SDL3
+if [ -n "${LD_LIBRARY_PATH-}" ]; then
+    export LD_LIBRARY_PATH="$bin:$LD_LIBRARY_PATH"
+else
+    export LD_LIBRARY_PATH="$bin"
+fi
+
+# Keep the caller's working directory. Relative --data paths therefore remain
+# relative to the shell or desktop launcher that invoked the AppImage.
+exec "$bin/freelancer" "$@"
