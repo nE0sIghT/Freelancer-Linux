@@ -11,10 +11,15 @@
 // IID strings look like "1.11_ICOManager", not COM GUIDs.
 
 #include <windows.h>
+#include <cstdint>
+#include <type_traits>
 
 #include "dacom_iids.h"  // every "1.11_*" interface id, in one place
 
-typedef long GENRESULT;
+// Match the original signed result width. Keep the long type on Win32 and
+// i686 for the existing C++ ABI.
+using GENRESULT = std::conditional_t<sizeof(long) == 4, long, std::int32_t>;
+static_assert(sizeof(GENRESULT) == 4);
 
 // Shared DACOM result codes; module-specific failures remain with their modules.
 static const GENRESULT GR_OK = 0;
