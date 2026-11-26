@@ -278,6 +278,19 @@ void test_abi_sensitive_layout() {
             << " HANDLE=" << sizeof(HANDLE) << " HWND=" << sizeof(HWND) << "\n";
 }
 
+void test_key_names() {
+  wchar_t name[32]{};
+  const UINT letter_scan = MapVirtualKeyA('W', MAPVK_VK_TO_VSC);
+  check(letter_scan != 0, "MapVirtualKeyA maps uppercase virtual keys");
+  check(GetKeyNameTextW(static_cast<LONG>(letter_scan << 16), name, 32) == 1 &&
+            name[0] == L'W',
+        "GetKeyNameTextW returns the letter used by Controls");
+  const UINT shift_scan = MapVirtualKeyA(VK_SHIFT, MAPVK_VK_TO_VSC);
+  check(GetKeyNameTextW(static_cast<LONG>(shift_scan << 16), name, 32) == 5 &&
+            std::wstring(name) == L"Shift",
+        "GetKeyNameTextW returns the modifier used by Controls");
+}
+
 } // namespace
 
 int main() {
@@ -287,6 +300,7 @@ int main() {
   test_timing_and_sync();
   test_module_resolution_and_config_variants();
   test_abi_sensitive_layout();
+  test_key_names();
 
   if (g_failures == 0) {
     std::cout << "m1_platform_tests: PASS\n";

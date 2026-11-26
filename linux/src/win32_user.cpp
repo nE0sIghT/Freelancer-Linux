@@ -1341,18 +1341,65 @@ SHORT WINAPI GetKeyState(int nVirtKey) {
 }
 
 UINT WINAPI MapVirtualKeyA(UINT uCode, UINT uMapType) {
-  (void)uMapType;
+  if (uMapType != MAPVK_VK_TO_VSC) {
+    SetLastError(87);
+    return 0;
+  }
+  switch (uCode) {
+  case VK_SHIFT: return SDL_SCANCODE_LSHIFT;
+  case VK_CONTROL: return SDL_SCANCODE_LCTRL;
+  case VK_MENU: return SDL_SCANCODE_LALT;
+  case kVK_RETURN: return SDL_SCANCODE_RETURN;
+  case kVK_TAB: return SDL_SCANCODE_TAB;
+  case kVK_BACK: return SDL_SCANCODE_BACKSPACE;
+  case kVK_SPACE: return SDL_SCANCODE_SPACE;
+  case kVK_ESCAPE: return SDL_SCANCODE_ESCAPE;
+  case kVK_LEFT: return SDL_SCANCODE_LEFT;
+  case kVK_RIGHT: return SDL_SCANCODE_RIGHT;
+  case kVK_UP: return SDL_SCANCODE_UP;
+  case kVK_DOWN: return SDL_SCANCODE_DOWN;
+  case kVK_HOME: return SDL_SCANCODE_HOME;
+  case kVK_END: return SDL_SCANCODE_END;
+  case kVK_PRIOR: return SDL_SCANCODE_PAGEUP;
+  case kVK_NEXT: return SDL_SCANCODE_PAGEDOWN;
+  case kVK_INSERT: return SDL_SCANCODE_INSERT;
+  case kVK_DELETE: return SDL_SCANCODE_DELETE;
+  default: break;
+  }
+  if (uCode >= kVK_F1 && uCode <= kVK_F12)
+    return SDL_SCANCODE_F1 + (uCode - kVK_F1);
+  SDL_Keycode key = static_cast<SDL_Keycode>(uCode);
+  if (key >= 'A' && key <= 'Z') key += 'a' - 'A';
   SDL_Keymod mod = 0;
-  const SDL_Scancode sc = SDL_GetScancodeFromKey((SDL_Keycode)uCode, &mod);
+  const SDL_Scancode sc = SDL_GetScancodeFromKey(key, &mod);
   return sc >= 0 ? (UINT)sc : 0;
 }
 
 int WINAPI GetKeyNameTextW(LONG lParam, LPWSTR lpString, int cchSize) {
-  (void)lParam;
-  if (lpString && cchSize > 0)
-    lpString[0] = L'\0';
-  SetLastError(32); // ERROR_INVALID_ARGUMENT? explicit not-implemented marker
-  return 0;
+  if (!lpString || cchSize <= 0) {
+    SetLastError(87);
+    return 0;
+  }
+  lpString[0] = L'\0';
+  const auto scancode = static_cast<SDL_Scancode>((static_cast<UINT>(lParam) >> 16) & 0xffu);
+  const char* name = nullptr;
+  switch (scancode) {
+  case SDL_SCANCODE_LSHIFT: case SDL_SCANCODE_RSHIFT: name = "Shift"; break;
+  case SDL_SCANCODE_LCTRL: case SDL_SCANCODE_RCTRL: name = "Ctrl"; break;
+  case SDL_SCANCODE_LALT: case SDL_SCANCODE_RALT: name = "Alt"; break;
+  default: name = SDL_GetScancodeName(scancode); break;
+  }
+  if (!name || !name[0]) {
+    SetLastError(87);
+    return 0;
+  }
+  int written = 0;
+  while (name[written] && written + 1 < cchSize) {
+    lpString[written] = static_cast<unsigned char>(name[written]);
+    ++written;
+  }
+  lpString[written] = L'\0';
+  return written;
 }
 
 // Cursor state --------------------------------------------------------------
