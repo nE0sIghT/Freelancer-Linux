@@ -36,6 +36,24 @@ int main()
         if ((static_cast<unsigned char>(data[i + 4]) ^ mask) !=
             static_cast<unsigned char>(expected[i])) return 6;
     }
+    const std::string autosave = std::string(directory) + "/AutoSave.fl";
+    { std::ofstream old(autosave, std::ios::binary); old << "old autosave"; }
+    if (!Server_CopySaveAtomically(path.c_str(), autosave.c_str())) return 19;
+    {
+        std::ifstream copied(autosave, std::ios::binary);
+        const std::string actual((std::istreambuf_iterator<char>(copied)), {});
+        std::ifstream saved(autosave + ".bak", std::ios::binary);
+        const std::string prior((std::istreambuf_iterator<char>(saved)), {});
+        if (actual != data || prior != "old autosave") return 20;
+    }
+    if (Server_CopySaveAtomically("/no/such/save.fl", autosave.c_str())) return 21;
+    if (Server_CopySaveAtomically(autosave.c_str(), autosave.c_str())) return 22;
+    {
+        std::ifstream copied(autosave, std::ios::binary);
+        const std::string actual((std::istreambuf_iterator<char>(copied)), {});
+        if (actual != data) return 23;
+    }
+    if (unlink((autosave + ".bak").c_str()) || unlink(autosave.c_str())) return 24;
     // A failed write must leave the last published file intact.
     {
         SaveGame_Writer writer;

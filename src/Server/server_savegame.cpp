@@ -754,7 +754,11 @@ bool __cdecl PlayerData_MissionSave(PlayerData& Slot, unsigned int DescripStrId)
 
     // .text:06d4c7e9 -- CopyFileA(last written path, dest, FALSE); its BOOL is
     // what AL carries out.
+#if defined(__linux__)
+    return Server_CopySaveAtomically(GServerLastSavePath, Destination);
+#else
     return CopyFileA(GServerLastSavePath, Destination, FALSE) != 0;
+#endif
 }
 
 // ===========================================================================

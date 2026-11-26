@@ -196,20 +196,8 @@ void SaveGame_Writer::Close() {
 }
 
 #if defined(__linux__)
-bool SaveGame_Writer::CloseChecked() {
-    if (!File) return false;
-    bool ok = !ferror(File) && fflush(File) == 0 && fseek(File, 0, SEEK_END) == 0;
-    const long size = ok ? ftell(File) : -1;
-    ok = ok && size >= 0 && fseek(File, 0, SEEK_SET) == 0;
-    if (ok) {
-        Contents.resize(static_cast<std::size_t>(size));
-        ok = size == 0 || fread(&Contents[0], 1, size, File) == static_cast<std::size_t>(size);
-    }
-    if (fclose(File) != 0) ok = false;
-    File = nullptr;
-    if (!ok) return false;
-    Encode();
-    const std::string target = fl_port_io_resolve(Path.c_str(), true);
+static bool PublishSaveBytes(const char* path, const std::string& bytes) {
+    const std::string target = fl_port_io_resolve(path, true);
     std::string name = target + ".tmp.XXXXXX";
     std::vector<char> temp(name.begin(), name.end());
     temp.push_back('\0');
@@ -217,8 +205,7 @@ bool SaveGame_Writer::CloseChecked() {
     if (fd < 0) return false;
     FILE* output = fdopen(fd, "wb");
     if (!output) { close(fd); unlink(temp.data()); return false; }
-    ok = fwrite(Server_FLS1Magic, 1, 4, output) == 4 &&
-         fwrite(Contents.data(), 1, Contents.size(), output) == Contents.size() &&
+    bool ok = fwrite(bytes.data(), 1, bytes.size(), output) == bytes.size() &&
          fflush(output) == 0 && fsync(fd) == 0;
     if (fclose(output) != 0) ok = false;
     if (ok) {
@@ -241,6 +228,41 @@ bool SaveGame_Writer::CloseChecked() {
     if (!ok) unlink(temp.data());
     fl_port::clear_path_resolve_cache();
     return ok;
+}
+
+bool Server_CopySaveAtomically(const char* source, const char* destination) {
+    const std::string input = fl_port_io_resolve(source, false);
+    const std::string target = fl_port_io_resolve(destination, true);
+    std::error_code error;
+    if (std::filesystem::equivalent(input, target, error) && !error) return false;
+    FILE* file = fopen(input.c_str(), "rb");
+    if (!file) return false;
+    std::string bytes;
+    char block[8192];
+    std::size_t size;
+    while ((size = fread(block, 1, sizeof(block), file)) != 0)
+        bytes.append(block, size);
+    bool ok = !ferror(file);
+    if (fclose(file) != 0) ok = false;
+    return ok && PublishSaveBytes(target.c_str(), bytes);
+}
+
+bool SaveGame_Writer::CloseChecked() {
+    if (!File) return false;
+    bool ok = !ferror(File) && fflush(File) == 0 && fseek(File, 0, SEEK_END) == 0;
+    const long size = ok ? ftell(File) : -1;
+    ok = ok && size >= 0 && fseek(File, 0, SEEK_SET) == 0;
+    if (ok) {
+        Contents.resize(static_cast<std::size_t>(size));
+        ok = size == 0 || fread(&Contents[0], 1, size, File) == static_cast<std::size_t>(size);
+    }
+    if (fclose(File) != 0) ok = false;
+    File = nullptr;
+    if (!ok) return false;
+    Encode();
+    std::string encoded(Server_FLS1Magic, 4);
+    encoded += Contents;
+    return PublishSaveBytes(Path.c_str(), encoded);
 }
 #endif
 

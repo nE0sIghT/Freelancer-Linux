@@ -241,6 +241,10 @@ private:
 // it to fprintf as the WHOLE format string, with no arguments -- .text:06d4df85
 // PUSHes it and .text:06d4df8f calls fprintf with a two-argument stack.
 // ---------------------------------------------------------------------------
+#if defined(__linux__)
+bool Server_CopySaveAtomically(const char* source, const char* destination);
+#endif
+
 extern char const Server_FLS1Magic[5];   // "FLS1"
 
 // The stand-alone reading pair: FUN_06d47120 builds one at ESP+0x34,
