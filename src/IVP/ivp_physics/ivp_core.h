@@ -104,12 +104,13 @@ struct IVP_Core_AxisLock
     IVP_Time     LastUpdateTime;  // +0x5c: copied verbatim from Environment::current_time (+0xF8)
     void*        Field_0x64;      // +0x64: pointer/flag; non-null selects FUN_06354120's scaled branch
 };
-static_assert(offsetof(IVP_Core_AxisLock, Owner) == 0x04, "IVP_Core_AxisLock+0x04");
-static_assert(offsetof(IVP_Core_AxisLock, LockFrame) == 0x08, "IVP_Core_AxisLock+0x08");
-static_assert(offsetof(IVP_Core_AxisLock, ContactPoint) == 0x48, "IVP_Core_AxisLock+0x48");
-static_assert(offsetof(IVP_Core_AxisLock, ContactImpulse) == 0x58, "IVP_Core_AxisLock+0x58");
-static_assert(offsetof(IVP_Core_AxisLock, LastUpdateTime) == 0x5c, "IVP_Core_AxisLock+0x5c");
-static_assert(offsetof(IVP_Core_AxisLock, Field_0x64) == 0x64, "IVP_Core_AxisLock+0x64");
+// Both pointer slots are native. The numeric fields retain their retail widths.
+static_assert(offsetof(IVP_Core_AxisLock, Owner) == sizeof(void*));
+static_assert(offsetof(IVP_Core_AxisLock, LockFrame) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(IVP_Core_AxisLock, ContactPoint) == (sizeof(void*) == 4 ? 0x48 : 0x50));
+static_assert(offsetof(IVP_Core_AxisLock, ContactImpulse) == (sizeof(void*) == 4 ? 0x58 : 0x60));
+static_assert(offsetof(IVP_Core_AxisLock, LastUpdateTime) == (sizeof(void*) == 4 ? 0x5c : 0x64));
+static_assert(offsetof(IVP_Core_AxisLock, Field_0x64) == (sizeof(void*) == 4 ? 0x64 : 0x70));
 
 // Complete full retail IVP_Core structure (0x1BC = 444 bytes)
 class IVP_Core
