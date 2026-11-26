@@ -15,6 +15,7 @@
 #include "linux_port/client_startup.h"
 #include "linux_port/client_audio.h"
 #include "linux_port/client_license.h"
+#include "linux_port/path_util.h"
 #endif
 
 #include "common_ini.h"
@@ -425,7 +426,8 @@ namespace
     {
 #if !defined(_WIN32)
         std::string Error;
-        const auto Decision=fl_port::accept_client_license("../EULA.txt",Error);
+        const auto License = fl_port::installation_file(g_display.data_path.c_str(), "EULA.txt");
+        const auto Decision=fl_port::accept_client_license(License,Error);
         if (Decision==fl_port::LicenseDecision::Error)
             std::fprintf(stderr,"freelancer: %s\n",Error.c_str());
         return Decision==fl_port::LicenseDecision::Accepted;

@@ -27,6 +27,11 @@
 
 #include "../include/common_pub.h"
 #include "game_random.h"
+#if defined(__linux__)
+#include "DALib.h"
+#include "readfile.h"
+#include "linux_port/path_util.h"
+#endif
 #include "../include/common_server.h"          // Players (PlayerDB::operator[])
 #include "../include/common_server_playerdb.h"
 #include "../include/server_savegame.h"
@@ -1144,6 +1149,13 @@ bool __cdecl PlayerData_CreateNewCharacter(PlayerData& Slot, SCreateCharacterInf
         // .text:06d4b990 .. .text:06d4b9f7 -- path assigned, fopen(path, "w+t").
         if (Writer.Open(Path)) {
             // .text:06d4ba0b .. .text:06d4ba5d -- the template beside the exe.
+#if defined(__linux__)
+            char DataPath[0x104]{};
+            DALib::Data->GetFileSysPath(DataPath, sizeof(DataPath));
+            const auto ExternalTemplate = fl_port::installation_file(DataPath,
+                SinglePlayer() ? "EXE/NewCharacter.fl" : "EXE/MPNewCharacter.fl");
+            const char* TemplatePath = ExternalTemplate.c_str();
+#else
             char ModulePath[0x104];
             GetModuleFileNameA(nullptr, ModulePath, 0x104);
             char Drive[_MAX_DRIVE];
@@ -1152,6 +1164,7 @@ bool __cdecl PlayerData_CreateNewCharacter(PlayerData& Slot, SCreateCharacterInf
             char TemplatePath[0x104];
             _makepath(TemplatePath, Drive, Dir,
                       SinglePlayer() ? "NewCharacter.fl" : "MPNewCharacter.fl", nullptr);
+#endif
 
             FSaveFileBuffer Template;                    // S+0x54, SaveGame ctor inlined
             INI_Reader Reader;                           // S+0xd94

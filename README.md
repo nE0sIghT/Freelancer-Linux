@@ -14,8 +14,9 @@ SDL3, SDL3_image, Expat, FreeType, Fontconfig, libmpg123 and FFmpeg
 (`libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample`)
 development packages are needed. Tests also need the LAME command-line encoder.
 Install the native libraries for i386 when using the current Linux presets.
-Resource generation needs MinGW headers, GNU UnRTF and Zenity; GUI tests also
-need Xvfb, Xauth and host X11/XTest libraries.
+Resource generation needs MinGW headers. The license dialog needs Zenity.
+Preparing the original license document needs GNU UnRTF. GUI tests also need
+Xvfb, Xauth and host X11/XTest libraries.
 
 ```sh
 cmake --preset linux-core
@@ -29,6 +30,19 @@ Use `linux-core-asan` for ASan/UBSan checks. The ELF client and core modules
 link; renderer/audio integration and full game startup remain in progress.
 `--check-data` checks configuration and required file availability, without
 starting a game. Linux uses game data only, without retail EXE/DLL components.
+
+For normal startup, use an installation directory containing `DATA/`,
+`EXE/newplayer.fl`, and `EULA.txt`. Copy the save template from the original
+installer's `EXE/` directory. Also copy `EXE/mpnewcharacter.fl` for multiplayer
+character creation. File names are matched case-insensitively. Convert the
+original installation's `EULA.RTF` once:
+
+```sh
+python3 linux/tools/generate_eula_text.py --input /path/to/EULA.RTF \
+  --output /path/to/installation/EULA.txt --unrtf "$(command -v unrtf)"
+```
+
+Pass `--data /path/to/installation/DATA` to the native client or AppImage.
 
 The native PCM library uses SDL3's device callback for playback and native
 events for ring-buffer notifications, independently of rendering.
@@ -152,7 +166,10 @@ blanket factory or driver suppression is applied.
    ```
 
 The output goes to `bin\`, which already holds the runtime configuration (`DACOM.INI`,
-`freelancer.ini`, `FLConfigDatabase.txt`, `NewPlayer.fl`, `MPNewCharacter.fl`). Run
+`freelancer.ini`, `FLConfigDatabase.txt`). For the Windows reference build,
+supply `NewPlayer.fl` and `MPNewCharacter.fl` in `bin\`, `EBUEula.dll` and
+`EULA.RTF` in the repository root, and `gundll.dll` in `EXE\` for the GUN server list.
+Run
 `bin\freelancer.exe` **from the `bin` directory** (the library and data paths are relative to it).
 
 ### Requirements
@@ -182,21 +199,15 @@ property page *Freelancer diagnostics*), or `/p:<Name>=0|1` on the MSBuild comma
 src\          Visual Studio solution (Freelancer.sln) — all source code
 bin\          Release output + the runtime configuration files
 DATA_EXTRA\   the port's own data (RP9 shaders, volumetric.ini), next to the game's DATA
-EBUEula.dll   retail EULA dialog, loaded as ..\EBUEula.dll with ..\EULA.rtf (as the retail game)
-EXE\          gundll.dll — the retail GUN client (multiplayer server list), loaded as ..\exe\gundll.dll
 docs\         documentation (English; Russian translation in docs\ru)
 ```
-
-`EBUEula.dll` and `gundll.dll` are the only retail binaries the port uses unchanged: they are
-third-party components of the original game and have not been reimplemented.
 
 ## License
 
 The source code of Freelancer Decomp is released into the public domain under
 [The Unlicense](LICENSE). This does not cover third-party code and files in the repository:
 the vendored libraries under `src\` (`src\zlib\vendor`, `src\qhull\vendor`) keep their own
-licenses, and the retail files (`EBUEula.dll`, `EULA.RTF`, `EXE\gundll.dll`) and the game data
-remain the property of their respective owners.
+licenses. Retail files and game data are supplied separately by the user.
 
 The bundled [MinGW DirectX headers](third_party/directx-headers) retain their original
 copyright notices and LGPL-2.1-or-later license; see the license files in that directory.

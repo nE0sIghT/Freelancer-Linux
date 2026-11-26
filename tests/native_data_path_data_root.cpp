@@ -194,6 +194,8 @@ int RunServerChild(const std::filesystem::path& Cwd, const std::filesystem::path
         bytes[i] ^= static_cast<unsigned char>((key[(i - 4) % 4] + (i - 4)) | 0x80);
     Require(bytes.find("[native_world]\nmarker = external-world-73\n") != std::string::npos,
             "restart contains the case-resolved external world content");
+    Require(bytes.find("[native_template]\nmarker = external-template-19\n") != std::string::npos,
+            "restart contains the case-resolved template next to DATA");
 
     DALib::CloseData();
     Require(DALib::Data == nullptr, "CloseData drops the ReadFile data file system");
@@ -217,6 +219,8 @@ int main(int argc, char** argv)
     const auto cwd = root / "runtime's folder/bin";
     const auto data = root / "external data/DATA";
     std::filesystem::create_directories(cwd);
+    WriteFile(data.parent_path() / "eXe/newplayer.fl",
+              "[native_template]\nmarker = external-template-19\n");
     WriteFile(data / "WORLD/SOLARWRLD.INI",
               "[native_world]\nmarker = external-world-73\n");
     int result = 1;

@@ -226,6 +226,15 @@ std::optional<std::filesystem::path> resolve_data_relative_path(
   return resolve_path_case_insensitive(std::filesystem::current_path(), joined, options);
 }
 
+std::filesystem::path installation_file(std::string_view data_root,
+                                        std::string_view relative_path) {
+  auto root = std::filesystem::path(normalize_path_separators(data_root)).lexically_normal();
+  if (root.filename().empty() && root.has_relative_path())
+    root = root.parent_path();
+  const auto expected = root.parent_path() / relative_path;
+  return resolve_path_case_insensitive({}, expected.string()).value_or(expected);
+}
+
 void clear_path_resolve_cache() {
   std::unique_lock<std::shared_mutex> lock(g_cache_mutex);
   g_dir_cache.clear();

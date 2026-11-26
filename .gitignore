@@ -32,12 +32,13 @@ binasan/
 DATA/
 
 # Retail binaries and the Ghidra listings (local reverse-engineering reference, not published).
-# gundll.dll is the one retail DLL the port loads as is, from its retail path ..\exe\gundll.dll.
 EXE/*
-!EXE/gundll.dll
 DLLS/
 
-# Retail installer files at the root: only the EULA gate is kept (..\EBUEula.dll, ..\EULA.rtf).
+# Local retail installer files and save templates.
+/[Ee][Uu][Ll][Aa].[Rr][Tt][Ff]
+/[Ee][Uu][Ll][Aa].[Tt][Xx][Tt]
+/bin/*.[Ff][Ll]
 /Readme.rtf
 /EBUSetup.sem
 /drvmgt.dll
@@ -69,10 +70,6 @@ Desktop.ini
 *.exp
 *.lib
 *.pyc
-
-# The two retail DLLs the port uses unchanged (re-included after *.dll above)
-!/EBUEula.dll
-!/EXE/gundll.dll
 
 # Throwaway RE scratch: per-investigation emulators, listing dumps, audit dumps.
 tools/_*

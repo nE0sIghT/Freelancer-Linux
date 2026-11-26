@@ -3522,12 +3522,19 @@ bool PlayerDB::create_restart_file(const char* AccountDir) {
         return bResult;
     }
 
+#if defined(__linux__)
+    char TemplateDataPath[0x104]{};
+    DALib::Data->GetFileSysPath(TemplateDataPath, sizeof(TemplateDataPath));
+    const auto ExternalTemplate = fl_port::installation_file(TemplateDataPath, "EXE/NewPlayer.fl");
+    const char* TemplatePath = ExternalTemplate.c_str();
+#else
     char TemplatePath[0x104];
     GetModuleFileNameA(nullptr, TemplatePath, 0x104);                       // .text:06d537b2
     char Drive[4];
     char Dir[0x100];
     _splitpath(TemplatePath, Drive, Dir, nullptr, nullptr);                 // .text:06d537ce
     _makepath(TemplatePath, Drive, Dir, "NewPlayer.fl", nullptr);           // .text:06d537ed
+#endif
 
     FSaveFileBuffer Template;                                               // .text:06d537f6
     Template.File = fopen(TemplatePath, "rt");                              // .text:06d5380d, .rdata:06d6b314

@@ -592,7 +592,7 @@ if(TARGET imeui)
   set_tests_properties(native-client-data PROPERTIES TIMEOUT 150)
 endif()
 
-if(TARGET native-license-data)
+if(TARGET fl-client-license)
   add_executable(native-license-probe native_license_probe.cpp)
   target_link_libraries(native-license-probe PRIVATE fl-client-license)
   add_test(NAME native-license-errors COMMAND "${Python3_EXECUTABLE}"
@@ -604,10 +604,13 @@ if(TARGET native-license-data)
   set_tests_properties(native-license-gui PROPERTIES TIMEOUT 80 ENVIRONMENT
     "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;GDK_BACKEND=x11;GTK_A11Y=none")
 
-  add_test(NAME native-eula-text COMMAND "${Python3_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/native_eula_text.py"
-    "${PROJECT_SOURCE_DIR}/linux/tools/generate_eula_text.py"
-    "${FL_UNRTF_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/EULA.RTF")
+  find_program(FL_UNRTF_EXECUTABLE NAMES unrtf)
+  if(FL_UNRTF_EXECUTABLE)
+    add_test(NAME native-eula-text COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/native_eula_text.py"
+      "${PROJECT_SOURCE_DIR}/linux/tools/generate_eula_text.py"
+      "${FL_UNRTF_EXECUTABLE}")
+  endif()
 endif()
 
 if(TARGET fl-client-objects AND TARGET RP8)
@@ -670,9 +673,6 @@ if(TARGET fl-client-objects AND TARGET Common AND TARGET DALib AND TARGET Server
   target_link_options(native-data-path-data-root PRIVATE -Wl,--no-undefined)
   set_target_properties(native-data-path-data-root PROPERTIES ENABLE_EXPORTS ON)
   add_dependencies(native-data-path-data-root RP8 ReadFile x86math)
-  add_custom_command(TARGET native-data-path-data-root POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${FL_BIN_DIR}/NewPlayer.fl"
-      "$<TARGET_FILE_DIR:native-data-path-data-root>/NewPlayer.fl")
   foreach(mode preferences server)
     add_test(NAME native-data-path-${mode} COMMAND native-data-path-data-root
       ${mode} "${FL_BIN_DIR}")

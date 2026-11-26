@@ -13,7 +13,7 @@ English: [README.md](README.md). Документация: [docs/ru/README.md](d
 заголовки MinGW и dev-пакеты SDL3, SDL3_image, Expat, FreeType, Fontconfig
 и libmpg123. Тесты также используют консольный энкодер LAME.
 Для текущих Linux presets нативные библиотеки устанавливаются для i386.
-Генерация ресурсов использует GNU UnRTF и Zenity; GUI-тесты также требуют
+Для подготовки лицензии нужен GNU UnRTF, для её показа — Zenity. GUI-тесты требуют
 Xvfb, Xauth и библиотеки X11/XTest хостовой архитектуры.
 
 ```sh
@@ -28,6 +28,15 @@ build/linux-core/bin/freelancer --data /путь/к/DATA --check-data
 линкуются; интеграция графики, звука и полный запуск игры ещё не закончены.
 `--check-data` проверяет настройки и доступность обязательных файлов, без
 старта игры. Linux использует только игровые данные, без retail EXE/DLL.
+
+Рядом с `DATA/` должны лежать `EXE/newplayer.fl` с оригинального диска и
+`EULA.txt`, полученный из дискового `EULA.RTF`. Для создания персонажа в
+мультиплеере также нужен `EXE/mpnewcharacter.fl`. Регистр имён не важен.
+
+```sh
+python3 linux/tools/generate_eula_text.py --input /путь/к/EULA.RTF \
+  --output /путь/к/игре/EULA.txt --unrtf "$(command -v unrtf)"
+```
 
 Нативная PCM-библиотека выводит звук через callback SDL3 и использует события
 нативной синхронизации для кольцевых буферов независимо от рендера. Проверки используют
@@ -95,7 +104,9 @@ Sanitizer-проверка завершения GPU остаётся красн�
    ```
 
 Результат попадает в `bin\`, где уже лежат файлы конфигурации (`DACOM.INI`, `freelancer.ini`,
-`FLConfigDatabase.txt`, `NewPlayer.fl`, `MPNewCharacter.fl`). Запускать `bin\freelancer.exe`
+`FLConfigDatabase.txt`). Для эталонной Windows-сборки положить `NewPlayer.fl` и
+`MPNewCharacter.fl` в `bin\`, `EBUEula.dll` и `EULA.RTF` в корень репозитория,
+а `gundll.dll` для списка серверов GUN — в `EXE\`. Запускать `bin\freelancer.exe`
 **из папки `bin`** (пути к библиотекам и данным отсчитываются от неё).
 
 ### Требования
@@ -126,21 +137,15 @@ Sanitizer-проверка завершения GPU остаётся красн�
 src\          решение Visual Studio (Freelancer.sln) — весь исходный код
 bin\          результат Release-сборки + файлы конфигурации
 DATA_EXTRA\   собственные данные порта (шейдеры RP9, volumetric.ini) рядом с DATA игры
-EBUEula.dll   retail-диалог лицензии, грузится как ..\EBUEula.dll вместе с ..\EULA.rtf (как в оригинале)
-EXE\          gundll.dll — retail-клиент GUN (список серверов мультиплеера), грузится как ..\exe\gundll.dll
 docs\         документация (английская; русский перевод — в docs\ru)
 ```
-
-`EBUEula.dll` и `gundll.dll` — единственные retail-бинарники, которые порт использует без
-изменений: это сторонние компоненты оригинальной игры, они не переписывались.
 
 ## Лицензия
 
 Исходный код Freelancer Decomp передан в общественное достояние по лицензии
 [The Unlicense](LICENSE). Это не распространяется на сторонний код и файлы в репозитории:
 вендорные библиотеки в `src\` (`src\zlib\vendor`, `src\qhull\vendor`) остаются под своими
-лицензиями, а retail-файлы (`EBUEula.dll`, `EULA.RTF`, `EXE\gundll.dll`) и данные игры
-принадлежат их правообладателям.
+лицензиями. Файлы оригинальной игры пользователь предоставляет отдельно.
 
 ## Благодарности
 

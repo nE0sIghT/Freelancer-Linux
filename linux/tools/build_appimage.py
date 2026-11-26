@@ -39,8 +39,11 @@ def main():
         raise SystemExit(f"missing staged tree: {stage}")
     for relative in ("bin/freelancer", "PROVENANCE.json", "CHECKSUMS.json"):
         require_file(stage / relative, "verified stage input")
-    if (stage / "DATA").exists():
-        raise SystemExit("game DATA must not be included in an AppImage")
+    retail_names = {"data", "eula.rtf", "eula.txt", "newplayer.fl",
+                    "mpnewcharacter.fl", "newcharacter.fl", "ebueula.dll", "gundll.dll"}
+    for path in stage.rglob("*"):
+        if path.name.casefold() in retail_names:
+            raise SystemExit(f"retail files must remain outside the AppImage: {path}")
 
     appimagetool = require_file(args.appimagetool, "appimagetool")
     runtime = require_file(args.runtime, "Type 2 runtime")

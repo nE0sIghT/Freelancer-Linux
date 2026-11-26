@@ -562,6 +562,6 @@
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <!-- PlayerDB creates Restart.fl from NewPlayer.fl beside the executable: it is tracked in bin\
+  <!-- PlayerDB creates Restart.fl from NewPlayer.fl beside the executable: it is supplied in bin\
        and copied into bin_debug\ / binasan\ by copy_dev_ini.py (Directory.Build.targets). -->
 </Project>

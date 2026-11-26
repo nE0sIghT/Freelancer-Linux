@@ -55,4 +55,9 @@ std::optional<std::filesystem::path> resolve_data_relative_path(
 // Call after filesystem mutations in directories that may be re-resolved.
 void clear_path_resolve_cache();
 
+// Resolve an installation file next to the configured DATA directory.
+// Return the expected pathname when it is absent, for open-error diagnostics.
+std::filesystem::path installation_file(std::string_view data_root,
+                                        std::string_view relative_path);
+
 } // namespace fl_port
