@@ -10,6 +10,7 @@
 // deleting dtor = IDLL::~IDLL only).
 
 #include "SpaceSupport.h"
+#include "ContentRandom.h"
 
 #include "CombatReputation.h"   // TU56: OnDamageReputation / ApplyKillReputation / OnHeartbeatReputation
 #include "ContentInternal.h"
@@ -463,7 +464,7 @@ namespace
                     NewCount = static_cast<int>(floor(static_cast<double>(Expected)));
                     float const Fraction = static_cast<float>(
                         static_cast<double>(Expected) - floor(static_cast<double>(Expected)));
-                    if (static_cast<double>(rand()) * static_cast<double>(1.0f / 32768.0f) <
+                    if (static_cast<double>(ContentRand15()) * static_cast<double>(1.0f / 32768.0f) <
                         static_cast<double>(Fraction))
                         ++NewCount;
 
@@ -475,7 +476,7 @@ namespace
                 // 06f5d26b-06f5d29a: health 0.5 + rand()/32768 * 0.3 (DAT_06fbbc10 is the
                 // double of 0.3f, DAT_06fb74e0 0.5), then the count.
                 float const Status = static_cast<float>(
-                    static_cast<double>(rand()) * static_cast<double>(1.0f / 32768.0f) *
+                    static_cast<double>(ContentRand15()) * static_cast<double>(1.0f / 32768.0f) *
                         static_cast<double>(0.3f) +
                     0.5);
                 Item->set_status(Status);
@@ -497,7 +498,7 @@ namespace
             {
                 // 06f5d330-06f5d358: rand()/32768 < percent_chance (TEST AH,5 / JP skips).
                 float const Chance = (*It)->PercentChance;
-                if (!(static_cast<double>(rand()) * static_cast<double>(1.0f / 32768.0f) <
+                if (!(static_cast<double>(ContentRand15()) * static_cast<double>(1.0f / 32768.0f) <
                       static_cast<double>(Chance)))
                     continue;
 
@@ -506,7 +507,7 @@ namespace
                 EquipDesc Desc;
                 Desc.set_arch_id((*It)->Nickname.Id);
                 int const Range = (*It)->NumToDropMax - (*It)->NumToDropMin + 1;
-                Desc.set_count(rand() * Range / 32768 + (*It)->NumToDropMin);
+                Desc.set_count(ContentRand15() * Range / 32768 + (*It)->NumToDropMin);
 
                 // 06f5d3a0-06f5d50e: the inlined VC6 insert(end, 1, Desc).
                 Items->push_back(Desc);

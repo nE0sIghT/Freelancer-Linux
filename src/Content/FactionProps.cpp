@@ -15,6 +15,7 @@
 // find FUN_06f52e90) are the std containers of FactionProps.h.
 
 #include "FactionProps.h"
+#include "ContentRandom.h"
 
 #include "ContentInternal.h"    // OpenContentDataIni, GContentNextUniqueId
 #include "ContentSort.h"        // ContentSort (VC6 std::sort)
@@ -50,11 +51,9 @@ namespace
     unsigned int const GFactionNameMsgLargeShip = GContentNextUniqueId++;
     unsigned int const GFactionNameMsgFormation = GContentNextUniqueId++;
 
-    // Scale by the host CRT range. On Windows RAND_MAX + 1 is 32768.
     int FactionRandIndex(int Count)
     {
-        return static_cast<int>((std::int64_t{rand()} * Count) /
-                                (std::int64_t{RAND_MAX} + 1));
+        return static_cast<int>((std::int64_t{ContentRand15()} * Count) / 32768);
     }
 
     // FUN_06f53ab0 / the inlined FUN_06f55310 loops: find by the pair only.

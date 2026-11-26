@@ -9,6 +9,7 @@
 // RandomMissionOffer.h and RandomMissionRuntime.h.
 
 #include "ContentStaticIds.h"       // TU61's 16 static-init thunks 06f84060..06f84240
+#include "ContentRandom.h"
 #include "ContentDefaultId.h"       // TU61 LAB_06f84260: CreateID("default") -> DAT_06fd3bc4
 
 #include "RandomMissionMachine.h"
@@ -860,7 +861,7 @@ bool FRmLootMachine::Slot2(SMEventData const* Event, int const& State)
             Info.AngularVelocity = Angular;
             Info.Units = 1;
             // 06f871fa-06f87235: rand() * 2^-15 (DAT_06fb4448) * 0.5 + 0.5 (double DAT_06fb74e0).
-            int const Roll = std::rand();
+            int const Roll = ContentRand15();
             float const Scaled = static_cast<float>(Roll) * 3.0517578125e-05f;
             Info.HitPtsScale = static_cast<float>(static_cast<double>(Scaled) * 0.5 + 0.5);
             Info.bCanAiTractor = 0;
@@ -1439,11 +1440,11 @@ bool FRmRuntimeMachine::UpdatePathObjectives(FMissionPlayer* Player, bool* bChan
             int Ids = 0;
             int const MachineType = Offer->MachineType;
             if (MachineType == 1)
-                Ids = ((std::rand() * 3) >> 15) + 0x3307;
+                Ids = ((ContentRand15() * 3) >> 15) + 0x3307;
             else if (MachineType == 2)
-                Ids = ((std::rand() * 3) >> 15) + 0x3304;
+                Ids = ((ContentRand15() * 3) >> 15) + 0x3304;
             else if (MachineType == 3)
-                Ids = ((std::rand() * 3) >> 15) + 0x330a;
+                Ids = ((ContentRand15() * 3) >> 15) + 0x330a;
 
             bool bWhere = false;
             if (State->ShipObject == nullptr && !List->Objectives.empty())

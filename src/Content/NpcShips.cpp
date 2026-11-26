@@ -13,6 +13,7 @@
 // map ctor FUN_06f32ce0, _Tidy LAB_06f32c20) are the std::map objects below.
 
 #include "NpcShips.h"
+#include "ContentRandom.h"
 
 #include "ContentStaticIds.h"
 #include "common_ini.h"
@@ -338,7 +339,7 @@ bool __cdecl GetFirstNameLastValue(FmtStr const* First, FmtStr const* /*Second*/
 // FUN_06f32420.
 bool __cdecl RollNpcNameValue(FmtStr const* /*First*/, FmtStr const* /*Second*/, int* Out)
 {
-    *Out = rand() * 5 / 32768 + 1;
+    *Out = ContentRand15() * 5 / 32768 + 1;
     return false;
 }
 

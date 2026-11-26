@@ -2,6 +2,7 @@
 #include "content.h"
 #include "common_server.h"
 #include "DALib.h"
+#include "Cargo.h"
 #include "FactionProps.h"
 #include "RandomMissionGen.h"
 #include "common_ini.h"
@@ -130,6 +131,40 @@ int main(int argc, char** argv)
                     CHECK(!pickVoice(&group->second, 4, &voice));
                 }
             }
+        }
+        using RollName = bool (*)(const FmtStr*, const FmtStr*, int*);
+        auto rollName = reinterpret_cast<RollName>(
+            fl_port::get_module_symbol(*content, "_Z16RollNpcNameValuePK6FmtStrS1_Pi"));
+        CHECK(rollName != nullptr);
+        if (rollName) {
+            constexpr unsigned seed = 17;
+            std::srand(seed);
+            (void)std::rand();
+            const int next = std::rand();
+            std::srand(seed);
+            int first = 0;
+            rollName(nullptr, nullptr, &first);
+            CHECK(first >= 1 && first <= 5);
+            CHECK(std::rand() == next);
+            std::srand(seed);
+            int replay = 0;
+            rollName(nullptr, nullptr, &replay);
+            CHECK(replay == first);
+        }
+        using PickCargo = const FCargoPick* (*)(const std::vector<FCargoPick>*);
+        auto pickCargo = reinterpret_cast<PickCargo>(
+            fl_port::get_module_symbol(*content, "_Z17PickWeightedCargoPKSt6vectorI10FCargoPickSaIS0_EE"));
+        CHECK(pickCargo != nullptr);
+        if (pickCargo) {
+            const std::vector<FCargoPick> cargo{{100, 1, 1.0f}, {101, 1, 1.0f}};
+            std::srand(17);
+            unsigned firstPicks = 0;
+            for (unsigned draw = 0; draw < 128; ++draw) {
+                const auto* pick = pickCargo(&cargo);
+                CHECK(pick == &cargo[0] || pick == &cargo[1]);
+                firstPicks += pick == &cargo[0];
+            }
+            CHECK(firstPicks > 32 && firstPicks < 96);
         }
         if (create && destroy) {
             CHECK(create(1,"native-missing-controller",nullptr) == nullptr);

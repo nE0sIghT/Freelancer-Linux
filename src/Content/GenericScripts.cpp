@@ -12,6 +12,7 @@
 // _initterm 06fcd93c-06fcd978, before GGcsExclusions (06fcd97c) and GGenericScripts
 // (06fcd980).
 #include "ContentStaticIds.h"
+#include "ContentRandom.h"
 
 #include "GenericScripts.h"
 
@@ -84,7 +85,7 @@ namespace
     {
         if (Count - 1 == 0)
             return 0;
-        return static_cast<unsigned int>((rand() * static_cast<int>(Count)) / 0x8000);
+        return static_cast<unsigned int>((ContentRand15() * static_cast<int>(Count)) / 0x8000);
     }
 }
 
@@ -328,7 +329,7 @@ namespace
         Behavior->DescFmtStr.begin_mad_lib(0x3efe);
         Behavior->DescFmtStr.append_string(static_cast<unsigned int>(Know->Field_0x04));
         Behavior->DescFmtStr.end_mad_lib();
-        Behavior->NameFmtStr.begin_mad_lib(static_cast<unsigned int>(rand() / 0x8000 + 0x3efd));
+        Behavior->NameFmtStr.begin_mad_lib(static_cast<unsigned int>(ContentRand15() / 0x8000 + 0x3efd));
         Behavior->NameFmtStr.append_string(static_cast<unsigned int>(Know->Field_0x08));
         Behavior->NameFmtStr.append_int(static_cast<unsigned int>(Know->Price));
         Behavior->NameFmtStr.end_mad_lib();
@@ -587,7 +588,7 @@ namespace
     // The "rand() * 101 / 32768" roll of FUN_06f00b90 (IMUL 0x65, CDQ / AND 0x7fff / SAR 15).
     int RollPercent()
     {
-        return (rand() * 101) / 0x8000;
+        return (ContentRand15() * 101) / 0x8000;
     }
 
     // FUN_06f00b90 (06f00b90-06f011ea, cdecl): the behavior of a bar character -- generic

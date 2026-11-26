@@ -12,6 +12,7 @@
 // Lane CNT-POP (docs/re/content.md, TU map).
 
 #include "common_net.h"     // CommReferrable
+#include "ContentRandom.h"
 #include "common_id.h"      // ID_String
 #include "common_ini.h"     // Vector
 #include "common_server.h"  // pub::System::ZoneEnumerator
@@ -281,7 +282,7 @@ T* PickByWeight(T* Begin, T* End, WeightFn GetWeight)
         return End;
     float const SumStored = static_cast<float>(Sum);
     float const Target = static_cast<float>(
-        static_cast<double>(rand()) * (1.0 / 32768.0) * static_cast<double>(SumStored));
+        static_cast<double>(ContentRand15()) * (1.0 / 32768.0) * static_cast<double>(SumStored));
     double Running = 0.0;
     for (T* It = Begin; It != End; ++It)
     {

@@ -9,6 +9,7 @@
 // with their helpers. Content.md section 7, lane CNT-RM.
 
 #include "RandomMission.h"
+#include "ContentRandom.h"
 #include "RandomMissionObject.h"
 #include "ContentMessageRouter.h"
 #include "common_misc.h"
@@ -118,7 +119,7 @@ namespace
         int const Count = static_cast<int>(Ids.size());
         int Index = 0;
         if (Count - 1 != 0)
-            Index = (std::rand() * Count) / 32768;
+            Index = (ContentRand15() * Count) / 32768;
         return Ids[Index];
     }
 }
@@ -1052,7 +1053,7 @@ int FRandomMissionLoader::CreateMission(FRmMissionRequest const* Request,
         Mission = nullptr;
     }
     FRandomMissionData::Create(&Mission);
-    Mission->RandomSeed = static_cast<unsigned int>(std::rand());
+    Mission->RandomSeed = static_cast<unsigned int>(ContentRand15());
     std::srand(Mission->RandomSeed);
     Mission->PlayerId = Request->PlayerId;
     Mission->OfferBase = Request->OfferBase;

@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "MissionObject.h"
+#include "ContentRandom.h"
 
 // TU38 static IDs 06f0e000..06f0e1e0, then "default" 06f0e200.
 #include "ContentStaticIds.h"
@@ -2735,7 +2736,7 @@ void FMissionObject::AttachRandEncNpc(void const* MessageParms)
             FRandEncFormation* Picked = nullptr;
             if (Total != 0.0f)
             {
-                float const Roll = static_cast<float>(static_cast<double>(rand()) *
+                float const Roll = static_cast<float>(static_cast<double>(ContentRand15()) *
                                                       (1.0f / 32768.0f) * Total);
                 float Sum = 0.0f;
                 for (Pack = Formations.begin(); Pack != Formations.end(); ++Pack)

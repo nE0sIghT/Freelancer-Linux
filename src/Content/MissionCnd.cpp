@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "MissionCnd.h"
+#include "ContentRandom.h"
 #include "BaseDB.h"
 #include "ContentInternal.h"
 #include "ContentPlayerState.h"
@@ -2644,7 +2645,7 @@ void CndTimer::Parse(INI_Reader& Reader)
         float const Upper = Reader.get_value_float(1);
         float const Lower = Duration;
         // FILD rand * DAT_06fb4448; (Upper - Lower) * that; + Lower.
-        float const RandUnit = static_cast<float>(rand()) * GRandUnitScale;
+        float const RandUnit = static_cast<float>(ContentRand15()) * GRandUnitScale;
         Duration = (Upper - Lower) * RandUnit + Lower;
     }
     if (!Reader.is_value_empty(2))
