@@ -41,9 +41,7 @@
 //   +0x08 DefaultValue returned by Find on a miss.
 //   +0x0c Buckets      calloc'd BucketCount-slot array of chain-head
 //                       pointers (IVP_Hash_Elem*).
-// Node layout (KeyLength+0xc bytes, malloc'd per insert -- retail
-// over-allocates by 4 bytes past the 8-byte header + KeyLength payload it
-// actually uses; reproduced 1:1, not "fixed" as a bug):
+// Retail node layout (an 8-byte header followed by KeyLength bytes):
 //   +0x00 Next   chain link.
 //   +0x04 Value  caller payload.
 //   +0x08 Key[]  KeyLength raw bytes, memcpy'd in by Add.
@@ -52,15 +50,14 @@
 struct IVP_Hash_Elem // formerly FixedKeyHashNode_06356a40
 {
     IVP_Hash_Elem* Next; // +0x00
-    unsigned Value;      // +0x04
-    // +0x08: KeyLength raw key bytes follow inline (see the
-    // malloc(KeyLength+0xc) call in IVP_Hash::Add below).
+    uintptr_t Value;      // +0x04
+    // The key bytes follow the native header.
     unsigned char* KeyBytes()
     {
         return (unsigned char*)(this + 1);
     }
 };
-static_assert(sizeof(IVP_Hash_Elem) == 0x8, "IVP_Hash_Elem key bytes start at +0x08");
+static_assert(sizeof(IVP_Hash_Elem) == (sizeof(void*) == 4 ? 0x8 : 0x10));
 
 namespace
 {
@@ -87,12 +84,12 @@ namespace
 // IVP_VHash_Store's own ctor); swapping which literal argument is "count" vs
 // "size" doesn't change the allocated byte total (4*BucketCount either way),
 // so this is a faithful port regardless of that ambiguity.
-IVP_Hash::IVP_Hash(int32_t Size, int32_t KeySize, unsigned NotFoundValue) // formerly extern "C" FUN_06356a40
+IVP_Hash::IVP_Hash(int32_t Size, int32_t KeySize, uintptr_t NotFoundValue) // formerly extern "C" FUN_06356a40
 {
     BucketCount = Size;                                 // 06356a52
     KeyLength = KeySize;                                // 06356a55
     DefaultValue = NotFoundValue;                       // 06356a57
-    Buckets = (IVP_Hash_Elem**)calloc(4, (size_t)Size); // 06356a5a FUN_06343f80
+    Buckets = static_cast<IVP_Hash_Elem**>(calloc(static_cast<size_t>(Size), sizeof(*Buckets)));
 }
 
 // FUN_06356a70 (item 3259, Common.dll.txt:438026-438073, 36 insns). Frees
@@ -123,7 +120,7 @@ IVP_Hash::~IVP_Hash() // formerly extern "C" FUN_06356a70
 // hash the first KeyLength bytes of `param_1`, walk the matching bucket's
 // chain comparing KeyLength bytes exactly (retail's `CMPSB.REPE`), return
 // the matching node's Value or DefaultValue on a miss/empty chain.
-unsigned IVP_Hash::Find(const void* Key) // formerly extern "C" FUN_06356ac0
+uintptr_t IVP_Hash::Find(const void* Key) // formerly extern "C" FUN_06356ac0
 {
     const unsigned char* KeyBytes = (const unsigned char*)Key;
     const unsigned Hash = HashKeyBytes(KeyBytes, KeyLength);
@@ -141,17 +138,14 @@ unsigned IVP_Hash::Find(const void* Key) // formerly extern "C" FUN_06356ac0
 
 // FUN_06356b40 (item 3261, Common.dll.txt:438153-438211, 50 insns). Add:
 // unconditional head-insert into the target bucket's chain (no duplicate-key
-// check, matching retail exactly -- a repeat key just shadows the earlier
-// node, which becomes unreachable and leaks, same as retail). Allocates
-// KeyLength+0xc bytes (see the node-layout comment above for the 4
-// unexplained-but-harmless extra bytes) and memcpy's the key in.
-void IVP_Hash::Add(const void* Key, unsigned Value) // formerly extern "C" FUN_06356b40
+// check). Repeated keys shadow the earlier entries without removing them.
+void IVP_Hash::Add(const void* Key, uintptr_t Value) // formerly extern "C" FUN_06356b40
 {
     const unsigned char* KeyBytes = (const unsigned char*)Key;
     const unsigned Hash = HashKeyBytes(KeyBytes, KeyLength);
     const unsigned BucketIndex = Hash % (unsigned)BucketCount;          // 06356b75-06356b7e
 
-    IVP_Hash_Elem* Node = (IVP_Hash_Elem*)malloc((size_t)KeyLength + 0xc); // 06356b80 FUN_06343f70
+    auto* Node = static_cast<IVP_Hash_Elem*>(malloc(sizeof(IVP_Hash_Elem) + static_cast<size_t>(KeyLength)));
     memcpy(Node->KeyBytes(), KeyBytes, (size_t)KeyLength);                // 06356b85-06356b9a
 
     Node->Next = Buckets[BucketIndex]; // 06356ba5

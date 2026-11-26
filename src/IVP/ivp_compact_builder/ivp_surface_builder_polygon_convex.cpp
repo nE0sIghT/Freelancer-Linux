@@ -142,7 +142,7 @@ IVP_SurfaceBuilder_Polygon_Convex::~IVP_SurfaceBuilder_Polygon_Convex()
 }
 
 // FUN_0636ded0 (.text:0636ded0-0636e020).
-// tetras->edge_hash = new IVP_Hash(0x1f4, 8, 0) for the duration of
+// tetras->edge_hash = new IVP_Hash(0x1f4, 2 * sizeof(uintptr_t), 0) for the duration of
 // make_triangles, then destroyed and cleared. An error leaves tetras and
 // c_ledge null (the tetra object leaks, as retail). Otherwise calc_hesse on
 // every triangle, pair_pierce_triangles, the front triangles into a vector,
@@ -150,7 +150,7 @@ IVP_SurfaceBuilder_Polygon_Convex::~IVP_SurfaceBuilder_Polygon_Convex()
 // this path) and c_ledge = that block.
 void IVP_SurfaceBuilder_Polygon_Convex::init_surface_manager_polygon()
 {
-    tetras->edge_hash = new IVP_Hash(0x1f4, 8, 0);
+    tetras->edge_hash = new IVP_Hash(0x1f4, 2 * sizeof(uintptr_t), 0);
     const char* const Error = tetras->make_triangles();
     IVP_Hash* const EdgeHash = tetras->edge_hash;
     if (EdgeHash != nullptr)

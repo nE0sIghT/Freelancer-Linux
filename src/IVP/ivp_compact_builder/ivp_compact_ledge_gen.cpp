@@ -132,7 +132,7 @@ int32_t IVP_Compact_Ledge_Generator::prepare_compact_ledge(IVP_U_Vector<IVP_Tria
     }
 
     n_edges = 0;
-    edge_hash = new IVP_Hash(HashSize * 4, 4, 0xffffffffu);
+    edge_hash = new IVP_Hash(HashSize * 4, sizeof(IVP_Tri_Edge*), 0xffffffffu);
     for (int32_t I = 0; I < n_triangles; ++I)
     {
         IVP_Triangle* const Triangle = Triangles->elems[I];
