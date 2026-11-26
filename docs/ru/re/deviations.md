@@ -53,9 +53,14 @@ Retail держит карту архетипов звуков в красно-�
 
 ## Screens / movie / boot splash: `movie.dll` через `GetProcAddress`
 
-Статус: ЖИВО. Владелец: freelancer.exe / menu screens; вне задач по решению владельца.
+Статус: ЖИВО, отличается только динамическое связывание. Владелец:
+freelancer.exe / movie.
 
 Retail импортирует `MOVIE.DLL` статически (три `[Startup]`-ролика, `FUN_005b1300` `0x005b18c0..0x005b19bc`). Порт (`src/freelancer/Client/engine_init.cpp:265`, `PlayStartupMovies`) делает `LoadLibraryA("movie.dll")` и берёт шесть экспортов `MediaPlayer` по `GetProcAddress`, потому что `src/movie` не публикует заголовок в `src/include`; при отсутствии DLL или экспорта ролики пропускаются вместо отказа запуска. Условие снятия: заголовок `movie` в `src/include` и статический импорт, как в retail.
+
+Linux-реализация больше не является заглушкой: `libmovie.so` предоставляет
+экспорты с FFmpeg demux/decode и SDL3 video/audio. Остаётся только отличие в
+способе связывания модуля и обработке его отсутствия.
 
 ## `Acquire3DMathEngine`: один общий кэш вместо статиков по единицам трансляции
 

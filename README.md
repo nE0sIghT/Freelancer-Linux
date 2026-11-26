@@ -60,6 +60,24 @@ libraries by default. The self-contained release bundle will use the same API
 against a minimal pinned shared-library build; it does not require FFmpeg CLI
 programs at runtime.
 
+Prepare that release-only dependency from the pinned FFmpeg checkout:
+
+```sh
+git -c gc.auto=0 -c maintenance.auto=false clone --no-checkout \
+  https://git.ffmpeg.org/ffmpeg.git build/ffmpeg-source
+git -c gc.auto=0 -c maintenance.auto=false -C build/ffmpeg-source \
+  checkout --detach 3a0867c2bfda4a4d4309ca1a8cbdc6175e67f587
+python3 linux/tools/build_ffmpeg.py --source build/ffmpeg-source \
+  --work-dir build/ffmpeg-minimal-i686 --architecture i686 --jobs 4
+cmake --preset linux-core \
+  -DFL_FFMPEG_ROOT="$PWD/build/ffmpeg-minimal-i686/install"
+```
+
+The builder enables shared libraries only, preserves debug information and the
+upstream LGPL notice, and records the source archive, commands, exit codes and
+library hashes in `manifest.json`. Omit `FL_FFMPEG_ROOT` for the normal
+distribution build.
+
 ### DXVK source dependency
 
 The native D3D8 path uses [DXVK](https://github.com/doitsujin/dxvk), built from

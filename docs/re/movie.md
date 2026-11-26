@@ -5,3 +5,10 @@
 The live path is **approach 0** (DirectShow): `SetApproach` ignores its argument and always sets 0. `PlayMovie` builds a `CLSID_FilterGraph` + `CLSID_WMAsfReader` graph (`IFileSourceFilter::Load`, `EnumPins`/`Render`, `IMediaControl::Run`) and returns while the movie is still playing; the window is subclassed (notification `0x8001`, Shift/Escape end the movie), after which the COM objects are released and the window procedure is restored. `UpdateMovie` does `Sleep(0x12C)` and returns a "movie finished" byte, without polling `IMediaEvent`. The graph gets an `IServiceProvider` that returns an `IWMAuthorizer` for `IID_IWMReader`.
 
 Approach 2 (MCI: `MCIWndCreateA`, class `MPMCIParent`) runs only if the approach flag is already 2; `Startup` registers the parent window class only in that case.
+
+On native Linux, `linux/src/movie_backend.cpp` builds `libmovie.so` with the
+same seven exported entry points. It demuxes ASF and decodes WMV/WMA through
+FFmpeg, converts video and audio for SDL3, and owns a separate SDL window so it
+does not depend on Xorg or modify the DXVK swapchain. Development builds use
+distribution FFmpeg libraries. Release builds may set `FL_FFMPEG_ROOT` to a
+pinned minimal shared build produced by `linux/tools/build_ffmpeg.py`.

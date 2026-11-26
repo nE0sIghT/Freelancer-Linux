@@ -5,3 +5,10 @@
 Живой путь — **подход 0** (DirectShow): `SetApproach` аргумент не читает и всегда выставляет 0. `PlayMovie` строит граф `CLSID_FilterGraph` + `CLSID_WMAsfReader` (`IFileSourceFilter::Load`, `EnumPins`/`Render`, `IMediaControl::Run`) и возвращается, пока ролик ещё идёт; окно подклассируется (уведомление `0x8001`, Shift/Escape завершают ролик), а затем COM-объекты освобождаются и оконная процедура восстанавливается. `UpdateMovie` делает `Sleep(0x12C)` и возвращает байт «ролик закончился», `IMediaEvent` не опрашивает. На граф ставится `IServiceProvider`, который на `IID_IWMReader` отдаёт `IWMAuthorizer`.
 
 Подход 2 (MCI: `MCIWndCreateA`, класс `MPMCIParent`) выполняется, только если флаг подхода уже равен 2; `Startup` регистрирует класс родительского окна лишь тогда.
+
+В нативной Linux-сборке `linux/src/movie_backend.cpp` создаёт `libmovie.so` с
+теми же семью экспортами. ASF разбирается, а WMV/WMA декодируются через FFmpeg;
+кадры и звук преобразуются для SDL3. Отдельное SDL-окно не зависит от Xorg и
+не вмешивается в DXVK swapchain. Обычная сборка использует системные библиотеки
+FFmpeg. Релиз может передать `FL_FFMPEG_ROOT` и использовать закреплённую
+минимальную shared-сборку из `linux/tools/build_ffmpeg.py`.

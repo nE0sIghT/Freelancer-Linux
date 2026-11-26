@@ -53,9 +53,13 @@ Retail keeps the sound archetype map in a red-black tree (`+0xF8`); the port use
 
 ## Screens / movie / boot splash: `movie.dll` via `GetProcAddress`
 
-Status: OPEN. Owner: freelancer.exe / menu screens; out of scope by the owner's decision.
+Status: OPEN, dynamic-loading deviation only. Owner: freelancer.exe / movie.
 
 Retail imports `MOVIE.DLL` statically (three `[Startup]` movies, `FUN_005b1300` `0x005b18c0..0x005b19bc`). The port (`src/freelancer/Client/engine_init.cpp:265`, `PlayStartupMovies`) does `LoadLibraryA("movie.dll")` and takes six `MediaPlayer` exports via `GetProcAddress`, because `src/movie` does not publish a header in `src/include`; if the DLL or an export is missing, the movies are skipped instead of failing startup. Removal condition: a `movie` header in `src/include` and a static import, as in retail.
+
+The Linux implementation is no longer a stub: `libmovie.so` provides the
+exports with FFmpeg demux/decode and SDL3 video/audio. The remaining deviation
+is how the client binds the module and how a missing module is handled.
 
 ## `Acquire3DMathEngine`: one shared cache instead of per-translation-unit statics
 
