@@ -44,6 +44,20 @@ python3 linux/tools/generate_eula_text.py --input /path/to/EULA.RTF \
 
 Pass `--data /path/to/installation/DATA` to the native client or AppImage.
 
+Prepare the game's string tables, infocards and UI resources from the original
+installer using Unshield. Keep `data1.hdr` and `data2.cab` alongside `data1.cab`.
+
+```sh
+python3 linux/tools/prepare_game_resources.py --cabinet /path/to/data1.cab \
+  --data /path/to/installation/DATA \
+  --importer build/linux-core/linux/import-game-resources
+```
+
+For a packaged build, replace `--importer …` with
+`--appimage /path/to/Freelancer-Linux-i686.AppImage`. The command writes
+`RESOURCES/*.flres` beside `DATA/`. Only resource entries are extracted.
+The generated packs are installation data and are kept outside the AppImage.
+
 The native PCM library uses SDL3's device callback for playback and native
 events for ring-buffer notifications, independently of rendering.
 The narrow pthread/std backend has no WinPR/FreeRDP dependency. Thread waits
@@ -148,7 +162,10 @@ fixture reports an additional unattributed allocation after teardown.
 Allocation origins alone do not establish ownership; no
 blanket factory or driver suppression is applied.
 
-## Upstream Windows build and running instructions
+## Historical upstream Windows build instructions
+
+This fork targets Linux. The upstream Windows projects expected the original
+resource sources, which are no longer maintained in this tree.
 
 1. **Clone** this repository.
 2. **Add the game data:** copy the `DATA` folder of an installed Freelancer (or of a mod) into

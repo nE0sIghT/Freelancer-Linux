@@ -24,5 +24,8 @@ struct PEResource {
 // no resource directory is valid and yields an empty vector. Returned data owns
 // its bytes and no longer depends on the input stream or PE parser objects.
 std::vector<PEResource> read_pe_resources(const std::filesystem::path& path);
+std::vector<PEResource> read_resource_pack(const std::filesystem::path& path);
+void write_resource_pack(const std::filesystem::path& path,
+                         const std::vector<PEResource>& entries);
 
 } // namespace fl_port

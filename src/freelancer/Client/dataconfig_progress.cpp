@@ -22,6 +22,9 @@
 #include "texture_shapes.h"
 #include "vis_effect_arch.h"
 #include "voice_profiles.h"
+#if !defined(_WIN32)
+#include "linux_port/resource_module.h"
+#endif
 
 #include <stdlib.h>
 #include <string.h>
@@ -216,8 +219,8 @@ bool LoadClientIniData(char const* IniPath)
 #if defined(_WIN32)
                             HMODULE const Module = LoadLibraryA(Reader.get_value_string());
 #else
-                            HMODULE const Module = LoadLibraryExA(Reader.get_value_string(),
-                                                                 nullptr, LOAD_LIBRARY_AS_DATAFILE);
+                            HMODULE const Module = fl_port::load_game_resource_module(
+                                g_display.data_path.c_str(), Reader.get_value_string());
 #endif
                             if (Module == nullptr)
                             {

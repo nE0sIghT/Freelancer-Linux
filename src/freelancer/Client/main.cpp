@@ -16,6 +16,7 @@
 #include "linux_port/client_audio.h"
 #include "linux_port/client_license.h"
 #include "linux_port/path_util.h"
+#include "linux_port/resource_module.h"
 #endif
 
 #include "common_ini.h"
@@ -793,6 +794,12 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
             return 1;
 
 #if !defined(_WIN32)
+        g_client.resources = fl_port::load_game_resource_module(DataPath.c_str(), "resources.dll");
+        if (!g_client.resources) {
+            std::fprintf(stderr, "freelancer: cannot load RESOURCES/resources.flres next to '%s' (error %u)\n",
+                         DataPath.c_str(), static_cast<unsigned>(GetLastError()));
+            return 2;
+        }
         std::string AudioError;
         if (!fl_port::initialize_client_audio(AudioError))
         {
@@ -811,8 +818,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
         g_client.instance = instance;
 #if defined(_WIN32)
         g_client.resources = LoadLibraryA("resources.dll");
-#else
-        g_client.resources = LoadLibraryExA("resources.dll", nullptr, LOAD_LIBRARY_AS_DATAFILE);
 #endif
         RegisterIdsResourceModule(g_client.resources); // FUN_0057d800
 

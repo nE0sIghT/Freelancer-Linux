@@ -39,6 +39,7 @@ DLLS/
 /[Ee][Uu][Ll][Aa].[Rr][Tt][Ff]
 /[Ee][Uu][Ll][Aa].[Tt][Xx][Tt]
 /bin/*.[Ff][Ll]
+*.flres
 /Readme.rtf
 /EBUSetup.sem
 /drvmgt.dll

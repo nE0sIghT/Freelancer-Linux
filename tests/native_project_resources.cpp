@@ -1,52 +1,38 @@
 #include "ids_strings.h"
 #include "linux_port/pe_resources.h"
+#include "linux_port/resource_module.h"
 
 #include <cstdio>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <stdexcept>
 #include <string>
-#include <vector>
 
 static void check(bool value, const char* what) {
   if (!value) throw std::runtime_error(what);
 }
+
 int main(int argc, char** argv) try {
-  check(argc == 3, "resource directory and raw infocard source arguments");
-  std::filesystem::path directory(argv[1]);
-  for (const char* name : {"resources", "NameResources", "InfoCards", "MiscText",
-      "MiscTextInfo2", "EquipResources", "OfferBribeResources", "serverresources"}) {
-    auto entries = fl_port::read_pe_resources(directory / (std::string(name) + ".dll"));
-    check(!entries.empty(), "generated project resource tree is empty");
-    std::printf("%s: %zu resource leaves\n", name, entries.size());
+  check(argc == 4, "DATA path, source fixture and pack arguments");
+  const auto source = fl_port::read_pe_resources(argv[2]);
+  const auto pack = fl_port::read_resource_pack(argv[3]);
+  check(source.size() == 7 && pack.size() == source.size(), "resource count");
+  for (std::size_t i = 0; i < source.size(); ++i) {
+    const auto& a = source[i];
+    const auto& b = pack[i];
+    check(a.type == b.type && a.name == b.name && a.language == b.language &&
+              a.codepage == b.codepage && a.bytes == b.bytes,
+          "pack preserves resource metadata and payload");
   }
-  auto core = LoadLibraryExA((directory / "resources.dll").c_str(), nullptr, 2);
-  auto names = LoadLibraryExA((directory / "NameResources.dll").c_str(), nullptr, 2);
-  auto cards = LoadLibraryExA((directory / "InfoCards.dll").c_str(), nullptr, 2);
-  check(core && names && cards, "load generated resources as data");
-  auto cb = RegisterIdsResourceModule(core);
-  auto nb = RegisterIdsResourceModule(names);
-  auto ib = RegisterIdsResourceModule(cards);
-  wchar_t text[256];
-  check(GetIdsStringW(cb, text, 256) == 14 && std::wstring(text) == L"Object Unknown",
-        "actual client initial unknown-object string");
-  check(GetIdsStringW(nb | 1, text, 256) == 8 && std::wstring(text) == L"New York",
-        "actual client system name");
-  check(GetIdsStringW(nb | 17, text, 256) == 0, "actual sparse system-name ID");
-  auto info = FindResourceExA(cards, MAKEINTRESOURCEA(23), MAKEINTRESOURCEA(3), 0);
-  check(info != nullptr, "actual infocard resource");
-  auto* data = static_cast<const char*>(LockResource(LoadResource(cards, info)));
-  auto size = SizeofResource(cards, info);
-  std::ifstream f(argv[2], std::ios::binary);
-  check(f.is_open(), "infocard source file");
-  std::string expected{std::istreambuf_iterator<char>(f), {}};
-  check(data && std::string(data, size) == expected, "RC preserves exact infocard source bytes");
-  check(GetIdsStringWWithRawFallback(ib | 3, text, 256) != 0 && text[0] == L'<',
-        "actual client infocard UTF16 boundary");
-  check(FreeLibrary(cards) && FreeLibrary(names) && FreeLibrary(core), "resource cleanup");
+  check(!fl_port::load_game_resource_module(argv[1], "missing.dll") && GetLastError() == 2,
+        "missing pack error");
+  const auto module = fl_port::load_game_resource_module(argv[1], "resource-fixture.dll");
+  check(module != nullptr, "load installed pack independent of filename case");
+  auto base = RegisterIdsResourceModule(module);
+  wchar_t result[32];
+  check(GetIdsStringW(base | 1, result, 32) == 5 && std::wstring(result) == L"Alpha",
+        "client string lookup from installation pack");
+  check(FreeLibrary(module), "release installation pack handle");
   return 0;
-} catch (const std::exception& e) {
-  std::fprintf(stderr, "Project resources: %s\n", e.what());
+} catch (const std::exception& error) {
+  std::fprintf(stderr, "Installation resources: %s\n", error.what());
   return 1;
 }

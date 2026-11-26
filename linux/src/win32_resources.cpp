@@ -83,6 +83,23 @@ const fl_port::PEResource* lookup(HMODULE module, HRSRC resource) {
   if (entry == resources.end() || entry->second != module) return nullptr;
   return static_cast<const fl_port::PEResource*>(resource);
 }
+
+HMODULE register_module(std::vector<fl_port::PEResource> entries) {
+  auto module = std::make_unique<ResourceModule>();
+  module->entries = std::move(entries);
+  auto handle = static_cast<HMODULE>(module.get());
+  std::lock_guard<std::mutex> lock(resource_mutex);
+  auto inserted = modules.emplace(handle, std::move(module));
+  try {
+    for (auto& entry : inserted.first->second->entries)
+      resources.emplace(static_cast<HRSRC>(&entry), handle);
+  } catch (...) {
+    for (auto& entry : inserted.first->second->entries) resources.erase(&entry);
+    modules.erase(handle);
+    throw;
+  }
+  return handle;
+}
 } // namespace
 
 HMODULE LoadLibraryExA(const char* requested, HANDLE file, DWORD flags) {
@@ -98,27 +115,36 @@ HMODULE LoadLibraryExA(const char* requested, HANDLE file, DWORD flags) {
       path = fl_port::resolve_path_case_insensitive(
           std::filesystem::current_path(), std::string(requested) + ".dll");
     if (!path) { SetLastError(2); return nullptr; }
-    auto module = std::make_unique<ResourceModule>();
-    module->entries = fl_port::read_pe_resources(*path);
-    auto handle = static_cast<HMODULE>(module.get());
-    std::lock_guard<std::mutex> lock(resource_mutex);
-    auto inserted = modules.emplace(handle, std::move(module));
-    try {
-      for (auto& entry : inserted.first->second->entries)
-        resources.emplace(static_cast<HRSRC>(&entry), handle);
-    } catch (...) {
-      for (const auto& entry : inserted.first->second->entries)
-        resources.erase(const_cast<fl_port::PEResource*>(&entry));
-      modules.erase(handle);
-      throw;
-    }
-    return handle;
+    return register_module(fl_port::read_pe_resources(*path));
   } catch (const std::bad_alloc&) { SetLastError(8); }
     catch (const std::exception&) { SetLastError(193); }
   return nullptr;
 }
 
 namespace fl_port {
+HMODULE load_game_resource_module(const char* data_root, const char* name) {
+  if (!data_root || !*data_root || !name || !*name) {
+    SetLastError(87);
+    return nullptr;
+  }
+  try {
+    auto filename = std::filesystem::path(normalize_path_separators(name)).filename();
+    if (filename.empty() || filename == "." || filename == "..") {
+      SetLastError(87);
+      return nullptr;
+    }
+    filename.replace_extension(".flres");
+    const auto path = installation_file(data_root, (std::filesystem::path("RESOURCES") / filename).string());
+    if (!std::filesystem::is_regular_file(path)) {
+      SetLastError(2);
+      return nullptr;
+    }
+    return register_module(read_resource_pack(path));
+  } catch (const std::bad_alloc&) { SetLastError(8); }
+    catch (const std::exception&) { SetLastError(193); }
+  return nullptr;
+}
+
 bool release_resource_module(HMODULE module) {
   std::lock_guard<std::mutex> lock(resource_mutex);
   auto found = modules.find(module);

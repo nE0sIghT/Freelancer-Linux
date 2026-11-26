@@ -37,13 +37,18 @@ def main():
     stage = args.stage.resolve()
     if not stage.is_dir():
         raise SystemExit(f"missing staged tree: {stage}")
-    for relative in ("bin/freelancer", "PROVENANCE.json", "CHECKSUMS.json"):
+    for relative in ("bin/freelancer", "bin/import-game-resources",
+                     "PROVENANCE.json", "CHECKSUMS.json"):
         require_file(stage / relative, "verified stage input")
     retail_names = {"eula.rtf", "eula.txt", "newplayer.fl",
-                    "mpnewcharacter.fl", "newcharacter.fl", "ebueula.dll", "gundll.dll"}
+                    "mpnewcharacter.fl", "newcharacter.fl", "ebueula.dll", "gundll.dll",
+                    "resources.dll", "serverresources.dll", "nameresources.dll",
+                    "infocards.dll", "misctext.dll", "misctextinfo2.dll",
+                    "equipresources.dll", "offerbriberesources.dll"}
     for path in stage.rglob("*"):
         name = path.name.casefold()
-        if name in retail_names or (path.parent == stage and name == "data"):
+        if (name in retail_names or path.suffix.casefold() == ".flres"
+                or (path.parent == stage and name == "data")):
             raise SystemExit(f"retail files must remain outside the AppImage: {path}")
 
     appimagetool = require_file(args.appimagetool, "appimagetool")

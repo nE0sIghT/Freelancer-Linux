@@ -562,16 +562,23 @@ if(TARGET dacom)
   set_tests_properties(core-modules PROPERTIES TIMEOUT 20)
 endif()
 
-if(TARGET fl-resource-data)
+if(TARGET import-game-resources)
+  set(pack_fixture_root "${CMAKE_CURRENT_BINARY_DIR}/game-resource-fixture")
+  set(pack_fixture "${pack_fixture_root}/RESOURCES/Resource-Fixture.flres")
+  add_custom_command(OUTPUT "${pack_fixture}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${pack_fixture_root}/RESOURCES"
+    COMMAND "$<TARGET_FILE:import-game-resources>" "${pe_fixture}" "${pack_fixture}"
+    DEPENDS import-game-resources "${pe_fixture}" VERBATIM)
+  add_custom_target(game-resource-pack-fixture DEPENDS "${pack_fixture}")
   add_executable(native-project-resources native_project_resources.cpp
     "${PROJECT_SOURCE_DIR}/src/freelancer/Client/ids_resources.cpp")
   target_include_directories(native-project-resources PRIVATE
     "${PROJECT_SOURCE_DIR}/src/include" "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
   target_compile_options(native-project-resources PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(native-project-resources PRIVATE fl-linux-platform fl-pe-resources)
-  add_dependencies(native-project-resources fl-resource-data)
+  add_dependencies(native-project-resources game-resource-pack-fixture)
   add_test(NAME native-project-resources COMMAND native-project-resources
-    "${FL_BIN_DIR}" "${PROJECT_SOURCE_DIR}/src/Resources/InfoCards/HTML3_1.txt")
+    "${pack_fixture_root}/DATA" "${pe_fixture}" "${pack_fixture}")
 endif()
 
 if(TARGET imeui)

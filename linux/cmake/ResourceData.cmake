@@ -36,9 +36,4 @@ function(fl_resource_data name)
   add_dependencies(fl-resource-data resource-data-${name})
 endfunction()
 add_custom_target(fl-resource-data ALL)
-foreach(name resources NameResources InfoCards MiscText MiscTextInfo2
-    EquipResources OfferBribeResources serverresources)
-  fl_resource_data(${name})
-endforeach()
-
 fl_resource_data(imeui-data "${PROJECT_SOURCE_DIR}/src/imeui/imeui.rc" 1252)

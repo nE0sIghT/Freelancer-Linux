@@ -12,6 +12,11 @@ else
     export LD_LIBRARY_PATH="$bin"
 fi
 
+if [ "${1-}" = "--import-resource" ]; then
+    shift
+    exec "$bin/import-game-resources" "$@"
+fi
+
 # Keep the caller's working directory. Relative --data paths therefore remain
 # relative to the shell or desktop launcher that invoked the AppImage.
 exec "$bin/freelancer" "$@"

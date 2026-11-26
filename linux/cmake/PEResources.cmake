@@ -5,6 +5,7 @@ add_library(fl-pe-resources STATIC
   "${PROJECT_SOURCE_DIR}/third_party/pe-bliss2/pe_bliss2/src/image/string_from_va.cpp"
   "${PROJECT_SOURCE_DIR}/third_party/pe-bliss2/pe_bliss2/src/packed_c_string.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/pe_resources.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/resource_pack.cpp"
   "${PROJECT_SOURCE_DIR}/third_party/pe-bliss2/buffers/src/buffer_copy.cpp"
   "${PROJECT_SOURCE_DIR}/third_party/pe-bliss2/buffers/src/input_buffer_section.cpp"
   "${PROJECT_SOURCE_DIR}/third_party/pe-bliss2/buffers/src/input_buffer_state.cpp"
@@ -52,6 +53,8 @@ add_library(fl-pe-resources STATIC
   "${PROJECT_SOURCE_DIR}/third_party/pe-bliss2/utilities/src/generic_error.cpp"
 )
 set_target_properties(fl-pe-resources PROPERTIES CXX_STANDARD 20)
+add_executable(import-game-resources tools/import_game_resources.cpp)
+target_link_libraries(import-game-resources PRIVATE fl-pe-resources)
 target_include_directories(fl-pe-resources PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_include_directories(fl-pe-resources SYSTEM PRIVATE
   "${FL_BOOST_HEADERS}"
