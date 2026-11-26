@@ -127,9 +127,11 @@ public:
 };
 
 static_assert(sizeof(DPNHANDLE) == 4 && sizeof(HRESULT) == 4, "DirectPlay message words");
-static_assert(sizeof(CDPMessage) == 0x20, "CDPMessage footprint");
-static_assert(offsetof(CDPMessage, ReceiveBufferHandle) == 0x10, "receive-buffer handle");
-static_assert(offsetof(CDPMessage, ConnectResult) == 0x1c, "connect result");
+// The queue passes this host record by pointer. The packet bytes live at Data.
+static_assert(sizeof(CDPMessage) == 8 * sizeof(void*), "CDPMessage footprint");
+static_assert(offsetof(CDPMessage, ReceiveBufferHandle) == 4 * sizeof(void*),
+              "receive-buffer handle");
+static_assert(offsetof(CDPMessage, ConnectResult) == 7 * sizeof(void*), "connect result");
 
 // Synchronized message queue with a manual-reset nonempty event.
 class DALIB_NET_BASE_API CDPMsgList
