@@ -427,7 +427,7 @@ void IVP_ListManager_ClearAllCorePairBudgets(IVP_ListManager* Manager)
 // out of Entry->_field24. (2026-09-17, D-ivp-anomaly pass: the old 84-byte
 // `manager_context` blob this used to index as `manager_context[0x34]` was
 // split into named spans in ivp_environment.h to expose three impact counters;
-// +0x68 is now the base of `manager_context_68`, so the arithmetic below is
+// +0x68 is the environment contact-impulse accumulator. The arithmetic is
 // unchanged in address terms -- see that header for the new layout.)
 void IVP_ListManager_TickCorePairBudget(IVP_ListManager_CorePairEntry* Entry)
 {
@@ -455,8 +455,7 @@ void IVP_ListManager_TickCorePairBudget(IVP_ListManager_CorePairEntry* Entry)
     // the two one-operation float updates below round exactly like the x87.
     const float Consumed = IVP_ComputeAndApplyContactAxisImpulse(Entry, ScaledBudgetF);
 
-    float* EnvTickAccumulator = reinterpret_cast<float*>(&Env->manager_context_68[0]); // IVP_Environment+0x68
-    *EnvTickAccumulator += Consumed;
+    Env->contact_impulse_accumulator += Consumed;
     Entry->_field24 -= Consumed;
 }
 

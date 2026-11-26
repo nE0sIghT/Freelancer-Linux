@@ -304,7 +304,7 @@ public:
 
     IVP_U_Point grav_vec; // +0x04 (x, y, z; hesse at +0x10 never written)
 };
-static_assert(sizeof(IVP_Standard_Gravity_Controller) == 0x14, "operator_new(0x14) at .text:0634c1e8");
+static_assert(sizeof(IVP_Standard_Gravity_Controller) == (sizeof(void*) == 4 ? 0x14 : 0x18));
 
 // ============================================================================
 // IVP_Range_Manager -- IVP_Environment+0x1c, 0x34 bytes (cmn-phy5, 2026-10-08).
@@ -349,7 +349,7 @@ public:
     float            look_ahead_max_distance_world;   // +0x2c  default 15.0f
     float            look_ahead_min_seconds_world;    // +0x30  default 0.1f
 };
-static_assert(sizeof(IVP_Range_Manager) == 0x34, "operator_new(0x34) at .text:0634c3e0");
+static_assert(sizeof(IVP_Range_Manager) == (sizeof(void*) == 4 ? 0x34 : 0x3c));
 
 // ============================================================================
 // IVP_PerformanceCounter_Simple -- the default IVP_Environment+0x28 object,
@@ -396,6 +396,8 @@ private:
 };
 static_assert(sizeof(IVP_PerformanceCounter_Simple) == (sizeof(void*) == 4 ? 0xa8 : 0xac));
 
+#pragma pack(pop)
+
 // A node of IVP_Environment::buffer_node_list (+0x13C). Only the two members the
 // teardown reads are known: the next link at +0x00 and a malloc'd buffer at +0x28
 // that the node owns. Its destructor FUN_0634cd00 frees that buffer; the list walk
@@ -410,9 +412,9 @@ struct IVP_Env_Buffer_Node
 
     ~IVP_Env_Buffer_Node();           // FUN_0634cd00
 };
-static_assert(offsetof(IVP_Env_Buffer_Node, OwnedBuffer) == 0x28, "IVP_Env_Buffer_Node+0x28");
+static_assert(offsetof(IVP_Env_Buffer_Node, OwnedBuffer) == (sizeof(void*) == 4 ? 0x28 : 0x30));
 
-// IVP_Environment (0x148 / 328 bytes)
+// IVP_Environment uses the host alignment of its pointers and vectors.
 class IVP_Environment
 {
 public:
@@ -576,7 +578,8 @@ public:
     // described the +0x5C one as a 16-bit word reached through
     // controller_manager->+0x0C; the listing shows a 32-bit INC applied
     // directly to the Environment.)
-    char                  manager_context_34[0x18]; // +0x34..+0x4B
+    IVP_Environment*      manager_context_environment; // +0x34: back-pointer
+    char                  manager_context_38[0x14]; // +0x38..+0x4B
     int32_t               counter_4c;            // +0x4C: ++ once per
                                                   // IVP_Impact_Solver::DoImpactSystem
                                                   // entry (Common.dll.txt:06357918).
@@ -601,7 +604,7 @@ public:
                                                   // post-finalize "a core got
                                                   // flagged" tail
                                                   // (Common.dll.txt:06357f14).
-    char                  manager_context_68[0x04]; // +0x68..+0x6B (float accumulator, see ivp_listmanager_topology.cpp)
+    float                 contact_impulse_accumulator; // +0x68
     // +0x6c/+0x70/+0x74: the library's mindist statistics (cmn-phy5,
     // 2026-10-08). FUN_0634dd10 (IVP_Mindist ctor) does `INC [env+0x6c]; INC
     // [env+0x70]` (.text:0634dd2f/:0634dd32); FUN_0634dd60 (its dtor) does
@@ -619,7 +622,7 @@ public:
                                                   // INC ECX; MOV [EAX+0x7c],ECX`,
                                                   // Common.dll.txt:0634ec49-0634ec50
                                                   // (carved out of
-                                                  // manager_context_68 on
+                                                  // the original statistics block on
                                                   // 2026-09-17 by lane
                                                   // claude:w18-ivp). Same
                                                   // proven-width/unproven-meaning
@@ -814,22 +817,22 @@ public:
     int32_t               state_magic;           // +0x144 (0x1E240 = 123456)
 };
 
-#pragma pack(pop)
 
-static_assert(sizeof(IVP_Environment) == 0x148, "IVP_Environment size mismatch");
+static_assert(sizeof(IVP_Environment) == (sizeof(void*) == 4 ? 0x148 : 0x1e8));
 // Pinned 2026-09-17 (D-ivp-anomaly pass): every offset this pass either
 // retyped or carved out of the old manager_context blob.
-static_assert(offsetof(IVP_Environment, ov_tree_manager) == 0x14, "IVP_Environment+0x14");
-static_assert(offsetof(IVP_Environment, anomaly_manager) == 0x20, "IVP_Environment+0x20");
-static_assert(offsetof(IVP_Environment, anomaly_limits) == 0x24, "IVP_Environment+0x24");
-static_assert(offsetof(IVP_Environment, manager_context_34) == 0x34, "IVP_Environment+0x34");
-static_assert(offsetof(IVP_Environment, counter_4c) == 0x4C, "IVP_Environment+0x4C");
-static_assert(offsetof(IVP_Environment, counter_5c) == 0x5C, "IVP_Environment+0x5C");
-static_assert(offsetof(IVP_Environment, counter_64) == 0x64, "IVP_Environment+0x64");
-static_assert(offsetof(IVP_Environment, counter_7c) == 0x7C, "IVP_Environment+0x7C");
-static_assert(offsetof(IVP_Environment, counter_80) == 0x80, "IVP_Environment+0x80");
-static_assert(offsetof(IVP_Environment, default_friction) == 0x88, "IVP_Environment+0x88");
-static_assert(offsetof(IVP_Environment, inv_delta_time) == 0xB0, "IVP_Environment+0xB0");
+static_assert(offsetof(IVP_Environment, ov_tree_manager) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(IVP_Environment, anomaly_manager) == (sizeof(void*) == 4 ? 0x20 : 0x40));
+static_assert(offsetof(IVP_Environment, anomaly_limits) == (sizeof(void*) == 4 ? 0x24 : 0x48));
+static_assert(offsetof(IVP_Environment, manager_context_environment) == (sizeof(void*) == 4 ? 0x34 : 0x68));
+static_assert(offsetof(IVP_Environment, counter_4c) == (sizeof(void*) == 4 ? 0x4c : 0x84));
+static_assert(offsetof(IVP_Environment, counter_5c) == (sizeof(void*) == 4 ? 0x5c : 0x94));
+static_assert(offsetof(IVP_Environment, counter_64) == (sizeof(void*) == 4 ? 0x64 : 0x9c));
+static_assert(offsetof(IVP_Environment, counter_7c) == (sizeof(void*) == 4 ? 0x7c : 0xb4));
+static_assert(offsetof(IVP_Environment, counter_80) == (sizeof(void*) == 4 ? 0x80 : 0xb8));
+static_assert(offsetof(IVP_Environment, default_friction) == (sizeof(void*) == 4 ? 0x88 : 0xc0));
+static_assert(offsetof(IVP_Environment, inv_delta_time) == (sizeof(void*) == 4 ? 0xb0 : 0x108));
+static_assert(offsetof(IVP_Environment, contact_impulse_accumulator) == (sizeof(void*) == 4 ? 0x68 : 0xa0));
 
 // FUN_0634bbe0: drains the whole wake/event queue (ivp_environment.cpp).
 void IVP_Environment_Process_Wake_Queue(IVP_Environment* env);
@@ -1017,49 +1020,23 @@ void IVP_U_Vector_Base_Append(IVP_U_Vector_Base* v, void* elem);
 // ----------------------------------------------------------------------------
 struct IVP_Environment_Create_Parms
 {
-    int32_t  NumberOfCacheObjects; // +0x00 -> IVP_Cache_Object_Manager ctor argument (0634c467).
-    char*    MemoryBlock;        // +0x04 -> split in half across the two IVP_U_Memory arenas (0634c556).
-    int32_t  MemoryBlockSize;    // +0x08 -> `SAR 1` gives each arena's half (0634c553-0634c559).
-    IVP_Material_Manager* MaterialManager; // +0x0C -> +0x9C, else new IVP_Material_Manager(1) (0634c03c).
-    IVP_Collision_Filter* CollisionFilter; // +0x10 -> +0x18, else new IVP_Collision_Filter_Coll_Group_Ident(1) (0634c0c0).
-    IVP_Universe_Manager* UniverseManager; // +0x14 -> +0x2C verbatim, never constructed here (0634c1f8).
-    IVP_PerformanceCounter* PerformanceCounter; // +0x18 -> +0x28, else new IVP_PerformanceCounter_Simple (0634c413).
-    void*    AnomalyManager;     // +0x1C -> +0x20, else FUN_06360eb0 (0634c0fc).
-    void*    AnomalyLimits;      // +0x20 -> +0x24, else FUN_06360e30 (0634c138).
-    void*    Vector12cElement;   // +0x24 -> appended to vector_12c, else FUN_06360df0 (0634c174).
-    IVP_U_Active_Value_Manager* ActiveValueManager; // +0x28 -> +0x98, else new IVP_U_Active_Value_Manager(1) (0634c07e).
-    IVP_Range_Manager* RangeManager; // +0x2C -> +0x1C, else new IVP_Range_Manager(env, 1) (0634c3cd).
-
-    // FUN_06350610 (.text:06350610-06350627): `REP STOSD` of 0xc dwords (the
-    // whole 0x30 bytes) then `MOV [this],0x100`. PhySys's world init builds one
-    // on its stack (0628c92c-0628c930). cmn-phy5 2026-10-08.
-    IVP_Environment_Create_Parms()
-    {
-        std::memset(this, 0, sizeof(*this));
-        NumberOfCacheObjects = 0x100;
-    }
+    int32_t  NumberOfCacheObjects = 0x100; // +0x00 -> IVP_Cache_Object_Manager ctor argument (0634c467).
+    char*    MemoryBlock = nullptr;        // +0x04 -> split in half across the two IVP_U_Memory arenas (0634c556).
+    int32_t  MemoryBlockSize = 0;    // +0x08 -> `SAR 1` gives each arena's half (0634c553-0634c559).
+    IVP_Material_Manager* MaterialManager = nullptr; // +0x0C -> +0x9C, else new IVP_Material_Manager(1) (0634c03c).
+    IVP_Collision_Filter* CollisionFilter = nullptr; // +0x10 -> +0x18, else new IVP_Collision_Filter_Coll_Group_Ident(1) (0634c0c0).
+    IVP_Universe_Manager* UniverseManager = nullptr; // +0x14 -> +0x2C verbatim, never constructed here (0634c1f8).
+    IVP_PerformanceCounter* PerformanceCounter = nullptr; // +0x18 -> +0x28, else new IVP_PerformanceCounter_Simple (0634c413).
+    void*    AnomalyManager = nullptr;     // +0x1C -> +0x20, else FUN_06360eb0 (0634c0fc).
+    void*    AnomalyLimits = nullptr;      // +0x20 -> +0x24, else FUN_06360e30 (0634c138).
+    void*    Vector12cElement = nullptr;   // +0x24 -> appended to vector_12c, else FUN_06360df0 (0634c174).
+    IVP_U_Active_Value_Manager* ActiveValueManager = nullptr; // +0x28 -> +0x98, else new IVP_U_Active_Value_Manager(1) (0634c07e).
+    IVP_Range_Manager* RangeManager = nullptr; // +0x2C -> +0x1C, else new IVP_Range_Manager(env, 1) (0634c3cd).
 };
-static_assert(sizeof(IVP_Environment_Create_Parms) == 0x30, "IVP_Environment_Create_Parms size mismatch");
-static_assert(offsetof(IVP_Environment_Create_Parms, MemoryBlockSize) == 0x08, "Create_Parms+0x08");
-static_assert(offsetof(IVP_Environment_Create_Parms, UniverseManager) == 0x14, "Create_Parms+0x14");
-static_assert(offsetof(IVP_Environment_Create_Parms, RangeManager) == 0x2C, "Create_Parms+0x2C");
-
-// FUN_063505f0 (decomp-tracker item 3141, Common.dll.txt:427376-427384, 9
-// insns). Zero-fills the 0x54-byte sub-block embedded at IVP_Environment+0x34
-// (`MOV ECX,0x15; REP STOSD`) and returns it. Sole caller is the constructor
-// below, which runs it as a member sub-object ctor BEFORE its own body's
-// P_MEM_CLEAR wipes the same bytes again -- see the constructor's own comment.
-void* IVP_Environment_Init_Block34(void* block34);
-
-// FUN_0634bf40 (decomp-tracker item 3030, Common.dll.txt:419977-419978, 2
-// insns): `*(float*)this = 0.3f` (0x3e99999a). The one-field initializer for
-// IVP_Environment::default_friction (+0x88).
-void IVP_Environment_Init_DefaultFriction(void* block88);
-
-// FUN_0634bf30 (decomp-tracker item 3029, Common.dll.txt:419962-419967, 6
-// insns): the sub-object constructor proper -- delegates to
-// IVP_Environment_Init_DefaultFriction above and returns `this`.
-void* IVP_Environment_Init_Block88(void* block88);
+static_assert(sizeof(IVP_Environment_Create_Parms) == (sizeof(void*) == 4 ? 0x30 : 0x60));
+static_assert(offsetof(IVP_Environment_Create_Parms, MemoryBlockSize) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(IVP_Environment_Create_Parms, UniverseManager) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(IVP_Environment_Create_Parms, RangeManager) == (sizeof(void*) == 4 ? 0x2c : 0x58));
 
 // FUN_0634c6d0 (decomp-tracker item 3033, Common.dll.txt:420587-420592, 6
 // insns, __thiscall + one stack arg). IVP_Environment::set_delta_PSI_time:
@@ -1181,4 +1158,4 @@ public:
     IVP_Environment* create_environment(IVP_Environment_Create_Parms* Parms,
                                         const char* LicenseName, uint32_t LicenseKey);
 };
-static_assert(sizeof(IVP_Environment_Manager) == 0x10, "IVP_Environment_Manager is the 16-byte DAT_0658aa00");
+static_assert(sizeof(IVP_Environment_Manager) == (sizeof(void*) == 4 ? 0x10 : 0x20));

@@ -1122,36 +1122,6 @@ void IVP_U_Vector_Base_Append(IVP_U_Vector_Base* v, void* elem)
 }
 
 // ============================================================================
-// FUN_063505f0 (item 3141, Common.dll.txt:427376-427384).
-// ============================================================================
-void* IVP_Environment_Init_Block34(void* block34)
-{
-    std::memset(block34, 0, 0x54); // MOV ECX,0x15; REP STOSD
-    return block34;
-}
-
-// ============================================================================
-// FUN_0634bf40 (item 3030) / FUN_0634bf30 (item 3029).
-//
-// Both had been parked at blocked/simplified with the reason "cannot determine
-// the owning C++ type without first porting that large constructor". That
-// constructor is now ported, and it answers the question directly: the only
-// call sites are LEA ECX,[ESI+0x88] (Common.dll.txt:0634bf7f and 0634c016), so
-// the owning type is IVP_Environment and the field at +0x88 is
-// default_friction. 0x3e99999a is 0.3f.
-// ============================================================================
-void IVP_Environment_Init_DefaultFriction(void* block88)
-{
-    *static_cast<float*>(block88) = 0.3f; // MOV dword ptr [ECX],0x3e99999a
-}
-
-void* IVP_Environment_Init_Block88(void* block88)
-{
-    IVP_Environment_Init_DefaultFriction(block88);
-    return block88;
-}
-
-// ============================================================================
 // FUN_0634c6d0 (item 3033) -- IVP_Environment::set_delta_PSI_time.
 // ============================================================================
 const float IVP_ENVIRONMENT_DEFAULT_DELTA_PSI_TIME = 1.0f / 66.0f; // 0x3c783e10
@@ -1833,10 +1803,8 @@ void IVP_PerformanceCounter_Simple::Slot04(float TimeHi, float TimeLo)
 // FUN_0634bf50 (decomp-tracker item 3031, Common.dll.txt:419989-420559, 487
 // insns) -- IVP_Environment's real constructor.
 //
-// SHAPE. The body is an install list and almost nothing else: it runs its
-// embedded members' constructors, wipes itself, then fills ~20 slots. Fourteen
-// of those slots follow one identical pattern, which is worth stating once
-// instead of fourteen times:
+// Retail initializes the environment, then installs its managers. Each
+// supplied manager replaces the corresponding default:
 //
 //     EAX = Parms->Field;            // caller may supply the object
 //     self->Slot = EAX;
@@ -1854,19 +1822,11 @@ void IVP_PerformanceCounter_Simple::Slot04(float TimeHi, float TimeLo)
 // not reproduced -- the same precedent the former common_stubs.cpp's FUN_0634cdf0
 // documented for itself.
 //
-// THE SELF-WIPE IS REAL AND IT IS ORDERED. At 0634c00b-0634c014 the body does
-// `XOR EAX,EAX; MOV ECX,0x52; REP STOSD` over EDI=this -- memset(this, 0,
-// 0x148), the whole object. That runs AFTER the compiler-emitted member
-// constructors at 0634bf7a (the +0x34 block) and 0634bf85 (the +0x88 block),
-// so it destroys their work; retail then re-runs the +0x88 one at 0634c016 and
-// never re-runs the +0x34 one. This is not a decompilation artifact and it is
-// not dead code -- it is Ipion's own P_MEM_CLEAR(this) idiom sitting in the
-// constructor body, which by definition runs after member initialization. It
-// is reproduced in that order, including the redundant first pass, because
-// "harmless today" is not the same as "did not happen". The same applies to
-// the six inline IVP_U_Vector_Base member constructors at 0634bf8c-0634c005.
+// At 0634c00b retail clears the complete record, including six empty vectors,
+// then sets default friction and the environment back-pointer. Value
+// initialization below produces that same state in native storage.
 //
-// WHAT IS NOT REPRODUCED, and why:
+//// WHAT IS NOT REPRODUCED, and why:
 //   * The SEH scope-index stores (`MOV byte [ESP+local_4], N`, 38 of them).
 //     Pure MSVC unwind bookkeeping with no observable effect.
 // Every polymorphic sub-object (collision filter, anomaly manager / limits,
@@ -1879,26 +1839,10 @@ IVP_Environment* IVP_Environment_Construct(IVP_Environment* env,
                                            const char* Name,
                                            void* ClientData)
 {
-    // ---- compiler-emitted member constructors, before the body -------------
-    IVP_Environment_Init_Block34(env->manager_context_34);         // 0634bf7a, FUN_063505f0
-    IVP_Environment_Init_Block88(&env->default_friction);          // 0634bf85, FUN_0634bf30
-
-    // 0634bf8c-0634c005: six inline IVP_U_Vector_Base member ctors, each a
-    // {mem_size=0, n_elems=0, elems=null} triple written as word/word/dword.
-    env->vector_listeners_c8 = IVP_U_Vector_Base{0, 0, nullptr};   // +0xC8
-    env->vector_listeners_d0 = IVP_U_Vector_Base{0, 0, nullptr};   // +0xD0
-    env->event_queue         = IVP_U_Vector_Base{0, 0, nullptr};   // +0xD8
-    env->vector_e0           = IVP_U_Vector_Base{0, 0, nullptr};   // +0xE0
-    env->object_listeners    = IVP_U_Vector_Base{0, 0, nullptr};   // +0x124
-    env->vector_12c          = IVP_U_Vector_Base{0, 0, nullptr};   // +0x12C
-
-    // ---- the constructor body proper ---------------------------------------
-    std::memset(env, 0, sizeof(IVP_Environment));                  // 0634c00b-0634c014
-    IVP_Environment_Init_DefaultFriction(&env->default_friction);  // 0634c016, FUN_0634bf40
-
-    env->sim_substate = 5;                                         // 0634c030
-    // 0634c03a: the +0x34 block's first dword is a back-pointer to the owner.
-    *reinterpret_cast<IVP_Environment**>(env->manager_context_34) = env;
+    env = ::new (env) IVP_Environment{};
+    env->default_friction = 0.3f;
+    env->sim_substate = 5;
+    env->manager_context_environment = env;
 
     // ---- adopt-or-construct, in retail's own order -------------------------
 
@@ -1977,8 +1921,7 @@ IVP_Environment* IVP_Environment_Construct(IVP_Environment* env,
     // ---- register this environment with the process-wide registry ----------
     // 0634c25a-0634c281. Registry->Environments (+0x4); `this` is appended to
     // it -- the mirror of the removal IVP_Environment_Destructor performs.
-    IVP_U_Vector_Base_Append(
-        reinterpret_cast<IVP_U_Vector_Base*>(&Registry->Environments), env);
+    Registry->Environments.Add(env);
 
     // ---- controller_manager (+0x90): 4 bytes holding `this` ----------------
     env->controller_manager = new IVP_Controller_Manager{env}; // 0634c285-0634c29e
@@ -2042,7 +1985,8 @@ IVP_Environment* IVP_Environment_Construct(IVP_Environment* env,
     {
         const int32_t HalfSize = Parms->MemoryBlockSize >> 1;
         env->vector_cores_active->init_mem(Parms->MemoryBlock, HalfSize);
-        env->vector_cores_frozen->init_mem(Parms->MemoryBlock + HalfSize, HalfSize);
+        char* const FrozenBlock = Parms->MemoryBlock != nullptr ? Parms->MemoryBlock + HalfSize : nullptr;
+        env->vector_cores_frozen->init_mem(FrozenBlock, HalfSize);
     }
 
     // ---- damping factor and the two global dispatch tables -----------------
