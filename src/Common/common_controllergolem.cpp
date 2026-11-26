@@ -266,27 +266,27 @@ public:
 };
 
 static_assert(sizeof(IVP_Time) == 8, "IVP_Time is the 8 bytes retail copies verbatim");
-static_assert(sizeof(FLControllerGolem) == 0xd0, "FLControllerGolem is operator_new(0xd0) at .text:06288f67");
-static_assert(offsetof(IVP_Controller_Motion, CurrentTargetPosition) == 0x04, "golem+0x04");
-static_assert(offsetof(IVP_Controller_Motion, CurrentTargetQuat) == 0x14, "golem+0x14");
-static_assert(offsetof(IVP_Controller_Motion, MaxTranslationForce) == 0x24, "golem+0x24");
-static_assert(offsetof(IVP_Controller_Motion, MaxTorque) == 0x34, "golem+0x34");
-static_assert(offsetof(IVP_Controller_Motion, ForceFactor) == 0x44, "golem+0x44");
-static_assert(offsetof(IVP_Controller_Motion, AngularDampFactor) == 0x50, "golem+0x50");
-static_assert(offsetof(IVP_Controller_Motion, Environment) == 0x54, "golem+0x54");
-static_assert(offsetof(IVP_Controller_Motion, Body) == 0x58, "golem+0x58");
-static_assert(offsetof(IVP_Controller_Motion, Core) == 0x5c, "golem+0x5c");
-static_assert(offsetof(IVP_Controller_Golem, SmoothedPositionErrorSq) == 0x60, "golem+0x60");
-static_assert(offsetof(IVP_Controller_Golem, TargetPositionTime) == 0x64, "golem+0x64");
-static_assert(offsetof(IVP_Controller_Golem, TargetQuatTime) == 0x6c, "golem+0x6c");
-static_assert(offsetof(IVP_Controller_Golem, InvRotDeltaTime) == 0x74, "golem+0x74");
-static_assert(offsetof(IVP_Controller_Golem, bHasTargetRotQuat) == 0x78, "golem+0x78");
-static_assert(offsetof(IVP_Controller_Golem, TargetQuat) == 0x7c, "golem+0x7c");
-static_assert(offsetof(IVP_Controller_Golem, TargetRotQuat) == 0x8c, "golem+0x8c");
-static_assert(offsetof(IVP_Controller_Golem, TargetPosition) == 0x9c, "golem+0x9c");
-static_assert(offsetof(IVP_Controller_Golem, TargetSpeed) == 0xac, "golem+0xac");
-static_assert(offsetof(IVP_Controller_Golem, MaxDeltaPosition) == 0xbc, "golem+0xbc");
-static_assert(offsetof(IVP_Controller_Golem, Field_0xcc) == 0xcc, "golem+0xcc");
+static_assert(sizeof(FLControllerGolem) == sizeof(IVP_Controller_Golem));
+static_assert(offsetof(IVP_Controller_Motion, CurrentTargetPosition) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(IVP_Controller_Motion, CurrentTargetQuat) == (sizeof(void*) == 4 ? 0x14 : 0x18));
+static_assert(offsetof(IVP_Controller_Motion, MaxTranslationForce) == (sizeof(void*) == 4 ? 0x24 : 0x28));
+static_assert(offsetof(IVP_Controller_Motion, MaxTorque) == (sizeof(void*) == 4 ? 0x34 : 0x38));
+static_assert(offsetof(IVP_Controller_Motion, ForceFactor) == (sizeof(void*) == 4 ? 0x44 : 0x48));
+static_assert(offsetof(IVP_Controller_Motion, AngularDampFactor) == (sizeof(void*) == 4 ? 0x50 : 0x54));
+static_assert(offsetof(IVP_Controller_Motion, Environment) == (sizeof(void*) == 4 ? 0x54 : 0x58));
+static_assert(offsetof(IVP_Controller_Motion, Body) == (sizeof(void*) == 4 ? 0x58 : 0x60));
+static_assert(offsetof(IVP_Controller_Motion, Core) == (sizeof(void*) == 4 ? 0x5c : 0x68));
+static_assert(offsetof(IVP_Controller_Golem, SmoothedPositionErrorSq) == (sizeof(void*) == 4 ? 0x60 : 0x70));
+static_assert(offsetof(IVP_Controller_Golem, TargetPositionTime) == (sizeof(void*) == 4 ? 0x64 : 0x74));
+static_assert(offsetof(IVP_Controller_Golem, TargetQuatTime) == (sizeof(void*) == 4 ? 0x6c : 0x7c));
+static_assert(offsetof(IVP_Controller_Golem, InvRotDeltaTime) == (sizeof(void*) == 4 ? 0x74 : 0x84));
+static_assert(offsetof(IVP_Controller_Golem, bHasTargetRotQuat) == (sizeof(void*) == 4 ? 0x78 : 0x88));
+static_assert(offsetof(IVP_Controller_Golem, TargetQuat) == (sizeof(void*) == 4 ? 0x7c : 0x8c));
+static_assert(offsetof(IVP_Controller_Golem, TargetRotQuat) == (sizeof(void*) == 4 ? 0x8c : 0x9c));
+static_assert(offsetof(IVP_Controller_Golem, TargetPosition) == (sizeof(void*) == 4 ? 0x9c : 0xac));
+static_assert(offsetof(IVP_Controller_Golem, TargetSpeed) == (sizeof(void*) == 4 ? 0xac : 0xbc));
+static_assert(offsetof(IVP_Controller_Golem, MaxDeltaPosition) == (sizeof(void*) == 4 ? 0xbc : 0xcc));
+static_assert(offsetof(IVP_Controller_Golem, Field_0xcc) == (sizeof(void*) == 4 ? 0xcc : 0xdc));
 
 // Slot 2 (LAB_06285a60, the shared DAT_0658a9e8 vector) is IVP_Controller_Independent's since
 // 2026-09-25 -- see ivp_controller.h/.cpp; the golem no longer declares it.

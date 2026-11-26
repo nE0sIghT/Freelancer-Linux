@@ -398,7 +398,7 @@ namespace PhySys
     };
 #pragma warning(pop)
 
-    static_assert(sizeof(Controller) == 0x10, "PhySys::Controller 0x10 with pad");
+    static_assert(sizeof(Controller) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     // ---- PhyCollisionStateManager ----
     // Manages per-object collision enable/disable via IVP mindist callbacks.

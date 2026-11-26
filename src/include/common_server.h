@@ -1285,10 +1285,10 @@ public:
     IVP_Real_Object* RealObject;  // +0x3b8
 };
 
-static_assert(sizeof(CRemotePhysicsController) == 0x3C0,
-              "CRemotePhysicsController is operator new(0x3c0) at .text:06285962");
-static_assert(offsetof(CRemotePhysicsController, RealObject) == 0x3B8,
-              "remote controller body pointer follows the entire simulation base");
+static_assert(offsetof(CRemotePhysicsController, RealObject) ==
+              sizeof(IVP_Controller_Golem) + sizeof(CRemotePhysicsSimulation));
+static_assert(sizeof(CRemotePhysicsController) == (sizeof(void*) == 4 ? 0x3c0 :
+              offsetof(CRemotePhysicsController, RealObject) + sizeof(void*)));
 
 // ============================================================================
 // OwnerList<pub::SpaceObj::CargoDesc>. The MetaNode/MetaList/OwnerList templates

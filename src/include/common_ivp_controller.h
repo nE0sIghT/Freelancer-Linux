@@ -92,7 +92,7 @@ public:
     IVP_Simulation_Unit* sim_unit;  // +0x0c <- set by FUN_063496a0 (.text:063496b0)
 };
 
-static_assert(sizeof(IVP_Event_Sim) == 0x10, "IVP_Event_Sim sizeof 0x10 (FUN_063499c0 SUB ESP,0x10)");
+static_assert(sizeof(IVP_Event_Sim) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 // IVP's controller-priority enum, the return type of slot 5 below. Retail spells it in
 // ?get_controller_priority@Controller@PhySys@@MAE?AW4IVP_CONTROLLER_PRIORITY@@XZ, so it is a
@@ -265,8 +265,7 @@ public:
     virtual ~IVP_Controller_Dependent() {}
 };
 
-static_assert(sizeof(IVP_Controller_Dependent) == 0x4,
-              "IVP_Controller_Dependent is vptr-only: PhySys::Controller's first field is at +4");
+static_assert(sizeof(IVP_Controller_Dependent) == sizeof(void*));
 
 // ============================================================================
 // IVP_Controller_Independent -- RTTI-CONFIRMED NAME, the direct base of IVP_Controller_Motion.
@@ -299,8 +298,7 @@ public:
     virtual IVP_U_Vector<IVP_Core>* get_associated_controlled_cores() override;
 };
 
-static_assert(sizeof(IVP_Controller_Independent) == 0x4,
-              "IVP_Controller_Independent is vptr-only: Motion's first field is at +4");
+static_assert(sizeof(IVP_Controller_Independent) == sizeof(void*));
 
 // The first 0x24 bytes of the golem tuning block -- the part IVP_Controller_Motion's
 // constructor FUN_06342c80 reads (+0x00..+0x0c at .text:06342cf0-06342d08, +0x10/+0x14/+0x18
@@ -377,9 +375,7 @@ public:
     IVP_Core* Core;                     // +0x5c
 };
 
-static_assert(sizeof(IVP_Controller_Motion) == 0x60,
-              "IVP_Controller_Motion is 0x60: FUN_06342c80's last field is +0x5c and "
-              "FUN_06343050 starts the golem layer at +0x60 (.text:0634306b)");
+static_assert(sizeof(IVP_Controller_Motion) == (sizeof(void*) == 4 ? 0x60 : 0x70));
 
 // ============================================================================
 // IVP_Controller_Golem -- the Ipion golem controller. RTTI-CONFIRMED NAME.
@@ -464,10 +460,7 @@ public:
     float Field_0xcc;                   // +0xcc
 };
 
-static_assert(sizeof(IVP_Controller_Golem) == 0xd0,
-              "IVP_Controller_Golem is 0xd0: FLControllerGolem is operator_new(0xd0) "
-              "(.text:06288f67) and CRemotePhysicsSimulation sits at +0xd0 of "
-              "CRemotePhysicsController (.text:062859ce)");
+static_assert(sizeof(IVP_Controller_Golem) == sizeof(IVP_Controller_Motion) + 0x70);
 
 // ============================================================================
 // D-cluster-06348f60 pass (2026-09-10): free functions driving an
