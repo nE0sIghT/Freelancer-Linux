@@ -7,10 +7,11 @@ Freelancer Decomp is a from-source reimplementation of the **Freelancer** game c
 that is checked against the retail disassembly. The goal is a working client whose behaviour
 matches the original, with documented internals that can be modified. See [MISSION.md](MISSION.md).
 
-The project contains **no game assets and no retail binaries**. To build and run it you need
-your own installation of Freelancer (see [Local layout](#local-layout)).
+The project contains **no game assets and no retail binaries**. You need your own copy of Freelancer to run the game.
 
 ## Where to start
+
+For the Linux port, see the [Linux build and testing guide](building-linux.md).
 
 | You want to… | Read |
 |--------------|------|
@@ -34,7 +35,7 @@ your own installation of Freelancer (see [Local layout](#local-layout)).
 | Server / network | [server](re/server.md) (Server.dll, FLServer, SP connection, remote DLLs) · [rpclocal](re/rpclocal.md) (local RPC packet protocol) |
 | Build and CRT | [crt_compat](re/crt_compat.md) (modern CRT/STL vs. the retail VC6 runtime) · [refactoring](re/refactoring.md) (code rules) |
 
-## Local layout
+## Original Windows layout
 
 ```
 Freelancer\
@@ -50,7 +51,7 @@ Freelancer\
 `EXE\` and `DATA\` come from your own Freelancer 1.1 installation. No retail DLL is loaded at
 runtime: `bin\DACOM.INI` points every `[Libraries]` entry into `bin\`.
 
-## Building
+## Original Windows build
 
 Requires Visual Studio 2022 (MSVC v143, Win32 target) and the DirectX 8 SDK headers (`dx8\`).
 

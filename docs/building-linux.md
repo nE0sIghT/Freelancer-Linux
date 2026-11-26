@@ -1,0 +1,83 @@
+# Building Freelancer Decomp for Linux
+
+See the [project README](../README.md) for dependencies and basic build commands. Game data is needed at runtime. The source build and its synthetic tests run without it.
+
+## Build DXVK
+
+Native D3D8 rendering uses DXVK with SDL3 WSI. Install Python 3.12+, Meson, Ninja, pkg-config, GCC/G++ with multilib, and SDL3 development libraries for the target architecture. Use a Vulkan driver that supports the architecture of the executable.
+
+From the repository root, fetch the pinned revision and build its native libraries:
+
+```sh
+git -c gc.auto=0 -c maintenance.auto=false clone --no-checkout \
+  https://github.com/doitsujin/dxvk.git build/dxvk-source
+git -c gc.auto=0 -c maintenance.auto=false -C build/dxvk-source \
+  checkout --detach 9e57fa0b2c5b495ba1c890017d659935e5f1df65
+git -c gc.auto=0 -c maintenance.auto=false -C build/dxvk-source \
+  submodule update --init --recursive
+python3.12 linux/tools/build_dxvk.py --source build/dxvk-source \
+  --work-dir build/dxvk-native-i686 --arch i686
+```
+
+The builder verifies the pinned submodule revisions and records logs and hashes in its work directory. See the [DXVK patch notes](../linux/patches/dxvk/README.txt).
+
+For ELF64 dependency work, build with `--arch amd64`, target amd64 SDL3 and choose a separate work directory. Configure with `linux-core-x64` and point `FL_DXVK_D3D8_LIBRARY` at that build. The full amd64 client is in development.
+
+## Prepare game data and launch
+
+The AppImage's `--install-data` command and the source installer accept an ISO or a mounted disc directory. Install Python 3, libarchive for ISO input, libunshield, and GNU UnRTF. Zenity is used by the graphical media picker when the source path is omitted.
+
+From a source build:
+
+```sh
+python3 linux/tools/install_game_data.py /path/to/Freelancer.iso \
+  --importer build/linux-core/linux/import-game-resources
+DXVK_WSI_DRIVER=SDL3 build/linux-core/bin/freelancer
+```
+
+The installer defaults to `${XDG_DATA_HOME:-$HOME/.local/share}/freelancer/game`. Pass `--destination /path/to/game` to use a new location. Launch a custom installation with `--data /path/to/game/DATA`.
+
+The installation contains `DATA/`, the generated `RESOURCES/*.flres`, the disc's `EXE/newplayer.fl` and the converted `EULA.txt`. Character creation in multiplayer also requires the disc's `EXE/mpnewcharacter.fl`. Game data stays outside the source tree and package. Linux reads data and resource packs at runtime.
+
+If you already have a copy of the installation and only need to extract the resources, install Unshield and keep `data1.hdr` and `data2.cab` alongside `data1.cab`:
+
+```sh
+python3 linux/tools/prepare_game_resources.py --cabinet /path/to/data1.cab \
+  --data /path/to/game/DATA --importer build/linux-core/linux/import-game-resources
+python3 linux/tools/generate_eula_text.py --input /path/to/EULA.RTF \
+  --output /path/to/game/EULA.txt --unrtf "$(command -v unrtf)"
+```
+
+Use `--appimage /path/to/Freelancer-Linux-i686.AppImage` in place of `--importer` for an AppImage. The New Disc edition installs both English and Russian when its media includes the `RUS/` cabinets. The graphical client offers a language picker. Use `--language en` or `--language ru` to select directly.
+
+The data path uses `--data`, `FREELANCER_DATA` and a custom `data path` in `freelancer.ini` in that order. With the stock INI it checks the XDG user directory, the optional CMake default `FL_SYSTEM_GAME_DATA_ROOT` and `XDG_DATA_DIRS`. It also recognizes `DATA/` beside `bin/`. Use `--check-data` to verify the installation without starting the game.
+
+## Developer builds and tests
+
+Tests also need LAME. Graphical tests need Xvfb, Xauth and X11/XTest libraries.
+
+```sh
+cmake --preset linux-core -DBUILD_TESTING=ON \
+  -DFL_DXVK_D3D8_LIBRARY="$PWD/build/dxvk-native-i686/install/lib/libdxvk_d3d8.so"
+cmake --build --preset linux-core --parallel
+ctest --preset linux-core --output-on-failure
+```
+
+For an ASan/UBSan build, use the `linux-core-asan` configure, build and test presets. To check the renderer specifically, run `ctest --preset linux-core -R 'native-(dxvk-device|rp8-frame)' --output-on-failure`. For the original Windows tool, see [MemoryDiagnostics](memory_diagnostics.md).
+
+Native builds keep debug symbols and frame pointers by default, including Release (`FL_NATIVE_DEBUG_INFO=ON`). When preparing diagnostic artifacts, check the DWARF sections with `readelf -S` and the build ID with `readelf -n`.
+
+## FFmpeg for release bundles
+
+The default source build links the system FFmpeg libraries. For portable bundles, build the pinned minimal shared FFmpeg configuration:
+
+```sh
+git -c gc.auto=0 -c maintenance.auto=false clone --no-checkout \
+  https://git.ffmpeg.org/ffmpeg.git build/ffmpeg-source
+git -c gc.auto=0 -c maintenance.auto=false -C build/ffmpeg-source \
+  checkout --detach 3a0867c2bfda4a4d4309ca1a8cbdc6175e67f587
+python3 linux/tools/build_ffmpeg.py --source build/ffmpeg-source \
+  --work-dir build/ffmpeg-minimal-i686 --architecture i686 --jobs 4
+```
+
+Pass `-DFL_FFMPEG_ROOT="$PWD/build/ffmpeg-minimal-i686/install"` when configuring the bundle build. The dependency recipe preserves the upstream LGPL notice and records the source revision and library hashes.
