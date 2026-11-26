@@ -2272,11 +2272,10 @@ void IVP_InitCoreRestStateAndDamping(IVP_Real_Object* Self, IVP_Environment* Env
     if (Template->OptionalComOverride != nullptr)
     {
         // Common.dll.txt:06345b74-b8b.
-        const IVP_U_Point* Override = reinterpret_cast<const IVP_U_Point*>(
-            static_cast<const uint8_t*>(Template->OptionalComOverride) + 0x30);
-        LocalCsys.vv.x = Override->k[0];
-        LocalCsys.vv.y = Override->k[1];
-        LocalCsys.vv.z = Override->k[2];
+        const IVP_U_Point& Override = Template->OptionalComOverride->vv;
+        LocalCsys.vv.x = Override.k[0];
+        LocalCsys.vv.y = Override.k[1];
+        LocalCsys.vv.z = Override.k[2];
     }
     else
     {

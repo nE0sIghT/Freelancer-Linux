@@ -485,13 +485,10 @@ struct IVP_RealObjectConstructionTemplate
     // IVP_Real_Object::ApplyLocalCsys in ivp_real_object.cpp). When non-null,
     // its OWN +0x30/+0x34/+0x38 float triple (Common.dll.txt:06345b74-06345b8b)
     // is copied directly into LocalCsys.vv, bypassing surface_manager entirely
-    // -- an explicit caller-supplied center-of-mass/shift override. When null,
-    // Self->surface_manager->vtable[1] computes it instead (same unidentified-
-    // surface_manager-class blocker as FUN_06345b20's own RotInertia/Mass
-    // block). Pointed-to struct's own type/size not identified -- only the
-    // +0x30/+0x34/+0x38 sub-offsets are confirmed, per this project's
-    // placeholder-field policy.
-    void* OptionalComOverride; // +0x50
+    // -- an explicit caller-supplied center-of-mass override. The environment
+    // and part builders supply an IVP_U_Matrix, and only its vv is read.
+    // With a null override, the surface manager computes the translation.
+    const IVP_U_Matrix* OptionalComOverride; // +0x50
 
     void* ClientData; // +0x54: -> IVP_Real_Object::client_data (+0xA4), Common.dll.txt:0634523c-06345240.
 
@@ -514,19 +511,19 @@ struct IVP_RealObjectConstructionTemplate
     // FUN_06348690: free(LongNamePtr), then LongNamePtr = _strdup(Name).
     void set_long_name(const char* Name);
 };
-static_assert(sizeof(IVP_RealObjectConstructionTemplate) == 0x58, "FUN_063486c0 zero-fills 0x16 dwords");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, ShortNameTag) == 0x04, "IVP_RealObjectConstructionTemplate+0x04");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, FlagsHi) == 0x0c, "IVP_RealObjectConstructionTemplate+0x0c");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, FlagsLo) == 0x10, "IVP_RealObjectConstructionTemplate+0x10");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, Material) == 0x18, "IVP_RealObjectConstructionTemplate+0x18");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, MassInput) == 0x1c, "IVP_RealObjectConstructionTemplate+0x1c");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, AutoCheckRotInertia) == 0x20, "IVP_RealObjectConstructionTemplate+0x20");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, InertiaBoxVector) == 0x24, "IVP_RealObjectConstructionTemplate+0x24");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, RotInertiaClampFactor) == 0x34, "IVP_RealObjectConstructionTemplate+0x34");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, SpeedDampInput) == 0x38, "IVP_RealObjectConstructionTemplate+0x38");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, Field_0x4c) == 0x4c, "IVP_RealObjectConstructionTemplate+0x4c");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, OptionalComOverride) == 0x50, "IVP_RealObjectConstructionTemplate+0x50");
-static_assert(offsetof(IVP_RealObjectConstructionTemplate, ClientData) == 0x54, "IVP_RealObjectConstructionTemplate+0x54");
+static_assert(sizeof(IVP_RealObjectConstructionTemplate) == (sizeof(void*) == 4 ? 0x58 : 0x68));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, ShortNameTag) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, FlagsHi) == (sizeof(void*) == 4 ? 0x0c : 0x10));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, FlagsLo) == (sizeof(void*) == 4 ? 0x10 : 0x14));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, Material) == (sizeof(void*) == 4 ? 0x18 : 0x1c));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, MassInput) == (sizeof(void*) == 4 ? 0x1c : 0x24));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, AutoCheckRotInertia) == (sizeof(void*) == 4 ? 0x20 : 0x28));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, InertiaBoxVector) == (sizeof(void*) == 4 ? 0x24 : 0x2c));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, RotInertiaClampFactor) == (sizeof(void*) == 4 ? 0x34 : 0x3c));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, SpeedDampInput) == (sizeof(void*) == 4 ? 0x38 : 0x40));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, Field_0x4c) == (sizeof(void*) == 4 ? 0x4c : 0x54));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, OptionalComOverride) == (sizeof(void*) == 4 ? 0x50 : 0x58));
+static_assert(offsetof(IVP_RealObjectConstructionTemplate, ClientData) == (sizeof(void*) == 4 ? 0x54 : 0x60));
 
 // ============================================================================
 // The IVP object hierarchy (cmn-phy7 2026-10-08).

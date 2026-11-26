@@ -2097,10 +2097,7 @@ IVP_Environment* IVP_Environment_Construct(IVP_Environment* env,
         LocalCsys.rows[2].k[2] = 1.0f;
 
         Template.FlagsHi = 1;                     // 0634c61e
-        // 0634c639 -- OptionalComOverride. Typed void* on the template side;
-        // this call site proves it points at an IVP_U_Matrix, which is exactly
-        // consistent with that field's documented "+0x30/+0x34/+0x38 float
-        // triple" reader in FUN_06345b20 (the matrix's own vv).
+        // 0634c639: use the identity matrix as the COM override.
         Template.OptionalComOverride = &LocalCsys;
 
         // 0634c648-0634c658: LocalCsys.vv zeroed (again -- already covered by
