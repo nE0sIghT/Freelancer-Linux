@@ -158,11 +158,12 @@ bool RenderMgrCreateBuffers(HWND Hwnd, const DisplaySettings* Mode, DisplaySetti
 bool SetRenderModeWithFallback(HWND Hwnd, const DisplaySettings* Mode);
 LRESULT CALLBACK ClientWndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
-// DAT_00615ba8 — WinMain only presents a frame while this is set (0x5b0fe8). WM_ACTIVATEAPP
-// clears it when a fullscreen single-player session loses focus.
+// DAT_00615ba8 — controls the WinMain frame tick. Linux windowed mode always ticks.
 bool ClientPresentAllowed();
 // DAT_00610865 — latched by FUN_00424c60 on WM_ACTIVATEAPP.
 bool ClientAppIsActive();
+// Linux windowed rendering can continue while input focus belongs to another app.
+bool ClientRenderFocusAllowed();
 // FUN_00424cb0 -- DAT_00610865 && DAT_00610864 && DAT_006679f8. Callers: the loading screen's
 // Update (0x00578f8b) and WndProc's SC_CLOSE (0x005b2727).
 bool RenderMgrFrameReady();

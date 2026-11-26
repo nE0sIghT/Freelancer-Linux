@@ -3,9 +3,8 @@
 // (2026-11-26).  No game DATA, no compositor internals, no gameplay.
 //
 // Background (source analysis, src/freelancer/Client/window.cpp):
-//   * WM_ACTIVATEAPP(wparam) updates ClientPresentAllowed — the
-//     WinMain present gate ("presents a frame only while set").  wParam==0 on
-//     deactivate; fullscreen additionally releases GPU resources.
+//   * WM_ACTIVATEAPP(wparam) updates client input activation. Linux windowed
+//     mode keeps ticking and rendering; fullscreen releases GPU resources.
 //   * WM_SETFOCUS / WM_KILLFOCUS drive ClientInputOnFocusGained/Lost
 //     (input_manager reference FUN_0041eac0 / FUN_0041ecf0).
 //   * The retail WM_ACTIVATEAPP branch never pauses audio (guarded byte

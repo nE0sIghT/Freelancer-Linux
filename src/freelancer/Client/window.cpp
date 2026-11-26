@@ -151,11 +151,19 @@ namespace
         return SinglePlayer();
     }
 
+    bool RenderRequiresFocus()
+    {
+#if defined(__linux__)
+        return G_bRenderSurfaceFullscreen;
+#else
+        return true;
+#endif
+    }
+
     void OnActivateApp(bool bActive)
     {
-        // LAB_005b264c. DAT_00615ba9 is the local "active" copy; the derived gate is
-        // DAT_00615ba8, which stays 1 whenever the app is not a fullscreen single-player
-        // session (there is nothing to release then).
+        // LAB_005b264c. DAT_00615ba9 is the local "active" copy; DAT_00615ba8
+        // is the single-player tick gate.
         const bool bFullscreen = g_display.fullscreen != 0;
         if (!IsSinglePlayerSession() || (kActivateOverrideByte && !bFullscreen))
             G_bPresentAllowed = true;
@@ -195,7 +203,7 @@ namespace
 
 bool ClientPresentAllowed()
 {
-    return G_bPresentAllowed;
+    return G_bPresentAllowed || !RenderRequiresFocus();
 }
 
 bool ClientAppIsActive()
@@ -203,10 +211,15 @@ bool ClientAppIsActive()
     return G_bAppActive;
 }
 
+bool ClientRenderFocusAllowed()
+{
+    return G_bAppActive || !RenderRequiresFocus();
+}
+
 // FUN_00424cb0 (.text:00424cb0-00424cd3): three byte tests, 1 or 0.
 bool RenderMgrFrameReady()
 {
-    return G_bAppActive && G_bRenderPostCreate && G_bRenderFrameBegun;
+    return ClientRenderFocusAllowed() && G_bRenderPostCreate && G_bRenderFrameBegun;
 }
 
 void ClientNoteEngineReady()

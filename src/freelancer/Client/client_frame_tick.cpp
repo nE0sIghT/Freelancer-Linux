@@ -76,7 +76,7 @@ namespace
         // 0x00424f30..0x00424f3f: DAT_006679f8 = 0; an inactive application (DAT_00610865)
         // returns that 0 straight away.
         G_bRenderFrameBegun = false;
-        if (!ClientAppIsActive())
+        if (!ClientRenderFocusAllowed())
             return false;
 
         // 0x00424f45..0x00424f55: FUN_005b27c0(0) behind DAT_0067ecbc.

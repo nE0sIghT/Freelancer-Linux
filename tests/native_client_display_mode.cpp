@@ -1,5 +1,6 @@
 // Original client mode selection against actual DALib/RP8, without game DATA.
 #include "globals.h"
+#include "client_frame_tick.h"
 #include "DALib.h"
 #include "font_imp.h"
 #include "common_text.h"
@@ -54,6 +55,15 @@ int main(int argc, char** argv)
     require(g_display.width == 773 && g_display.height == 517 &&
         g_display.color_bpp == 32 && !g_display.fullscreen,
         "windowed recovery keeps requested dimensions and uses desktop color");
+    ClientWndProc(window, WM_ACTIVATEAPP, FALSE, 0);
+    require(!ClientAppIsActive(), "windowed focus loss clears input activation");
+    require(ClientPresentAllowed(), "windowed focus loss keeps the main loop running");
+    require(BeginClientRenderFrame(), "windowed focus loss allows a new frame");
+    require(RenderMgrFrameReady(), "windowed focus loss keeps an active frame ready");
+    EndClientRenderFrame();
+    require(G_bRenderPostCreate, "windowed frame presents while input is inactive");
+    ClientWndProc(window, WM_ACTIVATEAPP, TRUE, 0);
+    require(ClientAppIsActive(), "windowed focus regain restores input activation");
     RequestGameExit(window);
     MSG quit{};
     require(PeekMessageA(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) &&

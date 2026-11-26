@@ -298,7 +298,7 @@ namespace
     {
         if (!G_bRenderPostCreate)
         {
-            if (!ClientAppIsActive())
+            if (!ClientRenderFocusAllowed())
                 return true;
             if (!RenderMgrCreateBuffers(G_RenderMgrWindow, &g_display, &g_display))
                 return false;
