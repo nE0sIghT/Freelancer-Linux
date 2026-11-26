@@ -10,7 +10,7 @@
 // the TU's other dynamic initializers (the dock lists, LAB_06f6bb10, LAB_06f6eec0). The
 // dock-type tests read the last four (GIdCanUseBerths .. GIdCanUseLargeMoors).
 #include "ContentStaticIds.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "DockQueues.h"
 
@@ -567,7 +567,7 @@ float __cdecl SetObjectAttitude(unsigned int ObjA, unsigned int ObjB, float Lo, 
     Result = Lo;
     if (!(Lo == Hi))
     {
-        double const Random = static_cast<double>(ContentRand15()) * (1.0 / 32768.0);
+        double const Random = static_cast<double>(GameRand15()) * (1.0 / 32768.0);
         Result = static_cast<float>(Random * (static_cast<double>(Hi) - Lo) + Lo);
     }
     pub::Reputation::SetAttitude(RepA, RepB, Result);
@@ -959,7 +959,7 @@ int __cdecl ChooseDockTerminal(std::vector<unsigned int> const* ClassIds,
     int Count = static_cast<int>(Candidates.size());
     int Pick = 0;
     if (Count - 1 != 0)
-        Pick = ContentRand15() * Count / 32768;
+        Pick = GameRand15() * Count / 32768;
     std::list<int>::iterator Chosen = Candidates.begin();
     for (; Pick != 0; --Pick)
         ++Chosen;
@@ -1873,7 +1873,7 @@ namespace
     {
         if ((*TargetType & 0x20) != 0)
         {
-            int Random = ContentRand15();
+            int Random = GameRand15();
             Vector Offset;
             Offset.x = 0.0f;
             Offset.y = static_cast<float>(static_cast<double>(Random) *

@@ -9,7 +9,7 @@
 //
 
 #include "Cargo.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "BaseDB.h"             // FContentBase, FBaseCommodity (TU17)
 #include "ContentPlayerState.h" // FContentPlayerStateBase::GetAffiliation (FUN_06eb6bb0)
@@ -330,7 +330,7 @@ FNpcShipArch* __cdecl PickFactionShipLineArch(unsigned int Group, FEncounterShip
         return Closest;
     int Index = 0;
     if (Count - 1 != 0)
-        Index = (ContentRand15() * Count) / 0x8000;
+        Index = (GameRand15() * Count) / 0x8000;
     std::list<FNpcShipArch*>::iterator Picked = Candidates.begin();
     for (int Step = Index; Step != 0; --Step)                              // unsigned JBE / DEC
         ++Picked;
@@ -485,7 +485,7 @@ FCargoPick const* __cdecl PickWeightedCargo(std::vector<FCargoPick> const* Picks
     if (Picks->empty() || Total == 0.0f)
         return &Picks->back();
 
-    float const Roll = static_cast<float>(static_cast<double>(ContentRand15()) * 3.0517578125e-05f * Total);
+    float const Roll = static_cast<float>(static_cast<double>(GameRand15()) * 3.0517578125e-05f * Total);
     double Running = 0.0;
     for (std::vector<FCargoPick>::const_iterator It = Picks->begin(); It != Picks->end(); ++It)
     {
@@ -625,7 +625,7 @@ void __cdecl GenerateCargo(FSystemInfo* Unused, FContentNpcShipParams* Params,
             if (Props->MarketGoods.empty())
                 continue;
             int const Count = static_cast<int>(Props->MarketGoods.size()); // FUN_06fa3db0
-            Good = Props->MarketGoods[(ContentRand15() * Count) / 0x8000];
+            Good = Props->MarketGoods[(GameRand15() * Count) / 0x8000];
         }
 
         // 06f36b88-06f36b9c: the guide description keeps both goods.

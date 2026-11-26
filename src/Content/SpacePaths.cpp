@@ -7,7 +7,7 @@
 // Content.dll TU53: the path and route helpers (SpacePaths.h). Lane CNT-AI owns this file.
 
 #include "SpacePaths.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "BaseDB.h"               // FindContentBaseInfo, FContentBase::FindFaction
 #include "BehaviorCmds.h"         // FContentShipBase (formation group +0x154)
@@ -598,7 +598,7 @@ void __cdecl PickPointsAround(Vector const* Center, float const* MinRange, float
     for (int Index = 0; Index < 16; ++Index)
     {
         float const Low = *MinRange;
-        double const Range = static_cast<double>(ContentRand15()) * 3.0517578125e-05 *
+        double const Range = static_cast<double>(GameRand15()) * 3.0517578125e-05 *
                              (static_cast<double>(MaxRange) - Low) + Low;
         float const OffsetY = static_cast<float>(Range * GRingDirections[Index].y);
         float const OffsetZ = static_cast<float>(Range * GRingDirections[Index].z);

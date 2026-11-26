@@ -9,7 +9,7 @@
 // the exclusion spheres. StoryLauncher lives in StoryLauncher.cpp (CNT-MS-OBJ).
 
 #include "Populators.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "BaseDB.h"                    // FContentBase, FBarCharacterList (TU17)
 #include "ContentStaticIds.h"          // TU52 06f5a2e0-06f5a4c0 (and TU18 06eb2670-06eb2850)
@@ -714,7 +714,7 @@ void __cdecl CollectSpacePopZones(FSystemInfo* System, FSpaceObjPlacement const*
     {
         FSystemZone* BestZone = System->FindZone(AtShipIds[Best]);
         int const Count = static_cast<int>(OutAtShip->size());
-        int const Slot = ContentRand15() * (Count + 1) / 0x8000;
+        int const Slot = GameRand15() * (Count + 1) / 0x8000;
         OutAtShip->insert(OutAtShip->begin() + Slot, 1, BestZone);          // FUN_06f937c0
     }
 
@@ -871,7 +871,7 @@ namespace
             return Values->data() + Values->size();
         if (Count == 1)
             return Values->data();
-        return Values->data() + (ContentRand15() * Count) / 32768;
+        return Values->data() + (GameRand15() * Count) / 32768;
     }
 
     // FUN_06eb2b10 (cdecl; caller 06eb3026): a bar character of Npc for Player on Placement

@@ -5,7 +5,7 @@
 // Author: Giperion.
 
 #include "RandomMissionGen.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "ContentInternal.h"
 #include "ContentStaticIds.h"
@@ -101,7 +101,7 @@ FRmSolarFormation* __cdecl PickSolarFormation(std::vector<int> const* SpawnTypes
     if (CandidateCount <= 0)
         return nullptr;
 
-    int const Product = ContentRand15() * CandidateCount;
+    int const Product = GameRand15() * CandidateCount;
     int const Index = (Product + ((Product >> 31) & 0x7fff)) >> 15;
     return Candidates[Index];
 }
@@ -1654,7 +1654,7 @@ FRmTreePath* FRandomMissionGenerator::PickTreePath(std::vector<FRmTreePath>* Pat
     }
 
     float const Target = static_cast<float>(
-        static_cast<double>(ContentRand15()) * static_cast<double>(3.0517578e-05f) * Total);
+        static_cast<double>(GameRand15()) * static_cast<double>(3.0517578e-05f) * Total);
     double Accum = 0.0;
     for (std::vector<FRmWeightedPath>::const_iterator It = Weighted.begin();
          It != Weighted.end(); ++It)
@@ -1981,7 +1981,7 @@ void __cdecl PickRmShipFormationSize(FRmShipSize* Out, float Difficulty, unsigne
             Sum += Choices[Index].Weight;
         if (Sum != 0.0f)
         {
-            float const Target = static_cast<float>(ContentRand15()) * (1.0f / 32768.0f) * Sum;
+            float const Target = static_cast<float>(GameRand15()) * (1.0f / 32768.0f) * Sum;
             float Running = 0.0f;
             for (unsigned int Index = 0; Index < Choices.size(); ++Index)
             {
@@ -2155,7 +2155,7 @@ bool __cdecl BuildRmShipGroup(FRmOfferQuery const* Query, FRmShipComponent* Comp
     bool bLoot = true;
     if (Block->Field_0x04 == 0)
     {
-        float const Roll = static_cast<float>(static_cast<double>(ContentRand15()) *
+        float const Roll = static_cast<float>(static_cast<double>(GameRand15()) *
                                               static_cast<double>(1.0f / 32768.0f));
         bLoot = GetRmBonusLootDropChance() > Roll;
     }
@@ -2185,7 +2185,7 @@ bool __cdecl BuildRmShipGroup(FRmOfferQuery const* Query, FRmShipComponent* Comp
             Loot.Info.EquipArchID = Bonus->Archetype;
             int const Min = Bonus->NumToDropMin;
             Loot.Info.Units = static_cast<unsigned int>(
-                (ContentRand15() * (Bonus->NumToDropMax - Min + 1)) / 0x8000 + Min);
+                (GameRand15() * (Bonus->NumToDropMax - Min + 1)) / 0x8000 + Min);
         }
         Loot.bRelPos = 1;
         Loot.Info.SystemID = Query->DestSys;
@@ -2193,7 +2193,7 @@ bool __cdecl BuildRmShipGroup(FRmOfferQuery const* Query, FRmShipComponent* Comp
         Loot.RelPosOffset.y = 0.0f;
         Loot.RelPosOffset.z = 0.0f;
         Loot.Info.HitPtsScale = static_cast<float>(
-            static_cast<double>(ContentRand15()) * static_cast<double>(1.0f / 32768.0f) *
+            static_cast<double>(GameRand15()) * static_cast<double>(1.0f / 32768.0f) *
                 static_cast<double>(0.7f) +
             static_cast<double>(0.3f));
         LootArg = &Loot;
@@ -2334,7 +2334,7 @@ bool FRmDestroySolarsFilter::CreateOffer(FRmOfferQuery const* Query, FRmOffer** 
         FRmShipBlock Block = {};
         Block.Field_0x02 = bPkHostileShips;
         Block.Size.Difficulty = 0.0f;
-        if ((bHostileShipsAtInstallation || bHostileShipsAfter30S) && (ContentRand15() % 2) != 0)
+        if ((bHostileShipsAtInstallation || bHostileShipsAfter30S) && (GameRand15() % 2) != 0)
         {
             Block.Field_0x18 = 3;
             Block.Field_0x1c = 1;
@@ -2934,7 +2934,7 @@ bool FRmAssassinateFilter::FillShipGroups(FRmOfferQuery const* Query, FRmShipCom
 bool FRmAssassinateFilter::FillDefensiveSolars(FRmOfferQuery const* Query,
                                                FRmSolarComponent* Solars) const
 {
-    int const Count = (ContentRand15() * 3) / 0x8000 + 1;
+    int const Count = (GameRand15() * 3) / 0x8000 + 1;
     Solars->bActive = true;
     Solars->Position = Query->ObjectivePos;
 
@@ -3225,7 +3225,7 @@ void FRandomMissionGenerator::BuildOfferTexts(FRmOfferQuery const* Query,
             int const Count = static_cast<int>(OfferTexts.size());
             int Index = 0;
             if (Count - 1 != 0)
-                Index = (ContentRand15() * Count) / 0x8000;
+                Index = (GameRand15() * Count) / 0x8000;
             FRmOfferText* const Chosen = &OfferTexts[0] + static_cast<unsigned int>(Index);
             if (!Chosen->bAppend)
             {
@@ -3381,7 +3381,7 @@ void FRandomMissionGenerator::BuildCommSequences(FRmTreePath const* Path, TRmRef
             FRmConversation& Conversation = Vignette->General.Conversations.back();
             Conversation.SetTrigger(Sequence->Trigger);
             double const Fraction =
-                static_cast<double>(ContentRand15()) * static_cast<double>(3.0517578125e-05f);
+                static_cast<double>(GameRand15()) * static_cast<double>(3.0517578125e-05f);
             double const Delay =
                 (static_cast<double>(Sequence->MaxDelay) - static_cast<double>(Sequence->MinDelay)) *
                     Fraction +

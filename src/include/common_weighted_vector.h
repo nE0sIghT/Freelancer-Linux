@@ -13,7 +13,8 @@
 
 #include "common_exports.h"
 
-#include <cstdlib>
+#include "game_random.h"
+
 #include <utility>
 #include <vector>
 
@@ -125,7 +126,7 @@ public:
         float const Total = (float)Sum;
         if (Sum == 0.0)
             return End;
-        float const Target = (float)((double)rand() * (1.0f / 32768.0f) * Total);
+        float const Target = (float)((double)GameRand15() * (1.0f / 32768.0f) * Total);
         double Acc = 0.0;
         for (unsigned Index = 0; Index < Items.size(); ++Index)
         {

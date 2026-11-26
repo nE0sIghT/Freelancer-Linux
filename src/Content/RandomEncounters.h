@@ -7,7 +7,7 @@
 #pragma once
 
 #include "BaseDB.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 #include "ContentRefObject.h"   // FContentRefObject: the ref-counted base, vtable 06fb43f8
 #include "common_id.h"
 #include "common_server_controller.h" // pub::Controller::EMessage (Accept)
@@ -283,7 +283,7 @@ typename std::list<TElement>::iterator RandEncPickWeighted(std::list<TElement>* 
         Sum = Sum + (*It).*Weight;
     if (Sum == 0.0f)
         return Elements->end();
-    double const Scaled = static_cast<double>(ContentRand15()) * static_cast<double>(3.0517578125e-05f);
+    double const Scaled = static_cast<double>(GameRand15()) * static_cast<double>(3.0517578125e-05f);
     float const Pick = static_cast<float>(static_cast<double>(Sum) * Scaled);
     Sum = 0.0f;
     for (typename std::list<TElement>::iterator It = Elements->begin(); It != Elements->end();

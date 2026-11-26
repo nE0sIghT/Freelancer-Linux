@@ -15,7 +15,7 @@
 // find FUN_06f52e90) are the std containers of FactionProps.h.
 
 #include "FactionProps.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "ContentInternal.h"    // OpenContentDataIni, GContentNextUniqueId
 #include "ContentSort.h"        // ContentSort (VC6 std::sort)
@@ -53,7 +53,7 @@ namespace
 
     int FactionRandIndex(int Count)
     {
-        return static_cast<int>((std::int64_t{ContentRand15()} * Count) / 32768);
+        return static_cast<int>((std::int64_t{GameRand15()} * Count) / 32768);
     }
 
     // FUN_06f53ab0 / the inlined FUN_06f55310 loops: find by the pair only.

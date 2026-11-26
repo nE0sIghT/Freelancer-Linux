@@ -5,7 +5,7 @@
 // Author: Giperion.
 
 #include "RandomEncounters.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "Cargo.h"          // GetNpcClassFactions, GetVibeFeelingMask, FactionHasNpcClass
 #include "ContentInternal.h"    // ContentAcquire3DMathEngine
@@ -254,7 +254,7 @@ FRmKillableSolar* __cdecl PickKillableSolar(unsigned int Faction, int SolarType,
     int Count = static_cast<int>(Candidates.size());
     int Index = 0;
     if (Count - 1 != 0)
-        Index = (ContentRand15() * Count) / 0x8000;
+        Index = (GameRand15() * Count) / 0x8000;
     return Candidates[Index].Entry;
 }
 
@@ -352,7 +352,7 @@ FRmCriticalLoot* __cdecl PickCriticalLoot(unsigned int Faction, unsigned int Typ
     int Count = static_cast<int>(Candidates.size());
     int Index = 0;
     if (Count - 1 != 0)
-        Index = (ContentRand15() * Count) / 0x8000;
+        Index = (GameRand15() * Count) / 0x8000;
     return Candidates[Index];
 }
 
@@ -446,7 +446,7 @@ namespace
     // FUN_06f7ae20 at the end of +0x28.
     void PushDefaultSpawnPoint(FRandEncParams* Params, float X, float Z, float Weight)
     {
-        int const Y = ContentRand15() * 0xc9 / 32768;
+        int const Y = GameRand15() * 0xc9 / 32768;
         FRandEncPosition Point;
         Point.Position.x = X;
         Point.Position.y = static_cast<float>(static_cast<long long>(static_cast<unsigned int>(Y)));
@@ -697,7 +697,7 @@ bool FRandEncTLParams::SpawnLaneFormation(FTransform const* Placement, int Count
     {
         int const Min = Formation.MinCount;
         int const Max = Formation.MaxCount;
-        Count = ContentRand15() * (Max - Min + 1) / 32768 + Min;
+        Count = GameRand15() * (Max - Min + 1) / 32768 + Min;
     }
     Formation.Count = Count;
 
@@ -806,7 +806,7 @@ bool FRandEncTLParams::SpawnLaneFormation(FTransform const* Placement, int Count
     std::vector<FPatrolPathSegment> Segments;
     Path->GetZoneSegments(TargetZone->ZoneId, &Segments);
     int const SegmentCount = static_cast<int>(Segments.size());
-    FPatrolPathSegment const& Segment = Segments[ContentRand15() * SegmentCount / 32768];
+    FPatrolPathSegment const& Segment = Segments[GameRand15() * SegmentCount / 32768];
     FSpawnPlan Plan;
     Plan.Kind = 0;
     Plan.RingId = 0;
@@ -816,7 +816,7 @@ bool FRandEncTLParams::SpawnLaneFormation(FTransform const* Placement, int Count
 
     // 06f8395f-06f83996: the direction (rand() * 2) >> 15 -> 0: -1, 1: +1 (NEG / SBB / AND 2 /
     // DEC), and the point it heads for.
-    Plan.PathDirection = ((ContentRand15() * 2 / 32768) != 0) ? 1 : -1;
+    Plan.PathDirection = ((GameRand15() * 2 / 32768) != 0) ? 1 : -1;
     if (Plan.PathDirection == 1)
         Plan.PathTargetPoint = Segment.SecondPoint;
     else
@@ -939,7 +939,7 @@ bool FRandEncTLPopulator::Accept(FRandEncParams* Params, pub::Controller::EMessa
         {
             // 06f81f7e-06f81fa6: the attack chance, rand() * 101 >> 15 against +0xa0; a
             // failed roll raises the chance by 15.
-            int const Roll = ContentRand15() * 0x65 / 32768;
+            int const Roll = GameRand15() * 0x65 / 32768;
             if (Roll > Lane->TlAttackChance)
             {
                 Lane->TlAttackChance += 15;
@@ -960,7 +960,7 @@ bool FRandEncTLPopulator::Accept(FRandEncParams* Params, pub::Controller::EMessa
             int const Count = static_cast<int>(Rings.size());
             int Index = 0;
             if (Count - 1 != 0)
-                Index = ContentRand15() * Count / 32768;
+                Index = GameRand15() * Count / 32768;
             Lane->TargetTradelane = Rings[Index].ObjectId;
             Lane->TargetObjectId = Lane->TargetTradelane;
         }
@@ -999,7 +999,7 @@ bool FRandEncTLPopulator::Accept(FRandEncParams* Params, pub::Controller::EMessa
                 Lane->NumFormsMax = 3;
             int const Max = Lane->NumFormsMax;
             int const Min = Lane->NumFormsMin;
-            Lane->FormationsToSpawn = ContentRand15() * (Max - Min + 1) / 32768 + Min;
+            Lane->FormationsToSpawn = GameRand15() * (Max - Min + 1) / 32768 + Min;
         }
 
         if (Lane->AttackerRep == -1)
@@ -1072,7 +1072,7 @@ bool FRandEncTLPopulator::Accept(FRandEncParams* Params, pub::Controller::EMessa
             int const Count = static_cast<int>(Allowed.size());
             int Pick = 0;
             if (Count - 1 != 0)
-                Pick = ContentRand15() * Count / 32768;
+                Pick = GameRand15() * Count / 32768;
             std::list<std::pair<unsigned int, float>>::iterator Picked = Allowed.begin();
             for (unsigned int Step = static_cast<unsigned int>(Pick); Step != 0; --Step)
                 ++Picked;
@@ -1235,7 +1235,7 @@ void FRandEncTLPopulator::Parse(INI_Reader* Reader, FRandEncParams* Params)
                 Lane->NumFormsMin = Reader->get_value_int(0);
                 Lane->NumFormsMax = Reader->get_value_int(1);
                 Lane->FormationsToSpawn =
-                    ContentRand15() * (Lane->NumFormsMax - Lane->NumFormsMin + 1) / 32768 +
+                    GameRand15() * (Lane->NumFormsMax - Lane->NumFormsMin + 1) / 32768 +
                     Lane->NumFormsMin;
             }
         } while (Reader->read_value());
@@ -1313,7 +1313,7 @@ bool FRandEncSPPopulator::Accept(FRandEncParams* Params, pub::Controller::EMessa
         {
             int const High = static_cast<int>(Space->ActivationTime[0]);
             int const Low = static_cast<int>(Space->ActivationTime[1]);
-            int const Picked = ContentRand15() * (High - Low + 1) / 32768 + Low;
+            int const Picked = GameRand15() * (High - Low + 1) / 32768 + Low;
             Space->CumulativeTime = static_cast<float>(
                 static_cast<long long>(static_cast<unsigned int>(Picked)));
         }
@@ -1372,7 +1372,7 @@ bool FRandEncSPPopulator::Accept(FRandEncParams* Params, pub::Controller::EMessa
             Space->NumFormsMax = 3;
         int const Max = Space->NumFormsMax;
         int const Min = Space->NumFormsMin;
-        Space->FormationsToSpawn = ContentRand15() * (Max - Min + 1) / 32768 + Min;
+        Space->FormationsToSpawn = GameRand15() * (Max - Min + 1) / 32768 + Min;
     }
 
     // 06f80929-06f80a89: three default spawn points behind the target.
@@ -1448,7 +1448,7 @@ bool FRandEncSPPopulator::Accept(FRandEncParams* Params, pub::Controller::EMessa
     int const Count = static_cast<int>(Allowed.size());
     int Index = 0;
     if (Count - 1 != 0)
-        Index = ContentRand15() * Count / 32768;
+        Index = GameRand15() * Count / 32768;
     std::list<std::pair<unsigned int, float>>::iterator Picked = Allowed.begin();
     for (unsigned int Step = static_cast<unsigned int>(Index); Step != 0; --Step)
         ++Picked;
@@ -1513,7 +1513,7 @@ void FRandEncSPPopulator::Parse(INI_Reader* Reader, FRandEncParams* Params)
                     Space->ActivationTime[0] = Reader->get_value_float(2);
                     int const High = static_cast<int>(Space->ActivationTime[0]);
                     int const Low = static_cast<int>(Space->ActivationTime[1]);
-                    int const Picked = ContentRand15() * (High - Low + 1) / 32768 + Low;
+                    int const Picked = GameRand15() * (High - Low + 1) / 32768 + Low;
                     Space->ActivationType = 2;
                     Space->CumulativeTime = static_cast<float>(
                         static_cast<long long>(static_cast<unsigned int>(Picked)));
@@ -1579,7 +1579,7 @@ void FRandEncSPPopulator::Parse(INI_Reader* Reader, FRandEncParams* Params)
                 Space->NumFormsMin = Reader->get_value_int(0);
                 Space->NumFormsMax = Reader->get_value_int(1);
                 Space->FormationsToSpawn =
-                    ContentRand15() * (Space->NumFormsMax - Space->NumFormsMin + 1) / 32768 +
+                    GameRand15() * (Space->NumFormsMax - Space->NumFormsMin + 1) / 32768 +
                     Space->NumFormsMin;
             }
             else if (Reader->is_value("arrival_obj"))

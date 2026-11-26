@@ -8,7 +8,7 @@
 // encounter's zone path and its cargo scanner (GuidesInternal.h). Lane CNT-AI owns this file.
 
 #include "GuidesInternal.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 #include "BehaviorCmds.h"         // FContentShipBase
 #include "ContentPlayerState.h"   // FindContentPlayerState(ByShip)
 #include "DockQueues.h"           // GetShipDockingTarget, CollectFormationMembers
@@ -548,7 +548,7 @@ bool FCargoScanRoute::FindScanTarget()
         if (!(Attitude <= MaxAttitude))
             continue;
         // rand() * DAT_06fb4448 (1/32768) against +0x58: TEST AH,5 / JP skips on not-less.
-        double const Roll = static_cast<double>(ContentRand15()) * (1.0 / 32768.0);
+        double const Roll = static_cast<double>(GameRand15()) * (1.0 / 32768.0);
         if (!(Roll < ScanChance))
             continue;
 
@@ -1122,7 +1122,7 @@ void FPatrolGuide::Start()
             std::vector<int> Points;
             Route->Path->GetObjectPointIndices(&TargetId2, &Points);   // FUN_06f37d30
             int const Count = static_cast<int>(Points.size());
-            Route->EndPoint = Points[(ContentRand15() * Count) / 32768];
+            Route->EndPoint = Points[(GameRand15() * Count) / 32768];
             Route->State = 1;
             if (!Route->Path->bLoop)
                 Route->Direction = -Route->Direction;

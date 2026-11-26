@@ -9,7 +9,7 @@
 //   TU32      06efe100-06efe8e0  LoadContentGameTables / UnloadContentGameTables
 
 #include "Encounters.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 #include "BaseSupport.h"
 #include "BaseDB.h"
 #include "GenericScripts.h"
@@ -382,7 +382,7 @@ namespace
         *bEmpty = Sum == 0.0;
         if (*bEmpty)
             return Pool->size();
-        float const Roll = static_cast<float>(static_cast<double>(ContentRand15()) *
+        float const Roll = static_cast<float>(static_cast<double>(GameRand15()) *
                                               static_cast<double>(1.0f / 32768.0f) *
                                               static_cast<double>(SumStored));  // DAT_06fb4448
         double Running = 0.0;
@@ -456,7 +456,7 @@ bool FZonePopulation::RollSpawnChance(FSpaceObjPlacement const* Placement,
     }
     GZoneSpawnChance = Chance;
     // 06ef9a15-06ef9a32: TEST AH,5 + JP -- a roll at or above the chance fails.
-    return static_cast<double>(ContentRand15()) * static_cast<double>(1.0f / 32768.0f) <
+    return static_cast<double>(GameRand15()) * static_cast<double>(1.0f / 32768.0f) <
            static_cast<double>(Chance);
 }
 

@@ -10,7 +10,7 @@
 // 06ea7750-06ea7930: TU17's own 16 static-ID initializers (DAT_06fceec0..DAT_06fcee84),
 // before the GContentBases initializer 06ea7950.
 #include "ContentStaticIds.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "BaseDB.h"
 #include "BaseSupport.h"         // FMissionOfferAcceptMsg, RefreshMissionVendorOffers
@@ -540,7 +540,7 @@ namespace
         if (Sum == 0.0)
             return Choices.end();
 
-        float const Pick = static_cast<float>(static_cast<double>(ContentRand15()) *
+        float const Pick = static_cast<float>(static_cast<double>(GameRand15()) *
                                               static_cast<double>(1.0f / 32768.0f) * SumF);
         if (OutSlot != nullptr)
             *OutSlot = Pick;                    // 06ea8617 FSTP
@@ -566,7 +566,7 @@ namespace
         int Count = static_cast<int>(Values.size());
         if (Count - 1 == 0)
             return Values.begin();
-        return Values.begin() + (ContentRand15() * Count) / 0x8000;
+        return Values.begin() + (GameRand15() * Count) / 0x8000;
     }
 
     // TU48 FUN_06f50ea0 (06f50ea0-06f50ec9, cdecl): Base minus the feeling of Reputation

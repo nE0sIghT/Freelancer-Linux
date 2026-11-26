@@ -8,7 +8,7 @@
 // Lane CNT-POP (docs/re/content.md, TU map).
 
 #include "EncounterParams.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "Cargo.h"      // TU44 GetShipLineFactions / GetNpcArchFactions / GetFactionFeelingMask
 #include "ContentStaticIds.h"   // TU29's 16 static-init thunks 06ef3630-06ef3810
@@ -722,7 +722,7 @@ bool FEncounterParameters::Refresh(float Time)
         if (!Permutations.empty() && Sum != 0.0f)
         {
             // FILD rand(), FMUL 2^-15 (DAT_06fb4448), FMUL Sum, FSTP float.
-            float const Target = static_cast<float>(ContentRand15()) * 3.0517578125e-05f * Sum;
+            float const Target = static_cast<float>(GameRand15()) * 3.0517578125e-05f * Sum;
             float Running = 0.0f;
             for (std::vector<FEncounterPermutation>::iterator It = Permutations.begin();
                  It != Permutations.end(); ++It)
@@ -1070,7 +1070,7 @@ void BuildFormationBlocks(FEncounterFormation const* Formation,
         Params.Field_0x108 = static_cast<float>(static_cast<double>(Formation->Longevity) * 2.0);
 
         // 06ef48aa-06ef48cc: min + rand() * (max - min + 1) / 32768 ships.
-        int const Count = ContentRand15() * (Line->MaxCount - Line->MinCount + 1) / 0x8000 + Line->MinCount;
+        int const Count = GameRand15() * (Line->MaxCount - Line->MinCount + 1) / 0x8000 + Line->MinCount;
         for (int ShipIndex = 0; ShipIndex < Count; ++ShipIndex)
         {
             ApplyNpcShipArch(&Params, Arch, nullptr,

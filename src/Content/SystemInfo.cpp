@@ -8,7 +8,7 @@
 // Lane CNT-POP (docs/re/content.md, TU map).
 
 #include "SystemInfo.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "Cargo.h"              // GetHostileFactionShares (TU44 FUN_06f35190)
 #include "ContentInternal.h"
@@ -1510,7 +1510,7 @@ void FSystemInfo::SpawnTradeLaneAttack(FContentPlayerShip* PlayerShip, int const
 
     // 06f78373-06f78392: rand() * 2^-15 (DAT_06fb4448) against MaxWeight (TEST AH,5 JP: only
     // below goes on).
-    if (!(static_cast<double>(ContentRand15()) * (1.0 / 32768.0) < static_cast<double>(TheLane->MaxWeight)))
+    if (!(static_cast<double>(GameRand15()) * (1.0 / 32768.0) < static_cast<double>(TheLane->MaxWeight)))
         return;
 
     // 06f78398-06f783d0: a destroyed ring (relative health equal to 0; TEST AH,0x44 JNP) stops
@@ -1591,7 +1591,7 @@ void FSystemInfo::SpawnTradeLaneAttack(FContentPlayerShip* PlayerShip, int const
     // 06f78865-06f788a7: one of them uniformly -- (rand() * count) / 32768 (CDQ / AND 0x7fff /
     // SAR 0xf: signed, truncating) -- and its first formation (the vector's begin, not tested).
     int const Count = static_cast<int>(Indices.size());
-    int const Picked = Indices.data()[(ContentRand15() * Count) / 32768];
+    int const Picked = Indices.data()[(GameRand15() * Count) / 32768];
     FEncounterFormation* Formation = Zone->Population.Encounters[Picked].Formations.data();
 
     // 06f788a9-06f7892c: the formation's factions (+0x14) hostile to the owner.
@@ -2215,7 +2215,7 @@ unsigned int FSystemInfo::PickDockTarget(std::vector<unsigned int> const* ClassI
     if (Targets.empty())
         return 0;
     // 06f72584-06f7259d: (rand() * count) / 32768 (CDQ / AND 0x7fff / SAR 0xf).
-    return Targets[(ContentRand15() * static_cast<int>(Targets.size())) / 32768];
+    return Targets[(GameRand15() * static_cast<int>(Targets.size())) / 32768];
 }
 
 // FUN_06f725c0 (06f725c0-06f72929, RET 0x24).
@@ -2270,7 +2270,7 @@ unsigned int FSystemInfo::PickPathDockTarget(std::vector<unsigned int> const* Cl
     }
     if (Candidates.empty())
         return 0;
-    return Candidates[(ContentRand15() * static_cast<int>(Candidates.size())) / 32768];     // 06f728ba
+    return Candidates[(GameRand15() * static_cast<int>(Candidates.size())) / 32768];     // 06f728ba
 }
 
 // FUN_06f77b40 (06f77b40-06f77bcb, RET 8).

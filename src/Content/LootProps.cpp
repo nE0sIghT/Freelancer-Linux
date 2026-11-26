@@ -8,7 +8,7 @@
 // LootProps.h.
 
 #include "LootProps.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 #include "BaseDB.h"
 #include "BaseSupport.h"        // FBaseVisit, FBaseVendorOffer
 #include "Cargo.h"              // GetVibeFeelingMask (FUN_06f35140)
@@ -298,7 +298,7 @@ namespace
                 {
                     float const SumValue = static_cast<float>(FactionSum);    // FST [ESP+0x1c]
                     float const Roll = static_cast<float>(
-                        static_cast<double>(ContentRand15()) * (1.0f / 32768.0f) * SumValue);
+                        static_cast<double>(GameRand15()) * (1.0f / 32768.0f) * SumValue);
                     double Running = 0.0;
                     for (size_t Index = 0; Index < Factions->size(); ++Index)
                     {
@@ -324,7 +324,7 @@ namespace
                 {
                     float const SumValue = static_cast<float>(TypeSum);       // FST [ESP+0x18]
                     float const Roll = static_cast<float>(
-                        static_cast<double>(ContentRand15()) * (1.0f / 32768.0f) * SumValue);
+                        static_cast<double>(GameRand15()) * (1.0f / 32768.0f) * SumValue);
                     double Running = 0.0;
                     for (std::vector<FBaseMissionType>::iterator It =
                              Faction->MissionTypes.begin();
@@ -456,7 +456,7 @@ void __cdecl BuildMissionVendorOffers(FContentBase* Base, FBaseVisit* Visit,
     // 32768 (IMUL, CDQ, AND EDX,0x7fff, SAR 0xf -- a signed division).
     std::vector<FBarMissionOfferData> Offers;                               // [ESP+0x28]
     int const Range = Base->VendorOffersMax - Base->VendorOffersMin + 1;
-    int const Count = ContentRand15() * Range / 32768 + Base->VendorOffersMin;
+    int const Count = GameRand15() * Range / 32768 + Base->VendorOffersMin;
     int const Reason = GenerateVendorMissions(&Offers, State, Base, &Factions, Count);
 
     // 06f048b0-06f048d9: the candidates are cleared (FUN_06ea1490, end = begin), then the

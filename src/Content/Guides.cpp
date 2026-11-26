@@ -7,7 +7,7 @@
 // Content.dll TU37 (06f05d00-06f0e000): the NPC guides. Lane CNT-AI owns this file.
 
 #include "Guides.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 #include "GuidesInternal.h"
 #include "BaseDB.h"               // FindContentBaseInfo (FGuideDesc::FindTargetBase)
 #include "BehaviorCmds.h"         // FContentShipBase directive list
@@ -314,7 +314,7 @@ void FTargetGuide::IssueDelayDirective()
 {
     TRefHandle<FObjListDirective> Directive;
     CreateObjListDirective(1, &Directive.Pointer);                      // FUN_06f24870
-    int const Seconds = (ContentRand15() * 11) / 32768 + 20;
+    int const Seconds = (GameRand15() * 11) / 32768 + 20;
     FObjListDelay* Delay = static_cast<FObjListDelay*>(Directive.Pointer);
     Delay->SetDelay(static_cast<float>(static_cast<long long>(Seconds)));
     Delay->Op.Priority = 1;                                             // [dir+0x114]
@@ -900,7 +900,7 @@ void FWanderGuide::Start()
     Vector Destination = {};
     for (unsigned int Attempt = 0; Attempt < 16; ++Attempt)
     {
-        int Index = (ContentRand15() * 16) / 32768;
+        int Index = (GameRand15() * 16) / 32768;
         for (;;)
         {
             bool bSeen = false;
@@ -1042,7 +1042,7 @@ FContentBase* FGuideDesc::FindTargetBase(unsigned int const* ObjectId,
             Candidates.push_back(Bases[Index]);                                 // FUN_06f937c0
         while (!Candidates.empty() && BaseId == 0)
         {
-            int const Pick = (ContentRand15() * static_cast<int>(Candidates.size())) / 32768;
+            int const Pick = (GameRand15() * static_cast<int>(Candidates.size())) / 32768;
             if (IsBaseOfAffiliation(Rep, &Candidates[static_cast<size_t>(Pick)]))  // FUN_06f6cb60
                 BaseId = Candidates[static_cast<size_t>(Pick)];
             else

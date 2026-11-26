@@ -15,7 +15,7 @@
 // the port uses double for the unrounded values and float where retail stores a float.
 
 #include "SpaceSupport.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "ContentInternal.h"        // SubtractVectors (06eeaee0), FastReciprocalSqrt (06f5aeb0)
 #include "ContentPlayerState.h"     // FContentPlayerState, FContentPlayerShip (TU46)
@@ -125,13 +125,13 @@ namespace
     // The "(rand() * Count) >> 15" index idiom (IMUL, CDQ, AND EDX,0x7fff, ADD, SAR 0xf).
     int RandIndex(int Count)
     {
-        return (ContentRand15() * Count) / 32768;
+        return (GameRand15() * Count) / 32768;
     }
 
     // The "(rand() << 1) >> 15" coin of FUN_06f61800 / FUN_06f62ab0: 0 or 1.
     int RandCoin()
     {
-        return (ContentRand15() * 2) / 32768;
+        return (GameRand15() * 2) / 32768;
     }
 
     // The exclusion spheres of the other players' ships (2500 around each ship that is not
@@ -411,7 +411,7 @@ namespace
         {
             // 06f61ec5-06f61f01: floor(rand() * 2^-15 * (count - 1) + 0.5), FTOL.
             double const Scaled = std::floor(
-                static_cast<double>(ContentRand15()) * GRandScale *
+                static_cast<double>(GameRand15()) * GRandScale *
                     static_cast<double>(static_cast<long long>(Candidates.size() - 1)) +
                 0.5);
             size_t const Pick = static_cast<size_t>(static_cast<int>(Scaled));
@@ -1067,7 +1067,7 @@ namespace
             if (Request->bArrival)
             {
                 // 06f64a85-06f64af2: rand * 2^-15 * 1775 + 100 (DAT_06fbbc80 / DAT_06fbbc78).
-                Radius = static_cast<float>(static_cast<double>(ContentRand15()) * GRandScale * 1775.0 + 100.0);
+                Radius = static_cast<float>(static_cast<double>(GameRand15()) * GRandScale * 1775.0 + 100.0);
                 Center = RequestPosition;
                 LookFrom = RequestPosition;
                 FSpacePopExclusionSphere const Around = {
@@ -1077,7 +1077,7 @@ namespace
             else
             {
                 // 06f64afc-06f64bdf: rand * 2^-15 * 50 + 2500 (DAT_06fbbc70 / DAT_06fbbc68).
-                Radius = static_cast<float>(static_cast<double>(ContentRand15()) * GRandScale * 50.0 + 2500.0);
+                Radius = static_cast<float>(static_cast<double>(GameRand15()) * GRandScale * 50.0 + 2500.0);
                 Center = Add(RequestPosition, Scale(Request->Velocity, 5.0f));      // FUN_06f60760 / FUN_06f0bb80
                 Vector Ahead;                                                       // FUN_06eb7810
                 Ahead.x = Request->Velocity.x * 7.0f;                               // DAT_06fbbc5c
@@ -1179,7 +1179,7 @@ namespace
         {
             Center = RequestPosition;
             LookFrom = RequestPosition;
-            Radius = static_cast<float>(static_cast<double>(ContentRand15()) * GRandScale * 50.0 + 2500.0);
+            Radius = static_cast<float>(static_cast<double>(GameRand15()) * GRandScale * 50.0 + 2500.0);
         }
         else
         {
@@ -1218,7 +1218,7 @@ namespace
             if (Right.x == 0.0 && Right.y == 0.0 && Right.z == 0.0)
             {
                 Center = RequestPosition;
-                Radius = static_cast<float>(static_cast<double>(ContentRand15()) * GRandScale * 50.0 + 2500.0);
+                Radius = static_cast<float>(static_cast<double>(GameRand15()) * GRandScale * 50.0 + 2500.0);
             }
             else
             {
@@ -1342,7 +1342,7 @@ bool __cdecl PlaceSpawnFormation(FSpawnRequest const* Request, FSystemInfo* Syst
             return false;
         // 06f6600e-06f66056: a random start, then the next set method (wrapping).
         int const Count = static_cast<int>(Methods.size());
-        unsigned int Pick = static_cast<unsigned int>((ContentRand15() * Count) / 32768);
+        unsigned int Pick = static_cast<unsigned int>((GameRand15() * Count) / 32768);
         while (Methods[Pick % static_cast<unsigned int>(Count)] == 0)
             ++Pick;
         switch (Pick % static_cast<unsigned int>(Count))
@@ -1504,7 +1504,7 @@ void __cdecl SetLeaderGuideTargets(FSystemInfo* System, FSpawnPlan* Plan,
             System->FindTradeLanesNear(&Anchor, 20000.0f, &Near);                  // FUN_06f767d0
             bool const bOneLane = Near.size() == 1;
             // 06f640dc-06f64109: TEST AH,5 / JNP -- below 0.5, or the only lane.
-            if (static_cast<double>(ContentRand15()) * GRandScale < 0.5 || bOneLane)
+            if (static_cast<double>(GameRand15()) * GRandScale < 0.5 || bOneLane)
                 Target1 = PickLeaderDockTarget(System, Leader, &Target2, &Anchor, 20000.0f);
             std::vector<FTradeLane*>::iterator Own = std::find(Near.begin(), Near.end(), Lane);
             if (Own != Near.end())
@@ -1614,7 +1614,7 @@ void __cdecl SetLeaderGuideTargets(FSystemInfo* System, FSpawnPlan* Plan,
     else
     {
         // 06f6467e-06f647a1: TEST AH,5 / JP -- the first target near the leader below 0.5.
-        if (static_cast<double>(ContentRand15()) * GRandScale < 0.5)
+        if (static_cast<double>(GameRand15()) * GRandScale < 0.5)
             Target1 = PickLeaderDockTarget(System, Leader, &GNoObjectId, &Leader->Position, 20000.0f);
         if (Target1 == 0)
             Target1 = PickLeaderDockTarget(System, Leader, &GNoObjectId, &Origin, -1.0f);

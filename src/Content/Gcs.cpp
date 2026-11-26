@@ -15,7 +15,7 @@
 // FUN_06eec4e0 / FUN_06eec680 / FUN_06eec860) are the std containers of Gcs.h.
 
 #include "Gcs.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "BaseDB.h"             // FindContentBaseInfo (FUN_06eac0c0)
 #include "BehaviorCmds.h"       // FContentShipBase
@@ -122,7 +122,7 @@ int __cdecl PickVoiceLine(char const* Name, char const* Suffix, unsigned int Voi
             // from n, + DAT_06fb74e0 (0.5), floor, ftol.
             float const CountFloat = static_cast<float>(Count);
             double const CountDouble = static_cast<double>(Count);
-            double const Spread = cos(static_cast<double>(ContentRand15()) *
+            double const Spread = cos(static_cast<double>(GameRand15()) *
                                       static_cast<double>(1.0f / 32768.0f) * 1.5707963705062866);
             double const Pick = floor(CountDouble -
                                       Spread * static_cast<double>(CountFloat - 1.0f) + 0.5);
@@ -545,7 +545,7 @@ void FGcsLine::BuildSingleVoiceLine(unsigned int Roles, char const* Name)
     // GetNicknameId, FUN_06f937c0 insert(end, 1, id).
     if (!HasVoiceRoles(Roles))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a39;
     TextIds.reserve(1);
@@ -730,7 +730,7 @@ FGcsLineLaunchClearance::FGcsLineLaunchClearance(FSystemInfo* InSystem, unsigned
     // 06ed93d0-06ed93f8: the listener's ship (FUN_06f73930, not null-tested); rand() / 32768
     // (CDQ / AND 0x7fff / ADD / SAR 0xf) is always 0 for the CRT's 15-bit rand.
     FContentSpaceObj* const Ship = System->FindShip(Listener);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a41;
     TextIds.reserve(9);
@@ -781,7 +781,7 @@ FGcsLineAck::FGcsLineAck(FSystemInfo* InSystem, unsigned int InSpeaker,
     // FUN_06edf7a0: role 0x200 (misc_chatter).
     if (!HasVoiceRoles(0x200))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a39;
     TextIds.reserve(1);
@@ -799,7 +799,7 @@ FGcsLineDockRequest::FGcsLineDockRequest(FSystemInfo* InSystem, unsigned int InS
     // The speaker's own ship (not null-tested); the dock's lookup (FUN_06f73a40) is unused.
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
     System->FindShipOrSolar(Listener);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a42;
     TextIds.reserve(10);
@@ -827,7 +827,7 @@ FGcsLineDockHostile::FGcsLineDockHostile(FSystemInfo* InSystem, unsigned int InS
     // FUN_06ed72e0 (06ed72e0-06ed74c3): role 0x40.
     if (!HasVoiceRoles(0x40))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a39;
     TextIds.reserve(1);
@@ -899,7 +899,7 @@ FGcsLineDockStandby::FGcsLineDockStandby(FSystemInfo* InSystem, unsigned int InS
     // FUN_06ed7dc0: role 0x40.
     if (!HasVoiceRoles(0x40))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3c;
     TextIds.reserve(4);
@@ -916,7 +916,7 @@ FGcsLineDockDenied::FGcsLineDockDenied(FSystemInfo* InSystem, unsigned int InSpe
     // FUN_06ed80d0: role 0x40.
     if (!HasVoiceRoles(0x40))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3d;
     TextIds.reserve(5);
@@ -935,7 +935,7 @@ FGcsLineDockNowCleared::FGcsLineDockNowCleared(FSystemInfo* InSystem, unsigned i
     if (!HasVoiceRoles(0x40))
         return;
     FContentSpaceObj* const Ship = System->FindShip(Listener);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3f;
     TextIds.reserve(7);
@@ -955,7 +955,7 @@ FGcsLineJumpGateOpen::FGcsLineJumpGateOpen(FSystemInfo* InSystem, unsigned int I
     // FUN_06ed8810: role 0x80.
     if (!HasVoiceRoles(0x80))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3b;
     TextIds.reserve(3);
@@ -972,7 +972,7 @@ FGcsLineJumpGateDelayed::FGcsLineJumpGateDelayed(FSystemInfo* InSystem, unsigned
     // FUN_06ed8ac0: role 0x80.
     if (!HasVoiceRoles(0x80))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3a;
     TextIds.reserve(2);
@@ -1006,7 +1006,7 @@ FGcsLineThisOurStop::FGcsLineThisOurStop(FSystemInfo* InSystem, unsigned int InS
     // FUN_06ed9100: role 0x80.
     if (!HasVoiceRoles(0x80))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3a;
     TextIds.reserve(2);
@@ -1042,7 +1042,7 @@ FGcsLineDockHail::FGcsLineDockHail(FSystemInfo* InSystem, unsigned int InSpeaker
     }
 
     // 06ed98b1-06ed98c5: (rand() * 2) / 32768 (SHL 1, CDQ, AND 0x7fff, ADD, SAR 0xf).
-    int const Pick = (ContentRand15() * 2) / 32768;
+    int const Pick = (GameRand15() * 2) / 32768;
     if (Pick == 1)
     {
         // 06ed98ce-06ed9bbe.
@@ -1103,7 +1103,7 @@ FGcsLineHaileeDataSubmit::FGcsLineHaileeDataSubmit(FSystemInfo* InSystem, unsign
     if (!HasVoiceRoles(0x10))
         return;
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3d;
     TextIds.reserve(5);
@@ -1133,7 +1133,7 @@ FGcsLineGoingTo::FGcsLineGoingTo(FSystemInfo* InSystem, unsigned int InSpeaker,
     if (!HasVoiceRoles(0x10))
         return;
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3a;
     TextIds.reserve(2);
@@ -1155,7 +1155,7 @@ FGcsLinePatrolIdHome::FGcsLinePatrolIdHome(FSystemInfo* InSystem, unsigned int I
     if (!HasVoiceRoles(0x10))
         return;
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3a;
     TextIds.reserve(2);
@@ -1220,7 +1220,7 @@ FGcsLineTradeStatus::FGcsLineTradeStatus(FSystemInfo* InSystem, unsigned int InS
     if (!HasVoiceRoles(0x10))
         return;
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3c;
     TextIds.reserve(4);
@@ -1275,7 +1275,7 @@ FGcsLineTradeIdHome::FGcsLineTradeIdHome(FSystemInfo* InSystem, unsigned int InS
     if (!HasVoiceRoles(0x10))
         return;
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3a;
     TextIds.reserve(2);
@@ -1298,7 +1298,7 @@ FGcsLinePlayerHailBlowOff::FGcsLinePlayerHailBlowOff(FSystemInfo* InSystem,
     if (!HasVoiceRoles(0x10))
         return;
     // 06ee1265-06ee1279.
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a39;
     TextIds.reserve(1);
@@ -1315,7 +1315,7 @@ FGcsLinePlayerHailCombatBlowOff::FGcsLinePlayerHailCombatBlowOff(FSystemInfo* In
     // FUN_06ee13b0 (06ee13b0-06ee1593): FUN_06ee11c0 with its own name.
     if (!HasVoiceRoles(0x10))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a39;
     TextIds.reserve(1);
@@ -1333,7 +1333,7 @@ FGcsLinePlayerHailIdentify::FGcsLinePlayerHailIdentify(FSystemInfo* InSystem,
         return;
     // 06ee1645-06ee1650: the speaker's own ship (FUN_06f73930, not null-tested).
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3c;
     TextIds.reserve(4);
@@ -1398,7 +1398,7 @@ FGcsLineCombatTakingLead::FGcsLineCombatTakingLead(FSystemInfo* InSystem, unsign
         return;
     // 06edbd1e-06edbd29: the speaker's own ship (FUN_06f73930, not null-tested).
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3e;
     TextIds.reserve(6);
@@ -1420,7 +1420,7 @@ FGcsLineCombatScream::FGcsLineCombatScream(FSystemInfo* InSystem, unsigned int I
     if (!HasCombatVoiceRoles(this))
         return;
     // 06edc054-06edc16a: the one-name body.
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a39;
     TextIds.reserve(1);
@@ -1443,7 +1443,7 @@ FGcsLineCombatTakingDamage::FGcsLineCombatTakingDamage(FSystemInfo* InSystem,
     // FUN_06edc370 (06edc370-06edc5c2). 06edc3ed-06edc462: the role by the speaker's type.
     if (!HasCombatVoiceRoles(this))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a39;
     TextIds.reserve(1);
@@ -1464,7 +1464,7 @@ FGcsLineCombatInflictingDamage::FGcsLineCombatInflictingDamage(FSystemInfo* InSy
     // FUN_06edc5d0 (06edc5d0-06edc7e1): role 0x4000.
     if (!HasVoiceRoles(0x4000))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a39;
     TextIds.reserve(1);
@@ -1510,7 +1510,7 @@ FGcsLineCombatOrderDisengage::FGcsLineCombatOrderDisengage(FSystemInfo* InSystem
     // FUN_06edcdd0 (06edcdd0-06edcff3): role 0x4000.
     if (!HasVoiceRoles(0x4000))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3a;
     TextIds.reserve(2);
@@ -1539,7 +1539,7 @@ FGcsLineCombatResumeTrade::FGcsLineCombatResumeTrade(FSystemInfo* InSystem,
         return;
     // 06edd298-06edd2a8: the speaker's own ship (not null-tested).
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3b;
     TextIds.reserve(3);
@@ -1586,7 +1586,7 @@ FGcsLineCombatEngaging::FGcsLineCombatEngaging(FSystemInfo* InSystem, unsigned i
         System = nullptr;
         return;
     }
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3c;
     TextIds.reserve(4);
@@ -1621,7 +1621,7 @@ FGcsLineCombatNoEngaging::FGcsLineCombatNoEngaging(FSystemInfo* InSystem,
     // FUN_06edda20 (06edda20-06eddbff): role 0x4.
     if (!HasVoiceRoles(0x4))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3a;
     TextIds.reserve(2);
@@ -1658,7 +1658,7 @@ FGcsLineCombatOrderNoEngage::FGcsLineCombatOrderNoEngage(FSystemInfo* InSystem,
     // "-".
     if (!HasVoiceRoles(0x4))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3a;
     TextIds.reserve(2);
@@ -1688,7 +1688,7 @@ FGcsLineCombatAskForHelp::FGcsLineCombatAskForHelp(FSystemInfo* InSystem,
         return;
     // 06ede475-06ede485: the listener's ship (not null-tested).
     FContentSpaceObj* const Ship = System->FindShip(Listener);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3c;
     TextIds.reserve(4);
@@ -1711,7 +1711,7 @@ FGcsLineCombatComingIn::FGcsLineCombatComingIn(FSystemInfo* InSystem, unsigned i
         return;
     // 06ede765-06ede775: the speaker's own ship (not null-tested).
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3a;
     TextIds.reserve(2);
@@ -1732,7 +1732,7 @@ FGcsLineCombatOfferHelp::FGcsLineCombatOfferHelp(FSystemInfo* InSystem, unsigned
     // 06edea58-06edea72: both ships (not null-tested).
     FContentSpaceObj* const SpeakerShip = System->FindShip(Speaker);
     FContentSpaceObj* const ListenerShip = System->FindShip(Listener);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a41;
     TextIds.reserve(9);
@@ -1760,7 +1760,7 @@ FGcsLineCombatRetreatTowards::FGcsLineCombatRetreatTowards(FSystemInfo* InSystem
         return;
     // 06edee78-06edee88: the speaker's own ship (not null-tested).
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3c;
     TextIds.reserve(4);
@@ -1789,7 +1789,7 @@ FGcsLineCombatAnnounceFlee::FGcsLineCombatAnnounceFlee(FSystemInfo* InSystem,
     // FUN_06edf160 (06edf160-06edf3bd): role 0x4.
     if (!HasVoiceRoles(0x4))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3a;
     TextIds.reserve(2);
@@ -1824,7 +1824,7 @@ FGcsLineStationAllClear::FGcsLineStationAllClear(FSystemInfo* InSystem, unsigned
     // FUN_06ee1830 (06ee1830-06ee1b4c). 06ee18ad-06ee18d2: role 0x800.
     if (!HasVoiceRoles(0x800))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3c;
     TextIds.reserve(4);
@@ -1852,7 +1852,7 @@ FGcsLineStationEngage::FGcsLineStationEngage(FSystemInfo* InSystem, unsigned int
     if (Place.Length == 0)
         return;
     // 06ee1c8e-06ee1cac: (rand() * 2) / 32768.
-    int const Pick = (ContentRand15() * 2) / 32768;
+    int const Pick = (GameRand15() * 2) / 32768;
     if (Pick == 1)
     {
         // 06ee1cb4-06ee1e44: room for four (FUN_06eb6b30 capacity test).
@@ -1888,7 +1888,7 @@ FGcsLineScanAnnounce::FGcsLineScanAnnounce(FSystemInfo* InSystem, unsigned int I
     // 06ee5cc8-06ee5ce2: both ships (FUN_06f73930, not null-tested).
     FContentSpaceObj* const SpeakerShip = System->FindShip(Speaker);
     FContentSpaceObj* const ListenerShip = System->FindShip(Listener);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a43;
     // 06ee5d00-06ee5d5d: room for eleven (FUN_06eb6b30 capacity test).
@@ -1987,7 +1987,7 @@ FGcsLineFidgetTradeIHear::FGcsLineFidgetTradeIHear(FSystemInfo* InSystem, unsign
     // FUN_06edfb40 (06edfb40-06edfdd4). 06edfbbd-06edfbe2: role 0x400.
     if (!HasVoiceRoles(0x400))
         return;
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3b;
     // 06edfc09-06edfc67: room for three.
@@ -2023,7 +2023,7 @@ FGcsLineFidgetStatusQuery::FGcsLineFidgetStatusQuery(FSystemInfo* InSystem,
         return;
     // 06ee0073-06ee0083: the speaker's own ship (FUN_06f73930, not null-tested).
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a40;
     // 06ee00a8-06ee0106: room for eight.
@@ -2053,7 +2053,7 @@ FGcsLineFidgetStatusReport::FGcsLineFidgetStatusReport(FSystemInfo* InSystem,
         return;
     // 06ee0438-06ee0448: the speaker's own ship (FUN_06f73930, not null-tested).
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3e;
     // 06ee046d-06ee04cb: room for six.
@@ -2115,7 +2115,7 @@ FGcsLineFidgetWaypointQuery::FGcsLineFidgetWaypointQuery(FSystemInfo* InSystem,
     if (!HasVoiceRoles(0x400))
         return;
     FContentSpaceObj* const Ship = System->FindShip(Speaker);
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3f;
     // 06ee0b90-06ee0bee: room for seven.
@@ -2159,7 +2159,7 @@ FGcsLineFidgetPatrolStatus::FGcsLineFidgetPatrolStatus(FSystemInfo* InSystem,
         return;
     }
     // 06ee105a-06ee106e.
-    if (ContentRand15() / 32768 != 0)
+    if (GameRand15() / 32768 != 0)
         return;
     Field_0x28 = 0x4a3b;
     // 06ee107d-06ee10db: room for three.
@@ -2443,7 +2443,7 @@ FGcsCombatConversation::FGcsCombatConversation(FGcsCombatEvent const* Event)
             // 06ee2ce7-06ee2d09: a ship hit a ship: (rand() * 2) / 32768 picks who speaks.
             if ((TypeB & 0x7f0000) == 0)
                 return;
-            if ((ContentRand15() * 2) / 32768 != 0)
+            if ((GameRand15() * 2) / 32768 != 0)
                 Line = new FGcsLineCombatInflictingDamage(System, ObjectA, 0, Health);
             else
                 Line = new FGcsLineCombatTakingDamage(System, ObjectB, 0, Health);
@@ -2480,7 +2480,7 @@ FGcsCombatConversation::FGcsCombatConversation(FGcsCombatEvent const* Event)
         else if (ShipA != nullptr)
         {
             // 06ee2dfa-06ee2e6e: (rand() * 2) / 32768: 1 brags, 0 falls through.
-            int const Pick = (ContentRand15() * 2) / 32768;
+            int const Pick = (GameRand15() * 2) / 32768;
             if (Pick == 1)
             {
                 bBrag = true;
@@ -2497,7 +2497,7 @@ FGcsCombatConversation::FGcsCombatConversation(FGcsCombatEvent const* Event)
             // 06ee2e0f-06ee2e67.
             Line = new FGcsLineCombatBrag(System, ObjectA, 0);
         }
-        else if ((ContentRand15() * 2) / 32768 != 0)
+        else if ((GameRand15() * 2) / 32768 != 0)
         {
             // 06ee2e74-06ee2eb7.
             Line = new FGcsLineCombatScream(System, ObjectB, 0);
@@ -2527,7 +2527,7 @@ FGcsCombatConversation::FGcsCombatConversation(FGcsCombatEvent const* Event)
             Line = new FGcsLineCombatInSights(System, ObjectB, 0);
         else if (ObjB == nullptr)
             Line = new FGcsLineCombatHasInSights(System, ObjectA, 0);
-        else if ((ContentRand15() * 2) / 32768 != 0)
+        else if ((GameRand15() * 2) / 32768 != 0)
             Line = new FGcsLineCombatHasInSights(System, ObjectA, 0);
         else
             Line = new FGcsLineCombatInSights(System, ObjectB, 0);
@@ -2575,7 +2575,7 @@ FGcsCombatConversation::FGcsCombatConversation(FGcsCombatEvent const* Event)
         if (!AddLineOrClear(new FGcsLineCombatOrderEngage(System, Ship->SpaceObjId, 0)))
             return;
         // 06ee3370-06ee347f: on the rand pick the wingmen acknowledge.
-        if ((ContentRand15() * 2) / 32768 == 0)
+        if ((GameRand15() * 2) / 32768 == 0)
             return;
         AddFormationAcks(Ship);
         return;
@@ -2640,7 +2640,7 @@ FGcsCombatConversation::FGcsCombatConversation(FGcsCombatEvent const* Event)
                 return;
         }
         // 06ee3e8e-06ee3f86.
-        if ((ContentRand15() * 2) / 32768 == 0)
+        if ((GameRand15() * 2) / 32768 == 0)
             return;
         AddFormationAcks(Ship);
         return;
@@ -2686,7 +2686,7 @@ FGcsCombatConversation::FGcsCombatConversation(FGcsCombatEvent const* Event)
             return;
         }
         // 06ee39cc-06ee3ac8.
-        if ((ContentRand15() * 2) / 32768 == 0)
+        if ((GameRand15() * 2) / 32768 == 0)
             return;
         AddFormationAcks(Ship);
         return;
@@ -2703,7 +2703,7 @@ FGcsCombatConversation::FGcsCombatConversation(FGcsCombatEvent const* Event)
         if (ObjB == nullptr || !ObjB->Slot04())
             return;
         // 06ee42e4-06ee4302.
-        if ((ContentRand15() * 2) / 32768 != 0)
+        if ((GameRand15() * 2) / 32768 != 0)
         {
             // 06ee4308-06ee4366: A offers B its help.
             AddLineOrClear(new FGcsLineCombatOfferHelp(System, ObjectA, ObjectB));
@@ -2753,7 +2753,7 @@ FGcsCombatConversation::FGcsCombatConversation(FGcsCombatEvent const* Event)
             return;
         }
         // 06ee4667-06ee48e5.
-        if ((ContentRand15() * 2) / 32768 == 0)
+        if ((GameRand15() * 2) / 32768 == 0)
             return;
         AddFormationAcks(Ship);
         return;
@@ -2816,7 +2816,7 @@ void FGcsCombatConversation::AddFormationAcks(FContentShipBase* Ship)
 bool FGcsCombatConversation::AddEnemySightedLine(FContentShipBase* Ship)
 {
     // E.g. 06ee3103-06ee3119 (case 9) / 06ee3763-06ee3779 (case 0xb): (rand() * 2) / 32768.
-    if ((ContentRand15() * 2) / 32768 == 0)
+    if ((GameRand15() * 2) / 32768 == 0)
     {
         // 06ee32b2-06ee3310: the leader announces the enemy.
         return AddLineOrClear(new FGcsLineCombatEnemySighted(System, Ship->SpaceObjId, 0));
@@ -2986,7 +2986,7 @@ FGcsFidgetConversation::FGcsFidgetConversation(FGcsFidgetEvent const* Event)
             // good and (rand() * 2) / 32768 == 0 (SHL 1, CDQ / AND 0x7fff / ADD / SAR 0xf, NEG /
             // SBB / INC) -> what it heard, else the simple line.
             unsigned int const Good = static_cast<FTradeGuide*>(GetShipGuide(Ship))->GetTradeGood();
-            if (Good != 0 && (ContentRand15() * 2) / 32768 == 0)
+            if (Good != 0 && (GameRand15() * 2) / 32768 == 0)
                 Line = new FGcsLineFidgetTradeIHear(System, ShipId, 0, Good);
             else
                 Line = new FGcsLineFidgetTradeSimple(System, ShipId, 0);
@@ -3040,7 +3040,7 @@ FGcsFidgetConversation::FGcsFidgetConversation(FGcsFidgetEvent const* Event)
                 return;
             }
             // 06ee7f8f-06ee7fa7: (rand() * 2) / 32768 != 0 -> the status query (06ee7fad-06ee80c6).
-            if ((ContentRand15() * 2) / 32768 != 0)
+            if ((GameRand15() * 2) / 32768 != 0)
             {
                 AddStatusQuery(Members);
                 return;
@@ -4178,7 +4178,7 @@ namespace
     // C0 alone is set (below).
     bool IsRandBelow(float Chance)
     {
-        double const Roll = static_cast<double>(ContentRand15()) * (1.0 / 32768.0);
+        double const Roll = static_cast<double>(GameRand15()) * (1.0 / 32768.0);
         return Roll < static_cast<double>(Chance);
     }
 }
@@ -4248,7 +4248,7 @@ void FGcsHandler2::HandleMessage(pub::Controller::EMessage MessageId, void const
         {
             // 06eeab21-06eeab50: (rand() * n) / 32768 (IMUL, CDQ / AND 0x7fff / ADD / SAR 0xf).
             int const Count = static_cast<int>(Candidates.size());
-            int const Index = (ContentRand15() * Count) / 32768;
+            int const Index = (GameRand15() * Count) / 32768;
             std::vector<FContentShipBase*>::iterator Pick = Candidates.begin() + Index;
             Vector PickPosition;
             (*Pick)->GetPosition(&PickPosition);
@@ -4464,7 +4464,7 @@ bool __cdecl IsGcsCommAllowed(int Category, FSystemInfo* System, unsigned int Sp
     std::map<int, float>::iterator ChanceIt = GGcsCategoryChances.find(Category);
     if (ChanceIt != GGcsCategoryChances.end())
         Chance = ChanceIt->second;
-    double const Roll = static_cast<double>(ContentRand15()) * static_cast<double>(1.0f / 32768.0f);
+    double const Roll = static_cast<double>(GameRand15()) * static_cast<double>(1.0f / 32768.0f);
     return Roll < static_cast<double>(Chance);
 }
 

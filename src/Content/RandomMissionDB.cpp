@@ -5,7 +5,7 @@
 // Author: Giperion.
 
 #include "RandomMissionDB.h"
-#include "ContentRandom.h"
+#include "game_random.h"
 
 #include "RandomMission.h"
 #include "RandomMissionObject.h"
@@ -210,7 +210,7 @@ namespace
     // (double)(float)(pi / 2): 1 for rand() == 0, towards 0 for large rand().
     double RandomRmDifficultySpread()
     {
-        return cos(static_cast<double>(ContentRand15()) * static_cast<double>(1.0f / 32768.0f) *
+        return cos(static_cast<double>(GameRand15()) * static_cast<double>(1.0f / 32768.0f) *
                    1.5707963705062866);
     }
 }
@@ -225,9 +225,9 @@ float __cdecl PickRmMissionDifficulty(FContentPlayerState const* Player, float M
     if (!pub::SinglePlayer())
     {
         // 06f4ad72-06f4adbd: two times out of three the top grows by RankStep^(2, 4 or 6).
-        if (ContentRand15() % 3 != 0)
+        if (GameRand15() % 3 != 0)
         {
-            int const Exponent = (ContentRand15() % 3) * 2 + 2;
+            int const Exponent = (GameRand15() % 3) * 2 + 2;
             MaxDifficulty = static_cast<float>(pow(RankStep, static_cast<double>(Exponent)) *
                                                static_cast<double>(MaxDifficulty));
         }
@@ -607,7 +607,7 @@ FRmBonusLootEntry const* __cdecl PickRmBonusLoot(unsigned int Faction, float Dif
         if (Sum != 0.0)
         {
             float const Target = static_cast<float>(
-                static_cast<double>(ContentRand15()) * 3.0517578125e-05 * Total);
+                static_cast<double>(GameRand15()) * 3.0517578125e-05 * Total);
             double Accumulated = 0.0;
             // Loop end without a hit also dereferences end in retail; unreachable because
             // Target < Total.
@@ -1008,7 +1008,7 @@ namespace
     // EDX,0x7fff, ADD, SAR 15).
     int RmRandomBelow(int Range)
     {
-        int const Product = ContentRand15() * Range;
+        int const Product = GameRand15() * Range;
         return (Product + ((Product >> 31) & 0x7fff)) >> 15;
     }
 
@@ -1919,7 +1919,7 @@ bool FRandEncParams::SpawnFormation(FTransform const* Placement, int Count,
     {
         // 06efbb63-06efbb87: (rand() * range) / 32768 truncated (CDQ / AND 0x7fff / SAR 0xf).
         int const Range = Formation.MaxCount - Formation.MinCount + 1;
-        Formation.Count = ContentRand15() * Range / 32768 + Formation.MinCount;
+        Formation.Count = GameRand15() * Range / 32768 + Formation.MinCount;
     }
     else
     {

@@ -5,6 +5,7 @@
 #include <fstream>
 #include "common_newchar.h"
 #include "common_misc.h"
+#include "common_weighted_vector.h"
 #include "md5hash.h"
 #include "CDPNetCodec.h"
 
@@ -43,6 +44,18 @@ int main()
         CHECK(damaged.size() == 1 && damaged.find(key) != damaged.end());
         CHECK(simple->CachedRadius == -1.f && simple->TypeBits == 0x10000000);
     }
+    const weighted_vector<unsigned int> encounterFactions(
+        std::vector<unsigned int>{101, 202});
+    unsigned firstFactionDraws = 0;
+    std::srand(17);
+    for (unsigned draw = 0; draw < 128; ++draw)
+    {
+        const auto* chosen = encounterFactions.Pick();
+        CHECK(chosen == &encounterFactions.Items[0] ||
+              chosen == &encounterFactions.Items[1]);
+        firstFactionDraws += chosen == &encounterFactions.Items[0];
+    }
+    CHECK(firstFactionDraws > 32 && firstFactionDraws < 96);
     CHECK(CreateID("li01") != 0);
     CHECK(CreateID("li01") == CreateID("Li01"));
     CHECK(GetSphereIntersectVol(10.f,1.f,1.f) == 0.f);
