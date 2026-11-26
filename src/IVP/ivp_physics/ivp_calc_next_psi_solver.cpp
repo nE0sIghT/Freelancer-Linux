@@ -78,7 +78,7 @@ namespace
     void CheckHullSynapsesAndReset(IVP_Hull_Manager* Hull)
     {
         // FLD [+0x28]; FSUB [+0x18]; FST dword [local]; FCOMP 0.0f; TEST AH,0x1; JZ skip.
-        double Delta = (double)(Hull->PoolKeyThreshold) - Hull->AccumulatedDeltaA;
+        double Delta = (double)(Hull->Pool().PoolKeyThreshold) - Hull->AccumulatedDeltaA;
         float DeltaStored = (float)(Delta);
         int32_t LoopsLeft = 100;
         if (!(Delta >= GIvpZero))
@@ -86,7 +86,7 @@ namespace
             for (;;)
             {
                 // `[(word +0x2e) << 4 + [+0x24] + 0xc]` -- the payload of the minimum entry.
-                IVP_Listener_Hull* Listener = (IVP_Listener_Hull*)Hull->PoolEntries[Hull->PoolLiveIndex].Payload;
+                IVP_Listener_Hull* Listener = (IVP_Listener_Hull*)Hull->Pool().PoolEntries[Hull->Pool().PoolLiveIndex].Payload;
                 Listener->hull_limit_exceeded_event(Hull, DeltaStored);
                 const int32_t Previous = LoopsLeft;
                 --LoopsLeft;
@@ -94,7 +94,7 @@ namespace
                 {
                     break;
                 }
-                Delta = (double)(Hull->PoolKeyThreshold) - Hull->AccumulatedDeltaA;
+                Delta = (double)(Hull->Pool().PoolKeyThreshold) - Hull->AccumulatedDeltaA;
                 DeltaStored = (float)(Delta);
                 if (Delta >= GIvpZero)
                 {
@@ -284,7 +284,7 @@ void IVP_Calc_Next_PSI_Solver::calc_next_PSI_matrix(IVP_Event_Sim* EventSim, IVP
         Hull->AccumulatedDeltaA = (float)(NextValue);
 
         // FLD [+0x28]; FSUB ST0,ST1; FCOMP 0.0f; TEST AH,0x1; JZ skip.
-        if (!((double)(Hull->PoolKeyThreshold) - NextValue >= GIvpZero))
+        if (!((double)(Hull->Pool().PoolKeyThreshold) - NextValue >= GIvpZero))
         {
             ActiveHullManagers->Add(Hull); // FUN_06352140 + store + INC n_elems
         }

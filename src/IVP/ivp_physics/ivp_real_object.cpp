@@ -97,22 +97,11 @@ void IVP_Priority_Pool::Destroy()
 }
 
 IVP_Hull_Manager::IVP_Hull_Manager()
+    : PriorityPool(8)
 {
-    // FUN_06352150 (Common.dll.txt:06352150-063521a7). The eight dwords at
-    // +0x00..+0x1c (LastEditTimeHi/Lo, Outer/InnerGradient, Outer/InnerValue-
-    // AtLastEdit, AccumulatedDeltaA, TimeOfNextReset)
-    // are zeroed via the default member initializers above (matching
-    // retail's `this[0x00..0x1c] = 0`, Common.dll.txt:06352170-06352196).
-    // Then FUN_06362ef0 on `this+0x20` with capacity 8 (Common.dll.txt:0635217e).
-    Pool().Init(static_cast<uint16_t>(8));
 }
 
-IVP_Hull_Manager::~IVP_Hull_Manager()
-{
-    // FUN_063521b0 (Common.dll.txt:063521b0-063521e8), which calls
-    // FUN_06362f70 (the shared pool dtor) on `this+0x20`.
-    Pool().Destroy();
-}
+IVP_Hull_Manager::~IVP_Hull_Manager() = default;
 
 void IVP_Hull_Manager::WalkActiveEntries()
 {
@@ -123,9 +112,9 @@ void IVP_Hull_Manager::WalkActiveEntries()
     // payload of the minimum entry gets slot 2 with this manager. Retail has
     // no null test on the entries pointer here (the guard an earlier pass
     // added was copied from FUN_06352220 and is removed, cmn-phy5 2026-10-08).
-    while (PoolCount > 0)
+    while (PriorityPool.PoolCount > 0)
     {
-        IVP_Listener_Hull* Listener = static_cast<IVP_Listener_Hull*>(PoolEntries[PoolLiveIndex].Payload);
+        IVP_Listener_Hull* Listener = static_cast<IVP_Listener_Hull*>(PriorityPool.PoolEntries[PriorityPool.PoolLiveIndex].Payload);
         Listener->hull_manager_is_going_to_be_deleted_event(this);
     }
 }
@@ -143,13 +132,13 @@ void IVP_Hull_Manager::DrainAndShift()
     const float NegDeltaA = -OuterValueAtLastEdit;
     const float NegDeltaB = -InnerValueAtLastEdit;
 
-    uint16_t Index = PoolLiveIndex;
+    uint16_t Index = PriorityPool.PoolLiveIndex;
     while (Index != 0xffff)
     {
         // Retail's `TEST EAX,EAX; JZ` on &Entries[Index] (:0635225b/:06352261)
         // follows the read of its +4 (:0635225d), so it can never stop the
         // loop with a null pointer; not reproduced (cmn-phy5 2026-10-08).
-        Entry& E = PoolEntries[Index];
+        Entry& E = PriorityPool.PoolEntries[Index];
         void* Payload = E.Payload;
         const uint16_t NextIndex = E.Next; // fetched before mutating E.Key, matching retail's own instruction order (Common.dll.txt:0635225d precedes 0635226a).
 
@@ -163,8 +152,8 @@ void IVP_Hull_Manager::DrainAndShift()
     }
 
     // Tail (Common.dll.txt:06352279-06352292): reset the pending pair, fold
-    // NegDeltaA into PoolKeyThreshold and AccumulatedDeltaA.
-    PoolKeyThreshold += NegDeltaA;
+    // NegDeltaA into PriorityPool.PoolKeyThreshold and AccumulatedDeltaA.
+    PriorityPool.PoolKeyThreshold += NegDeltaA;
     OuterValueAtLastEdit = 0.0f;
     InnerValueAtLastEdit = 0.0f;
     AccumulatedDeltaA += NegDeltaA;
@@ -207,7 +196,8 @@ uint16_t IVP_Priority_Pool::Insert(void* Payload, float Key)
         // capacity of only Capacity*2+1, so the buffer always has one spare
         // entry past the declared capacity.
         const uint16_t OldCapacity = PoolCapacity;
-        Entry* NewEntries = static_cast<Entry*>(std::malloc((static_cast<size_t>(OldCapacity) + 1u) * 32u)); // :06362fcd-:06362fd5
+        const size_t EntryCount = (static_cast<size_t>(OldCapacity) + 1) * 2;
+        Entry* NewEntries = static_cast<Entry*>(std::malloc(EntryCount * sizeof(Entry)));
 
         for (uint16_t I = 0; I < OldCapacity; ++I)
             NewEntries[I] = PoolEntries[I]; // :06362fe8-:06363013 (retail copies the four raw dwords per entry).

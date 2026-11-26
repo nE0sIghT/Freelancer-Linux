@@ -1024,7 +1024,7 @@ bool __cdecl PhySys::BeamBodyToWorldPose(IVP_Real_Object* ReferenceBodyOrNull, I
     // FLD [ESI+0x28] / FSUB [ESI+0x18] / FST float [ESP+8]: the difference is stored as a
     // float (passed to the listener) and compared unrounded (ExcessExact: a tiny negative
     // difference rounds to -0.0f, which would compare differently).
-    double ExcessExact = (double)Hull.PoolKeyThreshold - Hull.AccumulatedDeltaA;
+    double ExcessExact = (double)Hull.Pool().PoolKeyThreshold - Hull.AccumulatedDeltaA;
     float Excess = (float)ExcessExact;
     // FCOMP against DAT_063a53d4 (= 0.0f) with `TEST AH,0x1` + `JZ` at
     // .text:06343ef3 / `JNZ` back at 06343f2f: AH bit 0 is C0, which FCOMP sets
@@ -1034,7 +1034,7 @@ bool __cdecl PhySys::BeamBodyToWorldPose(IVP_Real_Object* ReferenceBodyOrNull, I
     {
         // .text:06343ef8..06343f10: the live entry's payload (Entry+0xc, an
         // IVP_Listener_Hull) gets slot 1, hull_limit_exceeded_event(hull, excess).
-        IVP_Hull_Manager::Entry& E = Hull.PoolEntries[Hull.PoolLiveIndex];
+        IVP_Hull_Manager::Entry& E = Hull.Pool().PoolEntries[Hull.Pool().PoolLiveIndex];
         ((IVP_Listener_Hull*)E.Payload)->hull_limit_exceeded_event(&Hull, Excess);
 
         int const GuardBeforeDecrement = Guard;
@@ -1042,7 +1042,7 @@ bool __cdecl PhySys::BeamBodyToWorldPose(IVP_Real_Object* ReferenceBodyOrNull, I
         if (GuardBeforeDecrement < 0)
             break;
 
-        ExcessExact = (double)Hull.PoolKeyThreshold - Hull.AccumulatedDeltaA;   // 06343f1a..06343f20
+        ExcessExact = (double)Hull.Pool().PoolKeyThreshold - Hull.AccumulatedDeltaA;   // 06343f1a..06343f20
         Excess = (float)ExcessExact;
     }
 

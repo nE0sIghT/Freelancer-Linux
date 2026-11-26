@@ -69,11 +69,6 @@ class IVP_Template_Phantom;   // src/IVP/ivp_physics/ivp_phantom.h (cmn-ivp3d)
 // pool+0x0e, hull+0x30 -> pool+0x10), which is the independent confirmation
 // that there is ONE pool layout here and not two.
 //
-// The member NAMES deliberately keep IVP_Hull_Manager's `Pool...` spelling so
-// that the two implementations below are literally the same text, and so that
-// src/Common/common_physys.cpp (which reads Hull.PoolEntries / Hull.PoolLiveIndex
-// / Hull.PoolKeyThreshold directly, and which this lane must not touch) keeps
-// compiling unchanged.
 // ============================================================================
 class IVP_Priority_Pool
 {
@@ -108,7 +103,7 @@ public:
         float Key;            // +0x8: Insert's `param_2`, stored as a raw float (Common.dll.txt:0636308b/06363093).
         void* Payload;        // +0xc: Insert's `param_1` (06363096) -- a vtable-bearing listener object.
     };
-    static_assert(sizeof(Entry) == 0x10, "IVP_Priority_Pool::Entry size");
+    static_assert(sizeof(Entry) == (sizeof(void*) == 4 ? 0x10 : 0x14));
 
     uint16_t PoolCapacity = 0;      // +0x00: Common.dll.txt:06362ef7.
     uint16_t PoolFreeHead = 0xffff; // +0x02: 0xffff == free list empty; Common.dll.txt:06362eff (ctor)/06362fa2 (Insert check).
@@ -137,14 +132,14 @@ public:
     uint16_t Insert(void* Payload, float Key);
     void Remove(uint16_t Slot);
 };
-static_assert(sizeof(IVP_Priority_Pool) == 0x14, "IVP_Priority_Pool size must be 0x14 -- retail's own `PUSH 0x14; CALL operator_new` at Common.dll.txt:063608e2");
-static_assert(offsetof(IVP_Priority_Pool, PoolCapacity) == 0x00, "IVP_Priority_Pool+0x00");
-static_assert(offsetof(IVP_Priority_Pool, PoolFreeHead) == 0x02, "IVP_Priority_Pool+0x02");
-static_assert(offsetof(IVP_Priority_Pool, PoolEntries) == 0x04, "IVP_Priority_Pool+0x04");
-static_assert(offsetof(IVP_Priority_Pool, PoolKeyThreshold) == 0x08, "IVP_Priority_Pool+0x08");
-static_assert(offsetof(IVP_Priority_Pool, PoolSortedHead) == 0x0c, "IVP_Priority_Pool+0x0c");
-static_assert(offsetof(IVP_Priority_Pool, PoolLiveIndex) == 0x0e, "IVP_Priority_Pool+0x0e");
-static_assert(offsetof(IVP_Priority_Pool, PoolCount) == 0x10, "IVP_Priority_Pool+0x10");
+static_assert(sizeof(IVP_Priority_Pool) == (sizeof(void*) == 4 ? 0x14 : 0x18));
+static_assert(offsetof(IVP_Priority_Pool, PoolCapacity) == 0x00);
+static_assert(offsetof(IVP_Priority_Pool, PoolFreeHead) == 0x02);
+static_assert(offsetof(IVP_Priority_Pool, PoolEntries) == 0x04);
+static_assert(offsetof(IVP_Priority_Pool, PoolKeyThreshold) == (sizeof(void*) == 4 ? 0x08 : 0x0c));
+static_assert(offsetof(IVP_Priority_Pool, PoolSortedHead) == (sizeof(void*) == 4 ? 0x0c : 0x10));
+static_assert(offsetof(IVP_Priority_Pool, PoolLiveIndex) == (sizeof(void*) == 4 ? 0x0e : 0x12));
+static_assert(offsetof(IVP_Priority_Pool, PoolCount) == (sizeof(void*) == 4 ? 0x10 : 0x14));
 
 // ============================================================================
 // IVP_Hull_Manager (FUN_06352150 ctor / FUN_063521b0 dtor / FUN_063521f0 /
@@ -264,35 +259,10 @@ public:
     // (hull check inlined in 06351b90 / 06351f80; golem controller :06343f31-:06343f53).
     int32_t TimeOfNextReset = 0;    // +0x1c
 
-    // +0x20..+0x33: the embedded pool (fixed initial capacity 8, see ctor).
-    // Field-by-field layout independently re-derived this pass from
-    // FUN_06362ef0 (ctor, Common.dll.txt:06362ef0-06362f63) and FUN_06362f90
-    // (Insert, :06362f90-0636309e) -- Insert is not one of this class's own
-    // 4 functions but shares the SAME pool layout, so tracing it was the
-    // only way to settle which bytes are pool-owned vs. class-owned (this
-    // resolves an apparent boundary ambiguity an earlier evidence-gathering
-    // pass left open: PoolKeyThreshold at +0x28 and PoolCount at +0x30 both
-    // genuinely belong to the pool, not to this class directly).
-    uint16_t PoolCapacity = 0;         // +0x20: Common.dll.txt:06362ef7.
-    uint16_t PoolFreeHead = 0xffff;     // +0x22: 0xffff == free list empty; Common.dll.txt:06362eff (ctor)/06362fa2 (Insert check).
-    Entry* PoolEntries = nullptr;        // +0x24: Common.dll.txt:06362f0f (ctor alloc) -- this is the field WalkActiveEntries/DrainAndShift read directly as `this+0x24`.
-    float PoolKeyThreshold = 0.0f;        // +0x28: init'd from the literal bit pattern 0x501502f9 (Common.dll.txt:06362f59); compared against each inserted Key (FCOMP, 0636309e) and shifted by DrainAndShift below (06352279-06352288) -- exact semantic purpose (a running priority bound?) not confirmed.
-    uint16_t PoolSortedHead = 0xffff;      // +0x2c: 0xffff == empty; Common.dll.txt:06362f4d (ctor). Retail name unconfirmed.
-    uint16_t PoolLiveIndex = 0xffff;        // +0x2e: 0xffff == empty; Common.dll.txt:06362f53 (ctor) -- this is the field WalkActiveEntries/DrainAndShift both read directly as `this+0x2e` (their shared iteration cursor).
-    uint16_t PoolCount = 0;                  // +0x30: incremented by Insert (Common.dll.txt:06362f98); this is the field WalkActiveEntries/DrainAndShift both read directly as `this+0x30` (their shared loop guard).
-    uint16_t Field_0x32 = 0;                  // +0x32: unconfirmed trailing bytes -- outside the pool's own confirmed 0x20..0x31 footprint, never read by any of this class's own 4 functions.
-
-    // The seven fields above ARE an IVP_Priority_Pool, byte for byte; retail
-    // calls FUN_06362ef0/f70/f90/FUN_06363280 on `this+0x20` directly
-    // (Common.dll.txt:0635217e ctor, :063521d8 dtor). They are kept spelled out
-    // here rather than replaced by an `IVP_Priority_Pool Pool;` member only
-    // because src/Common/common_physys.cpp reads Hull.PoolEntries /
-    // Hull.PoolLiveIndex / Hull.PoolKeyThreshold by those names and is owned by
-    // another lane. This accessor is the single bridge, and the static_asserts
-    // right after the class pin all seven offsets across the two spellings, so
-    // the aliasing cannot silently drift.
-    IVP_Priority_Pool& Pool() { return *reinterpret_cast<IVP_Priority_Pool*>(&PoolCapacity); }
-    const IVP_Priority_Pool& Pool() const { return *reinterpret_cast<const IVP_Priority_Pool*>(&PoolCapacity); }
+    // Inline priority pool at retail offset +0x20.
+    IVP_Priority_Pool PriorityPool;
+    IVP_Priority_Pool& Pool() { return PriorityPool; }
+    const IVP_Priority_Pool& Pool() const { return PriorityPool; }
 
     // FUN_06352150 (Common.dll.txt:06352150-063521a7, 30 insns).
     IVP_Hull_Manager();
@@ -335,16 +305,7 @@ public:
     uint16_t PoolInsert(void* Payload, float Key) { return Pool().Insert(Payload, Key); }
     void PoolRemove(uint16_t Slot) { Pool().Remove(Slot); }
 };
-static_assert(sizeof(IVP_Hull_Manager) == 0x34, "IVP_Hull_Manager size must be 0x34 (52 bytes)");
-// The embedded-pool aliasing contract: every IVP_Priority_Pool field must land
-// on the identically-named IVP_Hull_Manager field, offset by exactly 0x20.
-static_assert(offsetof(IVP_Hull_Manager, PoolCapacity)     == 0x20 + offsetof(IVP_Priority_Pool, PoolCapacity),     "hull/pool alias: PoolCapacity");
-static_assert(offsetof(IVP_Hull_Manager, PoolFreeHead)     == 0x20 + offsetof(IVP_Priority_Pool, PoolFreeHead),     "hull/pool alias: PoolFreeHead");
-static_assert(offsetof(IVP_Hull_Manager, PoolEntries)      == 0x20 + offsetof(IVP_Priority_Pool, PoolEntries),      "hull/pool alias: PoolEntries");
-static_assert(offsetof(IVP_Hull_Manager, PoolKeyThreshold) == 0x20 + offsetof(IVP_Priority_Pool, PoolKeyThreshold), "hull/pool alias: PoolKeyThreshold");
-static_assert(offsetof(IVP_Hull_Manager, PoolSortedHead)   == 0x20 + offsetof(IVP_Priority_Pool, PoolSortedHead),   "hull/pool alias: PoolSortedHead");
-static_assert(offsetof(IVP_Hull_Manager, PoolLiveIndex)    == 0x20 + offsetof(IVP_Priority_Pool, PoolLiveIndex),    "hull/pool alias: PoolLiveIndex");
-static_assert(offsetof(IVP_Hull_Manager, PoolCount)        == 0x20 + offsetof(IVP_Priority_Pool, PoolCount),        "hull/pool alias: PoolCount");
+static_assert(sizeof(IVP_Hull_Manager) == (sizeof(void*) == 4 ? 0x34 : 0x38));
 static_assert(offsetof(IVP_Hull_Manager, LastEditTimeHi) == 0x00, "IVP_Hull_Manager+0x00");
 static_assert(offsetof(IVP_Hull_Manager, LastEditTimeLo) == 0x04, "IVP_Hull_Manager+0x04");
 static_assert(offsetof(IVP_Hull_Manager, OuterGradient) == 0x08, "IVP_Hull_Manager+0x08");
@@ -352,11 +313,7 @@ static_assert(offsetof(IVP_Hull_Manager, InnerGradient) == 0x0c, "IVP_Hull_Manag
 static_assert(offsetof(IVP_Hull_Manager, OuterValueAtLastEdit) == 0x10, "IVP_Hull_Manager+0x10");
 static_assert(offsetof(IVP_Hull_Manager, InnerValueAtLastEdit) == 0x14, "IVP_Hull_Manager+0x14");
 static_assert(offsetof(IVP_Hull_Manager, AccumulatedDeltaA) == 0x18, "IVP_Hull_Manager+0x18");
-static_assert(offsetof(IVP_Hull_Manager, PoolCapacity) == 0x20, "IVP_Hull_Manager+0x20");
-static_assert(offsetof(IVP_Hull_Manager, PoolEntries) == 0x24, "IVP_Hull_Manager+0x24");
-static_assert(offsetof(IVP_Hull_Manager, PoolKeyThreshold) == 0x28, "IVP_Hull_Manager+0x28");
-static_assert(offsetof(IVP_Hull_Manager, PoolLiveIndex) == 0x2e, "IVP_Hull_Manager+0x2e");
-static_assert(offsetof(IVP_Hull_Manager, PoolCount) == 0x30, "IVP_Hull_Manager+0x30");
+static_assert(offsetof(IVP_Hull_Manager, PriorityPool) == 0x20);
 
 // Moved here unchanged from ivp_real_object.cpp (cmn-phy5, 2026-10-08) so the
 // ray solver can read it (0634a600 reads slot->WorldTransform.vv at +0x4c).
