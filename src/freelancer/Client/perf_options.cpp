@@ -37,6 +37,10 @@
 #include <string.h>
 #include <windows.h>
 
+#if defined(__linux__)
+#include "linux_port/xdg_config.h"
+#endif
+
 namespace
 {
     // Retail source coordinates for the FDUMP below.
@@ -500,11 +504,18 @@ float GetPerfGenericEffectPerf() { return G_GenericEffectPerf; }
 bool LoadPerfOptions(char const* FileName, FPerfDisplaySettings* Display)
 {
     // FUN_005b38d0. 0x005b38fb: GetUserDataPath's result is not tested.
+#if defined(__linux__)
+    const fl_port::XdgConfig Config;
+    const std::string IniPath = Config.app_dir(fl_port::XdgDir::Config) + "/" + FileName;
+    const char* const Path = IniPath.c_str();
+#else
     char UserPath[MAX_PATH];
     GetUserDataPath(UserPath);
 
     char IniPath[MAX_PATH];
     _makepath(IniPath, nullptr, UserPath, FileName, nullptr);
+    const char* const Path = IniPath;
+#endif
 
     for (int Slot = 0; Slot < kPerfSlotCount; ++Slot)
         G_Slots[Slot] = 0.f;
@@ -515,7 +526,7 @@ bool LoadPerfOptions(char const* FileName, FPerfDisplaySettings* Display)
     int Parsed = 0;
 
     INI_Reader Ini;
-    if (!Ini.open(IniPath, false))
+    if (!Ini.open(Path, false))
         return false;
 
     if (Ini.read_header())
@@ -614,13 +625,22 @@ void SavePerfOptions(char const* FileName)
 {
     // FUN_005b3ec0 (.text:005b3ec0-005b4049), cdecl(FileName).
     // 0x005b3ece..0x005b3ed4: GetUserDataPath's result is not tested.
+#if defined(__linux__)
+    const fl_port::XdgConfig Config;
+    if (!Config.ensure_dir(fl_port::XdgDir::Config))
+        return;
+    const std::string IniPath = Config.app_dir(fl_port::XdgDir::Config) + "/" + FileName;
+    const char* const Path = IniPath.c_str();
+#else
     char UserPath[MAX_PATH];
     GetUserDataPath(UserPath);
 
     char IniPath[MAX_PATH];
     _makepath(IniPath, nullptr, UserPath, FileName, nullptr);
+    const char* const Path = IniPath;
+#endif
 
-    FILE* File = fopen(IniPath, "w");
+    FILE* File = fopen(Path, "w");
     if (File == nullptr)
         return;
 

@@ -58,7 +58,7 @@ float GetPerfOptionSlot(int Index);
 // FUN_005b40f0 — apply every option whose Value drifted from Applied.
 void ApplyChangedPerfOptions();
 
-// FUN_005b38d0 / FUN_005b3ec0. FileName is a bare name; both prepend GetUserDataPath().
+// FUN_005b38d0 / FUN_005b3ec0. FileName is a bare name. Linux uses the XDG config directory.
 // Save takes only the name and always writes [Display] from the options object g_display
 // (DAT_00679bc8..bd4).
 bool LoadPerfOptions(char const* FileName, FPerfDisplaySettings* Display);

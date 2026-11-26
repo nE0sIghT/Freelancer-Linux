@@ -98,6 +98,29 @@ int RunSeedChild(const std::filesystem::path& Cwd, const std::filesystem::path& 
     Require(std::fabs(marker->Value - 0.37f) < 0.00001f,
             "configured optlist content applied to the real option registry");
 
+    const auto profile = DataRoot.parent_path() / "profile";
+    const auto configHome = profile / "config";
+    const auto stateHome = profile / "state";
+    Require(setenv("XDG_CONFIG_HOME", configHome.c_str(), 1) == 0, "set XDG config");
+    Require(setenv("XDG_STATE_HOME", stateHome.c_str(), 1) == 0, "set XDG state");
+    const auto configFile = configHome / "freelancer/PerfOptions.ini";
+    const auto stateFile = stateHome / "freelancer/PerfOptions.ini";
+    const std::string oldSettings = "[Display]\nsize = 640, 480\n";
+    WriteFile(stateFile, oldSettings);
+    FPerfDisplaySettings display{};
+    Require(!LoadPerfOptions("PerfOptions.ini", &display) && display.Width == 0,
+            "an old state-directory file does not supply display settings");
+    SavePerfOptions("PerfOptions.ini");
+    Require(std::filesystem::is_regular_file(configFile), "save to the XDG config directory");
+    std::ifstream oldFile(stateFile);
+    const std::string oldContents((std::istreambuf_iterator<char>(oldFile)), {});
+    Require(oldContents == oldSettings, "saving settings leaves the state directory alone");
+    WriteFile(configFile, "[PerfVersion]\nversion = 5\n[PerfCount]\ncount = 0\n"
+                          "[Display]\nsize = 1024, 768\n");
+    Require(LoadPerfOptions("PerfOptions.ini", &display) && display.Width == 1024 &&
+                display.Height == 768,
+            "load the display settings from the XDG config directory");
+
     pipe_component->Release();
     DALib::Pipeline = nullptr;
     Require(pipeline->Release() == 0, "release actual RP8 object through its controller");
