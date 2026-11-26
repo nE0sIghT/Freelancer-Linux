@@ -963,7 +963,14 @@ bool PageServerSelect::Slot23(unsigned Msg, unsigned A, unsigned B)
             // runs (FUN_005637b0 on +0x2a4); a WM_QUIT there quits the process (exit(0)).
             SetToolTipsEnabled(false);
             if (!ServerFilterDialogRun(this, &Filter))
+            {
+#if defined(__linux__)
+                PostQuitMessage(0);
+                return false;
+#else
                 exit(0);
+#endif
+            }
             SetToolTipsEnabled(true);
             RebuildTable();
             return false;

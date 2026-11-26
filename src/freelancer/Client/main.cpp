@@ -522,9 +522,9 @@ namespace
         return EXCEPTION_CONTINUE_SEARCH;
     }
 
-    // LAB_005b2190 -- registered with atexit right after CoInitialize (0x005b3101), so it runs
-    // after WinMain has returned. Calls are in retail's order; a call the port has no retail
-    // counterpart for yet is named in place.
+    // LAB_005b2190 -- retail registers this with atexit right after CoInitialize (0x005b3101).
+    // Linux calls it before returning from WinMain so engine modules loaded during the game
+    // still have their C++ static state.
     void __cdecl ClientAtExitTeardown()
     {
         CGunWrapper::Shutdown();
@@ -619,6 +619,18 @@ namespace
         }
 #endif
     }
+
+#if defined(__linux__)
+    struct ClientExit
+    {
+        bool initialized = false;
+        ~ClientExit()
+        {
+            if (initialized)
+                ClientAtExitTeardown();
+        }
+    };
+#endif
 }
 
 // FUN_005b33f0 (.text:005b33f0): `MOV dword ptr [ECX],0; RET`.
@@ -718,6 +730,9 @@ void OpenSpewLog()
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show*/)
 {
     int ExitCode = 1; // local_20
+#if defined(__linux__)
+    ClientExit Exit;
+#endif
 
     // The whole body runs under a frame handler (scope table .rdata:005e6de0) whose filter
     // (0x005b33a9) drops the render device and shows the cursor, then lets the exception go on.
@@ -832,7 +847,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
         ::FatalErrorFn = ClientFatalError;
         ::CriticalWarningFn = ClientCriticalWarning;
         CoInitialize(nullptr);
+#if defined(__linux__)
+        Exit.initialized = true;
+#else
         atexit(ClientAtExitTeardown);
+#endif
         g_client.instance = instance;
 #if defined(_WIN32)
         g_client.resources = LoadLibraryA("resources.dll");
@@ -916,7 +935,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
     }
 #endif
 
-    // Retail WinMain returns straight away; the mutex is left to process exit and the teardown
-    // runs from atexit (ClientAtExitTeardown).
+    // Retail WinMain leaves teardown to atexit and the mutex to process exit.
     return ExitCode;
 }
