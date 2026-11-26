@@ -563,6 +563,31 @@ if(TARGET fl-client-objects AND TARGET RP8)
     "$<TARGET_FILE:native-font-consumer>" "${FL_BIN_DIR}")
   set_tests_properties(native-font-consumer PROPERTIES TIMEOUT 45 LABELS "gpu"
     ENVIRONMENT "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null")
+
+  # PLAN crash-followup-v2 item 2: the real NN_Error modal driving the wrapped-font consumer
+  # chain (NnError::Create -> SubHeader binding -> NnTextControl::SetText -> NnError::Draw ->
+  # FontStringRebuild -> FontStringWordWrap line storage) on the actual RP8 device, with the
+  # FHudWideText primitives, repeated rebuilds, font swap and Win3D/font teardown.
+  add_executable(native-font-modal native_font_modal.cpp
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp"
+    $<TARGET_OBJECTS:fl-client-objects>)
+  target_include_directories(native-font-modal PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
+    "${PROJECT_SOURCE_DIR}/src/RP8"
+    "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+  target_compile_options(native-font-modal PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(native-font-modal PRIVATE Common DALib dacom imeui
+    fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
+  target_link_options(native-font-modal PRIVATE -Wl,--no-undefined)
+  set_target_properties(native-font-modal PROPERTIES ENABLE_EXPORTS ON)
+  add_dependencies(native-font-modal RP8 ReadFile x86math EngBase system Deformable2 Shading
+    RendComp alchemy ximage flmaterials)
+  add_test(NAME native-font-modal COMMAND "${FL_XVFB_RUN}" -a
+    -s "-screen 0 1600x1080x24 -nolisten tcp"
+    "$<TARGET_FILE:native-font-modal>" "${FL_BIN_DIR}")
+  set_tests_properties(native-font-modal PROPERTIES TIMEOUT 60 LABELS "gpu"
+    ENVIRONMENT
+    "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null"
+  )
 endif()
 
 if(TARGET fl-client-objects AND TARGET Common AND TARGET DALib AND TARGET Server AND TARGET RP8)
