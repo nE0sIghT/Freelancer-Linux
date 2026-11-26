@@ -102,6 +102,9 @@ extern HCURSOR g_current_cursor;
 static bool ensure_video_subsystem() {
   if (g_video_initialized)
     return true;
+  // A window close is routed through its WndProc. SDL quit signals terminate
+  // the application even if the game window is unfocused.
+  SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
     std::fprintf(stderr, "win32_user: SDL_InitSubSystem(SDL_INIT_VIDEO): %s\n",
                  SDL_GetError());
@@ -531,13 +534,16 @@ static void poll_and_queue() {
                   event_target_hwnd(ev.window.windowID));
       break;
     }
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED: {
+      const HWND h = event_target_hwnd(ev.window.windowID);
+      if (h == reinterpret_cast<HWND>(g_primary))
+        enqueue_msg(WM_SYSCOMMAND, (WPARAM)SC_CLOSE, 0, POINT{}, h);
+      else if (h)
+        enqueue_msg(WM_CLOSE, 0, 0, POINT{}, h);
+      break;
+    }
     case SDL_EVENT_QUIT:
-      // SDL quit request: Win32 delivers an application close as SC_CLOSE
-      // on the focused window (falling back to the primary game window).
-      enqueue_msg(WM_SYSCOMMAND, (WPARAM)SC_CLOSE, 0, POINT{},
-                  g_focus ? reinterpret_cast<HWND>(g_focus)
-                          : (g_primary ? reinterpret_cast<HWND>(g_primary)
-                                       : nullptr));
+      PostQuitMessage(0);
       break;
     default:
       break;

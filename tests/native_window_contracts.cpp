@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 #include <cstdio>
 #include <cstdint>
+#include <csignal>
 #include <initializer_list>
 
 static_assert(sizeof(void*) == 4 && sizeof(wchar_t) == 4, "actual native i686 ABI");
@@ -74,6 +75,22 @@ int main()
         const auto delta=static_cast<std::int16_t>((static_cast<std::uint32_t>(wheel)>>16)&0xffff);
         check(delta == notches*120,"documented high word is signed wheel delta");
         check((static_cast<std::uint32_t>(wheel)&0xffff) == 0,"documented low word is key flags");
+    }
+    SDL_Event close{};
+    close.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+    close.window.windowID = id;
+    MSG message{};
+    check(SDL_PushEvent(&close), "queue close request for the game window");
+    check(PeekMessageA(&message, window, WM_SYSCOMMAND, WM_SYSCOMMAND, PM_REMOVE) &&
+          message.wParam == SC_CLOSE, "window close routes through the game confirmation");
+    check(!PeekMessageA(&message, nullptr, WM_QUIT, WM_QUIT, PM_NOREMOVE),
+          "window close leaves the quit decision to the game");
+    check(std::raise(SIGINT) == 0, "deliver terminal SIGINT");
+    if (PeekMessageA(&message, nullptr, WM_QUIT, WM_QUIT, PM_NOREMOVE)) {
+        check(!GetMessageA(&message, nullptr, WM_QUIT, WM_QUIT) && message.message == WM_QUIT,
+              "SIGINT terminates the message loop");
+    } else {
+        check(false, "SIGINT terminates the message loop");
     }
     destructionCount=0; synchronous=true; alive=true;
     destroying=true;
