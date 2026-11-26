@@ -181,6 +181,13 @@ int RunServerChild(const std::filesystem::path& Cwd, const std::filesystem::path
     std::string bytes((std::istreambuf_iterator<char>(file)), {});
     Require(bytes.size() > 4 && bytes.substr(0, 4) == "FLS1",
             "restart has an encoded save header");
+    const std::string published = bytes;
+    std::snprintf(g_InitialWorldPath, sizeof(g_InitialWorldPath), "world/missing.ini");
+    Require(!Players.create_restart_file(Account.c_str()),
+            "missing restart world reports failure");
+    std::ifstream retained(Account / "Restart.fl", std::ios::binary);
+    const std::string after((std::istreambuf_iterator<char>(retained)), {});
+    Require(after == published, "failed restart creation preserves the previous file");
     // Independent FLS1 decoding: the documented key is the four bytes of Gene.
     const unsigned char key[] = {0x47, 0x65, 0x6e, 0x65};
     for (size_t i = 4; i < bytes.size(); ++i)

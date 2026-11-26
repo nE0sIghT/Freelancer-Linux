@@ -3587,9 +3587,13 @@ bool PlayerDB::create_restart_file(const char* AccountDir) {
             fclose(World);                                                  // .text:06d53967
             bResult = true;                                                 // .text:06d53972
             if (Save.File != nullptr) {                                     // .text:06d53969 [writer+4], 06d53970
+#if defined(__linux__)
+                bResult = Save.CloseChecked();
+#else
                 Save.ReadBackAndEncode();                                   // .text:06d53981
                 Save.CloseFile();                                           // .text:06d5398a FUN_06d4eae0 on writer+4
                 Save.RewriteEncoded();                                      // .text:06d5398f..06d539e5
+#endif
             }
             return bResult;                                                 // .text:06d539ed, 06d53b3b
         }
@@ -3598,11 +3602,17 @@ bool PlayerDB::create_restart_file(const char* AccountDir) {
               "%s(%d) : *** WARNING: Failed to open '%s' for reading.\n",   // .rdata:06d6b938
               SourceFile, 0x155e, WorldPath);
         if (Save.File != nullptr) {                                         // .text:06d53a1a [writer+4], 06d53a21
+#if defined(__linux__)
+            Save.CloseFile();
+#else
             Save.ReadBackAndEncode();                                       // .text:06d53a29
             Save.CloseFile();                                               // .text:06d53a32 FUN_06d4eae0 on writer+4
             Save.RewriteEncoded();                                          // .text:06d53a37..06d53a8d
+#endif
         }
+#if !defined(__linux__)
         remove(RestartPath);                                                // .text:06d53a95..06d53ae3
+#endif
         return bResult;
     }
 
@@ -3610,8 +3620,12 @@ TemplateFailed:
     FDUMP(PlayerDB_MakeDumpFlags(0x10000, 2),                               // .text:06d53aab
           "%s(%d) : *** WARNING: Failed to open '%s' for reading.\n",       // .rdata:06d6b938
           SourceFile, 0x1565, TemplatePath);
+#if defined(__linux__)
+    Save.CloseFile();
+#else
     Save.Close();                                                           // .text:06d53ad6 FUN_06d4eb00
     remove(RestartPath);                                                    // .text:06d53ae3
+#endif
     return bResult;
 }
 
