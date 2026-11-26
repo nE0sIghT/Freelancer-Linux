@@ -75,7 +75,7 @@ struct TRp8SlotPad<0>
 {
 };
 
-#if defined(__linux__)
+#if defined(__linux__) && UINTPTR_MAX == UINT32_MAX
 // The native control block can exceed the retail slot. All consumers use
 // Value as a typed container; none serializes or indexes its control bytes.
 // Keep that reference bound to separately owned native storage and preserve
@@ -95,6 +95,12 @@ public:
 };
 static_assert(sizeof(TRp8Slot<std::map<int,int>, 0x14>) == 0x14, "native map slot footprint");
 static_assert(sizeof(TRp8Slot<std::vector<int>, 0x10>) == 0x10, "native vector slot footprint");
+#elif defined(__linux__)
+template <typename T, unsigned int Size>
+struct TRp8Slot
+{
+    T Value;
+};
 #else
 template <typename T, unsigned int Size>
 struct TRp8Slot : TRp8SlotPad<(unsigned int)(Size - sizeof(T))>
@@ -107,13 +113,13 @@ struct TRp8Slot : TRp8SlotPad<(unsigned int)(Size - sizeof(T))>
 // +0x10 and +0x14 (FUN_06d5cc30(0), the pf index of format 0); nothing in rp8.dll fills the rest.
 struct FRp8AdapterMode
 {
-    unsigned long Field00;
-    unsigned long Field04;
-    unsigned long Field08;
-    unsigned long Field0C;
-    unsigned long PfIndex10;
-    unsigned long PfIndex14;
-    unsigned long Field18;
+    std::uint32_t Field00;
+    std::uint32_t Field04;
+    std::uint32_t Field08;
+    std::uint32_t Field0C;
+    std::uint32_t PfIndex10;
+    std::uint32_t PfIndex14;
+    std::uint32_t Field18;
 };
 
 static_assert(sizeof(FRp8AdapterMode) == 0x1C, "adapter mode record 0x1C");
@@ -125,13 +131,14 @@ struct FRp8Adapter
     D3DADAPTER_IDENTIFIER8 Identifier; // +0x000 GetAdapterIdentifier(adapter, 2, ..)
     D3DDISPLAYMODE DisplayMode;        // +0x42C GetAdapterDisplayMode
     D3DCAPS8 Caps;                     // +0x43C GetDeviceCaps(adapter, object+0x1AC, ..)
-    unsigned long Field510;            // +0x510 TODO: no writer found in startup
-    unsigned long CanRenderWindowed;   // +0x514 Caps.Caps2 & D3DCAPS2_CANRENDERWINDOWED
+    std::uint32_t Field510;            // +0x510 TODO: no writer found in startup
+    std::uint32_t CanRenderWindowed;   // +0x514 Caps.Caps2 & D3DCAPS2_CANRENDERWINDOWED
     FRp8AdapterMode* Modes;            // +0x518 operator new(ModeCount * 0x1C)
-    unsigned long ModeCount;           // +0x51C GetAdapterModeCount
+    std::uint32_t ModeCount;           // +0x51C GetAdapterModeCount
 };
 
-static_assert(sizeof(FRp8Adapter) == 0x520, "adapter record 0x520");
+static_assert(offsetof(FRp8Adapter, Modes) == (sizeof(void*) == 4 ? 0x518 : 0x520));
+static_assert(sizeof(FRp8Adapter) == offsetof(FRp8Adapter, Modes) + 2 * sizeof(void*));
 
 // A vertex-buffer node (0x24 bytes): create_vb operator new(0x24) for list buffers, the value
 // of the VB pool map for pooled ones (FUN_06d1b480(0x200) builds the pooled value: Flags =
@@ -217,14 +224,14 @@ static_assert(sizeof(FRp8StreamCache) == 3 * sizeof(void*) + 8, "stream cache");
 
 struct FRp8PipelineStateSlot
 {
-    unsigned long Value;
-    unsigned long HasDefault;
-    unsigned long Overridden;
+    std::uint32_t Value;
+    std::uint32_t HasDefault;
+    std::uint32_t Overridden;
 };
 
 struct FRp8TextureStageState
 {
-    unsigned long Value;
+    std::uint32_t Value;
     unsigned char bValid;
     unsigned char Reserved[3];
 };
@@ -271,14 +278,14 @@ struct FRp8PipelineTransforms
 };
 
 static_assert(sizeof(FRp8TextureStageState) == 8, "texture-stage state");
-static_assert(sizeof(FRp8TextureBinding) == 8, "texture binding");
+static_assert(sizeof(FRp8TextureBinding) == 2 * sizeof(void*));
 static_assert(sizeof(FRp8TransformCache) == 0x44, "transform cache");
 static_assert(offsetof(FRp8TransformCache, bCommitted) == 0x40, "transform submission flag");
 static_assert(offsetof(FRp8TransformCache, bApplyMarker) == 0x41, "transform apply marker");
 static_assert(sizeof(((FRp8DeviceStateCaches*)0)->TextureStates[0]) == 0xE8, "texture-stage row stride");
 static_assert(offsetof(FRp8DeviceStateCaches, TextureBindings) == 0x740, "texture bindings");
-static_assert(offsetof(FRp8DeviceStateCaches, TextureTransforms) == 0x780, "texture transforms");
-static_assert(sizeof(FRp8DeviceStateCaches) == 0x9A0, "device-state caches");
+static_assert(offsetof(FRp8DeviceStateCaches, TextureTransforms) == 0x740 + 8 * sizeof(FRp8TextureBinding), "texture transforms");
+static_assert(sizeof(FRp8DeviceStateCaches) == 0x960 + 8 * sizeof(FRp8TextureBinding), "device-state caches");
 static_assert(offsetof(FRp8PipelineTransforms, World) == 0x44, "world transform");
 static_assert(offsetof(FRp8PipelineTransforms, Projection) == 0x88, "projection transform");
 static_assert(sizeof(FRp8PipelineTransforms) == 0xCC, "pipeline transforms");
@@ -291,7 +298,7 @@ struct FormatClassNode
     unsigned int* Values;
 };
 
-static_assert(sizeof(FormatClassNode) == 0xC, "format class node 3 dword");
+static_assert(sizeof(FormatClassNode) == 8 + sizeof(void*));
 
 // The StateCache.cpp light manager embedded at pipeline +0x21F4 (constructor FUN_06d2c31c
 // writes +4 then +0). The light records themselves live in StateCache globals (RP8.cpp).
@@ -306,8 +313,8 @@ struct FRp8LightManager
     void Reset(); // formerly LightReset
     HRESULT Flush(IDirect3DDevice8* Device); // formerly LightFlush
 
-    long EnabledCount; // +0 lights whose LightEnable state on the device is on
-    long Generation;   // +4 flush counter (FUN_06d2d032 increments, FUN_06d2ce6a zeroes)
+    std::int32_t EnabledCount; // +0 lights whose LightEnable state on the device is on
+    std::int32_t Generation;   // +4 flush counter (FUN_06d2d032 increments, FUN_06d2ce6a zeroes)
 };
 
 static_assert(sizeof(FRp8LightManager) == 8, "light manager 2 dword");
@@ -317,10 +324,10 @@ class FMgsdbDatabase;
 
 struct FRp8RenderStateEntry
 {
-    unsigned long Cached;
-    unsigned long Pending;
-    unsigned long Generation;
-    unsigned long bEnabled;
+    std::uint32_t Cached;
+    std::uint32_t Pending;
+    std::uint32_t Generation;
+    std::uint32_t bEnabled;
 };
 
 struct FRp8RenderStateCache
@@ -329,15 +336,15 @@ struct FRp8RenderStateCache
 
     void Initialize(); // formerly InitRsQueue
     void ResetGeneration(); // formerly RsQueueResetGeneration
-    unsigned long GetPending(unsigned int StateId) const; // formerly RsQueueReadPending
-    HRESULT Apply(IDirect3DDevice8* Device, unsigned int StateId, unsigned long Value); // formerly RsQueueApply
-    bool MarkDirty(unsigned int StateId, unsigned long Value); // formerly RsQueueMarkDirty
+    std::uint32_t GetPending(unsigned int StateId) const; // formerly RsQueueReadPending
+    HRESULT Apply(IDirect3DDevice8* Device, unsigned int StateId, std::uint32_t Value); // formerly RsQueueApply
+    bool MarkDirty(unsigned int StateId, std::uint32_t Value); // formerly RsQueueMarkDirty
     void Flush(IDirect3DDevice8* Device); // formerly RsQueueFlush
 
     FRp8RenderStateEntry Entries[StateCount];
-    unsigned long DirtyStates[StateCount];
-    unsigned long DirtyCount;
-    unsigned long Generation;
+    std::uint32_t DirtyStates[StateCount];
+    std::uint32_t DirtyCount;
+    std::uint32_t Generation;
 };
 
 static_assert(sizeof(FRp8RenderStateEntry) == 0x10, "render-state entry");
@@ -358,9 +365,9 @@ public:
     FDirectX8* Owner;
 };
 
-static_assert(offsetof(FRp8Inner, RefCount) == 0x4, "inner reference count");
-static_assert(offsetof(FRp8Inner, Owner) == 0x8, "inner owner");
-static_assert(sizeof(FRp8Inner) == 0xC, "inner controller");
+static_assert(offsetof(FRp8Inner, RefCount) == sizeof(void*), "inner reference count");
+static_assert(offsetof(FRp8Inner, Owner) == 2 * sizeof(void*), "inner owner");
+static_assert(sizeof(FRp8Inner) == 3 * sizeof(void*), "inner controller");
 
 class FRp8Factory final : public IComponentFactory
 {
@@ -397,7 +404,7 @@ public:
     GENRESULT DACOM_API ShutdownPipeline() override;
     GENRESULT DACOM_API SetPipelineState(int Id, int Value) override;
     GENRESULT DACOM_API GetPipelineState(int Id, int* Out) override;
-    GENRESULT DACOM_API GetDeviceInfo(void* Out520) override;
+    GENRESULT DACOM_API GetDeviceInfo(void* OutAdapter) override;
     GENRESULT DACOM_API QueryDeviceAbility(unsigned int Index, unsigned long* Out) override;
     GENRESULT DACOM_API GetDisplayModeCount(unsigned int* Out) override;
     GENRESULT DACOM_API GetDisplayModeEnum(unsigned int Index, void* Out) override;
@@ -410,7 +417,7 @@ public:
 #ifdef __linux__
     bool BlitMovieFrame(const std::uint8_t* Bgra, int Width, int Height);
 #endif
-    GENRESULT DACOM_API LockBuffer(void* Out) override;
+    GENRESULT DACOM_API LockBuffer(FRpLockedRect* Out) override;
     GENRESULT DACOM_API UnlockBuffer() override;
     GENRESULT DACOM_API GetBufferInterface(void* Out, void* Unused) override;
     GENRESULT DACOM_API GetDeviceStats(void* Out) override;
@@ -447,7 +454,7 @@ public:
                                       void** OutHandle) override;
     GENRESULT DACOM_API DestroyTexture(void* Handle) override;
     GENRESULT DACOM_API IsTexture(void* Handle) override;
-    GENRESULT DACOM_API LockTexture(void* Handle, int Level, void* Out) override;
+    GENRESULT DACOM_API LockTexture(void* Handle, int Level, FRpLockedRect* Out) override;
     GENRESULT DACOM_API UnlockTexture(void* Handle, int Level) override;
     GENRESULT DACOM_API GetTextureFormat(void* Handle, int* OutFormat) override;
     GENRESULT DACOM_API GetTextureDim(void* Handle, unsigned int* OutW, unsigned int* OutH,
@@ -646,7 +653,7 @@ public:
     // Preserve the existing overlap between ability 20 and render-state entry 0.
     union
     {
-        unsigned long Ability_[kAbilityCount];
+        std::uint32_t Ability_[kAbilityCount];
         struct
         {
             unsigned char Pad3FC_[0x44C - 0x3FC];
@@ -670,6 +677,11 @@ public:
 #endif
 };
 
+static_assert(sizeof(D3DVIEWPORT8) == 0x18, "D3DVIEWPORT8 6 dword");
+static_assert(offsetof(FDirectX8, RenderStates_) ==
+              offsetof(FDirectX8, Ability_) + 20 * sizeof(std::uint32_t));
+static_assert(offsetof(FDirectX8, Inner_) == offsetof(FDirectX8, Outer_) + sizeof(void*));
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(FDirectX8, Parser_) == 0x20, "Parser +0x20");
 static_assert(offsetof(FDirectX8, SectionName_) == 0x24, "SectionName +0x24");
 static_assert(offsetof(FDirectX8, LastSection_) == 0xA4, "LastSection +0xA4");
@@ -711,7 +723,6 @@ static_assert(offsetof(FDirectX8, RenderStates_) == 0x44C, "RenderStates +0x44C"
 static_assert(offsetof(FDirectX8, LightManager_) == 0x21F4, "LightManager +0x21F4");
 static_assert(offsetof(FDirectX8, DeviceStates_) == 0x1854, "device-state caches +0x1854");
 static_assert(offsetof(FDirectX8, Transforms_) == 0x21FC, "pipeline transforms +0x21FC");
-static_assert(sizeof(D3DVIEWPORT8) == 0x18, "D3DVIEWPORT8 6 dword");
 static_assert(offsetof(FDirectX8, ViewportCache_) == 0x22C8, "ViewportCache +0x22C8");
 static_assert(offsetof(FDirectX8, bDepthRangeValid_) == 0x22E0, "bDepthRangeValid +0x22E0");
 static_assert(offsetof(FDirectX8, bViewportRectValid_) == 0x22E1, "bViewportRectValid +0x22E1");
@@ -725,3 +736,4 @@ static_assert(offsetof(FDirectX8, MovieTexture_) == kRp8ObjectSize,
 #else
 static_assert(sizeof(FDirectX8) == kRp8ObjectSize, "DirectX8 object 0x230C");
 #endif
+#endif // i686 retail object layout

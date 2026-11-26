@@ -37,11 +37,11 @@ static void movie_frame_pixels(IRenderPipeline* pipeline)
         20, 40, 200, 255, 20, 40, 200, 255,
     };
     require(blit && blit(pipeline, frame, 4, 1), "upload movie frame to game back buffer");
-    std::uint32_t locked[5]{};
-    require(pipeline->LockBuffer(locked) == GR_OK && locked[0] == 64 && locked[1] == 64 &&
-            locked[2] >= 256 && locked[3], "read back movie from game back buffer");
-    const auto* pixels = reinterpret_cast<const std::uint8_t*>(locked[3]);
-    const auto* center = pixels + 32 * locked[2] + 32 * 4;
+    FRpLockedRect locked{};
+    require(pipeline->LockBuffer(&locked) == GR_OK && locked.Width == 64 && locked.Height == 64 &&
+            locked.Pitch >= 256 && locked.Pixels, "read back movie from game back buffer");
+    const auto* pixels = reinterpret_cast<const std::uint8_t*>(locked.Pixels);
+    const auto* center = pixels + 32 * locked.Pitch + 32 * 4;
     require(center[0] == 20 && center[1] == 40 && center[2] == 200,
             "movie frame color at center of game buffer");
     require(pixels[0] == 0 && pixels[1] == 0 && pixels[2] == 0,
@@ -91,11 +91,11 @@ static void material_pixels(IRenderPipeline* pipeline)
     };
     auto pixel = [pipeline](int r, int g, int b, int tolerance, const char* reason,
                            unsigned x = 16, unsigned y = 16) {
-        std::uint32_t locked[5]{};
-        require(pipeline->LockBuffer(locked) == GR_OK && locked[0] == 64 &&
-                locked[1] == 64 && locked[2] >= 256 && locked[3], "material GPU readback");
-        const auto* p = reinterpret_cast<const unsigned char*>(locked[3]) +
-                        y * locked[2] + x * 4;
+        FRpLockedRect locked{};
+        require(pipeline->LockBuffer(&locked) == GR_OK && locked.Width == 64 &&
+                locked.Height == 64 && locked.Pitch >= 256 && locked.Pixels, "material GPU readback");
+        const auto* p = reinterpret_cast<const unsigned char*>(locked.Pixels) +
+                        y * locked.Pitch + x * 4;
         const bool matches = std::abs(int(p[2]) - r) <= tolerance &&
                              std::abs(int(p[1]) - g) <= tolerance &&
                              std::abs(int(p[0]) - b) <= tolerance;
@@ -261,6 +261,9 @@ int main(int argc, char** argv)
         require(pipeline->Startup(nullptr) == GR_OK,"actual RP8 Startup");
         unsigned modes = 0;
         require(pipeline->GetDisplayModeCount(&modes) == GR_OK && modes,"actual RP8 display modes");
+        FRp8Adapter adapter{};
+        require(pipeline->GetDeviceInfo(&adapter) == GR_OK &&
+                adapter.ModeCount && adapter.Modes, "read native adapter descriptor");
         WNDCLASSA klass{};klass.lpszClassName="actual-rp8-frame";klass.lpfnWndProc=DefWindowProcA;
         require(RegisterClassA(&klass)!=0,"register real window class");
         HWND window=CreateWindowExA(0,klass.lpszClassName,"actual RP8",WS_VISIBLE,20,20,64,64,nullptr,nullptr,nullptr,nullptr);
@@ -295,12 +298,12 @@ int main(int argc, char** argv)
         require(pipeline->DrawPrimitive(D3DPT_TRIANGLELIST, D3DFVF_XYZRHW | D3DFVF_DIFFUSE,
                 triangle, 3, nullptr) == GR_OK, "draw synthetic geometry through actual RP8");
         require(pipeline->EndScene() == GR_OK, "actual RP8 EndScene");
-        std::uint32_t locked[5]{};
-        require(pipeline->LockBuffer(locked)==GR_OK,"actual RP8 GPU readback");
-        require(locked[0]==64 && locked[1]==64 && locked[2]>=256 && locked[3],"actual RP8 readback shape");
-        const auto* pixel=reinterpret_cast<const unsigned char*>(locked[3]);
+        FRpLockedRect locked{};
+        require(pipeline->LockBuffer(&locked)==GR_OK,"actual RP8 GPU readback");
+        require(locked.Width==64 && locked.Height==64 && locked.Pitch>=256 && locked.Pixels,"actual RP8 readback shape");
+        const auto* pixel=reinterpret_cast<const unsigned char*>(locked.Pixels);
         require(pixel[0]==0x56 && pixel[1]==0x34 && pixel[2]==0x12,"actual RP8 rendered clear pixel");
-        const auto* foreground = pixel + 16 * locked[2] + 16 * 4;
+        const auto* foreground = pixel + 16 * locked.Pitch + 16 * 4;
         require(foreground[0] == 0 && foreground[1] == 255 && foreground[2] == 0,
                 "actual RP8 triangle pixel matches expected color");
         require(pipeline->UnlockBuffer()==GR_OK,"actual RP8 UnlockBuffer");
@@ -314,9 +317,9 @@ int main(int argc, char** argv)
                 "reset actual RP8 device and scratch buffers after resize");
         require(pipeline->SetPipelineState(8, 0xff654321) == GR_OK &&
                 pipeline->ClearBuffers(1, nullptr) == GR_OK, "clear resized actual RP8 target");
-        require(pipeline->LockBuffer(locked) == GR_OK && locked[0] == 80 && locked[1] == 48 &&
-                locked[2] >= 320 && locked[3], "read resized actual RP8 buffer");
-        pixel = reinterpret_cast<const unsigned char*>(locked[3]);
+        require(pipeline->LockBuffer(&locked) == GR_OK && locked.Width == 80 && locked.Height == 48 &&
+                locked.Pitch >= 320 && locked.Pixels, "read resized actual RP8 buffer");
+        pixel = reinterpret_cast<const unsigned char*>(locked.Pixels);
         require(pixel[0] == 0x21 && pixel[1] == 0x43 && pixel[2] == 0x65,
                 "resized RP8 frame pixel matches expected color");
         require(pipeline->UnlockBuffer() == GR_OK && pipeline->SwapBuffers() == GR_OK,

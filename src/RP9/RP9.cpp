@@ -3834,7 +3834,7 @@ GENRESULT DACOM_API FDirectX9::GetModeBlob(void* OutAdapter, void* OutMode)
     return (GENRESULT)(AdapterIndex_);
 }
 // RP8: FDirectX8::LockBuffer
-GENRESULT DACOM_API FDirectX9::LockBuffer(void* Out)
+GENRESULT DACOM_API FDirectX9::LockBuffer(FRpLockedRect* Out)
 {
     // FUN_06d09f96 RET 0x8, traced line by line. Out = 5 dwords {w, h, pitch, bits, pfenum}.
     const GENRESULT Ready = NeedBuffers(
@@ -3947,12 +3947,8 @@ GENRESULT DACOM_API FDirectX9::LockBuffer(void* Out)
         else
         {
             // 06d0a611: Out+8 pitch, +0xc bits, +0x10 FUN_06d5cc30(fmt), +0 w, +4 h.
-            unsigned long* OutDwords = (unsigned long*)(Out);
-            OutDwords[2] = (unsigned long)(Locked.Pitch);
-            OutDwords[3] = (unsigned long)(Locked.pBits);
-            OutDwords[4] = PfIndex(D3dFormat);
-            OutDwords[0] = (unsigned long)(Width);
-            OutDwords[1] = (unsigned long)(Height);
+            *Out = {static_cast<std::uint32_t>(Width), static_cast<std::uint32_t>(Height),
+                    static_cast<std::uint32_t>(Locked.Pitch), Locked.pBits, PfIndex(D3dFormat)};
         }
     }
 
@@ -4666,10 +4662,8 @@ GENRESULT DACOM_API FDirectX9::IsTexture(void* A)
     return GR_OK;
 }
 // RP8: FDirectX8::LockTexture
-GENRESULT DACOM_API FDirectX9::LockTexture(void* A, int Level, void* C)
+GENRESULT DACOM_API FDirectX9::LockTexture(void* Handle, int Level, FRpLockedRect* Out)
 {
-    void* Handle = A;
-    unsigned long* Out = (unsigned long*)(C);
     if (Device_ == nullptr)
     {
         Rp9Fdump(kFdumpWarning, 3244, "WARNING", "lock_texture() called outside of device lifetime");
@@ -4699,17 +4693,12 @@ GENRESULT DACOM_API FDirectX9::LockTexture(void* A, int Level, void* C)
     // 06d0e059: LockRect (+0x24)(&Locked, NULL, USE_SYSLOCK ? 0 : NOSYSLOCK 0x800); hr < 0 ->
     // 'lock_texture: %s' 0xcc8.
     const unsigned long LockFlags = ((SwapFlags_ >> 1) & 1) != 0 ? 0ul : 0x800ul;
-    D3DLOCKED_RECT Locked;
+    D3DLOCKED_RECT Locked{};
     Hr = Surface->LockRect(&Locked, nullptr, LockFlags);
     if (Hr < 0)
         FdumpHr("lock_texture: %s", Hr, 3272);
-    // 06d0e134: written whatever the lock returned: +0x10 FUN_06d5cc30(desc.Format),
-    // +0 desc.Width, +4 desc.Height, +8 pitch, +0xc bits. Then release the surface, return hr.
-    Out[4] = PfIndex((unsigned int)(Desc.Format));
-    Out[0] = Desc.Width;
-    Out[1] = Desc.Height;
-    Out[2] = (unsigned long)(Locked.Pitch);
-    Out[3] = (unsigned long)(Locked.pBits);
+    *Out = {Desc.Width, Desc.Height, static_cast<std::uint32_t>(Locked.Pitch),
+            Locked.pBits, PfIndex(static_cast<unsigned int>(Desc.Format))};
     Surface->Release();
     Surface = nullptr;
     return (GENRESULT)(Hr);

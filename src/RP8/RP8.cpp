@@ -541,13 +541,13 @@ namespace
         unsigned char bEnabled;     // +0 LightEnable state last committed to the device
         unsigned char bWantEnabled; // +1 state asked for by set_light_enable
         unsigned char bDataDirty;   // +2 Data must be resent with SetLight at the next flush
-        long Generation;            // +4 manager generation the record was queued in
+        std::int32_t Generation;    // +4 manager generation the record was queued in
         int D3dIndex;               // +8 D3D light index from the pool, -1 = none
         const D3DLIGHT8* Data;      // +C light data (add_light passes the handle itself)
         ~FRp8LightRecord();
     };
 
-    static_assert(sizeof(FRp8LightRecord) == 0x10, "light record 0x10");
+    static_assert(sizeof(FRp8LightRecord) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
     // The three globals in static-initializer order (table 06d64004/06d64008/06d6400c), so they
     // are destroyed in reverse, as retail's atexit entries run: the map first (its records
@@ -1813,13 +1813,13 @@ void FRp8RenderStateCache::ResetGeneration() // formerly RsQueueResetGeneration
 }
 
 // Returns the requested value even when a later device write fails.
-unsigned long FRp8RenderStateCache::GetPending(unsigned int StateId) const // formerly RsQueueReadPending
+std::uint32_t FRp8RenderStateCache::GetPending(unsigned int StateId) const // formerly RsQueueReadPending
 {
     return Entries[StateId].Pending;
 }
 
 HRESULT FRp8RenderStateCache::Apply(IDirect3DDevice8* Device, unsigned int StateId,
-                                    unsigned long Value) // formerly RsQueueApply
+                                    std::uint32_t Value) // formerly RsQueueApply
 {
     const HRESULT Hr = Device->SetRenderState((D3DRENDERSTATETYPE)StateId, Value);
     if (SUCCEEDED(Hr))
@@ -1833,7 +1833,7 @@ HRESULT FRp8RenderStateCache::Apply(IDirect3DDevice8* Device, unsigned int State
 static bool g_RsQueueOverflowReported = false;
 
 // Disabled states ignore requests; the result indicates membership in this generation.
-bool FRp8RenderStateCache::MarkDirty(unsigned int StateId, unsigned long Value) // formerly RsQueueMarkDirty
+bool FRp8RenderStateCache::MarkDirty(unsigned int StateId, std::uint32_t Value) // formerly RsQueueMarkDirty
 {
     FRp8RenderStateEntry& Entry = Entries[StateId];
     if (Entry.bEnabled != 0)
@@ -2732,7 +2732,7 @@ GENRESULT DACOM_API FDirectX8::GetPipelineState(int Id, int* Out)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FDirectX8::GetDeviceInfo(void* Out520)
+GENRESULT DACOM_API FDirectX8::GetDeviceInfo(void* OutAdapter)
 {
     // FUN_06d082d1: startup check (line 0x6eb); Count = begin ? (end-begin)/0x520 : 0;
     // AdapterIndex_ < Count (JNC) -> REP MOVSD 0x148 dwords, 0; else -1.
@@ -2744,7 +2744,7 @@ GENRESULT DACOM_API FDirectX8::GetDeviceInfo(void* Out520)
     const unsigned long Count = (unsigned long)(Adapters.size());
     if (AdapterIndex_ >= Count)
         return GR_GENERIC;
-    memcpy(Out520, &Adapters[AdapterIndex_], 0x520);
+    memcpy(OutAdapter, &Adapters[AdapterIndex_], sizeof(FRp8Adapter));
     return GR_OK;
 }
 
@@ -3354,7 +3354,7 @@ GENRESULT DACOM_API FDirectX8::GetModeBlob(void* OutAdapter, void* OutMode)
     memcpy(OutMode, ModeBlob_, sizeof(ModeBlob_));
     return (GENRESULT)(AdapterIndex_);
 }
-GENRESULT DACOM_API FDirectX8::LockBuffer(void* Out)
+GENRESULT DACOM_API FDirectX8::LockBuffer(FRpLockedRect* Out)
 {
     // FUN_06d09f96 RET 0x8, traced line by line. Out = 5 dwords {w, h, pitch, bits, pfenum}.
     const GENRESULT Ready = NeedBuffers(
@@ -3455,12 +3455,8 @@ GENRESULT DACOM_API FDirectX8::LockBuffer(void* Out)
         else
         {
             // 06d0a611: Out+8 pitch, +0xc bits, +0x10 FUN_06d5cc30(fmt), +0 w, +4 h.
-            unsigned long* OutDwords = (unsigned long*)(Out);
-            OutDwords[2] = (unsigned long)(Locked.Pitch);
-            OutDwords[3] = (unsigned long)(Locked.pBits);
-            OutDwords[4] = PfIndex(D3dFormat);
-            OutDwords[0] = (unsigned long)(Width);
-            OutDwords[1] = (unsigned long)(Height);
+            *Out = {static_cast<std::uint32_t>(Width), static_cast<std::uint32_t>(Height),
+                    static_cast<std::uint32_t>(Locked.Pitch), Locked.pBits, PfIndex(D3dFormat)};
         }
     }
 
@@ -4143,10 +4139,8 @@ GENRESULT DACOM_API FDirectX8::IsTexture(void* A)
         return GR_GENERIC;
     return GR_OK;
 }
-GENRESULT DACOM_API FDirectX8::LockTexture(void* A, int Level, void* C)
+GENRESULT DACOM_API FDirectX8::LockTexture(void* Handle, int Level, FRpLockedRect* Out)
 {
-    void* Handle = A;
-    unsigned long* Out = (unsigned long*)(C);
     if (Device_ == nullptr)
     {
         Rp8Fdump(kFdumpWarning, 3244, "WARNING", "lock_texture() called outside of device lifetime");
@@ -4176,17 +4170,12 @@ GENRESULT DACOM_API FDirectX8::LockTexture(void* A, int Level, void* C)
     // 06d0e059: LockRect (+0x24)(&Locked, NULL, USE_SYSLOCK ? 0 : NOSYSLOCK 0x800); hr < 0 ->
     // 'lock_texture: %s' 0xcc8.
     const unsigned long LockFlags = ((SwapFlags_ >> 1) & 1) != 0 ? 0ul : 0x800ul;
-    D3DLOCKED_RECT Locked;
+    D3DLOCKED_RECT Locked{};
     Hr = Surface->LockRect(&Locked, nullptr, LockFlags);
     if (Hr < 0)
         FdumpHr("lock_texture: %s", Hr, 3272);
-    // 06d0e134: written whatever the lock returned: +0x10 FUN_06d5cc30(desc.Format),
-    // +0 desc.Width, +4 desc.Height, +8 pitch, +0xc bits. Then release the surface, return hr.
-    Out[4] = PfIndex((unsigned int)(Desc.Format));
-    Out[0] = Desc.Width;
-    Out[1] = Desc.Height;
-    Out[2] = (unsigned long)(Locked.Pitch);
-    Out[3] = (unsigned long)(Locked.pBits);
+    *Out = {Desc.Width, Desc.Height, static_cast<std::uint32_t>(Locked.Pitch),
+            Locked.pBits, PfIndex(static_cast<unsigned int>(Desc.Format))};
     Surface->Release();
     Surface = nullptr;
     return (GENRESULT)(Hr);
@@ -4503,14 +4492,14 @@ GENRESULT DACOM_API FDirectX8::SetTextureStageState(int Stage, int Type, int Val
     // FUN_06d0fbcf 06d0fc40: entry {value, valid byte}; valid && value == Value -> nothing;
     // else Device+0xfc SetTextureStageState, valid = (hr >= 0), valid -> value = Value; 0.
     FRp8TextureStageState& Cache = DeviceStates_.TextureStates[Stage][Type];
-    if (Cache.bValid != 0 && Cache.Value == (unsigned long)Value)
+    if (Cache.bValid != 0 && Cache.Value == static_cast<std::uint32_t>(Value))
         return GR_OK;
     const HRESULT Hr = Device_->SetTextureStageState((DWORD)Stage,
                                                      (D3DTEXTURESTAGESTATETYPE)Type,
                                                      (DWORD)Value);
     Cache.bValid = Hr >= 0 ? 1 : 0;
     if (Cache.bValid != 0)
-        Cache.Value = (unsigned long)Value;
+        Cache.Value = static_cast<std::uint32_t>(Value);
     return GR_OK;
 }
 GENRESULT DACOM_API FDirectX8::GetTextureStageState(int Stage, int Type, int* Out)

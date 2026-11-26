@@ -101,14 +101,12 @@ namespace
                L"\u03bd\u03be\u03bf\u03c0\u03c1\u03c2\u03c3\u03c4\u03c5\u03c6";
     }
 
-    unsigned long count_nonblack(const std::uint32_t* lock, unsigned width, unsigned height,
-                                 unsigned stride)
+    unsigned long count_nonblack(const FRpLockedRect& lock, unsigned width, unsigned height)
     {
-        const auto* pixels = reinterpret_cast<const unsigned char*>(
-            static_cast<std::uintptr_t>(lock[3]));
+        const auto* pixels = static_cast<const unsigned char*>(lock.Pixels);
         unsigned long nonblack = 0;
         for (unsigned y = 0; y < height; ++y) {
-            const auto* row = pixels + y * stride;
+            const auto* row = pixels + y * lock.Pitch;
             for (unsigned x = 0; x < width; ++x) {
                 const auto* pixel = row + x * 4u;
                 if (pixel[0] > 8u || pixel[1] > 8u || pixel[2] > 8u) {
@@ -275,12 +273,12 @@ int main(int argc, char** argv)
             pipeline->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE) == GR_OK,
             "configure actual RP8 UI drawing states");
 
-    std::uint32_t baseline[5]{};
-    require(pipeline->LockBuffer(baseline) == GR_OK && baseline[0] == 640 && baseline[1] == 480 &&
-            baseline[2] >= 640 * 4u && baseline[3],
+    FRpLockedRect baseline{};
+    require(pipeline->LockBuffer(&baseline) == GR_OK && baseline.Width == 640 && baseline.Height == 480 &&
+            baseline.Pitch >= 640 * 4u && baseline.Pixels,
             "baseline framebuffer lock");
     const unsigned long baseline_nonblack =
-        count_nonblack(baseline, 640, 480, baseline[2]);
+        count_nonblack(baseline, 640, 480);
     require(pipeline->UnlockBuffer() == GR_OK, "baseline framebuffer unlock");
     require(baseline_nonblack == 0, "baseline framebuffer is black before the modal");
 
@@ -332,10 +330,10 @@ int main(int argc, char** argv)
     const int wrapped_lines = FontStringChildCount(text_font);
     require(wrapped_lines >= 2, "multi-line wrap produced several wrapped line children");
 
-    std::uint32_t painted[5]{};
-    require(pipeline->LockBuffer(painted) == GR_OK && painted[3],
+    FRpLockedRect painted{};
+    require(pipeline->LockBuffer(&painted) == GR_OK && painted.Pixels,
             "modal framebuffer lock");
-    const unsigned long painted_nonblack = count_nonblack(painted, 640, 480, painted[2]);
+    const unsigned long painted_nonblack = count_nonblack(painted, 640, 480);
     require(pipeline->UnlockBuffer() == GR_OK, "modal framebuffer unlock");
     require(painted_nonblack > baseline_nonblack,
             "actual NnError::Draw paints modal pixels to the RP8 target");

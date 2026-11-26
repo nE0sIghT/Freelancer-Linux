@@ -37,6 +37,20 @@ static const char kRp9ComponentName[] = "DirectX9";
 // deformable2, flmaterials, rendcomp, rp8, shading, DALib); their error texts name the IID macro
 // "IID_IRenderPipeline" ("Alchemy: init: unable to acquire IID_IRenderPipeline"). "8B" is the
 // IID's version suffix, not part of the type name.
+// Pixels stay valid until UnlockBuffer or UnlockTexture.
+struct FRpLockedRect
+{
+    std::uint32_t Width;
+    std::uint32_t Height;
+    std::uint32_t Pitch;
+    void* Pixels;
+    std::uint32_t Format;
+};
+
+static_assert(offsetof(FRpLockedRect, Pixels) == (sizeof(void*) == 4 ? 12 : 16));
+static_assert(offsetof(FRpLockedRect, Format) == (sizeof(void*) == 4 ? 16 : 24));
+static_assert(sizeof(FRpLockedRect) == (sizeof(void*) == 4 ? 20 : 32));
+
 struct IRenderPipeline : IDAComponent
 {
     // slot 3
@@ -47,8 +61,8 @@ struct IRenderPipeline : IDAComponent
     virtual GENRESULT DACOM_API SetPipelineState(int Id, int Value) = 0;
     // slot 6 FUN_06d0823e
     virtual GENRESULT DACOM_API GetPipelineState(int Id, int* Out) = 0;
-    // slot 7 FUN_06d082d1
-    virtual GENRESULT DACOM_API GetDeviceInfo(void* Out520) = 0;
+    // slot 7 FUN_06d082d1. Out holds the provider's native adapter descriptor.
+    virtual GENRESULT DACOM_API GetDeviceInfo(void* OutAdapter) = 0;
     // slot 8 FUN_06d083d2
     virtual GENRESULT DACOM_API QueryDeviceAbility(unsigned int Index, unsigned long* Out) = 0;
     // slot 9 FUN_06d08461
@@ -68,7 +82,7 @@ struct IRenderPipeline : IDAComponent
     // slot 16 FUN_06d09d28
     virtual GENRESULT DACOM_API SwapBuffers() = 0;
     // slot 17 FUN_06d09f96 RET 0x8
-    virtual GENRESULT DACOM_API LockBuffer(void* Out) = 0;
+    virtual GENRESULT DACOM_API LockBuffer(FRpLockedRect* Out) = 0;
     // slot 18 FUN_06d0a6c1
     virtual GENRESULT DACOM_API UnlockBuffer() = 0;
     // slot 19 FUN_06d0a7ec RET 0xC — this + Out + unread Unused (body never
@@ -137,7 +151,7 @@ struct IRenderPipeline : IDAComponent
     // slot 47 FUN_06d0dc51
     virtual GENRESULT DACOM_API IsTexture(void* Handle) = 0;
     // slot 48 FUN_06d0dce3
-    virtual GENRESULT DACOM_API LockTexture(void* Handle, int Level, void* Out) = 0;
+    virtual GENRESULT DACOM_API LockTexture(void* Handle, int Level, FRpLockedRect* Out) = 0;
     // slot 49 FUN_06d0e1af
     virtual GENRESULT DACOM_API UnlockTexture(void* Handle, int Level) = 0;
     // slot 50 FUN_06d0e3d9 RET 0xC

@@ -1755,9 +1755,9 @@ void NebulaDrawCloudsPanels(FNebulaEffect* Nebula, void* Camera)
     // (slot +0x48).
     if (G_NebulaCloudsLockBackBuffer != 0)
     {
-        unsigned long LockDesc[5];
-        LockDesc[4] = static_cast<unsigned long>(PixelFormatFromD3D(0));
-        DALib::Pipeline->LockBuffer(LockDesc);
+        FRpLockedRect LockDesc{};
+        LockDesc.Format = static_cast<std::uint32_t>(PixelFormatFromD3D(0));
+        DALib::Pipeline->LockBuffer(&LockDesc);
         DALib::Pipeline->UnlockBuffer();
     }
 }

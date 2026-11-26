@@ -147,14 +147,14 @@ int main(int argc, char** argv)
             pipeline->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE) == GR_OK,
             "configure actual RP8 UI drawing states");
 
-    std::uint32_t baseline[5]{};
-    require(pipeline->LockBuffer(baseline) == GR_OK && baseline[0] == 640 && baseline[1] == 480 &&
-            baseline[2] >= 640 * 4u && baseline[3],
+    FRpLockedRect baseline{};
+    require(pipeline->LockBuffer(&baseline) == GR_OK && baseline.Width == 640 && baseline.Height == 480 &&
+            baseline.Pitch >= 640 * 4u && baseline.Pixels,
             "baseline framebuffer lock");
-    const auto* baseline_pixels = reinterpret_cast<const unsigned char*>(baseline[3]);
+    const auto* baseline_pixels = reinterpret_cast<const unsigned char*>(baseline.Pixels);
     unsigned long baseline_nonblack = 0;
     for (unsigned y = 0; y < 480; ++y) {
-        const auto* row = baseline_pixels + y * baseline[2];
+        const auto* row = baseline_pixels + y * baseline.Pitch;
         for (unsigned x = 0; x < 640; ++x) {
             const auto* pixel = row + x * 4u;
             if (pixel[0] > 8u || pixel[1] > 8u || pixel[2] > 8u) {
@@ -215,18 +215,18 @@ int main(int argc, char** argv)
             levels == 1 && tex_w == page->PageW && tex_h == page->PageH,
             "texture dimensions match atlas page");
 
-    unsigned long lock[5]{};
-    lock[4] = static_cast<unsigned long>(PixelFormatFromD3D(0));
-    require(DALib::Pipeline->LockTexture(page->Texture, 0, lock) == GR_OK && lock[2] >= tex_w * 2u &&
-            reinterpret_cast<void*>(lock[3]) != nullptr,
+    FRpLockedRect lock{};
+    lock.Format = static_cast<unsigned long>(PixelFormatFromD3D(0));
+    require(DALib::Pipeline->LockTexture(page->Texture, 0, &lock) == GR_OK && lock.Pitch >= tex_w * 2u &&
+            lock.Pixels != nullptr,
             "lock actual RP8 font atlas texture");
 
     unsigned long nonzero16 = 0;
     unsigned long alpha_bit = 0;
     unsigned long malformed_alpha = 0;
-    const auto* locked = reinterpret_cast<const unsigned char*>(static_cast<std::uintptr_t>(lock[3]));
+    const auto* locked = static_cast<const unsigned char*>(lock.Pixels);
     for (unsigned y = 0; y < page->UsedH; ++y) {
-        const auto* row = locked + y * lock[2];
+        const auto* row = locked + y * lock.Pitch;
         const auto* pixels = reinterpret_cast<const unsigned short*>(row);
         for (unsigned x = 0; x < page->UsedW; ++x) {
             const unsigned short pixel = pixels[x];
@@ -254,14 +254,14 @@ int main(int argc, char** argv)
     ScreenQuadFlush(pipeline, G_ScreenQuadCurrentListKey);
     require(pipeline->EndScene() == GR_OK, "end actual RP8 scene");
 
-    std::uint32_t buffer[5]{};
-    require(pipeline->LockBuffer(buffer) == GR_OK && buffer[0] == 640 && buffer[1] == 480 &&
-            buffer[2] >= 640 * 4u && buffer[3],
+    FRpLockedRect buffer{};
+    require(pipeline->LockBuffer(&buffer) == GR_OK && buffer.Width == 640 && buffer.Height == 480 &&
+            buffer.Pitch >= 640 * 4u && buffer.Pixels,
             "actual RP8 framebuffer readback");
-    const auto* pixels = reinterpret_cast<const unsigned char*>(buffer[3]);
+    const auto* pixels = reinterpret_cast<const unsigned char*>(buffer.Pixels);
     unsigned long visible = 0;
     for (unsigned y = 10; y < 10 + page->UsedH; ++y) {
-        const auto* row = pixels + y * buffer[2];
+        const auto* row = pixels + y * buffer.Pitch;
         for (unsigned x = 10; x < 10 + page->UsedW; ++x) {
             const auto* pixel = row + x * 4u;
             if (pixel[0] > 8u || pixel[1] > 8u || pixel[2] > 8u) {
