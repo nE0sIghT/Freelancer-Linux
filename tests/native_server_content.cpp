@@ -7,6 +7,7 @@
 #include "FactionProps.h"
 #include "RandomMissionGen.h"
 #include "common_ini.h"
+#include "common_misc.h"
 #include "dacom.h"
 #include "linux_port/module_loader.h"
 
@@ -150,6 +151,14 @@ int main(int argc, char** argv)
             fl_port::get_module_symbol(*content, "_Z16RollNpcNameValuePK6FmtStrS1_Pi"));
         CHECK(rollName != nullptr);
         if (rollName) {
+            std::srand(1);
+            int mixedModuleName = 0;
+            rollName(nullptr, nullptr, &mixedModuleName);
+            CHECK(mixedModuleName == 1);
+            const Vector mixedModuleBox = random_inside_box(1.f, 1.f, 1.f);
+            CHECK(mixedModuleBox.x == 18467.f / 32768.f);
+            CHECK(mixedModuleBox.y == 6334.f / 32768.f);
+            CHECK(mixedModuleBox.z == 26500.f / 32768.f);
             constexpr unsigned seed = 17;
             std::srand(seed);
             (void)std::rand();
