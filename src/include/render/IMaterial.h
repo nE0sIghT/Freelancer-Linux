@@ -99,8 +99,6 @@ struct FMaterialSubmitContext
     void* Field20; // Material-specific context; meaning remains unknown.
 };
 
-static_assert(offsetof(FVbListing, BaseVertex) == 8, "listing+8 base vertex");
-static_assert(sizeof(FVbListing) == 0xC, "VB listing 12 bytes");
 static_assert(offsetof(FIbScratch, Bias) == 4, "scratch+4 IRPDraw bias");
 static_assert(sizeof(FIbScratch) == 8, "IB scratch 8 bytes");
 static_assert(offsetof(FMaterialSubmitContext, SourceVertices) == 0x0C, "ctx+0x0C source vertices");

@@ -17,6 +17,7 @@
 #include "x86math.h"
 #include "msvcrt_compat.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstddef>
@@ -5508,8 +5509,8 @@ namespace
                                  unsigned int StartVertex, unsigned int Count)
     {
         // FUN_06d1f602 — dest stride 0x18 (pos+normal, exact fit, no gap).
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x18u;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x18, ++PosIdx, ++NormIdx)
         {
@@ -5523,8 +5524,8 @@ namespace
     {
         // FUN_06d1f818 — dest stride 0x28; only pos+normal (0x18 bytes) populated, bytes
         // [0x18,0x28) of every record are left untouched (matches retail exactly).
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x28u;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x28, ++PosIdx, ++NormIdx)
         {
@@ -5537,8 +5538,8 @@ namespace
                                  unsigned int StartVertex, unsigned int Count)
     {
         // FUN_06d1fa33 — dest stride 0x2C; pos+normal populated, rest left untouched.
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x2Cu;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x2C, ++PosIdx, ++NormIdx)
         {
@@ -5551,8 +5552,8 @@ namespace
                                  unsigned int StartVertex, unsigned int Count)
     {
         // FUN_06d1fc57 — dest stride 0x20; pos+normal populated, rest left untouched.
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x20u;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x20, ++PosIdx, ++NormIdx)
         {
@@ -5565,9 +5566,9 @@ namespace
                                     unsigned int StartVertex, unsigned int Count)
     {
         // FUN_06d1fe6f — dest stride 0x28: pos[0x0], normal[0xC], tex0[0x18] (no gap).
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
-        const unsigned long* TexIdx = Src->Tex[0].IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* TexIdx = Src->Tex[0].IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x28u;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x28, ++PosIdx, ++NormIdx, ++TexIdx)
         {
@@ -5582,9 +5583,9 @@ namespace
     {
         // FUN_06d20138 — dest stride 0x2C: pos[0x0], normal[0xC], 4-byte gap at [0x18,0x1C),
         // tex0[0x1C]. Bytes [0x24,0x2C) left untouched.
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
-        const unsigned long* TexIdx = Src->Tex[0].IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* TexIdx = Src->Tex[0].IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x2Cu;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x2C, ++PosIdx, ++NormIdx, ++TexIdx)
         {
@@ -5599,10 +5600,10 @@ namespace
     {
         // FUN_06d20409 — dest stride 0x2C: pos[0x0], normal[0xC], diffuse[0x18] (1 dword),
         // tex0[0x1C]. Bytes [0x24,0x2C) left untouched.
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
-        const unsigned long* DiffIdx = Src->Diffuse.IndexArray + StartVertex;
-        const unsigned long* TexIdx = Src->Tex[0].IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* DiffIdx = Src->Diffuse.IndexArray + StartVertex;
+        const FRpVertexIndex* TexIdx = Src->Tex[0].IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x2Cu;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x2C, ++PosIdx, ++NormIdx, ++DiffIdx, ++TexIdx)
         {
@@ -5618,10 +5619,10 @@ namespace
     {
         // FUN_06d20754 — dest stride 0x2C: pos[0x0], normal[0xC], 4-byte gap at [0x18,0x1C),
         // tex0[0x1C], tex1[0x24].
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
-        const unsigned long* Tex0Idx = Src->Tex[0].IndexArray + StartVertex;
-        const unsigned long* Tex1Idx = Src->Tex[1].IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* Tex0Idx = Src->Tex[0].IndexArray + StartVertex;
+        const FRpVertexIndex* Tex1Idx = Src->Tex[1].IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x2Cu;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x2C, ++PosIdx, ++NormIdx, ++Tex0Idx, ++Tex1Idx)
         {
@@ -5636,9 +5637,9 @@ namespace
                                     unsigned int StartVertex, unsigned int Count)
     {
         // FUN_06d20ad2 — dest stride 0x20: pos[0x0], normal[0xC], tex0[0x18] (exact fit).
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
-        const unsigned long* TexIdx = Src->Tex[0].IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* TexIdx = Src->Tex[0].IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x20u;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x20, ++PosIdx, ++NormIdx, ++TexIdx)
         {
@@ -5653,10 +5654,10 @@ namespace
     {
         // FUN_06d20d92 — dest stride 0x24: pos[0x0], normal[0xC], diffuse[0x18], tex0[0x1C]
         // (exact fit, no gap).
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
-        const unsigned long* DiffIdx = Src->Diffuse.IndexArray + StartVertex;
-        const unsigned long* TexIdx = Src->Tex[0].IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* DiffIdx = Src->Diffuse.IndexArray + StartVertex;
+        const FRpVertexIndex* TexIdx = Src->Tex[0].IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x24u;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x24, ++PosIdx, ++NormIdx, ++DiffIdx, ++TexIdx)
         {
@@ -5672,10 +5673,10 @@ namespace
     {
         // FUN_06d210dd — dest stride 0x28: pos[0x0], normal[0xC], tex0[0x18], tex1[0x20]
         // (exact fit, no gap).
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
-        const unsigned long* Tex0Idx = Src->Tex[0].IndexArray + StartVertex;
-        const unsigned long* Tex1Idx = Src->Tex[1].IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* Tex0Idx = Src->Tex[0].IndexArray + StartVertex;
+        const FRpVertexIndex* Tex1Idx = Src->Tex[1].IndexArray + StartVertex;
         unsigned char* Out = Dst + StartVertex * 0x28u;
         for (unsigned int i = 0; i < Count; ++i, Out += 0x28, ++PosIdx, ++NormIdx, ++Tex0Idx, ++Tex1Idx)
         {
@@ -5761,28 +5762,27 @@ namespace
                 "VertexBufferManager: Using SLOOOW indexed copy. src_fmt=0x%x dst_fmt=0x%x\n",
                 Src->SrcFvf, DstFvf);
 
-        const unsigned char* Base = (const unsigned char*)(Src);
         const unsigned int SrcFvf = Src->SrcFvf;
 
         const unsigned int PosStride = Src->Position.Stride;
-        const unsigned long* PosIdx = Src->Position.IndexArray + StartVertex;
+        const FRpVertexIndex* PosIdx = Src->Position.IndexArray + StartVertex;
 
         const bool bSrcHasNormal = (SrcFvf & 0x10) != 0;
         const unsigned int NormStride = Src->Normal.Stride;
-        const unsigned long* NormIdx = Src->Normal.IndexArray + StartVertex;
+        const FRpVertexIndex* NormIdx = bSrcHasNormal ? Src->Normal.IndexArray + StartVertex : nullptr;
 
         const bool bSrcHasDiffuse = (SrcFvf & 0x40) != 0;
         const unsigned int DiffStride = Src->Diffuse.Stride;
-        const unsigned long* DiffIdx = Src->Diffuse.IndexArray + StartVertex;
+        const FRpVertexIndex* DiffIdx = bSrcHasDiffuse ? Src->Diffuse.IndexArray + StartVertex : nullptr;
 
-        const unsigned int SrcTexCount = (SrcFvf & 0xF00) >> 8;
-        const unsigned char* TexBase[8] = {};
-        unsigned int TexStride[8] = {};
-        unsigned int TexByteSize[8] = {};
-        const unsigned long* TexIdx[8] = {};
-        for (unsigned int Index = 0; Index < SrcTexCount && Index < 8; ++Index)
+        const unsigned int SrcTexCount = std::min((SrcFvf & 0xF00u) >> 8, 2u);
+        const unsigned char* TexBase[2] = {};
+        unsigned int TexStride[2] = {};
+        unsigned int TexByteSize[2] = {};
+        const FRpVertexIndex* TexIdx[2] = {};
+        for (unsigned int Index = 0; Index < SrcTexCount; ++Index)
         {
-            const FRpVertexStream* Set = (const FRpVertexStream*)(Base + 0x40 + Index * 0x14);
+            const FRpVertexStream* Set = &Src->Tex[Index];
             TexBase[Index] = Set->Base;
             TexByteSize[Index] = Set->ByteSize;
             TexStride[Index] = Set->Stride;
@@ -5845,7 +5845,6 @@ namespace
                 "VertexBufferManager: Using SLOOOW unindexed copy. src_fmt=0x%x dst_fmt=0x%x\n",
                 Src->SrcFvf, DstFvf);
 
-        const unsigned char* Base = (const unsigned char*)(Src);
         const unsigned int SrcFvf = Src->SrcFvf;
 
         const unsigned int PosStride = Src->Position.Stride;
@@ -5853,19 +5852,19 @@ namespace
 
         const bool bSrcHasNormal = (SrcFvf & 0x10) != 0;
         const unsigned int NormStride = Src->Normal.Stride;
-        const unsigned char* NormPtr = Src->Normal.Base + StartVertex * NormStride;
+        const unsigned char* NormPtr = bSrcHasNormal ? Src->Normal.Base + StartVertex * NormStride : nullptr;
 
         const bool bSrcHasDiffuse = (SrcFvf & 0x40) != 0;
         const unsigned int DiffStride = Src->Diffuse.Stride;
-        const unsigned char* DiffPtr = Src->Diffuse.Base + StartVertex * DiffStride;
+        const unsigned char* DiffPtr = bSrcHasDiffuse ? Src->Diffuse.Base + StartVertex * DiffStride : nullptr;
 
-        const unsigned int SrcTexCount = (SrcFvf & 0xF00) >> 8;
-        const unsigned char* TexPtr[8] = {};
-        unsigned int TexStride[8] = {};
-        unsigned int TexByteSize[8] = {};
-        for (unsigned int Index = 0; Index < SrcTexCount && Index < 8; ++Index)
+        const unsigned int SrcTexCount = std::min((SrcFvf & 0xF00u) >> 8, 2u);
+        const unsigned char* TexPtr[2] = {};
+        unsigned int TexStride[2] = {};
+        unsigned int TexByteSize[2] = {};
+        for (unsigned int Index = 0; Index < SrcTexCount; ++Index)
         {
-            const FRpVertexStream* Set = (const FRpVertexStream*)(Base + 0x40 + Index * 0x14);
+            const FRpVertexStream* Set = &Src->Tex[Index];
             TexByteSize[Index] = Set->ByteSize;
             TexStride[Index] = Set->Stride;
             const unsigned char* SetBase = Set->Base;

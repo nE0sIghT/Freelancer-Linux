@@ -2006,7 +2006,7 @@ static void NegateTwoPassNormals(const FRpVertexSrcDesc* Source, unsigned long S
     uintptr_t Destination = (uintptr_t)Vertices + DestPosSize;
     if ((Source->Flags & 4) != 0)
     {
-        const unsigned long* Indices = Source->Normal.IndexArray + Start;
+        const FRpVertexIndex* Indices = Source->Normal.IndexArray + Start;
         for (unsigned long Index = 0; Index < Count; ++Index)
         {
             const float* Normal = (const float*)(

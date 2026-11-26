@@ -9,7 +9,9 @@
 #include "dacom.h"
 #include "render/d3d8_min.h"
 
+#include <climits>
 #include <cstddef>
+#include <cstdint>
 
 // IRPTexture parameter types: the FileSystem interface is declared in readfile.h, the image
 // info record is the DirectX 8.1 SDK's D3DXIMAGE_INFO (d3dx8tex.h).
@@ -255,12 +257,19 @@ struct IRenderPipeline : IDAComponent
 // with Flags 2 and Count in each stream); RP8's converters read Flags, SrcFvf and each stream's
 // Base / Stride / IndexArray (the generic fallbacks also a texcoord stream's ByteSize), never a
 // stream's Count or the trailing SrcCount.
+// Serialized vertex remaps use one DWORD per index on every host.
+#if ULONG_MAX == UINT32_MAX
+using FRpVertexIndex = unsigned long;
+#else
+using FRpVertexIndex = std::uint32_t;
+#endif
+
 struct FRpVertexStream
 {
     const unsigned char* Base;       // +0x00
     unsigned int ByteSize;           // +0x04  bytes of the element (0xc position, 4 colour, ...)
     unsigned int Stride;             // +0x08  bytes between two vertices of this stream
-    const unsigned long* IndexArray; // +0x0c  one DWORD per vertex when Flags & 4 (indexed)
+    const FRpVertexIndex* IndexArray; // +0x0c  one DWORD per vertex when Flags & 4 (indexed)
     unsigned int Count;              // +0x10  vertices in the stream
 };
 
@@ -275,19 +284,20 @@ struct FRpVertexSrcDesc
     unsigned int SrcCount;           // +0x6c
 };
 
-static_assert(sizeof(FRpVertexStream) == 0x14, "FRpVertexStream is 0x14 bytes");
-static_assert(sizeof(FRpVertexSrcDesc) == 0x70, "FRpVertexSrcDesc is 0x70 bytes");
-static_assert(offsetof(FRpVertexSrcDesc, Normal) == 0x18, "FRpVertexSrcDesc +0x18 normal");
-static_assert(offsetof(FRpVertexSrcDesc, Diffuse) == 0x2c, "FRpVertexSrcDesc +0x2c diffuse");
-static_assert(offsetof(FRpVertexSrcDesc, Tex) == 0x40, "FRpVertexSrcDesc +0x40 texcoords");
-static_assert(offsetof(FRpVertexSrcDesc, SrcFvf) == 0x68, "FRpVertexSrcDesc +0x68 source FVF");
+static_assert(sizeof(FRpVertexIndex) == 4);
+static_assert(sizeof(FRpVertexStream) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(sizeof(FRpVertexSrcDesc) == (sizeof(void*) == 4 ? 0x70 : 0xB0));
+static_assert(offsetof(FRpVertexSrcDesc, Normal) == (sizeof(void*) == 4 ? 0x18 : 0x28));
+static_assert(offsetof(FRpVertexSrcDesc, Diffuse) == (sizeof(void*) == 4 ? 0x2C : 0x48));
+static_assert(offsetof(FRpVertexSrcDesc, Tex) == (sizeof(void*) == 4 ? 0x40 : 0x68));
+static_assert(offsetof(FRpVertexSrcDesc, SrcFvf) == (sizeof(void*) == 4 ? 0x68 : 0xA8));
 
 // Borrowed vertex-buffer handle and draw offset.
 struct FVbListing
 {
     void* VertexBuffer;
-    unsigned long Fvf;
-    unsigned long BaseVertex;
+    unsigned int Fvf;
+    unsigned int BaseVertex;
 };
 
 // RP8 writes the listing and locked memory; materials borrow the listing prefix.
@@ -296,9 +306,10 @@ struct FVertexMemoryLock
     FVbListing Listing;
     void* Vertices;
 };
-static_assert(sizeof(FVbListing) == 0xC, "vertex listing three words");
-static_assert(offsetof(FVertexMemoryLock, Vertices) == 0xC, "vertex memory after listing");
-static_assert(sizeof(FVertexMemoryLock) == 0x10, "vertex memory lock four words");
+static_assert(sizeof(FVbListing) == sizeof(void*) + 8);
+static_assert(offsetof(FVbListing, BaseVertex) == sizeof(void*) + 4);
+static_assert(offsetof(FVertexMemoryLock, Vertices) == sizeof(FVbListing));
+static_assert(sizeof(FVertexMemoryLock) == 2 * sizeof(void*) + 8);
 
 struct IVertexBufferManager : IDAComponent
 {

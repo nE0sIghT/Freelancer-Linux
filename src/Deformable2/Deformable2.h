@@ -186,7 +186,7 @@ struct FMeshArchetype : FDeformMesh
 
     unsigned long ParseTag;     // +0x0C FVF (0x112 after UTF)
     int PointIndexCount;        // +0x10
-    unsigned long* PointIndices;         // +0x14
+    FRpVertexIndex* PointIndices;         // +0x14
     int FaceGroupCount;         // +0x18
     FFaceGroup* FaceGroups;     // +0x1C counted body
     // +0x20: read only by slot 1 (LAB_065f8b60, added to +0x10). No MOV/LEA/arith write to
@@ -206,7 +206,7 @@ struct FMeshArchetype : FDeformMesh
     unsigned long EyeUvTransformCount; // +0x48 formerly Field_0x48
     int UvCount;                // +0x4C  UV0 bytes >> 3
     void* UvData;               // +0x50  count * 8
-    unsigned long* UvIndices;            // +0x54  UV0_indices
+    FRpVertexIndex* UvIndices;            // +0x54  UV0_indices
     int UvDeformCount;          // +0x58 FUN_065f8480 rows
     FUvDeformRecord* UvDeform;  // +0x5C count * 0x24
     unsigned char NameHint;     // +0x60 vector pad

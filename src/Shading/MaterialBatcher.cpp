@@ -71,8 +71,8 @@ void FMaterialBatcher::CloneVertexStream(const FRpVertexStream& Source, FRpVerte
         Dest.Base = nullptr;
     if (Source.IndexArray != nullptr)
     {
-        const unsigned long Bytes = IndexCount * sizeof(unsigned long);
-        unsigned long* Copy = (unsigned long*)AllocateScratch(Bytes);
+        const unsigned long Bytes = IndexCount * sizeof(FRpVertexIndex);
+        FRpVertexIndex* Copy = (FRpVertexIndex*)AllocateScratch(Bytes);
         Dest.IndexArray = Copy;
         std::memcpy(Copy, Source.IndexArray, Bytes);
     }
@@ -596,7 +596,7 @@ void FMaterialBatcher::ProcessQueuedBin(FBatchBin* Bin)
             const unsigned long TriangleCount = Record.Field / 3;
             const FRpVertexSrcDesc& Source = *Record.Context.SourceVertices;
             const float* Positions = (const float*)Source.Position.Base;
-            const unsigned long* Remap = Source.Position.IndexArray;
+            const FRpVertexIndex* Remap = Source.Position.IndexArray;
             FBatchTriangle* Triangles = (FBatchTriangle*)AllocateScratch(TriangleCount * sizeof(FBatchTriangle));
             const unsigned short* Indices = Record.Context.Indices + Record.Zero;
             for (unsigned long TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)

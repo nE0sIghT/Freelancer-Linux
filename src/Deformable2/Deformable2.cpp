@@ -491,7 +491,7 @@ static void BuildVertexRemap(FMeshArchetype* Arch)
     Arch->RemapFinish = Lists + VertexCount;
     Arch->RemapCapacity = Arch->RemapFinish;
 
-    const unsigned long* Indices = Arch->PointIndices;
+    const FRpVertexIndex* Indices = Arch->PointIndices;
     const unsigned int Count = (unsigned int)Arch->PointIndexCount;
     for (unsigned int Index = 0; Index < Count; ++Index)
     {
@@ -1437,7 +1437,7 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
         if (Fs->Read((unsigned long)IndexHandle, Indices, IndexBytes, &Got, 0) != 0)
         {
             Arch->PointIndexCount = (int)IndexCount;
-            Arch->PointIndices = (unsigned long*)Indices;
+            Arch->PointIndices = (FRpVertexIndex*)Indices;
         }
         else
         {
@@ -1492,7 +1492,7 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
         unsigned long Got = 0;
         if (Fs->Read((unsigned long)UvIndexHandle, UvIndices, UvIndexBytes, &Got,
                      0) != 0)
-            Arch->UvIndices = (unsigned long*)UvIndices;
+            Arch->UvIndices = (FRpVertexIndex*)UvIndices;
         else
             delete[] UvIndices;
         Fs->CloseFile((unsigned long)UvIndexHandle);
