@@ -28,7 +28,10 @@
 
 #include <cstdint>
 
+// Preserve the retail i686 packing while keeping native pointers aligned.
+#if INTPTR_MAX == INT32_MAX
 #pragma pack(push, 4)
+#endif
 
 // operator new(0x10) in add (0634d40a), released through FUN_06391d5a.
 struct IVP_U_Min_Hash_Elem
@@ -38,7 +41,7 @@ struct IVP_U_Min_Hash_Elem
     int32_t              seq;   // +0x08 insertion counter (DAT_063edcc8), ties: lower first
     void*                elem;  // +0x0c the hashed pointer
 };
-static_assert(sizeof(IVP_U_Min_Hash_Elem) == 0x10, "IVP_U_Min_Hash_Elem size");
+static_assert(sizeof(IVP_U_Min_Hash_Elem) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 class IVP_U_Min_Hash
 {
@@ -77,6 +80,8 @@ private:
     // 0634d320 (thiscall, RET 8).
     void remove_sort(IVP_U_Min_Hash_Elem* Removed, int32_t Pos);
 };
-static_assert(sizeof(IVP_U_Min_Hash) == 0x14, "IVP_U_Min_Hash size");
+static_assert(sizeof(IVP_U_Min_Hash) == (sizeof(void*) == 4 ? 0x14 : 0x28));
 
+#if INTPTR_MAX == INT32_MAX
 #pragma pack(pop)
+#endif
