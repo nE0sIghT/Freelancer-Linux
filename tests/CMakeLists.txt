@@ -825,3 +825,11 @@ target_compile_definitions(native-file-heap-layout PRIVATE
   COMMON_EXPORTS DllMain=FlCommonDllMain)
 target_compile_options(native-file-heap-layout PRIVATE -fms-extensions -fdeclspec)
 add_test(NAME native-file-heap-layout COMMAND native-file-heap-layout)
+
+# TextRenderContext still prevents common_text.h from compiling on amd64.
+if(TARGET Common AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+  add_executable(native-fmtstr-layout native_fmtstr_layout.cpp)
+  target_link_libraries(native-fmtstr-layout PRIVATE Common)
+  target_compile_options(native-fmtstr-layout PRIVATE -fms-extensions -fdeclspec)
+  add_test(NAME native-fmtstr-layout COMMAND native-fmtstr-layout)
+endif()

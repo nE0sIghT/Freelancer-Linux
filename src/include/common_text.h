@@ -14,6 +14,7 @@
 
 #include <windows.h>
 #include <cstddef>
+#include <cstdint>
 #include <list>
 #include <map>
 #include <string>
@@ -168,7 +169,10 @@ struct FmtStr
             FmtStr* Subtree;    // 0x21: owned nested FmtStr (new / delete)
             NavMarker* Marker;  // 0x4E: owned 0x14-byte block (operator new / operator delete)
             unsigned int Value; // every other tag: the id or number itself; also the raw slot
-                                // dword the tag-blind copies move (formerly the Data alias)
+                                // dword the tag-blind copies move (formerly the Data alias). On
+                                // LP64 the union slot is 8 wide and this dword sits at its low
+                                // end; the (tag, data, flags) ctor stores the full-width slot so
+                                // pointer payloads survive (see common_fmtstr.cpp).
         };
         unsigned short TypeTag; // +0x08  0x21=nested FmtStr, 0x4e=data block, etc.
         unsigned char Flags;    // +0x0A
@@ -285,11 +289,46 @@ struct FmtStr
     COMMON_API int flatten(void* Dest, unsigned int MaxSize) const;
     COMMON_API int unflatten(void* Src, unsigned int Size);
 };
+// FmtStr is a host-only object (audited 2026-11-26,
+// results/amd64-fmtstr-layout-d202667/consumer-inventory.md): Head is a
+// process pointer into CRT-malloc'd Val nodes, and NOTHING streams a FmtStr
+// or Val object itself -- flatten()/unflatten() (common_fmtstr.cpp) carry a
+// byte-level wire format (u16 tag, byte flags, 4-byte payloads, 0x14-byte
+// NavMarker blocks) that reads and writes every field at explicit byte
+// offsets, so the wire is identical on both pointer widths. The C++ record
+// is therefore pinned per pointer width: on LP64 hosts Head takes 8 bytes
+// and MadLibId/ValueIndex shift; Val's payload union becomes 8 wide
+// (pointer-aligned), moving TypeTag/Flags. The 32-bit branch below
+// preserves the retail layout exactly (0x18/0x0C with all offsets as RE'd
+// from the DLL); every consumer that shares these objects (Common.dll
+// exports member by member; rpclocal/Server/Content embed FmtStr in their
+// own host records) rebuilds per architecture, so no fixed-width layout
+// contract crosses any boundary. NavMarker is five dwords -- width
+// independent, kept unconditional.
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(FmtStr) == 0x18, "FmtStr must be 0x18");
 static_assert(sizeof(FmtStr::Val) == 0x0C, "FmtStr::Val must be 0x0C");
-static_assert(sizeof(FmtStr::NavMarker) == 0x14, "FmtStr::NavMarker must be 0x14");
+static_assert(offsetof(FmtStr, Head) == 0x00, "FmtStr.Head is 0x00");
 static_assert(offsetof(FmtStr, MadLibId) == 0x04, "FmtStr mad-lib id at +0x04");
 static_assert(offsetof(FmtStr, ValueIndex) == 0x08, "FmtStr counters at +0x08");
+// The unflatten/CopyFmtStrChain tail `Link = (FmtStr::Val**)Node` ("&Node->Next,
+// Next is at +0") depends on Next being at 0; pin it explicitly.
+static_assert(offsetof(FmtStr::Val, Next) == 0x00, "FmtStr::Val.Next is 0x00 (tail-link cast)");
+static_assert(offsetof(FmtStr::Val, Value) == 0x04, "FmtStr::Val payload slot at +0x04");
+static_assert(offsetof(FmtStr::Val, TypeTag) == 0x08, "FmtStr::Val.TypeTag at +0x08");
+static_assert(offsetof(FmtStr::Val, Flags) == 0x0A, "FmtStr::Val.Flags at +0x0A");
+#else
+static_assert(sizeof(FmtStr) == 0x20, "FmtStr is 0x20 on LP64 hosts");
+static_assert(sizeof(FmtStr::Val) == 0x18, "FmtStr::Val is 0x18 on LP64 hosts");
+static_assert(offsetof(FmtStr, Head) == 0x00, "FmtStr.Head is 0x00");
+static_assert(offsetof(FmtStr, MadLibId) == 0x08, "FmtStr mad-lib id at +0x08 on LP64 hosts");
+static_assert(offsetof(FmtStr, ValueIndex) == 0x0C, "FmtStr counters at +0x0C on LP64 hosts");
+static_assert(offsetof(FmtStr::Val, Next) == 0x00, "FmtStr::Val.Next is 0x00 on LP64 hosts too (tail-link cast)");
+static_assert(offsetof(FmtStr::Val, Value) == 0x08, "FmtStr::Val payload slot at +0x08 on LP64 hosts");
+static_assert(offsetof(FmtStr::Val, TypeTag) == 0x10, "FmtStr::Val.TypeTag at +0x10 on LP64 hosts");
+static_assert(offsetof(FmtStr::Val, Flags) == 0x12, "FmtStr::Val.Flags at +0x12 on LP64 hosts");
+#endif
+static_assert(sizeof(FmtStr::NavMarker) == 0x14, "FmtStr::NavMarker must be 0x14 on every width");
 
 // ============================================================================
 // VisualSize — output struct for text/image measurement. Size 0x10.

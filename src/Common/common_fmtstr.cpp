@@ -40,15 +40,23 @@ void __cdecl ExtractMissionLogData(FmtStr* Fmt, unsigned char*& Buffer, int& Rem
 
 int __cdecl PackMissionLogData(int Type, FmtStr const* Fmt, unsigned char* Buffer, int MaxSize)
 {
-    *(int*)Buffer = Type;
+    // The header dwords are memcpy'd: AppendMissionLogData hands this
+    // function an arbitrary stream cursor (chunks advance by 7/0x17 bytes),
+    // so alignment is not guaranteed and a dword store through an int* would
+    // be UB on strict hosts (UBSan alignment finding, 2026-11-26; bytes
+    // identical on every target -- the wire is little-endian, memcpy's copy
+    // order is the same).
+    std::memcpy(Buffer, &Type, 4);
     if (Type == 0)
     {
-        *(int*)(Buffer + 4) = 0;
+        const int Zero = 0;
+        std::memcpy(Buffer + 4, &Zero, 4);
         return 8;
     }
     if (Type == 1)
     {
-        *(int*)(Buffer + 4) = 1;
+        const int One = 1;
+        std::memcpy(Buffer + 4, &One, 4);
         int Result = Fmt->flatten(Buffer + 8, MaxSize);
         return Result + 8;
     }
@@ -63,12 +71,16 @@ int __cdecl PackMissionLogData(int Type, FmtStr const* Fmt, unsigned char* Buffe
 
 FmtStr::Val::Val(unsigned short InType, void* InData, unsigned char InFlags)
 {
-    // RVA 0xAD570. The exported signature takes the payload as void*; retail stores the dword
-    // as-is into +0x04, whatever the tag.
+    // The tag distinguishes owned pointers from scalar values carried by void*.
     Next = nullptr;
-    Value = (unsigned int)(std::uintptr_t)InData;
     TypeTag = InType;
     Flags = InFlags;
+    if (InType == 0x21)
+        Subtree = static_cast<FmtStr*>(InData);
+    else if (InType == 0x4E)
+        Marker = static_cast<NavMarker*>(InData);
+    else
+        Value = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(InData));
 }
 
 FmtStr::Val::Val(void const* Src, int& OutConsumed)
@@ -133,7 +145,6 @@ FmtStr::Val const& FmtStr::Val::operator=(const Val& Other)
     // from scratch. Retail has no self-assignment guard here; matched (self-assign of a Val is
     // not something append_*/operator= on FmtStr ever does).
     Next = Other.Next;
-    Value = Other.Value; // the raw payload dword, whatever the tag
     TypeTag = Other.TypeTag;
     Flags = Other.Flags;
 
@@ -153,6 +164,10 @@ FmtStr::Val const& FmtStr::Val::operator=(const Val& Other)
         NavMarker* const NewBlock = new (std::nothrow) NavMarker;
         *NewBlock = *Other.Marker;
         Marker = NewBlock;
+    }
+    else
+    {
+        Value = Other.Value;
     }
     return *this;
 }
@@ -242,7 +257,12 @@ int FmtStr::Val::InitFromVoid(const void* Src)
 {
     // RVA 0xAD5A0 — deserializes a Val from raw bytes
     const unsigned char* P = (const unsigned char*)Src;
-    unsigned short Tag = *(const unsigned short*)P;
+    // The wire puts this node's dword payload at P+3, and P itself lands
+    // mid-stream (after 7- or 0x17-byte predecessors), so every multi-byte
+    // read below goes through memcpy: byte-for-byte the same values, no
+    // alignment UB (UBSan alignment, 2026-11-26).
+    unsigned short Tag;
+    std::memcpy(&Tag, P, 2);
     TypeTag = Tag;
     Flags = P[2];
 
@@ -269,16 +289,12 @@ int FmtStr::Val::InitFromVoid(const void* Src)
         // 0630d5d2-0630d5e5: operator new(0x14) (VC6: null on failure, hence nothrow); the
         // block is filled with no null test.
         NavMarker* Block = new (std::nothrow) NavMarker;
-        const unsigned int* SrcBlock = (const unsigned int*)(P + 3);
-        for (int i = 0; i < 5; i++)
-        {
-            Block->Data[i] = SrcBlock[i];
-        }
+        std::memcpy(Block->Data, P + 3, sizeof(NavMarker)); // 5 dwords, may be unaligned
         Marker = Block;
         return 0x17;
     }
     // Simple value: 4 bytes
-    Value = *(unsigned int const*)(P + 3);
+    std::memcpy(&Value, P + 3, 4);
     return 7;
 }
 
@@ -286,7 +302,9 @@ unsigned int FmtStr::Val::flatten(void* Dest, unsigned int MaxSize) const
 {
     // RVA 0xAD460 — serializes this Val node into a buffer
     unsigned char* P = (unsigned char*)Dest;
-    *(unsigned short*)P = TypeTag;
+    // P lands mid-stream like InitFromVoid's Src: multi-byte stores go
+    // through memcpy (byte-for-byte identical, no alignment UB).
+    std::memcpy(P, &TypeTag, 2);
     P[2] = Flags;
 
     if (TypeTag == 0x21)
@@ -301,14 +319,14 @@ unsigned int FmtStr::Val::flatten(void* Dest, unsigned int MaxSize) const
         //     made every 0x21 node report 3 bytes larger than it actually wrote.
         // 0630d4aa-0630d504: the subtree is dereferenced without a null test.
         FmtStr const* Sub = Subtree;
-        *(unsigned int*)(P + 3) = Sub->MadLibId;
+        std::memcpy(P + 3, &Sub->MadLibId, 4);
         unsigned int NodeCount = 0;
         for (Val* V = Sub->Head; V != nullptr; V = V->Next)
         {
             NodeCount++;
         }
         unsigned short ChildCount = (unsigned short)NodeCount;
-        *(unsigned short*)(P + 7) = ChildCount;
+        std::memcpy(P + 7, &ChildCount, 2);
         // Recursively flatten each child starting at P+9
         unsigned char* Cur = P + 9;
         unsigned int Remaining = MaxSize - 6;
@@ -323,16 +341,11 @@ unsigned int FmtStr::Val::flatten(void* Dest, unsigned int MaxSize) const
     if (TypeTag == 0x4E)
     {
         // Copy 5 dwords from Data block
-        unsigned int const* SrcBlock = Marker->Data;
-        unsigned int* DestBlock = (unsigned int*)(P + 3);
-        for (int i = 0; i < 5; i++)
-        {
-            DestBlock[i] = SrcBlock[i];
-        }
+        std::memcpy(P + 3, Marker->Data, sizeof(NavMarker));
         return 0x17;
     }
     // Simple value: 4 bytes
-    *(unsigned int*)(P + 3) = Value;
+    std::memcpy(P + 3, &Value, 4);
     return 7;
 }
 
@@ -401,7 +414,6 @@ namespace
             if (Node != nullptr)
             {
                 Node->Next = Cur->Next;
-                Node->Value = Cur->Value; // the raw payload slot, whatever the tag
                 Node->TypeTag = Cur->TypeTag;
                 Node->Flags = Cur->Flags;
                 if (Node->TypeTag == 0x21)
@@ -419,6 +431,10 @@ namespace
                     FmtStr::NavMarker* const Block = new (std::nothrow) FmtStr::NavMarker;
                     *Block = *Cur->Marker;
                     Node->Marker = Block;
+                }
+                else
+                {
+                    Node->Value = Cur->Value;
                 }
             }
             *Link = Node;
@@ -674,18 +690,22 @@ int FmtStr::flatten(void* Dest, unsigned int MaxSize) const
     // writes [this+0x04] first, and only then the counted list length. The port used to write
     // the node count twice because it had nowhere to keep the id.
     unsigned char* const Base = (unsigned char*)Dest;
-    *(unsigned int*)Base = MadLibId;
+    // Header and node stores go through memcpy: this FmtStr's image can
+    // itself start mid-stream (mission-log blocks, nested 0x21 payloads),
+    // and nodes advance by 7/0x17-byte chunks, so 2- and 4-byte fields hit
+    // odd addresses (UBSan alignment, 2026-11-26; bytes identical).
+    std::memcpy(Base, &MadLibId, 4);
 
     unsigned short NodeCount = 0;
     for (Val const* V = Head; V != nullptr; V = V->Next)
         NodeCount += 1;
-    *(unsigned short*)(Base + 4) = NodeCount;
+    std::memcpy(Base + 4, &NodeCount, 2);
 
     unsigned char* Cursor = Base + 6;
     unsigned int Remaining = MaxSize - 6;
     for (Val const* V = Head; V != nullptr; V = V->Next)
     {
-        *(unsigned short*)Cursor = V->TypeTag;
+        std::memcpy(Cursor, &V->TypeTag, 2);
         *(Cursor + 2) = V->Flags;
 
         unsigned int Written;
@@ -707,7 +727,7 @@ int FmtStr::flatten(void* Dest, unsigned int MaxSize) const
         }
         else
         {
-            *(unsigned int*)(Cursor + 3) = V->Value;
+            std::memcpy(Cursor + 3, &V->Value, 4);
             Written = 7;
         }
         Cursor += Written;
@@ -733,8 +753,11 @@ int FmtStr::unflatten(void* Src, unsigned int Size)
         return 0;
 
     unsigned char const* const Base = (unsigned char const*)Src;
-    MadLibId = *(unsigned int const*)Base;
-    unsigned short const NodeCount = *(unsigned short const*)(Base + 4);
+    // memcpy for the same reason as flatten(): the image can start at any
+    // stream offset (unflatten is called at P+3 for nested subtrees).
+    std::memcpy(&MadLibId, Base, 4);
+    unsigned short NodeCount;
+    std::memcpy(&NodeCount, Base + 4, 2);
 
     // 0630e0a7-0630e0f5: per node a CRT malloc of 0x0c, Next = 0, InitFromVoid; the node is
     // stored into the current link and becomes the next link. A failed malloc stores 0 and

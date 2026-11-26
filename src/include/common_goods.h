@@ -22,6 +22,7 @@
 #include "thorn_iface.h"       // FThornEntitySnap, FThornLightProps (thorn.dll's published layouts)
 
 #include <cstdlib>
+#include <cstdint>
 #include <list>
 #include <map>
 #include <utility>
@@ -540,7 +541,18 @@ public:
 };
 
 // 0x14 header + three FmtStr at 0x18 each = 0x5C, plus the icon id.
+// FmtStr is a host record whose size is pointer-width dependent
+// (0x18 i686 / 0x20 LP64, common_text.h); every prefix member here is a
+// plain int, so the LP64 branch (Title +0x18 8-aligned, Description +0x38,
+// Briefing +0x58, IconTextureId +0x78, total 0x80) is a pure consequence of
+// the FmtStr growth. marshal()/unmarshal() move the FmtStrs through
+// MarshalBuffer's flattened-byte format, never raw objects
+// (common_marshalbuffer.cpp), so the wire is unaffected.
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(MissionVendorProperties) == 0x60, "MissionVendorProperties sizeof 0x60");
+#else
+static_assert(sizeof(MissionVendorProperties) == 0x80, "MissionVendorProperties sizeof 0x80 on LP64 hosts");
+#endif
 
 // Retail Common.dll class carrying a client's accept/decline response (with an optional
 // FmtStr reason) to a mission vendor offer -- re-derived from its ctor/dtor/clear/destroy/
@@ -572,7 +584,14 @@ public:
     FmtStr Reason;         // +0x0C  sizeof 0x18
 };
 
+// Reason follows three plain int-ish fields: +0x0C i686 (4-aligned retail),
+// +0x10 on LP64 hosts where FmtStr is 0x20 (pure FmtStr-width consequence,
+// see common_text.h).
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(MissionVendorAcceptance) == 0x24, "MissionVendorAcceptance sizeof 0x24");
+#else
+static_assert(sizeof(MissionVendorAcceptance) == 0x30, "MissionVendorAcceptance sizeof 0x30 on LP64 hosts");
+#endif
 
 class COMMON_API NewsBroadcastProperties
 {
@@ -613,7 +632,14 @@ public:
     unsigned LogoTextureId;     // +0x5C  CreateID() of NewsBroadcastDescription::AudioName
 };
 
+// Headline is already 8-aligned at +0x10, so it does not shift; Body/Logo and
+// the trailing char* + dword follow from FmtStr's 0x20 LP64 size (pure
+// FmtStr-width consequence, see common_text.h).
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(NewsBroadcastProperties) == 0x60, "NewsBroadcastProperties sizeof 0x60");
+#else
+static_assert(sizeof(NewsBroadcastProperties) == 0x80, "NewsBroadcastProperties sizeof 0x80 on LP64 hosts");
+#endif
 
 class COMMON_API CharacterProperties
 {

@@ -17,6 +17,8 @@
 #include "common_ini.h"          // Vector (FPayloadServerSetDirective)
 #include "common_physys.h"       // Quaternion (FPayloadServerSystemSwitchIn)
 
+#include <cstdint>
+
 // ---------------------------------------------------------------------------
 // IClient slot 66 (+0x108), ch2 op 0x29 FLPACKET_SERVER_SETREPUTATION.
 //
@@ -46,10 +48,22 @@ struct FServerSetReputationInfo {
     FmtStr NameB;                           // +0x30  Get out-param 7
     wchar_t DisplayName[24];                // +0x48  Get out-param 8, wcscpy'd in by the caller
 };
+// Both FmtStrs are host members; on LP64 hosts the +0x10 Relations pointer
+// widens (RelationCount/Pad follow at +0x18), each FmtStr grows 0x18 -> 0x20
+// (common_text.h): NameA +0x20, NameB +0x40, DisplayName +0x60. The network
+// format is separate: rpclocal ships these via FmtStr::flatten bytes
+// (rpc_containers.cpp RpcFlattenFmtStr).
+#if INTPTR_MAX == INT32_MAX
 static_assert(offsetof(FServerSetReputationInfo, DisplayName) == 0x48,
               "SETREPUTATION host prefix");
 static_assert(sizeof(FServerSetReputationInfo) == 0x48 + 24 * sizeof(wchar_t),
               "SETREPUTATION native host name buffer; network codecs are separate");
+#else
+static_assert(offsetof(FServerSetReputationInfo, DisplayName) == 0x60,
+              "SETREPUTATION host prefix on LP64 hosts");
+static_assert(sizeof(FServerSetReputationInfo) == 0x60 + 24 * sizeof(wchar_t),
+              "SETREPUTATION native host name buffer on LP64 hosts; network codecs are separate");
+#endif
 
 // ---------------------------------------------------------------------------
 // IClient slot 14 (+0x38), ch2 op 0x08 FLPACKET_SERVER_CHARSELECTVERIFIED.
@@ -297,7 +311,13 @@ struct CSetMissionMessage {
     FmtStr Text;                    // +0x00
     unsigned int Type;              // +0x18  MissionMessageType
 };
+// FmtStr host-record size only: 0x18 i686 / 0x20 LP64 (common_text.h); the
+// rpclocal wire payload is the flattened bytes, never this struct.
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(CSetMissionMessage) == 0x1c, "SET_MISSION_MESSAGE argument struct 0x1c");
+#else
+static_assert(sizeof(CSetMissionMessage) == 0x28, "SET_MISSION_MESSAGE argument struct 0x28 on LP64 hosts");
+#endif
 typedef CSetMissionMessage FServerSetMissionMessageInfo;
 
 // ---------------------------------------------------------------------------
@@ -318,8 +338,15 @@ struct FServerReplaceMissionObjectiveInfo {
     unsigned char State;            // +0x20  ReplaceMissionObjective's third argument, as a byte
     unsigned char Pad_0x21[3];      // +0x21
 };
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(FServerReplaceMissionObjectiveInfo) == 0x24,
               "REPLACEMISSIONOBJECTIVE argument struct 0x24");
+#else
+// LP64: FmtStr (0x20, 8-aligned) moves Text to +0x08, ObjectiveType to +0x28,
+// State to +0x2C (pure FmtStr-width consequence, common_text.h).
+static_assert(sizeof(FServerReplaceMissionObjectiveInfo) == 0x30,
+              "REPLACEMISSIONOBJECTIVE argument struct 0x30 on LP64 hosts");
+#endif
 
 // ---------------------------------------------------------------------------
 // IClient slot 73 (+0x124), ch2 op 0x33 FLPACKET_SERVER_SETMISSIONOBJECTIVESTATE.
@@ -385,8 +412,13 @@ struct FServerMissionObjectiveEntry {
     FmtStr Text;                    // +0x00
     unsigned int State;             // +0x18  a BYTE on the wire, MOVZX'd to a dword here
 };
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(FServerMissionObjectiveEntry) == 0x1c,
               "objective entry is 0x1c: FmtStr plus one dword");
+#else
+static_assert(sizeof(FServerMissionObjectiveEntry) == 0x28,
+              "objective entry is 0x28 on LP64 hosts: 0x20 FmtStr plus one dword");
+#endif
 
 struct FServerSetMissionObjectivesInfo {
     unsigned int Field_0x00;                // +0x00
@@ -397,8 +429,15 @@ struct FServerSetMissionObjectivesInfo {
     unsigned char Field_0x3c;               // +0x3c
     unsigned char Pad_0x3d[3];              // +0x3d
 };
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(FServerSetMissionObjectivesInfo) == 0x40,
               "SETMISSIONOBJECTIVES argument struct 0x40");
+#else
+// LP64 shifts: Entries* aligns 8 (pointer width) and both FmtStrs grow
+// 0x18 -> 0x20 (common_text.h): TextA +0x18, TextB +0x38, tail byte +0x58.
+static_assert(sizeof(FServerSetMissionObjectivesInfo) == 0x60,
+              "SETMISSIONOBJECTIVES argument struct 0x60 on LP64 hosts");
+#endif
 
 // ---------------------------------------------------------------------------
 // IClient slot 62 (+0xf8), ch2 op 0x32 FLPACKET_SERVER_REQUESTSPACESCRIPT.
