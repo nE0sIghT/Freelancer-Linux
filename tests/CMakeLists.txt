@@ -792,3 +792,22 @@ if(TARGET Common AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   target_link_libraries(native-spatial-behavior PRIVATE Common)
   add_test(NAME native-spatial-behavior COMMAND native-spatial-behavior)
 endif()
+
+# File and Heap are host-only records. Exercise their exact per-width layout
+# and the real production implementations without requiring the rest of Common
+# to be ready for LP64 yet.
+add_executable(native-file-heap-layout
+  native_file_heap_layout.cpp
+  "${PROJECT_SOURCE_DIR}/src/Common/common_file.cpp"
+  "${PROJECT_SOURCE_DIR}/src/Common/common_heap.cpp")
+target_include_directories(native-file-heap-layout PRIVATE
+  "${PROJECT_SOURCE_DIR}/src/include"
+  "${PROJECT_SOURCE_DIR}/linux/include"
+  "${PROJECT_SOURCE_DIR}/src/IVP"
+  "${PROJECT_SOURCE_DIR}/src/qhull/vendor")
+target_include_directories(native-file-heap-layout SYSTEM PRIVATE
+  "${PROJECT_SOURCE_DIR}/third_party/directx-headers")
+target_compile_definitions(native-file-heap-layout PRIVATE
+  COMMON_EXPORTS DllMain=FlCommonDllMain)
+target_compile_options(native-file-heap-layout PRIVATE -fms-extensions -fdeclspec)
+add_test(NAME native-file-heap-layout COMMAND native-file-heap-layout)

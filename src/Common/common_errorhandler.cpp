@@ -47,7 +47,11 @@ namespace
         ::File File;       // +0x14  the exported File class (common_misc.h);
                            //        File.Handle is node +0x94
     };
-    static_assert(sizeof(LogEntry) == 0xA0, "ErrorHandler LogEntry sizeof 0xA0");
+    static_assert(sizeof(LogEntry) == (sizeof(void*) == 4 ? 0xA0 : 0xA8),
+                  "ErrorHandler LogEntry host layout size");
+    static_assert(offsetof(LogEntry, File) ==
+                      (sizeof(void*) == 4 ? 0x14 : 0x18),
+                  "ErrorHandler LogEntry.File host offset");
 
     // Common.dll.c FUN_0630b0d0 @ 0xab0d0 -- default-reset a freshly allocated node.
     void LogEntryResetDefaults(LogEntry* E)

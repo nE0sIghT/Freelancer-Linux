@@ -187,7 +187,16 @@ public:
     int Length;         // +0x88  cached size (open / get_info)
 };
 
-static_assert(sizeof(File) == 0x8C, "File sizeof 0x8C");
+// File is a host-only CRT wrapper, not a wire/storage record. Keep the retail
+// i686 layout exact and pin the natural LP64 host layout separately.
+static_assert(sizeof(File) == (sizeof(void*) == 4 ? 0x8C : 0x90),
+              "File host layout size");
+static_assert(offsetof(File, Name) == 0x00, "File.Name offset");
+static_assert(offsetof(File, Handle) == 0x80, "File.Handle offset");
+static_assert(offsetof(File, Offset) == (sizeof(void*) == 4 ? 0x84 : 0x88),
+              "File.Offset host offset");
+static_assert(offsetof(File, Length) == (sizeof(void*) == 4 ? 0x88 : 0x8C),
+              "File.Length host offset");
 
 // ============================================================================
 // Heap — tiny fixed-size-block free-list pool allocator (0xae580/0xae5a0/0xae600).
@@ -211,20 +220,28 @@ public:
     COMMON_API void Shrink();
 
 private:
-    // A pooled block: its first 4 bytes are the link to the next free block (the rest of the
-    // block keeps the 0xCD fill written by Free).
+    // A pooled block starts with a native link; the rest keeps the 0xCD fill
+    // written by Free. All production element sizes are at least 0x9c.
     struct FFreeBlock
     {
         FFreeBlock* Next;
     };
 
     unsigned int ElementSize; // +0x00  size of one pooled block, passed to malloc() on a miss
-    FFreeBlock* FreeList;     // +0x04  head of the free-block linked list
-    int MaxFreeCount;         // +0x08  pool cap; negative means "unlimited" (always pool)
-    int CurrentFreeCount;     // +0x0C  number of blocks currently on FreeList
+    FFreeBlock* FreeList;     // +0x04 (i686) / +0x08 (LP64)
+    int MaxFreeCount;         // +0x08 (i686) / +0x10 (LP64)
+    int CurrentFreeCount;     // +0x0C (i686) / +0x14 (LP64)
+
+    static_assert(alignof(FFreeBlock*) == sizeof(void*),
+                  "Heap free-list link uses native pointer alignment");
+    static_assert(sizeof(int) == 4, "Heap counters are 32-bit");
 };
 
-static_assert(sizeof(Heap) == 0x10, "Heap sizeof 0x10");
+// Heap contains process pointers only and is never serialized. Preserve the
+// retail i686 record while pinning the natural LP64 host record.
+static_assert(sizeof(Heap) == (sizeof(void*) == 4 ? 0x10 : 0x18),
+              "Heap host layout size");
+static_assert(alignof(Heap) == alignof(void*), "Heap host alignment");
 
 // ============================================================================
 // DamageEntry — single damage record
