@@ -155,6 +155,32 @@ int main() {
     check(enableMessages == 2 && enabledDuringMessage &&
           !(SDL_GetWindowFlags(native)&SDL_WINDOW_NOT_FOCUSABLE),
           "reenable restores actual focusability and notifies once");
+    struct KeypadCase { SDL_Scancode sc; WPARAM on, off; };
+    const KeypadCase keypad[] = {
+        {SDL_SCANCODE_KP_0,0x60,0x2d}, {SDL_SCANCODE_KP_1,0x61,0x23},
+        {SDL_SCANCODE_KP_2,0x62,0x28}, {SDL_SCANCODE_KP_3,0x63,0x22},
+        {SDL_SCANCODE_KP_4,0x64,0x25}, {SDL_SCANCODE_KP_5,0x65,0x0c},
+        {SDL_SCANCODE_KP_6,0x66,0x27}, {SDL_SCANCODE_KP_7,0x67,0x24},
+        {SDL_SCANCODE_KP_8,0x68,0x26}, {SDL_SCANCODE_KP_9,0x69,0x21},
+        {SDL_SCANCODE_KP_PERIOD,0x6e,0x2e}, {SDL_SCANCODE_KP_ENTER,0x0d,0x0d},
+        {SDL_SCANCODE_KP_PLUS,0x6b,0x6b}, {SDL_SCANCODE_KP_MINUS,0x6d,0x6d},
+        {SDL_SCANCODE_KP_MULTIPLY,0x6a,0x6a}, {SDL_SCANCODE_KP_DIVIDE,0x6f,0x6f}
+    };
+    for (const auto& key : keypad) for (bool numlock : {false, true}) {
+        for (bool pressed : {true, false}) {
+            SDL_Event event{};
+            event.type = pressed ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            event.key.windowID = SDL_GetWindowID(native);
+            event.key.scancode = key.sc;
+            event.key.mod = numlock ? SDL_KMOD_NUM : 0;
+            check(SDL_PushEvent(&event), "queue keypad event");
+            MSG message{};
+            const UINT type = pressed ? WM_KEYDOWN : WM_KEYUP;
+            check(PeekMessageA(&message, window, type, type, PM_REMOVE) &&
+                  message.wParam == (numlock ? key.on : key.off),
+                  "keypad event maps to expected virtual key");
+        }
+    }
     RECT client{};
     int actualWidth, actualHeight;
     SDL_GetWindowSize(native, &actualWidth, &actualHeight);

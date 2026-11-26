@@ -284,6 +284,22 @@ if(TARGET fl-linux-platform)
     set_tests_properties(${probe} PROPERTIES TIMEOUT 40 ENVIRONMENT
       "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11")
   endforeach()
+  # Optional physical-key integration test; the SDL event contract above is
+  # also covered without XTest in native-window-sdk.
+  find_path(FL_TEST_XTST_INCLUDE X11/extensions/XTest.h)
+  find_library(FL_TEST_X11_LIBRARY NAMES X11)
+  find_library(FL_TEST_XTST_LIBRARY NAMES Xtst)
+  if(FL_TEST_XTST_INCLUDE AND FL_TEST_X11_LIBRARY AND FL_TEST_XTST_LIBRARY)
+    add_executable(native-numpad native_numpad.cpp)
+    target_include_directories(native-numpad PRIVATE "${FL_TEST_XTST_INCLUDE}")
+    target_link_libraries(native-numpad PRIVATE fl-linux-platform PkgConfig::SDL3
+      "${FL_TEST_X11_LIBRARY}" "${FL_TEST_XTST_LIBRARY}")
+    target_compile_options(native-numpad PRIVATE -fms-extensions -fdeclspec)
+    add_test(NAME native-numpad COMMAND "${FL_XVFB_RUN}" -a -s
+      "-screen 0 1600x1080x24 -nolisten tcp" "$<TARGET_FILE:native-numpad>")
+    set_tests_properties(native-numpad PROPERTIES TIMEOUT 60 ENVIRONMENT
+      "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11")
+  endif()
   add_executable(native-dialog-contracts native_dialog_contracts.cpp)
   target_link_libraries(native-dialog-contracts PRIVATE fl-linux-platform)
   add_test(NAME native-dialog-contracts COMMAND native-dialog-contracts)

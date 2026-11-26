@@ -967,6 +967,18 @@ typedef struct tagDIBSECTION {
   DWORD            dsOffset;
 } DIBSECTION, *PDIBSECTION, *LPDIBSECTION;
 #endif
+// winuser.h virtual-key codes used by the numpad decode (win32_user.cpp);
+// verified against learn.microsoft.com Virtual-Key Codes (2025-10-06 rev).
+#define VK_CLEAR 0x0C     // the Clear key; 0x2F is VK_HELP
+#define VK_HELP 0x2F
+#define VK_MULTIPLY 0x6A
+#define VK_ADD 0x6B
+#define VK_SEPARATOR 0x6C
+#define VK_SUBTRACT 0x6D
+#define VK_DECIMAL 0x6E
+#define VK_DIVIDE 0x6F
+#define VK_NUMLOCK 0x90
+
 #ifndef VK_SHIFT
 #define VK_SHIFT 0x10
 #define VK_CONTROL 0x11
