@@ -70,6 +70,16 @@ int main()
     const auto ink = Pixels(dc,bitmap,128,64);
     CHECK(Ink(ink));
     CHECK(Ink(Pixels(dc,bitmap,128,64,16))); // Actual client atlas requests RGB555.
+    RECT cacheSurface{0,0,128,64};
+    HBRUSH cacheBlack = CreateSolidBrush(RGB(0,0,0));
+    CHECK(cacheBlack);
+    CHECK(FillRect(dc,&cacheSurface,cacheBlack));
+    CHECK(ExtTextOutW(dc,0,0,0,nullptr,L"Freelancer",10,nullptr));
+    CHECK(Pixels(dc,bitmap,128,64) == ink); // Cached raster is bit-identical.
+    CHECK(FillRect(dc,&cacheSurface,cacheBlack));
+    CHECK(ExtTextOutW(dc,-10000,-10000,0,nullptr,L"Freelancer",10,nullptr));
+    CHECK(!Ink(Pixels(dc,bitmap,128,64))); // Fully clipped cached glyphs stay out.
+    CHECK(DeleteObject(cacheBlack));
     BITMAPINFO query{};
     query.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     query.bmiHeader.biHeight = -64;

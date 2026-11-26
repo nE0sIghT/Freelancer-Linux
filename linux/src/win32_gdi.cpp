@@ -34,6 +34,27 @@ struct Font final : Object {
     FT_Library library = nullptr;
     FT_Face face = nullptr;
     LOGFONTA description{};
+    // Rendered-glyph memo for ExtTextOutW. FT_LOAD_RENDER output depends only
+    // on (face, glyph index) and the face's fixed hinting/subpixel settings;
+    // those are established once in MakeFont (FT_Set_Pixel_Sizes/
+    // FT_Select_Charmap) and never mutated, and each Font owns exactly one
+    // FT_Face for its lifetime, so a cached raster replays bit-identical
+    // blits. Without this, scrolling text (e.g. the Credits page, 20 full
+    // document re-rasters per second) re-runs the FreeType rasterizer on
+    // every glyph of every run each rebuild -- measured 39 ms of the 82 ms
+    // per-rebuild replay cost on i686, which starves the once-per-frame
+    // message pump (pointer stutter).
+    struct RenderedGlyph {
+        unsigned width = 0, rows = 0;
+        int pitch = 0, left = 0, top = 0;
+        FT_Fixed advance_x = 0;
+        int pixel_mode = 0;
+        std::vector<unsigned char> buffer;
+    };
+    std::unordered_map<FT_UInt, RenderedGlyph> rendered;
+    // Keep the cache bounded by the face's glyph set rather than by arbitrary
+    // UI strings (chat and save names are not a finite corpus).
+    std::unordered_map<FT_UInt, FT_Fixed> advances;
 };
 struct Bitmap final : Object {
     Bitmap(int w, int h) : Object(Kind::Bitmap), width(w), height(h), pixels(std::size_t(w)*h) {}
@@ -166,14 +187,19 @@ bool Measure(Font& font, const wchar_t* text, int count, int maxWidth, int* fit,
         const FT_UInt glyph = FT_Get_Char_Index(font.face, static_cast<FT_ULong>(text[i]));
         FT_Vector kern{};
         if (previous && glyph && FT_HAS_KERNING(font.face)) FT_Get_Kerning(font.face, previous, glyph, FT_KERNING_DEFAULT, &kern);
-        if (FT_Load_Glyph(font.face, glyph, FT_LOAD_DEFAULT)) { Fail(13); return false; }
-        pen += kern.x / 64 + font.face->glyph->advance.x / 64;
+        auto advance = font.advances.find(glyph);
+        if (advance == font.advances.end()) {
+            if (FT_Load_Glyph(font.face, glyph, FT_LOAD_DEFAULT)) { Fail(13); return false; }
+            advance = font.advances.emplace(glyph, font.face->glyph->advance.x).first;
+        }
+        pen += kern.x / 64 + advance->second / 64;
         if (pen < 0 || pen > std::numeric_limits<LONG>::max()) { Fail(534); return false; }
         if (!overflow && pen <= maxWidth) ++fitted; else overflow = true;
         if (cumulative) cumulative[i] = int(pen);
         previous = glyph;
     }
-    size.cx = LONG(pen); size.cy = Height(font);
+    size.cx = LONG(pen);
+    size.cy = Height(font);
     if (fit) *fit = fitted;
     return true;
 }
@@ -290,7 +316,8 @@ BOOL WINAPI GetTextMetricsA(HDC handle, LPTEXTMETRIC metrics) {
 BOOL WINAPI GetTextExtentExPointW(HDC handle, LPCWSTR text, int count, int maxWidth, LPINT fit, LPINT widths, LPSIZE size) {
     std::lock_guard<std::recursive_mutex> lock(state.mutex); auto* dc = Get<DC>(handle,Kind::DC);
     if (!dc || !size || maxWidth < 0) return Fail();
-    return Measure(*dc->font,text,count,maxWidth,fit,widths,*size) ? TRUE : FALSE;
+    try { return Measure(*dc->font,text,count,maxWidth,fit,widths,*size) ? TRUE : FALSE; }
+    catch (const std::bad_alloc&) { return Fail(8); }
 }
 BOOL WINAPI GetTextExtentPoint32W(HDC handle, LPCWSTR text, int count, LPSIZE size) {
     return GetTextExtentExPointW(handle,text,count,std::numeric_limits<int>::max(),nullptr,nullptr,size);
@@ -310,7 +337,9 @@ BOOL WINAPI ExtTextOutW(HDC handle, int x, int y, UINT options, const RECT* rect
     if (!dc || count > unsigned(std::numeric_limits<int>::max()) || (!text && count)) return Fail();
     if (options & ~(ETO_CLIPPED | ETO_OPAQUE)) return Fail(50);
     SIZE size{};
-    if (!Measure(*dc->font,text,int(count),std::numeric_limits<int>::max(),nullptr,nullptr,size)) return FALSE;
+    try {
+        if (!Measure(*dc->font,text,int(count),std::numeric_limits<int>::max(),nullptr,nullptr,size)) return FALSE;
+    } catch (const std::bad_alloc&) { return Fail(8); }
     std::int64_t start = x;
     if ((dc->align & 6) == 2) start -= size.cx;
     if ((dc->align & 6) == 6) start -= size.cx/2;
@@ -332,18 +361,62 @@ BOOL WINAPI ExtTextOutW(HDC handle, int x, int y, UINT options, const RECT* rect
     for (unsigned i = 0; i < count; ++i) {
         const FT_UInt glyph = FT_Get_Char_Index(face,static_cast<FT_ULong>(text[i]));
         if (!advances && previous && glyph && FT_HAS_KERNING(face)) { FT_Vector kern{}; FT_Get_Kerning(face,previous,glyph,FT_KERNING_DEFAULT,&kern); pen += kern.x/64; }
-        if (FT_Load_Glyph(face,glyph,FT_LOAD_RENDER)) return Fail(13);
-        const auto& bitmap = face->glyph->bitmap;
-        if (bitmap.pixel_mode != FT_PIXEL_MODE_GRAY && bitmap.pixel_mode != FT_PIXEL_MODE_MONO && bitmap.rows) return Fail(50);
-        for (unsigned row = 0; row < bitmap.rows; ++row) {
-            const auto pitch = std::ptrdiff_t(bitmap.pitch);
-            const unsigned char* data = bitmap.buffer + (pitch >= 0 ? row*pitch : (bitmap.rows-1-row)*-pitch);
-            for (unsigned column = 0; column < bitmap.width; ++column) {
-                const unsigned alpha = bitmap.pixel_mode == FT_PIXEL_MODE_MONO ? (data[column/8] & (0x80 >> (column%8)) ? 255 : 0) : data[column];
-                Blend(*dc,clip,pen+face->glyph->bitmap_left+column,baseline-face->glyph->bitmap_top+row,alpha);
+        auto Rendered = dc->font->rendered.find(glyph);
+        if (Rendered == dc->font->rendered.end()) {
+            if (FT_Load_Glyph(face,glyph,FT_LOAD_RENDER)) return Fail(13);
+            const auto& Fresh = face->glyph->bitmap;
+            if (Fresh.pixel_mode != FT_PIXEL_MODE_GRAY && Fresh.pixel_mode != FT_PIXEL_MODE_MONO && Fresh.rows) return Fail(50);
+            Font::RenderedGlyph Entry;
+            Entry.width = Fresh.width; Entry.rows = Fresh.rows;
+            Entry.pitch = Fresh.pitch >= 0 ? Fresh.pitch : -Fresh.pitch;
+            Entry.left = face->glyph->bitmap_left; Entry.top = face->glyph->bitmap_top;
+            Entry.pixel_mode = Fresh.pixel_mode;
+            Entry.advance_x = face->glyph->advance.x;
+            const std::ptrdiff_t Stride = Entry.pitch;
+            try {
+                if (Fresh.buffer && Fresh.rows && Stride) {
+                    Entry.buffer.resize(std::size_t(Fresh.rows) * std::size_t(Stride));
+                    for (unsigned row = 0; row < Fresh.rows; ++row) {
+                        const unsigned char* source = Fresh.buffer + (Fresh.pitch >= 0
+                            ? std::ptrdiff_t(row) * Fresh.pitch
+                            : std::ptrdiff_t(Fresh.rows - 1 - row) * -Fresh.pitch);
+                        std::memcpy(Entry.buffer.data() + std::size_t(row) * std::size_t(Stride),
+                                    source, std::size_t(Stride));
+                    }
+                }
+                dc->font->advances.emplace(glyph, Entry.advance_x);
+                Rendered = dc->font->rendered.emplace(glyph, std::move(Entry)).first;
+            } catch (const std::bad_alloc&) { return Fail(8); }
+        }
+        const Font::RenderedGlyph& Bitmap = Rendered->second;
+        // Clip the blit rectangle up front: rows/columns fully outside the
+        // DC clip (the common case for scrolled-out text) never enter the
+        // per-pixel loop.  clip is inside the bitmap extent (Bounds()), so
+        // the direct accesses below are in range.
+        const std::int64_t GlyphX = pen + Bitmap.left;
+        const std::int64_t GlyphY = baseline - Bitmap.top;
+        std::int64_t Col0 = 0;
+        std::int64_t Col1 = Bitmap.width;
+        if (GlyphX < clip.left) Col0 = clip.left - GlyphX;
+        if (GlyphX + std::int64_t(Bitmap.width) > clip.right) Col1 = clip.right - GlyphX;
+        if (Col1 < Col0) Col1 = Col0;
+        for (unsigned row = 0; row < Bitmap.rows; ++row) {
+            const std::int64_t y = GlyphY + std::int64_t(row);
+            if (y < clip.top || y >= clip.bottom) continue;
+            const auto pitch = std::ptrdiff_t(Bitmap.pitch);
+            const unsigned char* data = Bitmap.buffer.data() + std::ptrdiff_t(row) * pitch;
+            std::uint32_t* const DestRow = &dc->bitmap->pixels[std::size_t(y)*dc->bitmap->width];
+            for (std::int64_t column = Col0; column < Col1; ++column) {
+                const unsigned alpha = Bitmap.pixel_mode == FT_PIXEL_MODE_MONO ? (data[column/8] & (0x80 >> (column%8)) ? 255 : 0) : data[column];
+                // Exact identities of Blend()'s rounding:
+                //   alpha 0   -> (0 + p*255 + 127)/255 == p        (no write)
+                //   alpha 255 -> (c*255 + 0 + 127)/255 == c        (store)
+                if (alpha == 0) continue;
+                if (alpha == 255) { DestRow[std::size_t(GlyphX + column)] = Pixel(dc->foreground); continue; }
+                Blend(*dc,clip,GlyphX+column,y,alpha);
             }
         }
-        pen += advances ? advances[i] : face->glyph->advance.x/64;
+        pen += advances ? advances[i] : Bitmap.advance_x/64;
         previous = glyph;
     }
     if (dc->font->description.lfUnderline || dc->font->description.lfStrikeOut) {
