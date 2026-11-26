@@ -43,6 +43,9 @@ From cheap to expensive; do not jump straight to the last steps.
 - `IEngine::QueryEngineComponent` (slot 18) accepts an archetype handle as
   `std::intptr_t`. EngBase converts it back to a pointer before dispatching
   `IEngineComponent::QueryArchetype`. The invalid-handle value is `-1`.
+- ReadFile uses the two DOS/UTF prefix sizes and the complete MEM size
+  declared in `readfile.h`. These are native descriptor byte counts. The
+  on-disk UTF records use 32-bit words on both architectures.
 - A module is not finished while a virtual type that other modules reference is still declared
   privately inside `src/<Module>/`, or while one type has two declarations with different slot
   counts. This complements the tracker statuses, it does not replace them.

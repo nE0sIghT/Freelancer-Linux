@@ -69,7 +69,7 @@ static void ClearKeyBlock(FMaKeyBlock* Block)
 static void InitializeMaFileDesc(FFileSystemDesc* Desc, const char* Name)
 {
     std::memset(Desc, 0, sizeof(*Desc));
-    Desc->Size = 0x34;
+    Desc->Size = kFileSystemDescExtendedSize;
     Desc->ComponentName = "FileSystem";
     Desc->Path = Name;
     Desc->Access = 0x80000000;

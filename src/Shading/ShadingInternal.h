@@ -477,7 +477,7 @@ inline void InitializeShadingFileDesc(FFileSystemDesc* Desc, const char* Path,
                                       const char* ComponentName = "FileSystem")
 {
     std::memset(Desc, 0, sizeof(*Desc));
-    Desc->Size = 0x34;
+    Desc->Size = kFileSystemDescExtendedSize;
     Desc->ComponentName = ComponentName;
     Desc->Path = Path;
     Desc->Access = 0x80000000;

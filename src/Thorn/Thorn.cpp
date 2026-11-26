@@ -621,7 +621,7 @@ namespace
             {
                 ScriptPath_ = Path;
                 FFileSystemDesc Desc = {};
-                Desc.Size = 0x34;
+                Desc.Size = kFileSystemDescExtendedSize;
                 Desc.ComponentName = "FileSystem";
                 Desc.Path = Path;
                 Desc.Access = 0x80000000;
@@ -648,7 +648,7 @@ namespace
             // Release follows on both HRESULT paths, with no Win32 fallback.
             ScriptPath_ = Path;
             FFileSystemDesc Desc = {};
-            Desc.Size = 0x34;
+            Desc.Size = kFileSystemDescExtendedSize;
             Desc.ComponentName = "FileSystem";
             Desc.Path = ScriptPath_.c_str();
             Desc.Access = 0xC0000000;

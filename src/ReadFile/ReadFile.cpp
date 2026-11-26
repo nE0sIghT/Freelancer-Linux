@@ -279,21 +279,22 @@ namespace
     // Only named fields have Ghidra evidence. Others stay unnamed.
     struct FUtfHeader
     {
-        unsigned long Magic;          // +0x00  0x20465455
-        unsigned long Version;        // +0x04  0x101
-        unsigned long TreeOffset;     // +0x08
-        unsigned long Unk0C;
-        unsigned long Unk10;
-        unsigned long NodeSize;       // +0x14  0x0C or 0x2C
-        unsigned long StringOffset;   // +0x18
-        unsigned long Unk1C;
-        unsigned long Unk20;
-        unsigned long DataOffset;     // +0x24  IDataBuffer+4 → view; Read uses view[+0x24]
-        unsigned long Unk28;
-        unsigned long Unk2C;
-        unsigned long Unk30;
-        unsigned long Unk34;
+        std::uint32_t Magic;          // +0x00  0x20465455
+        std::uint32_t Version;        // +0x04  0x101
+        std::uint32_t TreeOffset;     // +0x08
+        std::uint32_t Unk0C;
+        std::uint32_t Unk10;
+        std::uint32_t NodeSize;       // +0x14  0x0C or 0x2C
+        std::uint32_t StringOffset;   // +0x18
+        std::uint32_t Unk1C;
+        std::uint32_t Unk20;
+        std::uint32_t DataOffset;     // +0x24  IDataBuffer+4 → view; Read uses view[+0x24]
+        std::uint32_t Unk28;
+        std::uint32_t Unk2C;
+        std::uint32_t Unk30;
+        std::uint32_t Unk34;
     };
+    static_assert(sizeof(FUtfHeader) == kUtfHeaderSize, "on-disk UTF header");
 
     // The UTF archive map: the local at [ESP+0x14..0x24] of LAB_06b72990 and the object's
     // +4..+0x14 (FUN_06b71420 default {-1, 0, 0, 0, 0}).
@@ -328,7 +329,7 @@ namespace
 
     unsigned long ReadUtfDword(const unsigned char* Base, unsigned long Offset)
     {
-        unsigned long Value = 0;
+        std::uint32_t Value = 0;
         std::memcpy(&Value, Base + Offset, sizeof(Value));
         return Value;
     }
@@ -377,8 +378,10 @@ namespace
         FUtfFindSlot Slots[4];
     };
 
-    static_assert(sizeof(FUtfFindSlot) == 0x114, "UTF find-slot extent");
-    static_assert(sizeof(FUtfFindBlock) == 0x454, "UTF find-block extent");
+    static_assert(sizeof(FUtfFindSlot) == (sizeof(void*) == 4 ? 0x114 : 0x120),
+                  "native UTF find-slot extent");
+    static_assert(sizeof(FUtfFindBlock) == (sizeof(void*) == 4 ? 0x454 : 0x488),
+                  "native UTF find-block extent");
 
     struct FDosOpenFile
     {
@@ -1810,7 +1813,7 @@ namespace
             void* Created = nullptr;
 
             // 06b74483..06b744ad: size 0x34 / 0x30, CMPSB 0xB bytes vs "FileSystem" (== strcmp).
-            if ((FsDesc->Size != 0x34 && FsDesc->Size != 0x30) ||
+            if ((FsDesc->Size != kFileSystemDescExtendedSize && FsDesc->Size != kFileSystemDescBaseSize) ||
                 std::strcmp(FsDesc->ComponentName, "FileSystem") != 0)
                 Result = GR_INTERFACE_UNSUPPORTED;
             // 06b744b3: only a null Path pointer is refused; "" resolves against the root.
@@ -2060,7 +2063,7 @@ namespace
             FFileSystemDesc* FsDesc = (FFileSystemDesc*)(Desc);
             if (FsDesc == nullptr || FsDesc->ComponentName == nullptr)
                 return GR_GENERIC;
-            if (FsDesc->Size != 0x34 && FsDesc->Size != 0x30)
+            if (FsDesc->Size != kFileSystemDescExtendedSize && FsDesc->Size != kFileSystemDescBaseSize)
                 return GR_INTERFACE_UNSUPPORTED;
             if (std::strcmp(FsDesc->ComponentName, "FileSystem") != 0)
                 return GR_INTERFACE_UNSUPPORTED;
@@ -2263,7 +2266,7 @@ namespace
             char Dest[0x105] = {};
             ResolvePath(Dest, Desc->Path,
                    0x104);
-            const unsigned long Extra = Desc->Size == 0x34 ? Desc->Field30 : 0xFFFFFFFFu;
+            const unsigned long Extra = Desc->Size == kFileSystemDescExtendedSize ? Desc->Field30 : 0xFFFFFFFFu;
             FUtfHandle* Found =
                 ActiveW->Open(Dest, HandleValue::Of(RootHandle()), Extra);
             if (Found == nullptr)
@@ -2660,7 +2663,7 @@ namespace
             FUtfHandle* Opened = nullptr;
             if (OpenNodeHandle != nullptr)
             {
-                const unsigned long Extra = Desc->Size == 0x34 ? Desc->Field30 : 0xFFFFFFFFu;
+                const unsigned long Extra = Desc->Size == kFileSystemDescExtendedSize ? Desc->Field30 : 0xFFFFFFFFu;
                 Opened = ActiveW->Open(Desc->Path, HandleValue::Of(OpenNodeHandle),
                                        Extra);
             }
@@ -2673,7 +2676,7 @@ namespace
                     LastError = 0xA1;
                     return -1;
                 }
-                const unsigned long Extra = Desc->Size == 0x34 ? Desc->Field30 : 0xFFFFFFFFu;
+                const unsigned long Extra = Desc->Size == kFileSystemDescExtendedSize ? Desc->Field30 : 0xFFFFFFFFu;
                 Opened = ActiveW->Open(Dest, HandleValue::Of(RootHandle()), Extra);
             }
             if (Opened == nullptr)
@@ -3221,7 +3224,7 @@ namespace
 
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
-            if (Desc->size != 0x40 || std::strcmp(Desc->interface_name, Name) != 0)
+            if (Desc->size != kFileSystemDescMemorySize || std::strcmp(Desc->interface_name, Name) != 0)
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
@@ -3248,18 +3251,16 @@ namespace
     template <typename FFactory>
     bool OpenSearchPathEntry(FFactory* Factory, char* Path, IFileSystem** Out)
     {
-        unsigned char Raw[0x34];
-        std::memset(Raw, 0, sizeof(Raw));
-        FFileSystemDesc* Desc = (FFileSystemDesc*)(Raw);
-        Desc->Size = 0x34;
-        Desc->ComponentName = "FileSystem";
-        Desc->Implementation = "DOS";
-        Desc->Path = Path;
-        Desc->Access = kGenericRead;
-        Desc->ShareMode = 1;
-        Desc->Creation = kOpenExisting;
-        Desc->Flags = 0x08000080;
-        Desc->Field30 = 0xFFFFFFFF;
+        FFileSystemDesc Desc{};
+        Desc.Size = kFileSystemDescExtendedSize;
+        Desc.ComponentName = "FileSystem";
+        Desc.Implementation = "DOS";
+        Desc.Path = Path;
+        Desc.Access = kGenericRead;
+        Desc.ShareMode = 1;
+        Desc.Creation = kOpenExisting;
+        Desc.Flags = 0x08000080;
+        Desc.Field30 = 0xFFFFFFFF;
 
         bool bResult = false;
         IFileSystem* Created = nullptr;
@@ -3305,7 +3306,7 @@ namespace
             // 06b77f43: retail releases Created here when set; it is always null at this point.
         }
 
-        if (Factory->CreateInstance((AGGDESC*)(Desc), (void**)(&Created)) == GR_OK)
+        if (Factory->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc), (void**)(&Created)) == GR_OK)
         {
             if (Rest != nullptr && *Rest != '\0')
                 bResult = OpenSearchPathEntry(Created, Rest, Out);

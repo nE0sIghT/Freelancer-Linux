@@ -23,24 +23,6 @@
 #define DALIB_API __declspec(dllimport)
 #endif
 
-// Retail DALib::OpenData AGGDESC size 0x34 @ 0x1610 — ReadFile DOS FileSystem factory.
-struct FFileSystemAggDesc
-{
-    unsigned long Size;
-    const char* ComponentName;
-    const char* BackendName;
-    const char* DataPath;
-    unsigned long Field10;
-    unsigned long Field14;
-    unsigned long Field18;
-    unsigned long Field1C;
-    unsigned long Field20;
-    unsigned long Field24;
-    unsigned long Field28;
-    unsigned long Field2C;
-    unsigned long Field30;
-};
-
 using FatalErrorFnType = void(__cdecl*)(unsigned int, const char*);
 using CriticalWarningFnType = bool(__cdecl*)(unsigned int, const char*);
 

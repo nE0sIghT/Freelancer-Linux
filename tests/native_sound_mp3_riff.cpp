@@ -95,7 +95,7 @@ int main(int argc, char** argv) {
                 std::to_string(item.trim) + "-" + std::to_string(item.fact) + ".wav");
             write_riff(path, mp3, channels, item.trim, item.fact);
             const auto name = path.string();
-            FFileSystemDesc file{}; file.Size = 0x34; // DOS descriptor prefix; the MEM-only tail is not supplied.
+            FFileSystemDesc file{}; file.Size = kFileSystemDescExtendedSize; // DOS descriptor prefix; the MEM-only tail is not supplied.
              file.ComponentName = "FileSystem";
             file.Implementation = "DOS"; file.Path = name.c_str(); file.Access = 0x80000000u;
             file.ShareMode = 1; file.Creation = 3; file.Flags = 0x08000080u; file.Field30 = 0xffffffffu;

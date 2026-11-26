@@ -1046,7 +1046,7 @@ void __cdecl DAEngine_create_filesystem(char const* Path, IFileSystem** Out,
     IFileSystem* Filesys = DALib::Data;
     FFileSystemDesc Desc;
     memset(&Desc, 0, sizeof(Desc));
-    Desc.Size = 0x34;
+    Desc.Size = kFileSystemDescExtendedSize;
     Desc.ComponentName = "FileSystem";
     Desc.Implementation = Implementation;
     Desc.Path = Path;

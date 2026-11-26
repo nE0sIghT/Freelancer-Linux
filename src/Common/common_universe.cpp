@@ -128,7 +128,7 @@ namespace
     {
         FFileSystemDesc Desc;
         memset(&Desc, 0, sizeof(Desc));
-        Desc.Size = 0x34;
+        Desc.Size = kFileSystemDescExtendedSize;
         Desc.ComponentName = "FileSystem";
         Desc.Implementation = "DOS";
         Desc.Path = Directory;

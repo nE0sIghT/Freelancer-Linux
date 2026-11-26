@@ -650,7 +650,7 @@ void* DACOM_API FVMeshLibrary::Load(void* FileArg, int LodFilter)
             Desc.Creation = 3;
             Desc.Flags = 0x8000080;
             Desc.Path = FindData.cFileName;
-            Desc.Size = 0x34;
+            Desc.Size = kFileSystemDescExtendedSize;
             Desc.Field30 = (unsigned long)Find;
             if (LodFilter >= 0)
             {

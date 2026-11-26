@@ -85,7 +85,7 @@ namespace
             return false;
         FFileSystemDesc Desc;
         memset(&Desc, 0, sizeof(Desc));
-        Desc.Size = 0x34;
+        Desc.Size = kFileSystemDescExtendedSize;
         Desc.ComponentName = "FileSystem";
         Desc.Path = Path;
         Desc.Access = 0x80000000; // GENERIC_READ

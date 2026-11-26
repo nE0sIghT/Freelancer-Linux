@@ -72,7 +72,7 @@ int main(int argc, char** argv)
         const auto path = fixtures / (extended ? "pcm-format18.wav" : "pcm-format16.wav");
         write_wave(path, extended);
         const auto name = path.string();
-        FFileSystemDesc file{}; file.Size = 0x34; file.ComponentName = "FileSystem";
+        FFileSystemDesc file{}; file.Size = kFileSystemDescExtendedSize; file.ComponentName = "FileSystem";
         file.Implementation = "DOS"; file.Path = name.c_str(); file.Access = 0x80000000u;
         file.ShareMode = 1; file.Creation = 3; file.Flags = 0x08000080u; file.Field30 = 0xffffffffu;
         IFileSystem* system{};

@@ -253,7 +253,7 @@ int FVMeshPart::Claim(IFileSystem* File)
     Desc.Creation = 3;
     Desc.Flags = 0x8000080;
     Desc.Path = "VMeshRef";
-    Desc.Size = 0x34;
+    Desc.Size = kFileSystemDescExtendedSize;
     Desc.Field30 = 0xFFFFFFFF;
     const int Handle = File->OpenByDesc(&Desc);
     if (Handle != -1)

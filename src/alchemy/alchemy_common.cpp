@@ -56,7 +56,6 @@ namespace AlchemyImpl
     const unsigned long kNodeParentRoot = 0x8000;
     const char kAleLeaveNode[] = "..";
     const char kAleFileSystemName[] = "FileSystem";
-    const unsigned long kAleDescSize = 0x34;
     const unsigned long kAleAccessRead = 0x80000000;
     const unsigned long kAleAccessWrite = 0xC0000000;
     const unsigned long kAleShareRead = 1;

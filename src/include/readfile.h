@@ -36,10 +36,15 @@ struct FFileSystemDesc
     unsigned long MemFlags;          // +0x3C  bit0=wrap pointer, bit1=flag+1
 };
 
-// Callers fill `Size` (0x30 / 0x34 for DOS and UTF, 0x40 for MEM) and the callee reads
-// only that much, so the DOS-sized prefix layout is the invariant that matters.
-static_assert(offsetof(FFileSystemDesc, Field30) == 0x30, "DOS/UTF desc prefix is 0x34");
-static_assert(sizeof(FFileSystemDesc) == 0x40, "MEM tail extends the desc to 0x40");
+// Size selects one of the two DOS/UTF prefixes or the complete MEM descriptor.
+// These are host byte counts shared by the factory and callers.
+inline constexpr auto kFileSystemDescBaseSize = offsetof(FFileSystemDesc, Field30);
+inline constexpr auto kFileSystemDescExtendedSize = offsetof(FFileSystemDesc, MemBuffer);
+inline constexpr auto kFileSystemDescMemorySize = sizeof(FFileSystemDesc);
+static_assert(offsetof(FFileSystemDesc, ComponentName) == offsetof(AGGDESC, interface_name));
+static_assert(kFileSystemDescBaseSize == (sizeof(void*) == 4 ? 0x30 : 0x60));
+static_assert(kFileSystemDescExtendedSize == (sizeof(void*) == 4 ? 0x34 : 0x68));
+static_assert(kFileSystemDescMemorySize == (sizeof(void*) == 4 ? 0x40 : 0x80));
 
 // File-system instances also expose their component factory.
 struct IFileSystem : IComponentFactory

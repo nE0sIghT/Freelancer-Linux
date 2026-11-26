@@ -34,7 +34,6 @@ namespace AlchemyImpl
     extern const unsigned long kNodeParentRoot;
     extern const char kAleLeaveNode[];
     extern const char kAleFileSystemName[];
-    extern const unsigned long kAleDescSize;
     extern const unsigned long kAleAccessRead;
     extern const unsigned long kAleAccessWrite;
     extern const unsigned long kAleShareRead;

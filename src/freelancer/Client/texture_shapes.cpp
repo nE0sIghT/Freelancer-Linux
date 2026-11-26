@@ -376,7 +376,7 @@ int FShapeDB::Load(char const* Path, IFileSystem* BaseDir)
                         IFileSystem* Archive = nullptr;
                         FFileSystemDesc Desc;
                         memset(&Desc, 0, sizeof(Desc));
-                        Desc.Size = 0x34;
+                        Desc.Size = kFileSystemDescExtendedSize;
                         Desc.ComponentName = "FileSystem";
                         Desc.Path = CurrentFile.Data;
                         Desc.Access = 0x80000000u;

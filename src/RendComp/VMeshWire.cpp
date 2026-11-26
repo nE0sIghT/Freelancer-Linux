@@ -327,7 +327,7 @@ int DACOM_API FVMeshWire::CreateArchetype(void* Archetype, void* FileSystem)
     Desc.Creation = 3;
     Desc.Flags = 0x8000080;
     Desc.Path = "VWireData";
-    Desc.Size = 0x34;
+    Desc.Size = kFileSystemDescExtendedSize;
     Desc.Field30 = 0xFFFFFFFF;
     void* Blob = nullptr;
     int bRead = 0;

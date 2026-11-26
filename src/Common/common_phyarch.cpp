@@ -146,7 +146,7 @@ bool __cdecl PhyArch::LoadSurfaces(char const* SurPath, std::map<unsigned int, P
     // CreateInstance (+0x0c). The descriptor is 0x34 bytes, +0x08..+0x33 zeroed first.
     FFileSystemDesc Desc;
     memset(&Desc, 0, sizeof(Desc));
-    Desc.Size = 0x34;
+    Desc.Size = kFileSystemDescExtendedSize;
     Desc.ComponentName = "FileSystem";
     Desc.Implementation = "DOS";
     Desc.Path = SurPath;

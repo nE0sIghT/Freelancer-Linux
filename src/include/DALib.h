@@ -15,7 +15,7 @@ struct IEngine2;
 #include "engine/engbase.h"
 #include "render/IRenderPipeline.h"
 
-// DALIB_API, FFileSystemAggDesc, FatalErrorFn / CriticalWarningFn and Startup / OpenData /
+// DALIB_API, FatalErrorFn / CriticalWarningFn and Startup / OpenData /
 // CloseData / Shutdown (the part MFC translation units can include).
 #include "dalib_core.h"
 

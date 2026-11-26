@@ -64,7 +64,7 @@ namespace AlchemyImpl
         Handle = 0xFFFFFFFF;
         FFileSystemDesc Desc;
         std::memset(&Desc, 0, sizeof(Desc));
-        Desc.Size = kAleDescSize;
+        Desc.Size = kFileSystemDescExtendedSize;
         Desc.ComponentName = kAleFileSystemName;
         Desc.Path = Name;
         Desc.Access = bWrite != 0 ? kAleAccessWrite : kAleAccessRead;

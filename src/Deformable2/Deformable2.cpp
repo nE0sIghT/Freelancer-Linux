@@ -301,7 +301,7 @@ unsigned char FMeshArchetype::GetBoundSphere(float* OutRadius, float* OutCenter)
 void FillFileDesc(FFileSystemDesc* Desc, const char* Path)
 {
     std::memset(Desc, 0, sizeof(FFileSystemDesc));
-    Desc->Size = 0x34;
+    Desc->Size = kFileSystemDescExtendedSize;
     Desc->ComponentName = G_FileSystemName;
     Desc->Path = Path;
     Desc->Access = GENERIC_READ;

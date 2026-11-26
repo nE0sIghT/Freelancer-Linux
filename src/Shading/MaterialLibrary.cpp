@@ -248,7 +248,7 @@ GENRESULT DACOM_API FMaterialLibrary::LoadFromFileSystem(void* FileSystem, void*
     }
 
     FFileSystemDesc Desc = {};
-    Desc.Size = 0x34;
+    Desc.Size = kFileSystemDescExtendedSize;
     Desc.ComponentName = "FileSystem";
     Desc.Path = "Material count";
     Desc.Access = 0x80000000;

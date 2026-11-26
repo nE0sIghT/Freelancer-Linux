@@ -144,7 +144,7 @@ int main(int argc, char** argv)
     { std::ofstream file(file_path, std::ios::binary); file << "native core fixture"; }
     const std::string requested = (std::filesystem::path(temp) / "payload.bin").string();
     FFileSystemDesc file_desc{};
-    file_desc.Size = 0x34;
+    file_desc.Size = kFileSystemDescExtendedSize;
     file_desc.ComponentName = "FileSystem";
     file_desc.Implementation = "DOS";
     file_desc.Path = requested.c_str();

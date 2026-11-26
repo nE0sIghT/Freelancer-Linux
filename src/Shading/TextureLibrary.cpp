@@ -752,7 +752,7 @@ namespace
     FFileSystemDesc MakeTextureDescriptor(const char* Name)
     {
         FFileSystemDesc Desc = {};
-        Desc.Size = 0x34;
+        Desc.Size = kFileSystemDescExtendedSize;
         Desc.ComponentName = "FileSystem";
         Desc.Path = Name;
         Desc.Access = GENERIC_READ;

@@ -6456,7 +6456,7 @@ namespace
 {
     void InitTextureFileDesc(FFileSystemDesc* Desc, const char* Name, const char* Component)
     {
-        Desc->Size = 0x34;
+        Desc->Size = kFileSystemDescExtendedSize;
         Desc->ComponentName = Component;
         Desc->Implementation = nullptr;
         Desc->Path = Name;

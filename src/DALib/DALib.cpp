@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "DALib.h"
+#include "readfile.h"
 #include "dacom.h"
 #include "alchemy.h"
 #include "soundmanager.h"
@@ -318,15 +319,15 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
 // written straight into DALib::Data; neither Dacom nor the result is checked.
 void __cdecl DALib::OpenData(const char* DataPath)
 {
-    FFileSystemAggDesc Desc = {};
-    Desc.Size = 0x34;
+    FFileSystemDesc Desc = {};
+    Desc.Size = kFileSystemDescExtendedSize;
     Desc.ComponentName = "FileSystem";
-    Desc.BackendName = "DOS";
-    Desc.DataPath = DataPath;
-    Desc.Field10 = 0x80000000; // GENERIC_READ
-    Desc.Field14 = 1;          // FILE_SHARE_READ
-    Desc.Field1C = 3;          // OPEN_EXISTING
-    Desc.Field20 = 0x08000080;
+    Desc.Implementation = "DOS";
+    Desc.Path = DataPath;
+    Desc.Access = 0x80000000; // GENERIC_READ
+    Desc.ShareMode = 1;          // FILE_SHARE_READ
+    Desc.Creation = 3;          // OPEN_EXISTING
+    Desc.Flags = 0x08000080;
     Desc.Field30 = 0xFFFFFFFF;
     Dacom->CreateInstance((AGGDESC*)(&Desc), (void**)(&Data));
 }

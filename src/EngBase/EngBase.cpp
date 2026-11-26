@@ -82,33 +82,6 @@ static unsigned long G_AnonymousIndex = 0;
 static const char* const G_StatusOk = "[OK]";
 static const char* const G_StatusFailed = "[FAILED]";
 
-// Local copy of DALib FFileSystemAggDesc (0x34). Do not include DALib.h.
-struct FEngBaseFileSystemDesc
-{
-    unsigned long Size;
-    const char* ComponentName;
-    const char* BackendName;
-    const char* DataPath;
-    unsigned long Field10;
-    unsigned long Field14;
-    void* Field18;      // security attributes: a pointer, as in FFileSystemDesc
-    unsigned long Field1C;
-    unsigned long Field20;
-    void* Field24;      // template file
-    void* Field28;      // parent
-    unsigned long Field2C;
-    unsigned long Field30;
-};
-
-// ReadFile reads this descriptor as an FFileSystemDesc (readfile.h), on every platform: the
-// pointer fields must be pointers there too, or every field after them moves on x64.
-static_assert(offsetof(FEngBaseFileSystemDesc, DataPath) == offsetof(FFileSystemDesc, Path), "Path");
-static_assert(offsetof(FEngBaseFileSystemDesc, Field10) == offsetof(FFileSystemDesc, Access), "Access");
-static_assert(offsetof(FEngBaseFileSystemDesc, Field1C) == offsetof(FFileSystemDesc, Creation), "Creation");
-static_assert(offsetof(FEngBaseFileSystemDesc, Field20) == offsetof(FFileSystemDesc, Flags), "Flags");
-static_assert(offsetof(FEngBaseFileSystemDesc, Field28) == offsetof(FFileSystemDesc, Parent), "Parent");
-static_assert(offsetof(FEngBaseFileSystemDesc, Field30) == offsetof(FFileSystemDesc, Field30), "Field30");
-
 // FEngineObject holds a real std::map (the instance-root map), so only the facet offset is
 // asserted; the retail byte layout is documented on the struct.
 static_assert(offsetof(FEngineObject, SearchPath) == 0x04, "Engine.SearchPath");
@@ -135,7 +108,6 @@ static_assert(offsetof(FChannelArchetypeObject, Duration) == 0x18, "ChannelArche
 static_assert(sizeof(FChannelArchetypeObject) == G_ChannelArchetypeObjectSize,
               "ChannelArchetype object size");
 static_assert(sizeof(FAggDesc18) == 0x18, "AGGDESC 0x18");
-static_assert(sizeof(FEngBaseFileSystemDesc) == 0x34, "FileSystem AGGDESC 0x34");
 static_assert(sizeof(FEngineInstance) == G_EngineInstanceSize, "instance size");
 static_assert(offsetof(FEngineInstance, Archetype) == 0x08, "instance.Archetype");
 static_assert(offsetof(FEngineInstance, ParentArchetype) == 0x0C, "instance.ParentArchetype");
@@ -620,7 +592,7 @@ static GENRESULT DACOM_API ChannelArchetypeCollectAt(FChannelArchetypeObject* Th
                                                     float* OutKeys, unsigned long Capacity,
                                                     unsigned long* Count);
 static void ChannelDecompressFrames(FChannelArchetypeObject* Channel);
-static void FillFileSystemDesc(FEngBaseFileSystemDesc* Desc, const char* Path, const char* Backend);
+static void FillFileSystemDesc(FFileSystemDesc* Desc, const char* Path, const char* Backend);
 static unsigned long DACOM_API ChannelArchetypeAddRef(FChannelArchetypeObject* This);
 static unsigned long DACOM_API ChannelArchetypeRelease(FChannelArchetypeObject* This);
 static void ChannelArchetypeInnerCtor(FChannelArchetypeObject* This);
@@ -794,7 +766,7 @@ static unsigned long LoadAnimScriptNames(FAnimScript* Script, void* FileSystem)
         {
             if (FindData.cFileName[0] == '.')
                 continue;
-            FEngBaseFileSystemDesc Desc;
+            FFileSystemDesc Desc;
             FillFileSystemDesc(&Desc, FindData.cFileName, nullptr);
             Desc.Field30 = (unsigned long)FindHandle;
             void* NestedFs = nullptr;
@@ -841,7 +813,7 @@ static unsigned long LoadAnimScriptsByNameList(FAnimScript* Script, void* FileSy
         }
         if (FindAnimName(Script, DACOM_CRC::GetCRC32(Name)) != nullptr)
             continue;
-        FEngBaseFileSystemDesc Desc;
+        FFileSystemDesc Desc;
         FillFileSystemDesc(&Desc, Name, nullptr);
         void* NestedFs = nullptr;
         if (Fs->CreateInstance((AGGDESC*)(&Desc), &NestedFs) == 0)
@@ -3521,17 +3493,17 @@ static FArchetypeHandle* const G_InvalidArchetype =
 // The 0x34 FileSystem descriptor every caller builds inline (LAB_0661ffc0 0661ffde..06620025,
 // FUN_066201b0, FUN_06611840 ...): zeroed, then size / "FileSystem" / +8 backend / +0xC path /
 // 0x80000000 / 1 / 3 / 0x8000080 / +0x30 = -1.
-static void FillFileSystemDesc(FEngBaseFileSystemDesc* Desc, const char* Path, const char* Backend)
+static void FillFileSystemDesc(FFileSystemDesc* Desc, const char* Path, const char* Backend)
 {
     std::memset(Desc, 0, sizeof(*Desc));
-    Desc->Size = 0x34;
+    Desc->Size = kFileSystemDescExtendedSize;
     Desc->ComponentName = G_NameFileSystem;
-    Desc->BackendName = Backend;
-    Desc->DataPath = Path;
-    Desc->Field10 = 0x80000000;
-    Desc->Field14 = 1;
-    Desc->Field1C = 3;
-    Desc->Field20 = 0x8000080;
+    Desc->Implementation = Backend;
+    Desc->Path = Path;
+    Desc->Access = 0x80000000;
+    Desc->ShareMode = 1;
+    Desc->Creation = 3;
+    Desc->Flags = 0x8000080;
     Desc->Field30 = 0xFFFFFFFF;
 }
 
@@ -3702,7 +3674,7 @@ static GENRESULT DACOM_API EngineCreateFileSystem(FEngineObject* This, const cha
     if (Path == nullptr || Out == nullptr)
         return GR_INVALID_PARMS;
 
-    FEngBaseFileSystemDesc Desc;
+    FFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, Path, nullptr);
 
     // Every candidate is called through vtable +0xC (CreateInstance): a component factory,
@@ -4076,9 +4048,9 @@ static GENRESULT DACOM_API ChannelArchetypeLoad(FChannelArchetypeObject* This, v
         return GR_INVALID_PARMS;
     IFileSystem* Fs = AsFileSystem(FileSystem);
 
-    FEngBaseFileSystemDesc Desc;
+    FFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, G_NameHeader, G_NameDos);
-    const int HeaderHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const int HeaderHandle = Fs->OpenByDesc(&Desc); // +0x7C
     if (HeaderHandle == -1)
         return (GENRESULT)0xFFFFFFFA;
     unsigned long Header[3];
@@ -4094,8 +4066,8 @@ static GENRESULT DACOM_API ChannelArchetypeLoad(FChannelArchetypeObject* This, v
     This->Flags = Header[2];
     This->Stride = ChannelStrideFromHeader(This->Flags, This->SampleRate);
 
-    Desc.DataPath = G_NameFrames;
-    const int FramesHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    Desc.Path = G_NameFrames;
+    const int FramesHandle = Fs->OpenByDesc(&Desc); // +0x7C
     if (FramesHandle == -1)
         return (GENRESULT)0xFFFFFFFA;
     const unsigned long FileSize = Fs->GetSize((unsigned long)FramesHandle, 0); // +0x28
@@ -4663,9 +4635,9 @@ static float PlaybackStoredDuration(FAnimPlayback* Playback)
 static unsigned long ReadUtfNameCrc(void* FileSystem, const char* Name, char** Out)
 {
     IFileSystem* Fs = AsFileSystem(FileSystem);
-    FEngBaseFileSystemDesc Desc;
+    FFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, Name, nullptr);
-    const int Handle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const int Handle = Fs->OpenByDesc(&Desc); // +0x7C
     if (Handle != -1)
     {
         const unsigned long Size = Fs->GetSize((unsigned long)Handle, 0); // +0x28
@@ -4715,10 +4687,10 @@ static void LoadAnimScriptMaps(FAnimNameEntry* Entry, const char* Name, void* Fi
         {
             if (std::strcmp(FindData.cFileName, G_NameRootHeight) != 0)
                 continue;
-            FEngBaseFileSystemDesc Desc;
+            FFileSystemDesc Desc;
             FillFileSystemDesc(&Desc, FindData.cFileName, nullptr);
             Desc.Field30 = (unsigned long)FindHandle;
-            const int Handle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+            const int Handle = Fs->OpenByDesc(&Desc); // +0x7C
             if (Handle == -1)
                 continue;
             unsigned long BytesRead = 0;
@@ -4729,7 +4701,7 @@ static void LoadAnimScriptMaps(FAnimNameEntry* Entry, const char* Name, void* Fi
         }
         if (FindData.cFileName[0] == '.')
             continue;
-        FEngBaseFileSystemDesc Desc;
+        FFileSystemDesc Desc;
         FillFileSystemDesc(&Desc, FindData.cFileName, nullptr);
         Desc.Field30 = (unsigned long)FindHandle;
         void* MapFs = nullptr;
@@ -5018,9 +4990,9 @@ static FArchetypeHandle* DACOM_API EngineCreateArchetypeHandle(FEngineObject* Th
 // The "Object name" / "File name" reads of FUN_066201b0 (06620249..c7 / 066202c7..5c): open
 static bool ReadPartNameField(IFileSystem* Fs, const char* Field, char* Buffer)
 {
-    FEngBaseFileSystemDesc Desc;
+    FFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, Field, nullptr);
-    const int Handle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const int Handle = Fs->OpenByDesc(&Desc); // +0x7C
     if (Handle == -1)
         return false;
     unsigned long Size = Fs->GetSize((unsigned long)Handle, 0); // +0x28
@@ -5042,7 +5014,7 @@ static bool ReadPartNameField(IFileSystem* Fs, const char* Field, char* Buffer)
 static GENRESULT LinkCmpndPartHandle(FEngineObject* Engine, const char* Name, void* CmpndFs,
                                     unsigned long FindHandle, void* ParentFs, FArchetypeChild* Child)
 {
-    FEngBaseFileSystemDesc PartDesc;
+    FFileSystemDesc PartDesc;
     FillFileSystemDesc(&PartDesc, Name, nullptr);
     PartDesc.Field30 = FindHandle;
     void* FileFs = nullptr;
@@ -5251,10 +5223,10 @@ static void ParseConsConstraints(FArchetypeHandle* Handle, IFileSystem* Fs)
         {
             if (FindData.cFileName[0] == '.')
                 continue;
-            FEngBaseFileSystemDesc Desc;
+            FFileSystemDesc Desc;
             FillFileSystemDesc(&Desc, FindData.cFileName, nullptr);
             Desc.Field30 = (unsigned long)FindHandle;
-            const int File = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+            const int File = Fs->OpenByDesc(&Desc); // +0x7C
             if (File == -1)
                 continue;
             const unsigned long FileSize = Fs->GetSize((unsigned long)File, 0); // +0x28
@@ -5322,7 +5294,7 @@ static FArchetypeHandle* DACOM_API EngineCreateArchetypeHandle(FEngineObject* Th
                                                               FArchetypeName* Name,
                                                               void* FileSystem)
 {
-    FEngBaseFileSystemDesc Desc;
+    FFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, G_NameCmpnd, nullptr);
     void* CmpndFs = nullptr;
     if (Name->Crc == 0)
@@ -7174,9 +7146,9 @@ static long ParseHardpointJointType(const char* Name)
 // The fixed-size field read LAB_06625e60 inlines four times (Axis 066260b8..1e, Min
 static void ReadHardpointField(IFileSystem* Fs, const char* Name, void* Dest, unsigned long Size)
 {
-    FEngBaseFileSystemDesc Desc;
+    FFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, Name, nullptr);
-    const int FileHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const int FileHandle = Fs->OpenByDesc(&Desc); // +0x7C
     if (FileHandle == -1)
         return;
     unsigned char Temp[0xC];
@@ -7190,9 +7162,9 @@ static void ReadHardpointField(IFileSystem* Fs, const char* Name, void* Dest, un
 // FUN_06627b30 (cdecl, FS, Name, Out): the same open as ReadHardpointField, a 0x24-byte Read
 static GENRESULT ReadHardpointOrientation(IFileSystem* Fs, const char* Name, float* Out)
 {
-    FEngBaseFileSystemDesc Desc;
+    FFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, Name, nullptr);
-    const int FileHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const int FileHandle = Fs->OpenByDesc(&Desc); // +0x7C
     bool bRead = false;
     if (FileHandle != -1)
     {

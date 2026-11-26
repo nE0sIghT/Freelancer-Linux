@@ -109,8 +109,8 @@ namespace
         int Open(char const* Path, unsigned long Field30)
         {
             FFileSystemDesc Desc;
-            memset(&Desc, 0, 0x34);
-            Desc.Size = 0x34;
+            memset(&Desc, 0, sizeof(Desc));
+            Desc.Size = kFileSystemDescExtendedSize;
             Desc.ComponentName = "FileSystem";
             Desc.Path = Path;
             Desc.Access = 0x80000000u;
@@ -347,8 +347,8 @@ bool Image::LoadTga(char const* Path)
     // 0x005654bf..0x00565536: a "FileSystem" (desc size 0x34) rooted at TgaPath under
     // DALib::Data.
     FFileSystemDesc Desc;
-    memset(&Desc, 0, 0x34);
-    Desc.Size = 0x34;
+    memset(&Desc, 0, sizeof(Desc));
+    Desc.Size = kFileSystemDescExtendedSize;
     Desc.ComponentName = "FileSystem";
     Desc.Path = GetIntroConfigState()->TgaPath.Text;
     Desc.Access = 0x80000000u;
