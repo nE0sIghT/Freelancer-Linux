@@ -131,7 +131,7 @@ extern template class COMMON_API std::list<CollisionGroupDesc>;
 
 class INI_Reader;
 
-// 4-byte holder of a StringAlloc'd (StringCache-interned) string. Not MSVCP60 std::string.
+// Single-pointer holder of a StringAlloc'd (StringCache-interned) string. Not MSVCP60 std::string.
 // Retail exports only clear() (no class-level export: no operator=). clear (06333e30) stores
 // the StringCache pool's shared empty string (DAT_0640a810) -- the pointer StringAlloc(null/"")
 // also returns -- so it is defined next to the pool in common_stringcache.cpp.
@@ -142,7 +142,7 @@ struct CacheString
     COMMON_API void clear();
 };
 
-static_assert(sizeof(CacheString) == 4, "CacheString is a single pointer");
+static_assert(sizeof(CacheString) == sizeof(char const*), "CacheString is a single pointer");
 
 // Retail's global enum HpAttachmentType
 // (?get_hp_type_by_index@Gun@Archetype@@QBE?AW4HpAttachmentType@@H@Z). Enumerators leave no
@@ -438,19 +438,34 @@ namespace Archetype
         void free_physical_representation();
     };
 
-    static_assert(sizeof(Root) == 0x5C, "Root sizeof 0x5C");
-    static_assert(offsetof(Root, Companion) == 0x04, "Root+0x04 Companion");
-    static_assert(offsetof(Root, Nickname) == 0x08, "Root+0x08 nickname");
-    static_assert(offsetof(Root, DaArchetype) == 0x0C, "Root+0x0C DA_archetype");
-    static_assert(offsetof(Root, ObjectType) == 0x10, "Root+0x10 type bits");
-    static_assert(offsetof(Root, IdsName) == 0x14, "Root+0x14 ids_name");
-    static_assert(offsetof(Root, IdsInfo) == 0x18, "Root+0x18 ids_info");
-    static_assert(offsetof(Root, HitPts) == 0x1C, "Root+0x1C hit_pts");
-    static_assert(offsetof(Root, Mass) == 0x20, "Root+0x20 mass");
-    static_assert(offsetof(Root, ExplosionArch) == 0x24, "Root+0x24 explosion_arch");
-    static_assert(offsetof(Root, ExplosionResistance) == 0x28, "Root+0x28 explosion_resistance");
-    static_assert(offsetof(Root, LoadCount) == 0x3C, "Root+0x3C load/ref count");
-    static_assert(offsetof(Root, EngineIndex) == 0x40, "Root+0x40 engine index");
+    // Member offset annotations describe the retail layout. These checks also pin
+    // the Linux LP64 host layout used across Common, Server, and the client.
+    static_assert(sizeof(Root) == (sizeof(void*) == 4 ? 0x5C : 0x78),
+                  "Root host layout");
+    static_assert(offsetof(Root, Companion) == (sizeof(void*) == 4 ? 0x04 : 0x8),
+                  "Root::Companion host layout");
+    static_assert(offsetof(Root, Nickname) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+                  "Root::Nickname host layout");
+    static_assert(offsetof(Root, DaArchetype) == (sizeof(void*) == 4 ? 0x0C : 0x18),
+                  "Root::DaArchetype host layout");
+    static_assert(offsetof(Root, ObjectType) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+                  "Root::ObjectType host layout");
+    static_assert(offsetof(Root, IdsName) == (sizeof(void*) == 4 ? 0x14 : 0x24),
+                  "Root::IdsName host layout");
+    static_assert(offsetof(Root, IdsInfo) == (sizeof(void*) == 4 ? 0x18 : 0x28),
+                  "Root::IdsInfo host layout");
+    static_assert(offsetof(Root, HitPts) == (sizeof(void*) == 4 ? 0x1C : 0x2c),
+                  "Root::HitPts host layout");
+    static_assert(offsetof(Root, Mass) == (sizeof(void*) == 4 ? 0x20 : 0x30),
+                  "Root::Mass host layout");
+    static_assert(offsetof(Root, ExplosionArch) == (sizeof(void*) == 4 ? 0x24 : 0x34),
+                  "Root::ExplosionArch host layout");
+    static_assert(offsetof(Root, ExplosionResistance) == (sizeof(void*) == 4 ? 0x28 : 0x38),
+                  "Root::ExplosionResistance host layout");
+    static_assert(offsetof(Root, LoadCount) == (sizeof(void*) == 4 ? 0x3C : 0x4c),
+                  "Root::LoadCount host layout");
+    static_assert(offsetof(Root, EngineIndex) == (sizeof(void*) == 4 ? 0x40 : 0x50),
+                  "Root::EngineIndex host layout");
 
     // Archetype::ShieldLink. Listing shield_link element stride 0x1c: ID + EquipId + CacheString +
     // VC6 vector<CacheString>. Port nested GeneratorHps is MSVC vector (not 0x10 allocator+3ptr).
@@ -535,7 +550,8 @@ namespace Archetype
         std::vector<DamageObjInfo>* Items;   // +0x04  retail head node*
         unsigned Count;                      // +0x08
     };
-    static_assert(sizeof(DamageObjInfoList) == 0x0c, "DamageObjInfoList sizeof 0xc");
+    static_assert(sizeof(DamageObjInfoList) == (sizeof(void*) == 4 ? 0x0c : 0x18),
+                  "DamageObjInfoList host layout");
 
     // Archetype::FuseIgnitionList -- same embedded-list pattern as DamageObjInfoList, but over
     // FGroupFuse: CollisionGroup::Fuses at +0x58 (CArchGroup::FuseIgnitions).
@@ -555,7 +571,8 @@ namespace Archetype
         std::vector<FGroupFuse>* Items;    // +0x04  retail head node*
         unsigned Count;                    // +0x08
     };
-    static_assert(sizeof(FuseIgnitionList) == 0x0c, "FuseIgnitionList sizeof 0xc");
+    static_assert(sizeof(FuseIgnitionList) == (sizeof(void*) == 4 ? 0x0c : 0x18),
+                  "FuseIgnitionList host layout");
 
     // sizeof 0x6c. operator_new(0x6c) FUN_062f9b10. Next* at +0. The three VC6 lists at
     // +0x40/+0x4c/+0x58 are the list classes above (a heap vector* in each head-node slot).
@@ -593,16 +610,26 @@ namespace Archetype
         float LinkedEquipHealth;                      // +0x68
     };
 
-    static_assert(sizeof(CollisionGroup) == 0x6c, "CollisionGroup sizeof 0x6c");
-    static_assert(offsetof(CollisionGroup, Id) == 0x04, "CollisionGroup+0x04 id");
-    static_assert(offsetof(CollisionGroup, ObjName) == 0x08, "CollisionGroup+0x08 obj");
-    static_assert(offsetof(CollisionGroup, HitPts) == 0x10, "CollisionGroup+0x10 hit_pts");
-    static_assert(offsetof(CollisionGroup, ParentImpulse) == 0x18, "CollisionGroup+0x18 parent_impulse");
-    static_assert(offsetof(CollisionGroup, RotationInertiaX) == 0x28, "CollisionGroup+0x28 rotation_inertia");
-    static_assert(offsetof(CollisionGroup, DmgObjs) == 0x40, "CollisionGroup+0x40 dmg list");
-    static_assert(offsetof(CollisionGroup, GroupDmgObjs) == 0x4c, "CollisionGroup+0x4c group dmg list");
-    static_assert(offsetof(CollisionGroup, Fuses) == 0x58, "CollisionGroup+0x58 fuse list");
-    static_assert(offsetof(CollisionGroup, LinkedEquipType) == 0x64, "CollisionGroup+0x64 linked_equip");
+    static_assert(sizeof(CollisionGroup) == (sizeof(void*) == 4 ? 0x6c : 0xa0),
+                  "CollisionGroup host layout");
+    static_assert(offsetof(CollisionGroup, Id) == (sizeof(void*) == 4 ? 0x04 : 0x8),
+                  "CollisionGroup::Id host layout");
+    static_assert(offsetof(CollisionGroup, ObjName) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+                  "CollisionGroup::ObjName host layout");
+    static_assert(offsetof(CollisionGroup, HitPts) == (sizeof(void*) == 4 ? 0x10 : 0x1c),
+                  "CollisionGroup::HitPts host layout");
+    static_assert(offsetof(CollisionGroup, ParentImpulse) == (sizeof(void*) == 4 ? 0x18 : 0x24),
+                  "CollisionGroup::ParentImpulse host layout");
+    static_assert(offsetof(CollisionGroup, RotationInertiaX) == (sizeof(void*) == 4 ? 0x28 : 0x34),
+                  "CollisionGroup::RotationInertiaX host layout");
+    static_assert(offsetof(CollisionGroup, DmgObjs) == (sizeof(void*) == 4 ? 0x40 : 0x50),
+                  "CollisionGroup::DmgObjs host layout");
+    static_assert(offsetof(CollisionGroup, GroupDmgObjs) == (sizeof(void*) == 4 ? 0x4c : 0x68),
+                  "CollisionGroup::GroupDmgObjs host layout");
+    static_assert(offsetof(CollisionGroup, Fuses) == (sizeof(void*) == 4 ? 0x58 : 0x80),
+                  "CollisionGroup::Fuses host layout");
+    static_assert(offsetof(CollisionGroup, LinkedEquipType) == (sizeof(void*) == 4 ? 0x64 : 0x98),
+                  "CollisionGroup::LinkedEquipType host layout");
 
     // FUN_062f9b10. Appends to EqObj+0x5C. LoadShips/LoadSolar [CollisionGroup] only.
     void ReadCollisionGroup(INI_Reader& Reader, EqObj* Owner, unsigned short GroupId);
@@ -718,12 +745,18 @@ namespace Archetype
         std::vector<DockingSphere> DockingSpheres; // +0x84 (Debug) / +0x88 (Release)
     };
 
-    static_assert(sizeof(EqObj) == 0x94, "EqObj sizeof 0x94");
-    static_assert(offsetof(EqObj, CollisionGroups) == 0x5C, "EqObj+0x5C CollisionGroup*");
-    static_assert(offsetof(EqObj, ShieldIdNext) == 0x60, "EqObj+0x60 ShieldIdMaker");
-    static_assert(offsetof(EqObj, ShieldLinks) == 0x68, "EqObj+0x68 shield_link");
-    static_assert(offsetof(EqObj, bNomad) == 0x80, "EqObj+0x80 nomad");
-    static_assert(offsetof(EqObj, bDockingCamera) == 0x81, "EqObj+0x81 docking_camera");
+    static_assert(sizeof(EqObj) == (sizeof(void*) == 4 ? 0x94 : 0xc8),
+                  "EqObj host layout");
+    static_assert(offsetof(EqObj, CollisionGroups) == (sizeof(void*) == 4 ? 0x5C : 0x78),
+                  "EqObj::CollisionGroups host layout");
+    static_assert(offsetof(EqObj, ShieldIdNext) == (sizeof(void*) == 4 ? 0x60 : 0x80),
+                  "EqObj::ShieldIdNext host layout");
+    static_assert(offsetof(EqObj, ShieldLinks) == (sizeof(void*) == 4 ? 0x68 : 0x88),
+                  "EqObj::ShieldLinks host layout");
+    static_assert(offsetof(EqObj, bNomad) == (sizeof(void*) == 4 ? 0x80 : 0xa8),
+                  "EqObj::bNomad host layout");
+    static_assert(offsetof(EqObj, bDockingCamera) == (sizeof(void*) == 4 ? 0x81 : 0xa9),
+                  "EqObj::bDockingCamera host layout");
 
     // Thin: extra fields from Solar ctor 0x93380 / read 0x93470. sizeof 0xAC.
     struct COMMON_API Solar : public EqObj
@@ -745,10 +778,14 @@ namespace Archetype
         ID_String Loadout;        // +0xA8
     };
 
-    static_assert(sizeof(Solar) == 0xAC, "Solar sizeof 0xAC");
-    static_assert(offsetof(Solar, bDestructible) == 0x94, "Solar+0x94 destructible");
-    static_assert(offsetof(Solar, SolarRadius) == 0x98, "Solar+0x98 solar_radius");
-    static_assert(offsetof(Solar, Loadout) == 0xA8, "Solar+0xA8 loadout");
+    static_assert(sizeof(Solar) == (sizeof(void*) == 4 ? 0xAC : 0xf0),
+                  "Solar host layout");
+    static_assert(offsetof(Solar, bDestructible) == (sizeof(void*) == 4 ? 0x94 : 0xc8),
+                  "Solar::bDestructible host layout");
+    static_assert(offsetof(Solar, SolarRadius) == (sizeof(void*) == 4 ? 0x98 : 0xcc),
+                  "Solar::SolarRadius host layout");
+    static_assert(offsetof(Solar, Loadout) == (sizeof(void*) == 4 ? 0xA8 : 0xe8),
+                  "Solar::Loadout host layout");
 
     // One element of retail's Ship+0x130 vector -- 0x14 bytes: the HpAttachmentType at +0x00 and a
     // VC6 std::vector<CacheString> at +0x04 (Common.dll .text:062f29b8 strides by 0x14, .text:062f29c4
@@ -820,9 +857,12 @@ namespace Archetype
         int ShieldBatteryLimit;                 // retail +0x144
     };
 
-    static_assert(offsetof(Ship, BayDoorAnim) == 0xDC, "Ship+0xDC bay_door_anim");
-    static_assert(offsetof(Ship, HoldSize) == 0x100, "Ship+0x100 hold_size");
-    static_assert(offsetof(Ship, MaxBankAngle) == 0x12C, "Ship+0x12C max_bank_angle");
+    static_assert(offsetof(Ship, BayDoorAnim) == (sizeof(void*) == 4 ? 0xDC : 0x118),
+                  "Ship::BayDoorAnim host layout");
+    static_assert(offsetof(Ship, HoldSize) == (sizeof(void*) == 4 ? 0x100 : 0x14c),
+                  "Ship::HoldSize host layout");
+    static_assert(offsetof(Ship, MaxBankAngle) == (sizeof(void*) == 4 ? 0x12C : 0x178),
+                  "Ship::MaxBankAngle host layout");
 
     // Thin: Root + equipment scalars. sizeof 0x70. Leaf classes for alloc_equip switch.
     struct COMMON_API Equipment : public Root
@@ -857,12 +897,18 @@ namespace Archetype
         unsigned char EquipmentTailPadding[3];
     };
 
-    static_assert(sizeof(Equipment) == 0x70, "Equipment sizeof 0x70");
-    static_assert(offsetof(Equipment, Volume) == 0x5C, "Equipment+0x5C volume");
-    static_assert(offsetof(Equipment, bUseCount) == 0x60, "Equipment+0x60 use_count");
-    static_assert(offsetof(Equipment, UnitsPerContainer) == 0x64, "Equipment+0x64 units_per_container");
-    static_assert(offsetof(Equipment, TractoredExplosion) == 0x68, "Equipment+0x68 tractored_explosion");
-    static_assert(offsetof(Equipment, bLootable) == 0x6C, "Equipment+0x6C lootable");
+    static_assert(sizeof(Equipment) == (sizeof(void*) == 4 ? 0x70 : 0x90),
+                  "Equipment host layout");
+    static_assert(offsetof(Equipment, Volume) == (sizeof(void*) == 4 ? 0x5C : 0x78),
+                  "Equipment::Volume host layout");
+    static_assert(offsetof(Equipment, bUseCount) == (sizeof(void*) == 4 ? 0x60 : 0x7c),
+                  "Equipment::bUseCount host layout");
+    static_assert(offsetof(Equipment, UnitsPerContainer) == (sizeof(void*) == 4 ? 0x64 : 0x80),
+                  "Equipment::UnitsPerContainer host layout");
+    static_assert(offsetof(Equipment, TractoredExplosion) == (sizeof(void*) == 4 ? 0x68 : 0x84),
+                  "Equipment::TractoredExplosion host layout");
+    static_assert(offsetof(Equipment, bLootable) == (sizeof(void*) == 4 ? 0x6C : 0x88),
+                  "Equipment::bLootable host layout");
 
     // sizeof 0x70 same as Equipment. listing ctor 0x94460 / LoadEquipment 0x97c50:
     // Equipment::Equipment then LootCrate vtable; get_class_type 8. No read/load override.
@@ -877,7 +923,8 @@ namespace Archetype
         virtual AClassType get_class_type() const;
     };
 
-    static_assert(sizeof(LootCrate) == 0x70, "LootCrate sizeof 0x70");
+    static_assert(sizeof(LootCrate) == (sizeof(void*) == 4 ? 0x70 : 0x90),
+                  "LootCrate host layout");
 
     // sizeof 0x88. LoadEquipment operator_new / ctor 0x95310. listing AttachedEquipment::read 0x953b0.
     struct COMMON_API AttachedEquipment : public Equipment
@@ -902,11 +949,14 @@ namespace Archetype
         int Toughness;                 // +0x84
     };
 
-    static_assert(sizeof(AttachedEquipment) == 0x88, "AttachedEquipment sizeof 0x88");
-    static_assert(offsetof(AttachedEquipment, SeparationExplosion) == 0x70,
-                  "AttachedEquipment+0x70 separation_explosion");
-    static_assert(offsetof(AttachedEquipment, HpChild) == 0x80, "AttachedEquipment+0x80 HP_child");
-    static_assert(offsetof(AttachedEquipment, Toughness) == 0x84, "AttachedEquipment+0x84 toughness");
+    static_assert(sizeof(AttachedEquipment) == (sizeof(void*) == 4 ? 0x88 : 0xb0),
+                  "AttachedEquipment host layout");
+    static_assert(offsetof(AttachedEquipment, SeparationExplosion) == (sizeof(void*) == 4 ? 0x70 : 0x8c),
+                  "AttachedEquipment::SeparationExplosion host layout");
+    static_assert(offsetof(AttachedEquipment, HpChild) == (sizeof(void*) == 4 ? 0x80 : 0xa0),
+                  "AttachedEquipment::HpChild host layout");
+    static_assert(offsetof(AttachedEquipment, Toughness) == (sizeof(void*) == 4 ? 0x84 : 0xa8),
+                  "AttachedEquipment::Toughness host layout");
 
     // sizeof 0xa0. ctor 0x96010. Parent of Gun / MineDropper / CMDropper. listing read 0x960f0.
     struct COMMON_API Launcher : public AttachedEquipment
@@ -929,11 +979,14 @@ namespace Archetype
         CacheString UseAnimation;         // +0x9c
     };
 
-    static_assert(sizeof(Launcher) == 0xa0, "Launcher sizeof 0xa0");
-    static_assert(offsetof(Launcher, DamagePerFire) == 0x88, "Launcher+0x88 damage_per_fire");
-    static_assert(offsetof(Launcher, ProjectileArchetype) == 0x98,
-                  "Launcher+0x98 projectile_archetype");
-    static_assert(offsetof(Launcher, UseAnimation) == 0x9c, "Launcher+0x9c use_animation");
+    static_assert(sizeof(Launcher) == (sizeof(void*) == 4 ? 0xa0 : 0xc8),
+                  "Launcher host layout");
+    static_assert(offsetof(Launcher, DamagePerFire) == (sizeof(void*) == 4 ? 0x88 : 0xac),
+                  "Launcher::DamagePerFire host layout");
+    static_assert(offsetof(Launcher, ProjectileArchetype) == (sizeof(void*) == 4 ? 0x98 : 0xbc),
+                  "Launcher::ProjectileArchetype host layout");
+    static_assert(offsetof(Launcher, UseAnimation) == (sizeof(void*) == 4 ? 0x9c : 0xc0),
+                  "Launcher::UseAnimation host layout");
 
     // sizeof 0x80. CEPower reads Capacity @ +0x70 / ThrustCapacity @ +0x78.
     struct COMMON_API Power : public Equipment
@@ -955,9 +1008,12 @@ namespace Archetype
         float ThrustChargeRate;    // +0x7c
     };
 
-    static_assert(sizeof(Power) == 0x80, "Power sizeof 0x80");
-    static_assert(offsetof(Power, Capacity) == 0x70, "Power+0x70 capacity");
-    static_assert(offsetof(Power, ThrustCapacity) == 0x78, "Power+0x78 thrust_capacity");
+    static_assert(sizeof(Power) == (sizeof(void*) == 4 ? 0x80 : 0xa0),
+                  "Power host layout");
+    static_assert(offsetof(Power, Capacity) == (sizeof(void*) == 4 ? 0x70 : 0x8c),
+                  "Power::Capacity host layout");
+    static_assert(offsetof(Power, ThrustCapacity) == (sizeof(void*) == 4 ? 0x78 : 0x94),
+                  "Power::ThrustCapacity host layout");
 
     struct COMMON_API Engine : public Equipment
     {
@@ -986,14 +1042,22 @@ namespace Archetype
         float ReverseFraction;            // +0x88  reverse_fraction; GetThrust uses ONLY when throttle < 0
     };
 
-    static_assert(sizeof(Engine) == 0x8c, "Engine sizeof 0x8c");
-    static_assert(offsetof(Engine, ThrustMultiplier) == 0x70, "Engine+0x70 max_force");
-    static_assert(offsetof(Engine, LinearDrag) == 0x74, "Engine+0x74 linear_drag");
-    static_assert(offsetof(Engine, PowerDrawFactor) == 0x78, "Engine+0x78 power_usage");
-    static_assert(offsetof(Engine, CruisePowerUsage) == 0x7c, "Engine+0x7c cruise_power_usage");
-    static_assert(offsetof(Engine, CruiseChargeTime) == 0x80, "Engine+0x80 cruise_charge_time");
-    static_assert(offsetof(Engine, bIndestructible) == 0x84, "Engine+0x84 indestructible");
-    static_assert(offsetof(Engine, ReverseFraction) == 0x88, "Engine+0x88 reverse_fraction");
+    static_assert(sizeof(Engine) == (sizeof(void*) == 4 ? 0x8c : 0xa8),
+                  "Engine host layout");
+    static_assert(offsetof(Engine, ThrustMultiplier) == (sizeof(void*) == 4 ? 0x70 : 0x8c),
+                  "Engine::ThrustMultiplier host layout");
+    static_assert(offsetof(Engine, LinearDrag) == (sizeof(void*) == 4 ? 0x74 : 0x90),
+                  "Engine::LinearDrag host layout");
+    static_assert(offsetof(Engine, PowerDrawFactor) == (sizeof(void*) == 4 ? 0x78 : 0x94),
+                  "Engine::PowerDrawFactor host layout");
+    static_assert(offsetof(Engine, CruisePowerUsage) == (sizeof(void*) == 4 ? 0x7c : 0x98),
+                  "Engine::CruisePowerUsage host layout");
+    static_assert(offsetof(Engine, CruiseChargeTime) == (sizeof(void*) == 4 ? 0x80 : 0x9c),
+                  "Engine::CruiseChargeTime host layout");
+    static_assert(offsetof(Engine, bIndestructible) == (sizeof(void*) == 4 ? 0x84 : 0xa0),
+                  "Engine::bIndestructible host layout");
+    static_assert(offsetof(Engine, ReverseFraction) == (sizeof(void*) == 4 ? 0x88 : 0xa4),
+                  "Engine::ReverseFraction host layout");
 
     struct COMMON_API Armor : public Equipment
     {
@@ -1012,8 +1076,10 @@ namespace Archetype
         float HitPtsScale;   // +0x70  hit_pts_scale, default 1
     };
 
-    static_assert(sizeof(Armor) == 0x74, "Armor sizeof 0x74");
-    static_assert(offsetof(Armor, HitPtsScale) == 0x70, "Armor+0x70 hit_pts_scale");
+    static_assert(sizeof(Armor) == (sizeof(void*) == 4 ? 0x74 : 0x90),
+                  "Armor host layout");
+    static_assert(offsetof(Armor, HitPtsScale) == (sizeof(void*) == 4 ? 0x70 : 0x8c),
+                  "Armor::HitPtsScale host layout");
 
     struct COMMON_API Shield : public AttachedEquipment
     {
@@ -1026,7 +1092,8 @@ namespace Archetype
         virtual AClassType get_class_type() const;
     };
 
-    static_assert(sizeof(Shield) == 0x88, "Shield sizeof 0x88");
+    static_assert(sizeof(Shield) == (sizeof(void*) == 4 ? 0x88 : 0xb0),
+                  "Shield host layout");
 
     struct COMMON_API ShieldGenerator : public AttachedEquipment
     {
@@ -1065,19 +1132,22 @@ namespace Archetype
         unsigned* HpShieldTypesCap;    // +0xb4
     };
 
-    static_assert(sizeof(ShieldGenerator) == 0xb8, "ShieldGenerator sizeof 0xb8");
-    static_assert(offsetof(ShieldGenerator, HpType) == 0x88, "ShieldGenerator+0x88 hp_type");
-    static_assert(offsetof(ShieldGenerator, ShieldType) == 0x8c, "ShieldGenerator+0x8c shield_type");
-    static_assert(offsetof(ShieldGenerator, RegenerationRate) == 0x90,
-                  "ShieldGenerator+0x90 regeneration_rate");
-    static_assert(offsetof(ShieldGenerator, OfflineRebuildTime) == 0xa4,
-                  "ShieldGenerator+0xa4 offline_rebuild_time");
-    static_assert(offsetof(ShieldGenerator, HpShieldTypesBegin) == 0xac,
-                  "ShieldGenerator+0xac hp_shield_type array begin");
-    static_assert(offsetof(ShieldGenerator, HpShieldTypesEnd) == 0xb0,
-                  "ShieldGenerator+0xb0 hp_shield_type array end");
-    static_assert(offsetof(ShieldGenerator, HpShieldTypesCap) == 0xb4,
-                  "ShieldGenerator+0xb4 hp_shield_type array cap");
+    static_assert(sizeof(ShieldGenerator) == (sizeof(void*) == 4 ? 0xb8 : 0xe8),
+                  "ShieldGenerator host layout");
+    static_assert(offsetof(ShieldGenerator, HpType) == (sizeof(void*) == 4 ? 0x88 : 0xac),
+                  "ShieldGenerator::HpType host layout");
+    static_assert(offsetof(ShieldGenerator, ShieldType) == (sizeof(void*) == 4 ? 0x8c : 0xb0),
+                  "ShieldGenerator::ShieldType host layout");
+    static_assert(offsetof(ShieldGenerator, RegenerationRate) == (sizeof(void*) == 4 ? 0x90 : 0xb4),
+                  "ShieldGenerator::RegenerationRate host layout");
+    static_assert(offsetof(ShieldGenerator, OfflineRebuildTime) == (sizeof(void*) == 4 ? 0xa4 : 0xc8),
+                  "ShieldGenerator::OfflineRebuildTime host layout");
+    static_assert(offsetof(ShieldGenerator, HpShieldTypesBegin) == (sizeof(void*) == 4 ? 0xac : 0xd0),
+                  "ShieldGenerator::HpShieldTypesBegin host layout");
+    static_assert(offsetof(ShieldGenerator, HpShieldTypesEnd) == (sizeof(void*) == 4 ? 0xb0 : 0xd8),
+                  "ShieldGenerator::HpShieldTypesEnd host layout");
+    static_assert(offsetof(ShieldGenerator, HpShieldTypesCap) == (sizeof(void*) == 4 ? 0xb4 : 0xe0),
+                  "ShieldGenerator::HpShieldTypesCap host layout");
 
     struct COMMON_API Thruster : public AttachedEquipment
     {
@@ -1096,9 +1166,12 @@ namespace Archetype
         float MaxThrust;  // +0x8C
     };
 
-    static_assert(sizeof(Thruster) == 0x90, "Thruster sizeof 0x90");
-    static_assert(offsetof(Thruster, PowerUsage) == 0x88, "Thruster+0x88 power");
-    static_assert(offsetof(Thruster, MaxThrust) == 0x8C, "Thruster+0x8C thrust");
+    static_assert(sizeof(Thruster) == (sizeof(void*) == 4 ? 0x90 : 0xb8),
+                  "Thruster host layout");
+    static_assert(offsetof(Thruster, PowerUsage) == (sizeof(void*) == 4 ? 0x88 : 0xac),
+                  "Thruster::PowerUsage host layout");
+    static_assert(offsetof(Thruster, MaxThrust) == (sizeof(void*) == 4 ? 0x8C : 0xb0),
+                  "Thruster::MaxThrust host layout");
 
     struct COMMON_API Gun : public Launcher
     {
@@ -1146,15 +1219,24 @@ namespace Archetype
         HpAttachmentType get_hp_type_by_index(int Index) const;
     };
 
-    static_assert(sizeof(Gun) == 0xd4, "Gun sizeof 0xd4");
-    static_assert(offsetof(Gun, DispersionAngle) == 0xa0, "Gun+0xa0 dispersion_angle");
-    static_assert(offsetof(Gun, TurnRate) == 0xa4, "Gun+0xa4 turn_rate");
-    static_assert(offsetof(Gun, bAutoTurret) == 0xba, "Gun+0xba auto_turret");
-    static_assert(offsetof(Gun, HpGunTypesBegin) == 0xc0, "Gun+0xc0 hp_gun_type array begin");
-    static_assert(offsetof(Gun, HpGunTypesEnd) == 0xc4, "Gun+0xc4 hp_gun_type array end");
-    static_assert(offsetof(Gun, HpGunTypesCap) == 0xc8, "Gun+0xc8 hp_gun_type array cap");
-    static_assert(offsetof(Gun, bRangeCached) == 0xcc, "Gun+0xcc range cached flag");
-    static_assert(offsetof(Gun, CachedMunitionRange) == 0xd0, "Gun+0xd0 cached munition range");
+    static_assert(sizeof(Gun) == (sizeof(void*) == 4 ? 0xd4 : 0x108),
+                  "Gun host layout");
+    static_assert(offsetof(Gun, DispersionAngle) == (sizeof(void*) == 4 ? 0xa0 : 0xc8),
+                  "Gun::DispersionAngle host layout");
+    static_assert(offsetof(Gun, TurnRate) == (sizeof(void*) == 4 ? 0xa4 : 0xcc),
+                  "Gun::TurnRate host layout");
+    static_assert(offsetof(Gun, bAutoTurret) == (sizeof(void*) == 4 ? 0xba : 0xe2),
+                  "Gun::bAutoTurret host layout");
+    static_assert(offsetof(Gun, HpGunTypesBegin) == (sizeof(void*) == 4 ? 0xc0 : 0xe8),
+                  "Gun::HpGunTypesBegin host layout");
+    static_assert(offsetof(Gun, HpGunTypesEnd) == (sizeof(void*) == 4 ? 0xc4 : 0xf0),
+                  "Gun::HpGunTypesEnd host layout");
+    static_assert(offsetof(Gun, HpGunTypesCap) == (sizeof(void*) == 4 ? 0xc8 : 0xf8),
+                  "Gun::HpGunTypesCap host layout");
+    static_assert(offsetof(Gun, bRangeCached) == (sizeof(void*) == 4 ? 0xcc : 0x100),
+                  "Gun::bRangeCached host layout");
+    static_assert(offsetof(Gun, CachedMunitionRange) == (sizeof(void*) == 4 ? 0xd0 : 0x104),
+                  "Gun::CachedMunitionRange host layout");
 
     struct COMMON_API MineDropper : public Launcher
     {
@@ -1168,7 +1250,8 @@ namespace Archetype
         virtual HpAttachmentType get_hp_type() const;
     };
 
-    static_assert(sizeof(MineDropper) == 0xa0, "MineDropper sizeof 0xa0");
+    static_assert(sizeof(MineDropper) == (sizeof(void*) == 4 ? 0xa0 : 0xc8),
+                  "MineDropper host layout");
 
     struct COMMON_API CounterMeasureDropper : public Launcher
     {
@@ -1186,9 +1269,10 @@ namespace Archetype
         float AiRangeSq;   // +0xa0  ai_range, squared on read; default 0
     };
 
-    static_assert(sizeof(CounterMeasureDropper) == 0xa4, "CounterMeasureDropper sizeof 0xa4");
-    static_assert(offsetof(CounterMeasureDropper, AiRangeSq) == 0xa0,
-                  "CounterMeasureDropper+0xa0 ai_range^2");
+    static_assert(sizeof(CounterMeasureDropper) == (sizeof(void*) == 4 ? 0xa4 : 0xd0),
+                  "CounterMeasureDropper host layout");
+    static_assert(offsetof(CounterMeasureDropper, AiRangeSq) == (sizeof(void*) == 4 ? 0xa0 : 0xc8),
+                  "CounterMeasureDropper::AiRangeSq host layout");
 
     struct COMMON_API Scanner : public Equipment
     {
@@ -1208,7 +1292,8 @@ namespace Archetype
         float CargoScanRange;         // +0x78  cargo_scan_range, GetCargoScanRange
     };
 
-    static_assert(sizeof(Scanner) == 0x7c, "Scanner sizeof 0x7c");
+    static_assert(sizeof(Scanner) == (sizeof(void*) == 4 ? 0x7c : 0x98),
+                  "Scanner host layout");
 
     struct COMMON_API Light : public Equipment
     {
@@ -1226,9 +1311,12 @@ namespace Archetype
         unsigned char Pad72[2];
     };
 
-    static_assert(sizeof(Light) == 0x74, "Light sizeof 0x74");
-    static_assert(offsetof(Light, bAlwaysOn) == 0x70, "Light+0x70 always_on");
-    static_assert(offsetof(Light, bDockingLight) == 0x71, "Light+0x71 docking_light");
+    static_assert(sizeof(Light) == (sizeof(void*) == 4 ? 0x74 : 0x90),
+                  "Light host layout");
+    static_assert(offsetof(Light, bAlwaysOn) == (sizeof(void*) == 4 ? 0x70 : 0x8c),
+                  "Light::bAlwaysOn host layout");
+    static_assert(offsetof(Light, bDockingLight) == (sizeof(void*) == 4 ? 0x71 : 0x8d),
+                  "Light::bDockingLight host layout");
 
     struct COMMON_API Tractor : public Equipment
     {
@@ -1247,9 +1335,12 @@ namespace Archetype
         float ReachSpeed;  // +0x74  reach_speed, default 100.0
     };
 
-    static_assert(sizeof(Tractor) == 0x78, "Tractor sizeof 0x78");
-    static_assert(offsetof(Tractor, MaxLength) == 0x70, "Tractor+0x70 max_length");
-    static_assert(offsetof(Tractor, ReachSpeed) == 0x74, "Tractor+0x74 reach_speed");
+    static_assert(sizeof(Tractor) == (sizeof(void*) == 4 ? 0x78 : 0x98),
+                  "Tractor host layout");
+    static_assert(offsetof(Tractor, MaxLength) == (sizeof(void*) == 4 ? 0x70 : 0x8c),
+                  "Tractor::MaxLength host layout");
+    static_assert(offsetof(Tractor, ReachSpeed) == (sizeof(void*) == 4 ? 0x74 : 0x90),
+                  "Tractor::ReachSpeed host layout");
 
     struct COMMON_API CargoPod : public AttachedEquipment
     {
@@ -1263,7 +1354,8 @@ namespace Archetype
         virtual HpAttachmentType get_hp_type() const;
     };
 
-    static_assert(sizeof(CargoPod) == 0x88, "CargoPod sizeof 0x88");
+    static_assert(sizeof(CargoPod) == (sizeof(void*) == 4 ? 0x88 : 0xb0),
+                  "CargoPod host layout");
 
     struct COMMON_API AttachedFXEquip : public Equipment
     {
@@ -1278,7 +1370,8 @@ namespace Archetype
         AttachedFXEquip& operator=(AttachedFXEquip const& Other);
     };
 
-    static_assert(sizeof(AttachedFXEquip) == 0x70, "AttachedFXEquip sizeof 0x70");
+    static_assert(sizeof(AttachedFXEquip) == (sizeof(void*) == 4 ? 0x70 : 0x90),
+                  "AttachedFXEquip host layout");
 
     struct COMMON_API InternalFXEquip : public Equipment
     {
@@ -1295,8 +1388,10 @@ namespace Archetype
         CacheString UseAnimation;   // +0x70  use_animation
     };
 
-    static_assert(sizeof(InternalFXEquip) == 0x74, "InternalFXEquip sizeof 0x74");
-    static_assert(offsetof(InternalFXEquip, UseAnimation) == 0x70, "InternalFXEquip+0x70 use_animation");
+    static_assert(sizeof(InternalFXEquip) == (sizeof(void*) == 4 ? 0x74 : 0x98),
+                  "InternalFXEquip host layout");
+    static_assert(offsetof(InternalFXEquip, UseAnimation) == (sizeof(void*) == 4 ? 0x70 : 0x90),
+                  "InternalFXEquip::UseAnimation host layout");
 
     struct COMMON_API RepairDroid : public Equipment
     {
@@ -1314,8 +1409,10 @@ namespace Archetype
         float RepairRate;   // +0x70  repair_rate, default 0
     };
 
-    static_assert(sizeof(RepairDroid) == 0x74, "RepairDroid sizeof 0x74");
-    static_assert(offsetof(RepairDroid, RepairRate) == 0x70, "RepairDroid+0x70 repair_rate");
+    static_assert(sizeof(RepairDroid) == (sizeof(void*) == 4 ? 0x74 : 0x90),
+                  "RepairDroid host layout");
+    static_assert(offsetof(RepairDroid, RepairRate) == (sizeof(void*) == 4 ? 0x70 : 0x8c),
+                  "RepairDroid::RepairRate host layout");
 
     struct COMMON_API CloakingDevice : public AttachedEquipment
     {
@@ -1336,9 +1433,12 @@ namespace Archetype
         unsigned CloakOutFx;   // +0x98  cloakout_fx, CreateID
     };
 
-    static_assert(sizeof(CloakingDevice) == 0x9c, "CloakingDevice sizeof 0x9c");
-    static_assert(offsetof(CloakingDevice, PowerUsage) == 0x88, "CloakingDevice+0x88 power_usage");
-    static_assert(offsetof(CloakingDevice, CloakOutFx) == 0x98, "CloakingDevice+0x98 cloakout_fx");
+    static_assert(sizeof(CloakingDevice) == (sizeof(void*) == 4 ? 0x9c : 0xc0),
+                  "CloakingDevice host layout");
+    static_assert(offsetof(CloakingDevice, PowerUsage) == (sizeof(void*) == 4 ? 0x88 : 0xac),
+                  "CloakingDevice::PowerUsage host layout");
+    static_assert(offsetof(CloakingDevice, CloakOutFx) == (sizeof(void*) == 4 ? 0x98 : 0xbc),
+                  "CloakingDevice::CloakOutFx host layout");
 
     // sizeof 0x7c. listing read 0x94550. get_class_type 0xa.
     struct COMMON_API Commodity : public Equipment
@@ -1365,10 +1465,14 @@ namespace Archetype
         CargoPod* PodAppearance;          // +0x78  only if class 9
     };
 
-    static_assert(sizeof(Commodity) == 0x7c, "Commodity sizeof 0x7c");
-    static_assert(offsetof(Commodity, DecayPerSecond) == 0x70, "Commodity+0x70 decay_per_second");
-    static_assert(offsetof(Commodity, LootAppearance) == 0x74, "Commodity+0x74 loot_appearance");
-    static_assert(offsetof(Commodity, PodAppearance) == 0x78, "Commodity+0x78 pod_appearance");
+    static_assert(sizeof(Commodity) == (sizeof(void*) == 4 ? 0x7c : 0xa0),
+                  "Commodity host layout");
+    static_assert(offsetof(Commodity, DecayPerSecond) == (sizeof(void*) == 4 ? 0x70 : 0x8c),
+                  "Commodity::DecayPerSecond host layout");
+    static_assert(offsetof(Commodity, LootAppearance) == (sizeof(void*) == 4 ? 0x74 : 0x90),
+                  "Commodity::LootAppearance host layout");
+    static_assert(offsetof(Commodity, PodAppearance) == (sizeof(void*) == 4 ? 0x78 : 0x98),
+                  "Commodity::PodAppearance host layout");
 
     // sizeof 0x74. listing read 0x94d60 shared with ShieldBattery.
     struct COMMON_API RepairKit : public Equipment
@@ -1389,8 +1493,10 @@ namespace Archetype
         Equipment* LootAppearance;        // +0x70
     };
 
-    static_assert(sizeof(RepairKit) == 0x74, "RepairKit sizeof 0x74");
-    static_assert(offsetof(RepairKit, LootAppearance) == 0x70, "RepairKit+0x70 loot_appearance");
+    static_assert(sizeof(RepairKit) == (sizeof(void*) == 4 ? 0x74 : 0x98),
+                  "RepairKit host layout");
+    static_assert(offsetof(RepairKit, LootAppearance) == (sizeof(void*) == 4 ? 0x70 : 0x90),
+                  "RepairKit::LootAppearance host layout");
 
     struct COMMON_API ShieldBattery : public Equipment
     {
@@ -1410,9 +1516,10 @@ namespace Archetype
         Equipment* LootAppearance;        // +0x70
     };
 
-    static_assert(sizeof(ShieldBattery) == 0x74, "ShieldBattery sizeof 0x74");
-    static_assert(offsetof(ShieldBattery, LootAppearance) == 0x70,
-                  "ShieldBattery+0x70 loot_appearance");
+    static_assert(sizeof(ShieldBattery) == (sizeof(void*) == 4 ? 0x74 : 0x98),
+                  "ShieldBattery host layout");
+    static_assert(offsetof(ShieldBattery, LootAppearance) == (sizeof(void*) == 4 ? 0x70 : 0x90),
+                  "ShieldBattery::LootAppearance host layout");
 
     // sizeof 0x70 same as Equipment; get_class_type 0x1d.
     struct COMMON_API TradeLaneEquip : public Equipment
@@ -1426,7 +1533,8 @@ namespace Archetype
         virtual AClassType get_class_type() const;
     };
 
-    static_assert(sizeof(TradeLaneEquip) == 0x70, "TradeLaneEquip sizeof 0x70");
+    static_assert(sizeof(TradeLaneEquip) == (sizeof(void*) == 4 ? 0x70 : 0x90),
+                  "TradeLaneEquip host layout");
 
     // sizeof 0x80. Base of Munition / Mine / CounterMeasure. listing read 0x96de0.
     struct COMMON_API Projectile : public Equipment
@@ -1452,10 +1560,14 @@ namespace Archetype
         Equipment* LootAppearance;        // +0x7c
     };
 
-    static_assert(sizeof(Projectile) == 0x80, "Projectile sizeof 0x80");
-    static_assert(offsetof(Projectile, Lifetime) == 0x70, "Projectile+0x70 lifetime");
-    static_assert(offsetof(Projectile, bRequiresAmmo) == 0x78, "Projectile+0x78 requires_ammo");
-    static_assert(offsetof(Projectile, LootAppearance) == 0x7c, "Projectile+0x7c loot_appearance");
+    static_assert(sizeof(Projectile) == (sizeof(void*) == 4 ? 0x80 : 0xa0),
+                  "Projectile host layout");
+    static_assert(offsetof(Projectile, Lifetime) == (sizeof(void*) == 4 ? 0x70 : 0x8c),
+                  "Projectile::Lifetime host layout");
+    static_assert(offsetof(Projectile, bRequiresAmmo) == (sizeof(void*) == 4 ? 0x78 : 0x94),
+                  "Projectile::bRequiresAmmo host layout");
+    static_assert(offsetof(Projectile, LootAppearance) == (sizeof(void*) == 4 ? 0x7c : 0x98),
+                  "Projectile::LootAppearance host layout");
 
     // sizeof 0xb0. listing read 0x97090. load 0x97450 (empty DA_archetype → BEAM_ARCH).
     struct COMMON_API Munition : public Projectile
@@ -1511,10 +1623,14 @@ namespace Archetype
         friend struct ShieldGenerator;
     };
 
-    static_assert(sizeof(Munition) == 0xb0, "Munition sizeof 0xb0");
-    static_assert(offsetof(Munition, HullDamage) == 0x80, "Munition+0x80 hull_damage");
-    static_assert(offsetof(Munition, Seeker) == 0x90, "Munition+0x90 seeker");
-    static_assert(offsetof(Munition, HpType) == 0xa8, "Munition+0xa8 hp_type");
+    static_assert(sizeof(Munition) == (sizeof(void*) == 4 ? 0xb0 : 0xd0),
+                  "Munition host layout");
+    static_assert(offsetof(Munition, HullDamage) == (sizeof(void*) == 4 ? 0x80 : 0xa0),
+                  "Munition::HullDamage host layout");
+    static_assert(offsetof(Munition, Seeker) == (sizeof(void*) == 4 ? 0x90 : 0xb0),
+                  "Munition::Seeker host layout");
+    static_assert(offsetof(Munition, HpType) == (sizeof(void*) == 4 ? 0xa8 : 0xc8),
+                  "Munition::HpType host layout");
 
     struct COMMON_API Mine : public Projectile
     {
@@ -1536,9 +1652,12 @@ namespace Archetype
         float TopSpeed;                   // +0x90  default 40
     };
 
-    static_assert(sizeof(Mine) == 0x94, "Mine sizeof 0x94");
-    static_assert(offsetof(Mine, LinearDrag) == 0x80, "Mine+0x80 linear_drag");
-    static_assert(offsetof(Mine, TopSpeed) == 0x90, "Mine+0x90 top_speed");
+    static_assert(sizeof(Mine) == (sizeof(void*) == 4 ? 0x94 : 0xb8),
+                  "Mine host layout");
+    static_assert(offsetof(Mine, LinearDrag) == (sizeof(void*) == 4 ? 0x80 : 0xa0),
+                  "Mine::LinearDrag host layout");
+    static_assert(offsetof(Mine, TopSpeed) == (sizeof(void*) == 4 ? 0x90 : 0xb0),
+                  "Mine::TopSpeed host layout");
 
     struct COMMON_API CounterMeasure : public Projectile
     {
@@ -1558,10 +1677,12 @@ namespace Archetype
         int DiversionPctg;                // +0x88  _ftol of diversion_pctg
     };
 
-    static_assert(sizeof(CounterMeasure) == 0x8c, "CounterMeasure sizeof 0x8c");
-    static_assert(offsetof(CounterMeasure, LinearDrag) == 0x80, "CounterMeasure+0x80 linear_drag");
-    static_assert(offsetof(CounterMeasure, DiversionPctg) == 0x88,
-                  "CounterMeasure+0x88 diversion_pctg");
+    static_assert(sizeof(CounterMeasure) == (sizeof(void*) == 4 ? 0x8c : 0xb0),
+                  "CounterMeasure host layout");
+    static_assert(offsetof(CounterMeasure, LinearDrag) == (sizeof(void*) == 4 ? 0x80 : 0xa0),
+                  "CounterMeasure::LinearDrag host layout");
+    static_assert(offsetof(CounterMeasure, DiversionPctg) == (sizeof(void*) == 4 ? 0x88 : 0xa8),
+                  "CounterMeasure::DiversionPctg host layout");
 
     // Root + 3 floats. listing LoadAsteroids operator_new(0x68). Not Equipment.
     struct COMMON_API Asteroid : public Root
@@ -1586,10 +1707,14 @@ namespace Archetype
         float RechargeTime;       // +0x64 default 1000
     };
 
-    static_assert(sizeof(Asteroid) == 0x68, "Asteroid sizeof 0x68");
-    static_assert(offsetof(Asteroid, DetectRadius) == 0x5C, "Asteroid+0x5C detect_radius");
-    static_assert(offsetof(Asteroid, ExplosionOffset) == 0x60, "Asteroid+0x60 explosion_offset");
-    static_assert(offsetof(Asteroid, RechargeTime) == 0x64, "Asteroid+0x64 recharge_time");
+    static_assert(sizeof(Asteroid) == (sizeof(void*) == 4 ? 0x68 : 0x88),
+                  "Asteroid host layout");
+    static_assert(offsetof(Asteroid, DetectRadius) == (sizeof(void*) == 4 ? 0x5C : 0x78),
+                  "Asteroid::DetectRadius host layout");
+    static_assert(offsetof(Asteroid, ExplosionOffset) == (sizeof(void*) == 4 ? 0x60 : 0x7c),
+                  "Asteroid::ExplosionOffset host layout");
+    static_assert(offsetof(Asteroid, RechargeTime) == (sizeof(void*) == 4 ? 0x64 : 0x80),
+                  "Asteroid::RechargeTime host layout");
 
     // Root only. ctor 0x9a090 sets ObjectType 0x40000000. sizeof 0x5C.
     struct COMMON_API DynamicAsteroid : public Root
@@ -1605,7 +1730,8 @@ namespace Archetype
         virtual AClassType get_class_type() const;
     };
 
-    static_assert(sizeof(DynamicAsteroid) == 0x5C, "DynamicAsteroid sizeof 0x5C");
+    static_assert(sizeof(DynamicAsteroid) == (sizeof(void*) == 4 ? 0x5C : 0x78),
+                  "DynamicAsteroid host layout");
 
     // Not Root. LoadEquipment [Motor] operator_new(0x14). Vtable slot 0 = read, not dtor.
     struct MotorData
