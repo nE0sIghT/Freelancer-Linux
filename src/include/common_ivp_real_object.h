@@ -351,9 +351,9 @@ struct IVP_NarrowPhaseCacheSlot
     Vector           Secondary;        // +0x5c..+0x67 (12 bytes)
     char             _pad68[0x70 - 0x68]; // +0x68..+0x6f: still unconfirmed.
 };
-static_assert(sizeof(IVP_NarrowPhaseCacheSlot) == 0x70, "IVP_NarrowPhaseCacheSlot size mismatch");
-static_assert(offsetof(IVP_NarrowPhaseCacheSlot, WorldTransform) == 0x1c, "WorldTransform offset mismatch");
-static_assert(offsetof(IVP_NarrowPhaseCacheSlot, Secondary) == 0x5c, "Secondary offset mismatch");
+static_assert(sizeof(IVP_NarrowPhaseCacheSlot) == (sizeof(void*) == 4 ? 0x70 : 0x74));
+static_assert(offsetof(IVP_NarrowPhaseCacheSlot, WorldTransform) == (sizeof(void*) == 4 ? 0x1c : 0x20));
+static_assert(offsetof(IVP_NarrowPhaseCacheSlot, Secondary) == (sizeof(void*) == 4 ? 0x5c : 0x60));
 
 // ============================================================================
 // IVP_RealObjectConstructionTemplate -- port-local name (no retail source) for

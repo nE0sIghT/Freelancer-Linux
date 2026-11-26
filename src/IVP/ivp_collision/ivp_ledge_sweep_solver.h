@@ -261,10 +261,7 @@
 //     so the receiver is the enclosing cache-source object and not a matrix.
 //     Item 3378's four call sites pass Side->Source. The census did not say
 //     this and a transcription that hands them a matrix reads 0x1c bytes early.
-//     Incidental: that these three take the object rather than the matrix is
-//     real evidence for the IVP_Cache_Object reading of
-//     FIVP_Sweep_Cache_Source below, which this header declined to assert.
-//     Still not asserted -- recorded as evidence.
+//     The C++ receiver for those transforms is IVP_NarrowPhaseCacheSlot.
 //
 //   * the "shared scalar block" (InnerThreshold = Radius*0.5 + ToleranceBase;
 //     KnownDistance = Radius + SeparationGap; Threshold = Ramp + Radius) is
@@ -278,7 +275,7 @@
 // Item 3377 (FUN_0635f020, 96 insns) also landed this pass, as
 // EstimateBallVsBallContact -- the family's base case, two objects treated as
 // points at their own frame origins, with no ledge, edge or point array
-// touched anywhere in its body. It takes its two FIVP_Sweep_Cache_Source
+// touched anywhere in its body. It takes its two IVP_NarrowPhaseCacheSlot
 // arguments DIRECTLY rather than through FIVP_Sweep_Ledge_Side, and it is
 // reached from a THIRD dispatcher, FUN_0635fe30 (item 3381, :0635fed5).
 //
@@ -313,30 +310,9 @@
 // was needed to discharge any of the nine recorded blockers; the work was
 // reading the nine hundred instructions.
 //
-// THE PLACEHOLDER ARGUMENT TYPE IS ALSO RESOLVED, and not by guessing. Item
-// 3379 is what settles it: it calls FUN_0634d8d0, FUN_0634d9d0 and
-// FUN_0634d970 with `ECX = SideB->Source` (:0635fa2f, :0635fa44, :0635fa93 --
-// and :0635fa93 is in FUN_0634d970's own XREF list in ivp_real_object.h). Those
-// three are already ported in THIS TREE as IVP_TransformSlotToWorldSpace,
-// IVP_RotateSlotToWorldSpace and IVP_RotateWorldToSlotSpace, whose receiver is
-// `IVP_NarrowPhaseCacheSlot*` (ivp_real_object.h:811-873, item 3076/3077 plus
-// the item-3514/3518 pass). Lay the two declarations side by side:
-//       IVP_NarrowPhaseCacheSlot      FIVP_Sweep_Cache_Source
-//         +0x00 LastRefreshTick         +0x00 Field_0x00 -> cache's +0x10
-//         +0x04 RefCount                +0x04 (never read by Init)
-//         +0x08 Owner  IVP_Real_Object* +0x08 Object IVP_Real_Object*
-//         +0x1c WorldTransform (matrix) +0x1c Frame (matrix)
-// Same type, derived twice from opposite directions. That also explains the
-// three helpers' `this + 0x1c` matrix base, which lane w23 flagged as a trap:
-// they take the SLOT, not the matrix, because the slot is what the sweep
-// drivers carry. FIVP_Sweep_Cache_Source is deliberately NOT deleted in favour
-// of the other name here -- IVP_NarrowPhaseCacheSlot is defined inside
-// ivp_real_object.cpp, not its header, so it is not reachable from this file,
-// and hoisting it is a cross-file edit. OPEN TODO, recorded not accepted:
-// hoist IVP_NarrowPhaseCacheSlot into ivp_real_object.h and make
-// FIVP_Sweep_Cache_Source an alias of it. Until then the two are layout-
-// compatible by construction and this file uses `Source->Frame.<op>()` where
-// retail calls the three helpers -- identical code, one indirection fewer.
+// The sweep drivers receive IVP_NarrowPhaseCacheSlot. The calls to
+// FUN_0634d8d0, FUN_0634d9d0 and FUN_0634d970 in item 3379 use the slot
+// itself; each operates on its WorldTransform.
 //
 // STILL OPEN in this cluster (nothing accepted as permanent):
 //   * (closed 2026-10-09 by CMN-PHY8: FUN_0634f320 now builds the single
@@ -390,43 +366,7 @@ class IVP_Time;
 // Total 0x68 + 21*0x40 = 0x5a8, matching local_5a8 in every driver.
 // ============================================================================
 // ----------------------------------------------------------------------------
-// FIVP_Sweep_Cache_Source -- PORT-LOCAL PLACEHOLDER for the single argument
-// IVP_Sweep_Frame_Cache::Init takes. Retail's own type for it is NOT
-// recovered and is deliberately NOT guessed here.
-//
-// What IS proved, from FUN_0635de90's 36 instructions plus its call site in
-// FUN_0635da70 (Common.dll.txt:0635da78-0635daa4):
-//   * the drivers obtain it as `param_3->[0x08]` / `param_4->[0x08]`
-//     (:0635da81 `MOV EDI,[EBP+8]`, :0635dab0 `MOV EDI,[EBX+8]`), i.e. it is
-//     itself reached one indirection below each of the two objects the driver
-//     is testing;
-//   * +0x00 is a pointer, copied verbatim into the cache's own +0x10;
-//   * +0x08 is an IVP_Real_Object* -- proved, not assumed, because the very
-//     next instruction dereferences it at +0x98 and stores the result as the
-//     cache's Core, and +0x98 is IVP_Real_Object::core throughout this port
-//     (ivp_real_object.h:570), while +0x78, read two instructions later, is
-//     IVP_Real_Object::flags (ivp_real_object.h:518);
-//   * +0x1c is a ready-made IVP_U_Matrix: `LEA ESI,[EDI+0x1c]` is what every
-//     one of the 21 slot pointers is set to.
-// Nothing between +0x0c and +0x18 is read by this function, so those are
-// placeholders in the strict sense -- size and meaning both unknown. The
-// shape (a real object, plus a prepared world transform) is consistent with
-// IVP's IVP_Cache_Object, but this port has no such class and the match was
-// NOT established, so the name is not borrowed.
-// ----------------------------------------------------------------------------
-struct FIVP_Sweep_Cache_Source
-{
-    const void *Field_0x00;             // +0x00 -- copied into the cache's +0x10
-    int Field_0x04;                     // +0x04 -- never read by Init
-    IVP_Real_Object *Object;            // +0x08
-    int Field_0x0c;                     // +0x0c -- never read by Init
-    int Field_0x10;                     // +0x10 -- never read by Init
-    int Field_0x14;                     // +0x14 -- never read by Init
-    int Field_0x18;                     // +0x18 -- never read by Init
-    IVP_U_Matrix Frame;                 // +0x1c
-};
-static_assert(offsetof(FIVP_Sweep_Cache_Source, Object) == 0x08, "FIVP_Sweep_Cache_Source::Object");
-static_assert(offsetof(FIVP_Sweep_Cache_Source, Frame) == 0x1c, "FIVP_Sweep_Cache_Source::Frame");
+struct IVP_NarrowPhaseCacheSlot;
 
 struct IVP_Sweep_Frame_Cache
 {
@@ -434,7 +374,7 @@ struct IVP_Sweep_Frame_Cache
     IVP_Core *Core;                     // +0x04
     int Field_0x08;                     // +0x08 -- purpose unknown, never written by the ctor
     int Field_0x0c;                     // +0x0c -- purpose unknown, never written by the ctor
-    const void *Field_0x10;             // +0x10 -- ctor: `= *CtorArg`
+    int32_t LastRefreshTick;           // +0x10 i686
     IVP_U_Matrix *FrameAtSlot[21];      // +0x14
     IVP_U_Matrix FrameStorage[21];      // +0x68
 
@@ -451,11 +391,11 @@ struct IVP_Sweep_Frame_Cache
     // `Source + 0x1c` straight into FrameAtSlot[], which the solvers then
     // hand out as a live frame pointer, so the cache genuinely aliases the
     // source's own storage rather than copying it.
-    void Init(FIVP_Sweep_Cache_Source *Source);
+    void Init(IVP_NarrowPhaseCacheSlot *Source);
 };
-static_assert(sizeof(IVP_Sweep_Frame_Cache) == 0x5a8, "IVP_Sweep_Frame_Cache size");
-static_assert(offsetof(IVP_Sweep_Frame_Cache, FrameAtSlot) == 0x14, "IVP_Sweep_Frame_Cache::FrameAtSlot");
-static_assert(offsetof(IVP_Sweep_Frame_Cache, FrameStorage) == 0x68, "IVP_Sweep_Frame_Cache::FrameStorage");
+static_assert(sizeof(IVP_Sweep_Frame_Cache) == (sizeof(void*) == 4 ? 0x5a8 : 0x608));
+static_assert(offsetof(IVP_Sweep_Frame_Cache, FrameAtSlot) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(offsetof(IVP_Sweep_Frame_Cache, FrameStorage) == (sizeof(void*) == 4 ? 0x68 : 0xc8));
 
 // ============================================================================
 // IVP_Ledge_Sweep_Evaluator -- PORT-LOCAL NAME for the abstract base of the 7
@@ -1023,7 +963,7 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
 //                   FUN_06353510(this = ObjectB). This is what the driver
 //                   feeds to IVP_Sweep_Frame_Cache::Init, and Init's own use
 //                   of +0x08/+0x1c is what types it as
-//                   FIVP_Sweep_Cache_Source.
+//                   IVP_NarrowPhaseCacheSlot.
 //   +0x0c Object -- `[ESP+0x24] = EBP` (:0635fd9c), Mindist->ObjectB. Never
 //                   read by item 3371; kept because the dispatcher writes it
 //                   and a larger sibling driver may.
@@ -1032,7 +972,7 @@ struct FIVP_Sweep_Ledge_Side
 {
     const void *Points;                 // +0x00 -- IVP_U_Float_Point[], 0x10 stride
     const void *Ledge;                  // +0x04 -- IVP_Compact_Ledge *
-    FIVP_Sweep_Cache_Source *Source;    // +0x08
+    IVP_NarrowPhaseCacheSlot *Source;    // +0x08
     IVP_Real_Object *Object;            // +0x0c
 };
 static_assert(offsetof(FIVP_Sweep_Ledge_Side, Source) == 0x08, "FIVP_Sweep_Ledge_Side::Source");
@@ -1078,7 +1018,7 @@ struct IVP_Sweep_Estimator_Context
     // 109 insns; decomp-tracker item 3371). thiscall, three stack arguments,
     // `RET 0xc`. Reached only from LAB_0635fd10's ShapeTypeB == 2 arm.
     void EstimateBallVsLedgeFaceContact(const void *FeatureEdge,
-                                        FIVP_Sweep_Cache_Source *SourceA,
+                                        IVP_NarrowPhaseCacheSlot *SourceA,
                                         FIVP_Sweep_Ledge_Side *SideB);
 
     // FUN_0635da70 (Common.dll.txt:449341-449699, bytes 0x0635da70-0x0635de83,
@@ -1129,15 +1069,15 @@ struct IVP_Sweep_Estimator_Context
     // rather than through FIVP_Sweep_Ledge_Side: :0635f045 and :0635f072 read
     // the parameter slots and hand them straight to IVP_Sweep_Frame_Cache::Init
     // (:0635f054, :0635f07e), and the only other thing done with them is
-    // reading +0x4c/+0x50/+0x54, which is Source->Frame's translation
+    // reading +0x4c/+0x50/+0x54, which is Source->WorldTransform's translation
     // (Frame at +0x1c, IVP_U_Matrix::vv at +0x30). No ledge, no edge, no
     // point array is touched anywhere in the body.
     //
     // Its one XREF is :0635fed5, inside FUN_0635fe30 (item 3381) -- a THIRD
     // dispatcher, distinct from LAB_0635fd10 (which reaches item 3371) and
     // LAB_0635fef0 (which reaches items 3369, 3374 and 3378).
-    void EstimateBallVsBallContact(FIVP_Sweep_Cache_Source *SourceA,
-                                   FIVP_Sweep_Cache_Source *SourceB);
+    void EstimateBallVsBallContact(IVP_NarrowPhaseCacheSlot *SourceA,
+                                   IVP_NarrowPhaseCacheSlot *SourceB);
 
     // FUN_0635e790 (Common.dll.txt:450564-450914, bytes 0x0635e790 through the
     // `RET 0x10` at 0x0635e880 inclusive, 340 insns; decomp-tracker item 3375).
@@ -1162,7 +1102,7 @@ struct IVP_Sweep_Estimator_Context
     // (:0635fdef-:0635fe07 and :0635fde8-:0635fdf0).
     void EstimateBallVsLedgeVertexContact(IVP_Real_Object *ObjectA,
                                           const void *FeatureEdgeB,
-                                          FIVP_Sweep_Cache_Source *SourceA,
+                                          IVP_NarrowPhaseCacheSlot *SourceA,
                                           FIVP_Sweep_Ledge_Side *SideB);
 
     // FUN_0635f8c0 (Common.dll.txt:451980-452276, bytes 0x0635f8c0 through the
@@ -1179,7 +1119,7 @@ struct IVP_Sweep_Estimator_Context
     // for item 3376's -- so the parameter is kept rather than dropped.
     void EstimateBallVsLedgeEdgeContact(IVP_Real_Object *ObjectA,
                                         const void *FeatureEdgeB,
-                                        FIVP_Sweep_Cache_Source *SourceA,
+                                        IVP_NarrowPhaseCacheSlot *SourceA,
                                         FIVP_Sweep_Ledge_Side *SideB);
 };
 static_assert(sizeof(IVP_Sweep_Estimator_Context) == 0x34, "IVP_Sweep_Estimator_Context size");
