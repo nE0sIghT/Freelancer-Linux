@@ -45,7 +45,8 @@ game data setup and developer checks.
 
 ## Credits
 
-- [Giperion][original] — creator of the original Freelancer Decomp project.
+- Giperion — author of [Freelancer Decomp][original], the upstream project
+  this port was forked from.
 - [Mike Kozlov (Maclay74)][maclay74] — portable replacements for assembly code.
 - [Ray Hague (darkoned12000)][darkoned12000] — Linux platform and build work.
 - [Rik Schreurs (Cellcote)][cellcote] — build improvements and amd64

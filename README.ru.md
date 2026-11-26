@@ -45,7 +45,8 @@ cmake --build --preset linux-core --parallel
 
 ## Благодарности
 
-- [Giperion][original] — автор оригинального проекта Freelancer Decomp.
+- Giperion — автор [Freelancer Decomp][original], исходного проекта этого
+  форка.
 - [Mike Kozlov (Maclay74)][maclay74] — переносимые замены ассемблерного кода.
 - [Ray Hague (darkoned12000)][darkoned12000] — платформенный слой и сборка под
   Linux.
