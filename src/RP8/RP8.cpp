@@ -470,30 +470,6 @@ namespace
         unsigned long Extra;
     };
 
-    // Buffer lists borrow nodes; Handle==-1 addresses the inline scratch IB.
-    struct FRp8VbList
-    {
-        FRp8Vb* First;
-        FRp8Vb* Last;
-        unsigned long Count;
-    };
-    struct FRp8IbList
-    {
-        FRp8Ib* First;
-        FRp8Ib* Last;
-        unsigned long Count;
-    };
-    static_assert(sizeof(FRp8Ib) == 0x1C, "create_ib operator new(0x1c)");
-    static const unsigned int kOffVbList = 0x22E4;
-    static const unsigned int kOffIbList = 0x22F0;
-
-    static FRp8Ib* ResolveIbHandle(unsigned char* IbThis, void* Handle)
-    {
-        if (Handle == (void*)((intptr_t)(-1)))
-            return (FRp8Ib*)(IbThis + 0x140);
-        return (FRp8Ib*)(Handle);
-    }
-
     // Pipeline-state id 7 (VIEWSPACE_LIGHTS) value slot: this+0x354 + 7*0xC. Read raw (no named
     // field exists for this id -- it currently lives inside Pad39C_) because it gates which of
     // View/World gets the Z-flip matrix in ApplyIdentityTransforms below (retail FUN_06d03c94).
@@ -1040,8 +1016,8 @@ GENRESULT DACOM_API FRp8Factory::CreateInstance(AGGDESC* Desc, void** Instance)
 // constructors here.
 FDirectX8::FDirectX8()
     : Parser_(nullptr), CreateFlags_(0), SwapFlags_(0), D3d_(nullptr), Device_(nullptr),
-      LockBufferSurf_(nullptr), ScratchIbFlags_(0x200 | 8), ScratchIb_(nullptr), IbUsed_(0),
-      IbCapacity_(0), VidMem_(0), VbPoolBytes_(0), DeviceReady_(0), FormatCatalogBegin_(nullptr),
+      LockBufferSurf_(nullptr), ScratchIb_{0x200 | 8}, VidMem_(0), VbPoolBytes_(0),
+      DeviceReady_(0), FormatCatalogBegin_(nullptr),
       FormatCatalogEnd_(nullptr), FormatCatalogCap_(nullptr), AdapterIndex_(0xFFFFFFFF),
       DeviceType_(1), Field230_(0), BbPfIndex_(0), Hwnd_(nullptr), WindowX_(0), WindowY_(0),
       WindowW_(0), WindowH_(0), WindowOverride_(nullptr), BltNotFlip_(0), Field3F4_(0),
@@ -1052,7 +1028,6 @@ FDirectX8::FDirectX8()
     memset(&StreamCache_, 0, sizeof(StreamCache_));
     // 06d011d3: the stream cache +0x138 = {0, 0, 0, -1, 0}.
     StreamCache_.BaseVertex = 0xFFFFFFFF;
-    memset(Pad154_, 0, sizeof(Pad154_));
     memset(FormatCatalogHeader_, 0, sizeof(FormatCatalogHeader_));
     // 06d012f8 / 06d01316: +0x230 and +0x234 = FUN_06d5cc30(0).
     Field230_ = PfIndex(0);
@@ -1069,7 +1044,6 @@ FDirectX8::FDirectX8()
     LightManager_.Initialize();
     memset(&Transforms_, 0, sizeof(Transforms_));
     memset(&ViewportCache_, 0, sizeof(ViewportCache_));
-    memset(Pad22E2_, 0, sizeof(Pad22E2_));
     RenderStates_.Initialize();
     Inner_.Owner = this;
 }
@@ -3089,7 +3063,7 @@ GENRESULT DACOM_API FDirectX8::CreateBuffers(HWND Hwnd, int* Mode, int* OutMode)
         }
     }
 
-    FRp8Ib* ScratchWrapper = (FRp8Ib*)(ObjectBase() + 0x14C);
+    FRp8Ib* ScratchWrapper = &ScratchIb_;
     ReleaseIbGpu(ScratchWrapper);
     ScratchWrapper->Capacity = 0x4000;
     ScratchWrapper->Cursor = 0;
@@ -3134,18 +3108,17 @@ GENRESULT DACOM_API FDirectX8::DestroyGpuResources()
 #ifdef __linux__
     BlitMovieFrame(nullptr, 0, 0);
 #endif
-    unsigned char* Base = ObjectBase();
     // 06d09988: stream cache +0x138 = {0, 0, 0, -1, 0}.
     StreamCache_.Reset();
     // 06d099c4: every node of the VB list (+0x22E4, by +0x14) loses its buffer.
-    FRp8Vb* Vb = ((FRp8VbList*)(Base + kOffVbList))->First;
+    FRp8Vb* Vb = VbList_.First;
     while (Vb != nullptr)
     {
         Vb->ReleaseGpu();
         Vb = Vb->Next;
     }
     // 06d09a40: same for the IB list (+0x22F0, by +0xC).
-    FRp8Ib* Ib = ((FRp8IbList*)(Base + kOffIbList))->First;
+    FRp8Ib* Ib = IbList_.First;
     while (Ib != nullptr)
     {
         ReleaseIbGpu(Ib);
@@ -3153,8 +3126,8 @@ GENRESULT DACOM_API FDirectX8::DestroyGpuResources()
     }
     // 06d09abc: IVertexBufferManager (+4) vtbl[0x10] -- the VB pool.
     VbMgrReleaseAll();
-    // 06d09acc: the inline scratch IB node at +0x14C (Gpu +0x150 = ScratchIb_).
-    ReleaseIbGpu((FRp8Ib*)(Base + 0x14C));
+    // 06d09acc: the inline scratch IB node.
+    ReleaseIbGpu(&ScratchIb_);
     // 06d09b22: +0x274 = 0; byte +0x184 &= 0xfe; return 0.
     WindowOverride_ = nullptr;
     DeviceReady_ &= ~1ul;
@@ -4783,12 +4756,11 @@ GENRESULT DACOM_API FDirectX8::DrawIndexedPrimitiveVb(unsigned long Prim, void* 
     // [+0x128] bit1); success -> copy IndexCount*2 bytes, node.LockedBits = 0, Unlock (+0x30,
     // result ignored), start index = the lock start. Failure -> "copy_indices: %s" at 0xf2f and
     // return hr. No null tests on the source or the locked pointer.
-    unsigned char* Base = ObjectBase();
-    FRp8Ib* Scratch = (FRp8Ib*)(Base + 0x14C);
+    FRp8Ib* Scratch = &ScratchIb_;
     void* LockedBits = nullptr;
     unsigned int LockOffset = 0;
     const HRESULT LockHr = Scratch->LockRange(0, IndexCount, &LockedBits, &LockOffset,
-                                       (unsigned char)((Base[0x128] >> 1) & 1));
+                                       (unsigned char)((SwapFlags_ >> 1) & 1));
     if (LockHr >= 0)
     {
         memcpy(LockedBits, Indices, IndexCount * 2u);
@@ -4803,7 +4775,7 @@ GENRESULT DACOM_API FDirectX8::DrawIndexedPrimitiveVb(unsigned long Prim, void* 
     }
 
     StreamCache_.SelectVertexStream((FRp8Vb*)Vb, 0);
-    StreamCache_.SelectIndices((FRp8Ib*)&ScratchIbFlags_, BaseVertex);
+    StreamCache_.SelectIndices(&ScratchIb_, BaseVertex);
     FlushDrawState(Device_);
     Result = Device_->DrawIndexedPrimitive((D3DPRIMITIVETYPE)(Prim), 0, NumVerts,
                                            LockOffset, PrimCount);
@@ -5578,7 +5550,6 @@ GENRESULT DACOM_API FDirectX8::CreateIb(unsigned int Count, unsigned int** Out,
                                         unsigned int Flags)
 {
     // FUN_06d12d4e RET 0x10 (sub = object+0xC).
-    unsigned char* IbThis = (unsigned char*)((IRPIndexBuffer*)(this));
     IDirect3DDevice8* Device = Device_;
     if (Device == nullptr)
     {
@@ -5602,7 +5573,7 @@ GENRESULT DACOM_API FDirectX8::CreateIb(unsigned int Count, unsigned int** Out,
     Wrapper->Prev = nullptr;
     Wrapper->Capacity = 0;
     // 06d12e86: append to the IB list (sub+0x22e4 = object+0x22F0).
-    FRp8IbList* List = (FRp8IbList*)(IbThis - 0xC + kOffIbList);
+    FRp8IbList* List = &IbList_;
     FRp8Ib* OldLast = List->Last;
     List->Last = Wrapper;
     if (OldLast == nullptr)
@@ -5623,7 +5594,6 @@ GENRESULT DACOM_API FDirectX8::CreateIb(unsigned int Count, unsigned int** Out,
 // FUN_06d13002 RET 0x8 -- pointer to the caller's handle variable.
 GENRESULT DACOM_API FDirectX8::DestroyIb(void** Handle)
 {
-    unsigned char* IbThis = (unsigned char*)((IRPIndexBuffer*)(this));
     IDirect3DDevice8* Device = Device_;
     // FUN_06d13002: CMP [this+0x124],0 -> FDUMP line 0x1114, -1.
     if (Device == nullptr)
@@ -5643,7 +5613,7 @@ GENRESULT DACOM_API FDirectX8::DestroyIb(void** Handle)
     if (Wrapper == StreamCache_.IndexBuffer)
         SelectIb(nullptr, 0, 0, 0);
     // 06d130b9: unlink from the IB list (next +0xc, prev +0x10), count--.
-    FRp8IbList* List = (FRp8IbList*)(IbThis - 0xC + kOffIbList);
+    FRp8IbList* List = &IbList_;
     if (Wrapper->Prev == nullptr)
         List->First = Wrapper->Next;
     else
@@ -5687,26 +5657,32 @@ GENRESULT DACOM_API FDirectX8::ResizeIb(void* A, unsigned int Count)
         FdumpIbCreate(Hr, Bytes);
     return (GENRESULT)Hr;
 }
+FRp8Ib* FDirectX8::ResolveIbHandle(void* Handle)
+{
+    if (Handle == reinterpret_cast<void*>(static_cast<intptr_t>(-1)))
+        return &ScratchIb_;
+    return static_cast<FRp8Ib*>(Handle);
+}
+
 GENRESULT DACOM_API FDirectX8::CopyIndices(void* Handle, unsigned int* OutOffset, const unsigned short* SrcData,
                                            unsigned int Count)
 {
     // FUN_06d13847: Handle==-1 → wrapper = this+0x140 (inline scratch). Ring cursor when
     // Flags&0x200; memcpy into lock; clear LockedBits; Unlock; write start index to OutOffset.
-    unsigned char* IbThis = (unsigned char*)((IRPIndexBuffer*)(this));
     IDirect3DDevice8* Device = Device_;
     if (Device == nullptr)
     {
         Rp8Fdump(kFdumpWarning, 4472, "WARNING", "copy_indices() called outside of device lifetime");
         return GR_GENERIC;
     }
-    FRp8Ib* Wrapper = ResolveIbHandle(IbThis, Handle);
+    FRp8Ib* Wrapper = ResolveIbHandle(Handle);
     if (Wrapper == nullptr)
         return (GENRESULT)0x80004005;
     unsigned int* InOutStart = OutOffset;
     void* LockedBits = nullptr;
     unsigned int Start = 0;
     const HRESULT Hr = Wrapper->LockRange(*InOutStart, Count, &LockedBits, &Start,
-                                   (unsigned char)((IbThis[0x11C] >> 1) & 1));
+                                   (unsigned char)((SwapFlags_ >> 1) & 1));
     if (Hr >= 0)
     {
         memcpy(LockedBits, SrcData, Count * 2u);
@@ -5723,7 +5699,6 @@ GENRESULT DACOM_API FDirectX8::LockIb(void* Handle, unsigned int* Offset, void**
                                       unsigned int Count)
 {
     // FUN_06d134ec: Handle==-1 → ADD ECX,0x140 (address of inline FRp8Ib @ object+0x14C).
-    unsigned char* IbThis = (unsigned char*)((IRPIndexBuffer*)(this));
     IDirect3DDevice8* Device = Device_;
     if (Device == nullptr)
     {
@@ -5733,14 +5708,14 @@ GENRESULT DACOM_API FDirectX8::LockIb(void* Handle, unsigned int* Offset, void**
     // 06d1355a..06d1378b: node == 0 -> E_FAIL (no dump); start = Offset ? *Offset : 0; the
     // body is FUN_06d1c660 inlined (LockIbRange, bSysLock = [this+0x11C] bit1, Out not tested);
     // any failure, including Gpu == 0 and Count > Capacity, dumps "ib_lock: %s" at 0x115a.
-    FRp8Ib* Wrapper = ResolveIbHandle(IbThis, Handle);
+    FRp8Ib* Wrapper = ResolveIbHandle(Handle);
     if (Wrapper == nullptr)
         return (GENRESULT)0x80004005;
     unsigned int Start = 0;
     if (Offset != nullptr)
         Start = *Offset;
     const HRESULT Hr = Wrapper->LockRange(Start, Count, Out, Offset,
-                                   (unsigned char)((IbThis[0x11C] >> 1) & 1));
+                                   (unsigned char)((SwapFlags_ >> 1) & 1));
     if (Hr < 0)
         FdumpHr("ib_lock: %s", Hr, 4442);
     return (GENRESULT)Hr;
@@ -5748,7 +5723,6 @@ GENRESULT DACOM_API FDirectX8::LockIb(void* Handle, unsigned int* Offset, void**
 GENRESULT DACOM_API FDirectX8::UnlockIb(void* Handle)
 {
     // FUN_06d13794: Handle==-1 → this+0x140; zero LockedBits; Gpu->Unlock.
-    unsigned char* IbThis = (unsigned char*)((IRPIndexBuffer*)(this));
     IDirect3DDevice8* Device = Device_;
     if (Device == nullptr)
     {
@@ -5759,7 +5733,7 @@ GENRESULT DACOM_API FDirectX8::UnlockIb(void* Handle)
     // with no Gpu test; returns the Unlock hr.
     if (Handle == nullptr)
         return (GENRESULT)0x80004005;
-    FRp8Ib* Wrapper = ResolveIbHandle(IbThis, Handle);
+    FRp8Ib* Wrapper = ResolveIbHandle(Handle);
     Wrapper->LockedBits = nullptr;
     const HRESULT Hr = Wrapper->Gpu->Unlock();
     return (GENRESULT)Hr;
@@ -5769,8 +5743,7 @@ GENRESULT DACOM_API FDirectX8::SelectIb(void* Handle, unsigned int BaseVertexInd
 {
     // FUN_06d13bce RET 0x14. Handle==-1 → ADDRESS this+0x140 (inline scratch). Retail only
     // marks the stream block (flags bit1); FUN_06d04138 calls SetIndices at the next draw.
-    unsigned char* IbThis = (unsigned char*)((IRPIndexBuffer*)(this));
-    const unsigned long Ready = *(unsigned long*)(IbThis + 0x178);
+    const unsigned long Ready = DeviceReady_;
     // 06d13bd7: MOV CL,byte [this+0x178]; AND 1 -- the device pointer is not read at all.
     if ((Ready & 1) == 0)
     {
@@ -5794,7 +5767,7 @@ GENRESULT DACOM_API FDirectX8::SelectIb(void* Handle, unsigned int BaseVertexInd
         return (GENRESULT)0x80004005;
     }
 
-    FRp8Ib* Wrapper = ResolveIbHandle(IbThis, Handle);
+    FRp8Ib* Wrapper = ResolveIbHandle(Handle);
     if (Wrapper == nullptr || Wrapper->Gpu == nullptr)
         return (GENRESULT)0x80004005;
 
@@ -5811,8 +5784,7 @@ GENRESULT DACOM_API FDirectX8::SelectIb(void* Handle, unsigned int BaseVertexInd
 // FUN_06d13d23 RET 0xC. Handle==-1 → ADDRESS this+0x140; write Capacity through out-param.
 GENRESULT DACOM_API FDirectX8::GetIbCapacity(void* A, unsigned int* OutCapacity)
 {
-    unsigned char* IbThis = (unsigned char*)((IRPIndexBuffer*)(this));
-    FRp8Ib* Wrapper = ResolveIbHandle(IbThis, A);
+    FRp8Ib* Wrapper = ResolveIbHandle(A);
     if (Wrapper == nullptr || OutCapacity == nullptr)
         return (GENRESULT)0x80004005;
     *OutCapacity = Wrapper->Capacity;
@@ -5823,8 +5795,7 @@ GENRESULT DACOM_API FDirectX8::IsIbValid(void* A)
     // FUN_06d13b69: null → 0; -1 → ADDRESS this+0x140; return 1 iff Gpu != null.
     if (A == nullptr)
         return GR_OK;
-    unsigned char* IbThis = (unsigned char*)((IRPIndexBuffer*)(this));
-    FRp8Ib* Wrapper = ResolveIbHandle(IbThis, A);
+    FRp8Ib* Wrapper = ResolveIbHandle(A);
     if (Wrapper != nullptr && Wrapper->Gpu != nullptr)
         return (GENRESULT)1;
     return GR_OK;
@@ -5866,8 +5837,7 @@ GENRESULT DACOM_API FDirectX8::CreateVb(unsigned int Fvf, unsigned int Count, un
     Wrapper->Prev = nullptr;
     Wrapper->Gpu = nullptr;
     // 06d11cbc: append to the VB list (sub+0x22d4 = object+0x22E4).
-    FRp8VbList* List = (FRp8VbList*)(
-        (unsigned char*)((IRPVertexBuffer*)(this)) - 0x10 + kOffVbList);
+    FRp8VbList* List = &VbList_;
     FRp8Vb* OldLast = List->Last;
     List->Last = Wrapper;
     if (OldLast == nullptr)
@@ -5907,11 +5877,10 @@ GENRESULT DACOM_API FDirectX8::DestroyVb(void** Handle)
     if ((Wrapper->Flags & 0x200) != 0)
         return GR_OK;
     // 06d11e64: node == [sub+0x12c] (the selected VB) -> this->vtbl[0x28](0) = select_vb.
-    unsigned char* VbThis = (unsigned char*)((IRPVertexBuffer*)(this));
     if (Wrapper == StreamCache_.VertexBuffer)
         SelectVb(nullptr);
     // 06d11e80: unlink from the VB list (next +0x14, prev +0x18), count--.
-    FRp8VbList* List = (FRp8VbList*)(VbThis - 0x10 + kOffVbList);
+    FRp8VbList* List = &VbList_;
     if (Wrapper->Prev == nullptr)
         List->First = Wrapper->Next;
     else
@@ -5964,7 +5933,6 @@ GENRESULT DACOM_API FDirectX8::CopyVertices(void* Handle, unsigned int* OutOffse
 {
     FRp8Vb* Wrapper = (FRp8Vb*)Handle;
 
-    unsigned char* VbThis = (unsigned char*)((IRPVertexBuffer*)(this));
     IDirect3DDevice8* Device = Device_;
     if (Device == nullptr)
     {
@@ -6025,7 +5993,6 @@ GENRESULT DACOM_API FDirectX8::LockVb(void* Handle, unsigned int* Offset, void**
                                       unsigned int Count)
 {
     // FUN_06d126bb RET 0x14, traced line by line.
-    unsigned char* VbThis = (unsigned char*)((IRPVertexBuffer*)(this));
     IDirect3DDevice8* Device = Device_;
     if (Device == nullptr)
     {
@@ -6040,7 +6007,7 @@ GENRESULT DACOM_API FDirectX8::LockVb(void* Handle, unsigned int* Offset, void**
     // 06d1274c: the caller's offset is taken as a BYTE offset (it is not scaled); on success
     // the vertex index is written back. 06d12763: USE_SYSLOCK = byte [sub+0x118] >> 1 & 1.
     unsigned int StartBytes = Offset != nullptr ? *Offset : 0;
-    const bool bSysLock = ((VbThis[0x118] >> 1) & 1) != 0;
+    const bool bSysLock = (SwapFlags_ & 2) != 0;
     if (Wrapper->Gpu == nullptr)
         Hr = (HRESULT)0x80004005;
     else if (Wrapper->Count < Count)
@@ -6125,8 +6092,7 @@ GENRESULT DACOM_API FDirectX8::UnsupportedVertexBufferOperation(void* /*Handle*/
 GENRESULT DACOM_API FDirectX8::SelectVb(void* Handle)
 {
     // IRPVertexBuffer this = object+0x10. FUN_06d12b9d RET 0x8 (this, handle).
-    unsigned char* VbThis = (unsigned char*)((IRPVertexBuffer*)(this));
-    const unsigned long Ready = *(unsigned long*)(VbThis + 0x174);
+    const unsigned long Ready = DeviceReady_;
     // 06d12ba6: MOV CL,byte [this+0x174]; AND 1 -- the device pointer is not read at all.
     if ((Ready & 1) == 0)
     {
