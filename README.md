@@ -10,8 +10,9 @@ Russian: [README.ru.md](README.ru.md). Documentation: [docs/README.md](docs/READ
 ## Native Linux development build
 
 CMake 3.27+, Ninja, Python 3, Clang, multilib C/C++, LLVM RC/LLD,
-SDL3, SDL3_image, Expat, FreeType, Fontconfig and libmpg123 development packages
-are needed. Tests also need the LAME command-line encoder.
+SDL3, SDL3_image, Expat, FreeType, Fontconfig, libmpg123 and FFmpeg
+(`libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample`)
+development packages are needed. Tests also need the LAME command-line encoder.
 Install the native libraries for i386 when using the current Linux presets.
 Resource generation needs MinGW headers, GNU UnRTF and Zenity; GUI tests also
 need Xvfb, Xauth and host X11/XTest libraries.
@@ -52,6 +53,12 @@ captured stereo channels and the spatial range boundary. Streaming seek/loops,
 spatial movement and sound during actual gameplay remain unverified.
 The standalone WAV decoder needs no audio device; direct ALSA development
 packages are optional and a direct PulseAudio SDK is not required.
+
+Startup movies use a native SDL3/FFmpeg backend for ASF with WMV2/WMV3 and
+WMA audio. Development and distribution builds use the system FFmpeg shared
+libraries by default. The self-contained release bundle will use the same API
+against a minimal pinned shared-library build; it does not require FFmpeg CLI
+programs at runtime.
 
 ### DXVK source dependency
 
@@ -190,6 +197,8 @@ copyright notices and LGPL-2.1-or-later license; see the license files in that d
 - [Librelancer](https://github.com/Librelancer/Librelancer) — architectural reference.
 - [mpg123](https://www.mpg123.de/) — system library for incremental MPEG audio
   decoding, dynamically linked under LGPL-2.1.
+- [FFmpeg](https://ffmpeg.org/) — system shared libraries for native ASF/WMV/WMA
+  startup movie playback; the release bundle uses a minimal pinned build.
 - [dr_libs](https://github.com/mackron/dr_libs) — pinned dr_mp3 source under
   MIT-0, retained for decoder evaluation; production ACM uses libmpg123.
 

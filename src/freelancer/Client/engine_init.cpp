@@ -306,6 +306,20 @@ namespace
         using FnStopMovie = void(__cdecl*)();
         using FnShutdown = void(__cdecl*)();
 
+#if defined(__linux__)
+        FnSetApproach SetApproach = reinterpret_cast<FnSetApproach>(
+            GetProcAddress(MovieDll, "MediaPlayer_SetApproach"));
+        FnStartup Startup = reinterpret_cast<FnStartup>(
+            GetProcAddress(MovieDll, "MediaPlayer_Startup"));
+        FnPlayMovie PlayMovie = reinterpret_cast<FnPlayMovie>(
+            GetProcAddress(MovieDll, "MediaPlayer_PlayMovie"));
+        FnUpdateMovie UpdateMovie = reinterpret_cast<FnUpdateMovie>(
+            GetProcAddress(MovieDll, "MediaPlayer_UpdateMovie"));
+        FnStopMovie StopMovie = reinterpret_cast<FnStopMovie>(
+            GetProcAddress(MovieDll, "MediaPlayer_StopMovie"));
+        FnShutdown Shutdown = reinterpret_cast<FnShutdown>(
+            GetProcAddress(MovieDll, "MediaPlayer_Shutdown"));
+#else
         FnSetApproach SetApproach = reinterpret_cast<FnSetApproach>(
             GetProcAddress(MovieDll, "?SetApproach@MediaPlayer@@YAXW4Approach@1@@Z"));
         FnStartup Startup = reinterpret_cast<FnStartup>(
@@ -318,6 +332,7 @@ namespace
             GetProcAddress(MovieDll, "?StopMovie@MediaPlayer@@YAXXZ"));
         FnShutdown Shutdown = reinterpret_cast<FnShutdown>(
             GetProcAddress(MovieDll, "?Shutdown@MediaPlayer@@YAXXZ"));
+#endif
 
         if (SetApproach == nullptr || Startup == nullptr || PlayMovie == nullptr ||
             UpdateMovie == nullptr || StopMovie == nullptr || Shutdown == nullptr)
