@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <cstdlib>
 
 // ============================================================================
@@ -33,16 +34,22 @@
 class IVP_VHash
 {
 public:
+    struct Entry
+    {
+        unsigned hashTag;
+        void* value;
+    };
+
     int SizeMm;              // +0x04
     unsigned NElemsAndFlags; // +0x08
-    void* Elems;             // +0x0c
+    Entry* Elems;            // +0x0c
 
     // FUN_063522a0 (thiscall, RET 4): vtable 063a5648, SizeMm = Size - 1,
     // count and flags 0, Elems = FUN_06343f80(Size, 8) (zeroed allocation).
     explicit IVP_VHash(int Size)
         : SizeMm(Size - 1)
         , NElemsAndFlags(0)
-        , Elems(calloc(static_cast<size_t>(Size), 8))
+        , Elems(static_cast<Entry*>(calloc(static_cast<size_t>(Size), sizeof(Entry))))
     {
     }
 
@@ -79,13 +86,12 @@ protected:
     // NewSize slots and re-insert every stored element.
     void Rehash(int NewSize);
 };
-static_assert(sizeof(IVP_VHash) == 0x10, "IVP_VHash is 0x10 bytes");
+static_assert(sizeof(IVP_VHash) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 // FUN_0635d4d0 (formerly extern "C" FUN_0635d4d0, thiscall RET 4 with an
-// unused receiver): CRC-32 (DAT_063edcdc) over the four bytes of Key, OR
-// 0x80000000 -- the called copy of the loop the IVP_VHash_Store members
-// inline. Caller: ivp_cluster_manager.cpp. Defined in ivp_vhash.cpp.
-unsigned __fastcall IVP_VHash_HashPointer(unsigned Key);
+// unused receiver): CRC-32 (DAT_063edcdc) over the native key bytes
+// with the occupied bit set. Retail uses a four-byte key.
+unsigned __fastcall IVP_VHash_HashPointer(std::uintptr_t Key);
 
 // ============================================================================
 // IVP_VHash_Store -- the IVP SDK's key -> value store (no vtable, 0x14 bytes),
@@ -157,4 +163,4 @@ private:
     // entries and re-insert every occupied one.
     void Rehash(int NewSize);
 };
-static_assert(sizeof(IVP_VHash_Store) == 0x14, "IVP_VHash_Store is 0x14 bytes (operator new(0x14), 06344710 :063447c1)");
+static_assert(sizeof(IVP_VHash_Store) == (sizeof(void*) == 4 ? 0x14 : 0x20));

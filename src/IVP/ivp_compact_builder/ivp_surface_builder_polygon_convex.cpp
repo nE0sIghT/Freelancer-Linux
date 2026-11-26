@@ -123,7 +123,7 @@ IVP_SurfaceBuilder_Polygon_Convex::~IVP_SurfaceBuilder_Polygon_Convex()
     for (int32_t I = point_hash->SizeMm; I >= 0; --I)
     {
         IVP_Poly_Point* const Point =
-            static_cast<IVP_Poly_Point*>(static_cast<FPolygonPointHash::FEntry*>(point_hash->Elems)[I].Elem);
+            static_cast<IVP_Poly_Point*>(point_hash->Elems[I].value);
         if (Point != nullptr)
         {
             delete Point;

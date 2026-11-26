@@ -83,12 +83,6 @@ namespace
 
 namespace
 {
-    struct FVHashElem
-    {
-        unsigned hashTag; // +0x0
-        void* value;      // +0x4
-    };
-
     // Common.dll.txt:430291-430720's shared "increment/decrement the low 24
     // bits of a count-and-flags dword while preserving its top flag byte"
     // idiom (`(new+-1 ^ old) & 0xffffff ^ new`, generalized here to any
@@ -114,15 +108,15 @@ namespace
 void IVP_VHash::Rehash(int param_1) // formerly extern "C" FUN_06352320
 {
     int oldMask = SizeMm;
-    FVHashElem* oldBuckets = static_cast<FVHashElem*>(Elems);
+    Entry* oldBuckets = Elems;
     SizeMm = param_1 - 1;
-    Elems = calloc(static_cast<size_t>(param_1), 0x8); // FUN_06343f80
+    Elems = static_cast<Entry*>(calloc(static_cast<size_t>(param_1), sizeof(Entry))); // FUN_06343f80
     unsigned preRehashCount = NElemsAndFlags;
 
     if (oldMask >= 0)
     {
         int n = oldMask + 1;
-        FVHashElem* entry = oldBuckets;
+        Entry* entry = oldBuckets;
         do
         {
             if (entry->value != nullptr)
@@ -167,8 +161,8 @@ void IVP_VHash::AddElem(void* param_1, unsigned param_2) // formerly extern "C" 
 
     unsigned mask2 = static_cast<unsigned>(SizeMm);
     unsigned idx = mask2 & hash;
-    FVHashElem* buckets = static_cast<FVHashElem*>(Elems);
-    FVHashElem* slot = &buckets[idx];
+    Entry* buckets = Elems;
+    Entry* slot = &buckets[idx];
     NElemsAndFlags = ReplaceLow24PreserveTopByte(NElemsAndFlags, (NElemsAndFlags + 1) & 0xffffffu);
 
     void* residentValue = slot->value;
@@ -187,7 +181,7 @@ void IVP_VHash::AddElem(void* param_1, unsigned param_2) // formerly extern "C" 
         }
         mask2 = static_cast<unsigned>(SizeMm);
         idx = (idx + 1) & mask2;
-        buckets = static_cast<FVHashElem*>(Elems);
+        buckets = Elems;
         slot = &buckets[idx];
         residentValue = slot->value;
     }
@@ -210,10 +204,10 @@ void IVP_VHash::AddElem(void* param_1, unsigned param_2) // formerly extern "C" 
 void* IVP_VHash::RemoveElem(void* param_1, unsigned param_2) // formerly extern "C" FUN_06352480
 {
     unsigned idx = param_2 & static_cast<unsigned>(SizeMm);
-    FVHashElem* slot;
+    Entry* slot;
     for (;;)
     {
-        FVHashElem* buckets = static_cast<FVHashElem*>(Elems);
+        Entry* buckets = Elems;
         slot = &buckets[idx];
         if (slot->value == nullptr)
         {
@@ -233,7 +227,7 @@ void* IVP_VHash::RemoveElem(void* param_1, unsigned param_2) // formerly extern 
     }
 
     void* removedValue = slot->value;
-    FVHashElem* buckets = static_cast<FVHashElem*>(Elems);
+    Entry* buckets = Elems;
     unsigned mask = static_cast<unsigned>(SizeMm);
     NElemsAndFlags = ReplaceLow24PreserveTopByte(NElemsAndFlags, (NElemsAndFlags - 1) & 0xffffffu);
 
@@ -277,7 +271,7 @@ void* IVP_VHash::RemoveElem(void* param_1, unsigned param_2) // formerly extern 
         }
 
         mask = static_cast<unsigned>(SizeMm);
-        buckets = static_cast<FVHashElem*>(Elems);
+        buckets = Elems;
         scan = (scan + 1) & mask;
     }
 
@@ -297,8 +291,8 @@ void* IVP_VHash::RemoveElem(void* param_1, unsigned param_2) // formerly extern 
 void* IVP_VHash::FindElem(void* param_1, unsigned param_2) // formerly extern "C" FUN_06352580
 {
     unsigned idx = param_2 & static_cast<unsigned>(SizeMm);
-    FVHashElem* buckets = static_cast<FVHashElem*>(Elems);
-    FVHashElem* slot = &buckets[idx];
+    Entry* buckets = Elems;
+    Entry* slot = &buckets[idx];
     void* value = slot->value;
 
     for (;;)
@@ -315,7 +309,7 @@ void* IVP_VHash::FindElem(void* param_1, unsigned param_2) // formerly extern "C
             }
         }
         idx = (idx + 1) & static_cast<unsigned>(SizeMm);
-        buckets = static_cast<FVHashElem*>(Elems);
+        buckets = Elems;
         slot = &buckets[idx];
         value = slot->value;
     }
@@ -337,9 +331,16 @@ void* IVP_VHash::FindElem(void* param_1, unsigned param_2) // formerly extern "C
 // loop over the 4 raw bytes of the input dword / OR EAX,0x80000000 / POP ESI
 // / RET 4). Caller: IVP_Cluster_Manager's table lookups
 // (ivp_cluster_manager.cpp), which feed the result to IVP_VHash::FindElem.
-unsigned __fastcall IVP_VHash_HashPointer(unsigned param_1) // formerly extern "C" FUN_0635d4d0
+unsigned __fastcall IVP_VHash_HashPointer(std::uintptr_t Key)
 {
-    return HashKey_063edcdc(param_1) | 0x80000000u;
+    unsigned crc = HashKey_063edcdc(static_cast<unsigned>(Key));
+    // The retail CRC covers the low dword. Include any additional address bytes.
+    for (std::size_t i = sizeof(unsigned); i < sizeof(Key); ++i)
+    {
+        unsigned byte = static_cast<unsigned>(Key >> (i * 8)) & 0xffu;
+        crc = (crc >> 8) ^ g_Crc32Table_063edcdc[(byte ^ crc) & 0xffu];
+    }
+    return crc | 0x80000000u;
 }
 
 // ============================================================================
@@ -382,7 +383,7 @@ IVP_VHash_Store::IVP_VHash_Store(int param_1) // formerly extern "C" FUN_063525f
     // "slot empty" test throughout is `value == 0` (see the header comment
     // above), so an unzeroed bucket array would make find()/grow() read
     // garbage as live entries.
-    ElemsStore = calloc(static_cast<size_t>(param_1), 0xc);
+    ElemsStore = calloc(static_cast<size_t>(param_1), sizeof(FVHashStoreElem));
 }
 
 // Common.dll.c 0x6352620 (aka thunk_FUN_06352620, same body folded by
@@ -406,7 +407,7 @@ void IVP_VHash_Store::Rehash(int param_1) // formerly extern "C" FUN_06352650
     int oldCapacity = Size;
     Size = param_1;
     SizeMm = param_1 - 1;
-    ElemsStore = calloc(static_cast<size_t>(param_1), 0xc); // FUN_06343f80 is calloc, not malloc -- see note in the ctor
+    ElemsStore = calloc(static_cast<size_t>(param_1), sizeof(FVHashStoreElem)); // FUN_06343f80 is calloc, not malloc -- see note in the ctor
     int savedCount = NElems;
     if (oldCapacity > 0)
     {
@@ -429,7 +430,7 @@ void IVP_VHash_Store::Rehash(int param_1) // formerly extern "C" FUN_06352650
 // insert (key, value), tagging the hash as "generated" (top bit set).
 void IVP_VHash_Store::AddElem(void* param_1, void* param_2) // formerly extern "C" FUN_063526d0
 {
-    unsigned hash = HashKey_063edcdc((unsigned)param_1) | 0x80000000;
+    unsigned hash = IVP_VHash_HashPointer(reinterpret_cast<std::uintptr_t>(param_1));
     AddElem(param_1, param_2, hash);
 }
 
@@ -485,7 +486,7 @@ void IVP_VHash_Store::AddElem(void* param_1, void* param_2, unsigned param_3) //
 // ABI level, so this is typed to return it too rather than discard it.
 void* IVP_VHash_Store::RemoveElem(void* param_1) // formerly extern "C" FUN_063527e0
 {
-    unsigned hash = HashKey_063edcdc((unsigned)param_1) | 0x80000000;
+    unsigned hash = IVP_VHash_HashPointer(reinterpret_cast<std::uintptr_t>(param_1));
     return RemoveElem(param_1, hash);
 }
 
@@ -568,7 +569,7 @@ void* IVP_VHash_Store::RemoveElem(void* param_1, unsigned param_2) // formerly e
 // the retail ABI level -- typed accordingly.
 void* IVP_VHash_Store::FindElem(void* param_1) // formerly extern "C" FUN_06352930
 {
-    unsigned hash = HashKey_063edcdc((unsigned)param_1) | 0x80000000;
+    unsigned hash = IVP_VHash_HashPointer(reinterpret_cast<std::uintptr_t>(param_1));
     return FindElem(param_1, hash);
 }
 
@@ -606,10 +607,9 @@ void* IVP_VHash_Store::FindElem(void* param_1, unsigned param_2) // formerly ext
 // reference count once the pair is already registered.
 void IVP_VHash_Store::ChangeElem(void* param_1, void* param_2) // formerly extern "C" FUN_063529e0
 {
-    unsigned crc = HashKey_063edcdc((unsigned)param_1);
+    unsigned hash = IVP_VHash_HashPointer(reinterpret_cast<std::uintptr_t>(param_1));
     if (Size > 0)
     {
-        unsigned hash = crc | 0x80000000;
         unsigned idx = hash;
         int probes = 0;
         for (;;)

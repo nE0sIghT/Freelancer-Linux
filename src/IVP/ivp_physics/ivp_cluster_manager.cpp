@@ -18,16 +18,9 @@ namespace
 {
     const int32_t GIvpObjectTypeCluster = 1; // `CMP [obj+4],EBX` with EBX = 1 (0634b1a0)
 
-    // One {hash index, element} slot of IVP_VHash::Elems.
-    struct FIvpVHashSlot
-    {
-        unsigned HashIndex; // +0x00
-        void* Elem;         // +0x04
-    };
-
     unsigned HashObjectKey(IVP_Real_Object* Object)
     {
-        return IVP_VHash_HashPointer((unsigned)Object); // FUN_0635d4d0
+        return IVP_VHash_HashPointer(reinterpret_cast<std::uintptr_t>(Object)); // FUN_0635d4d0
     }
 
     // 0635d510 / 0635d450 (.text:0635d534-0635d560 / 0635d474-0635d4a0): from
@@ -36,10 +29,10 @@ namespace
     template <class TTable>
     void DeleteAllTables(IVP_VHash* Hash)
     {
-        FIvpVHashSlot* const Slots = static_cast<FIvpVHashSlot*>(Hash->Elems);
+        const IVP_VHash::Entry* Slots = Hash->Elems;
         for (int32_t I = Hash->SizeMm; I >= 0; --I)
         {
-            TTable* const Table = static_cast<TTable*>(Slots[I].Elem);
+            TTable* const Table = static_cast<TTable*>(Slots[I].value);
             if (Table != nullptr)
             {
                 delete Table;

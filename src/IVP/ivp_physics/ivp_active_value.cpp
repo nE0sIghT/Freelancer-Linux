@@ -223,15 +223,9 @@ int IVP_U_Active_Value_Hash::Compare(void* Elem0, void* Elem1)
 // through its slot 0 with 1. Then the base destructor (FUN_063522f0).
 IVP_U_Active_Value_Hash::~IVP_U_Active_Value_Hash()
 {
-    struct FElem
-    {
-        unsigned HashIndex;
-        IVP_U_Active_Value* Value;
-    };
-    FElem* Entries = static_cast<FElem*>(Elems);
     for (int Index = SizeMm; Index >= 0; --Index)
     {
-        IVP_U_Active_Value* Value = Entries[Index].Value;
+        IVP_U_Active_Value* Value = static_cast<IVP_U_Active_Value*>(Elems[Index].value);
         if (Value != nullptr)
         {
             --Value->ReferenceCount;

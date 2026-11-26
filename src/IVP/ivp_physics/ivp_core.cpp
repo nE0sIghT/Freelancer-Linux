@@ -341,8 +341,7 @@ void IVP_Core_Remove_Object(IVP_Core* Core, IVP_Real_Object* Object)
         {
             if (Core->ObjectHashMap != nullptr)
             {
-                ((IVP_VHash_Store*)Core->ObjectHashMap)->~IVP_VHash_Store(); // FUN_06352620
-                free(Core->ObjectHashMap); // FUN_06391d5a
+                delete static_cast<IVP_VHash_Store*>(Core->ObjectHashMap);
                 Core->ObjectHashMap = nullptr;
             }
         }
@@ -1081,12 +1080,8 @@ void* IVP_Core::find_object_hash_entry(unsigned Key) const
 // constructs it -- `operator_new(0x14)` then `FUN_063525f0(self, 2)` (an
 // initial capacity of 2 buckets), Common.dll.txt:411693-411709 -- then
 // inserts (key=Candidate->0x8, value=Candidate) via FUN_063526d0/item 3178
-// (Common.dll.txt:411713-411718). Retail has an explicit "operator_new
-// returned null -> skip the ctor call, leave ObjectHashMap null" branch
-// (411699-411701, `TEST ESI,ESI; JZ`) that this port does not reproduce:
-// `::operator new` throws instead of returning null, so that branch is
-// unreachable here by construction, same precedent as
-// ivp_surface_builder_ledge_soup.cpp's BuildNode allocation.
+// (Common.dll.txt:411713-411718). If the map allocation fails, leave the slot
+// empty and skip insertion.
 //
 // Single-slot mode: unconditionally overwrites ObjectHashMap with Candidate
 // itself (Common.dll.txt:411727), discarding whatever was previously cached
@@ -1100,8 +1095,9 @@ void IVP_Core::register_object_hash_entry(void* Candidate)
         {
             // :06347caa-06347cd3: MSVCRT operator new (NULL on failure), the
             // ctor only on a non-null block, else the field gets 0.
-            void* Map = ::operator new(0x14, std::nothrow);
-            this->ObjectHashMap = (Map != nullptr) ? new (Map) IVP_VHash_Store(2) : nullptr; // FUN_063525f0
+            this->ObjectHashMap = new (std::nothrow) IVP_VHash_Store(2);
+            if (this->ObjectHashMap == nullptr)
+                return;
         }
 
         unsigned CandidateKey = *reinterpret_cast<unsigned*>(reinterpret_cast<uintptr_t>(Candidate) + 0x8);
@@ -1124,6 +1120,8 @@ void IVP_Core::unregister_object_hash_entry(void* Candidate)
 {
     if ((this->Flags & 0xC) == 4)
     {
+        if (this->ObjectHashMap == nullptr)
+            return;
         unsigned CandidateKey = *reinterpret_cast<unsigned*>(reinterpret_cast<uintptr_t>(Candidate) + 0x8);
         ((IVP_VHash_Store*)this->ObjectHashMap)->RemoveElem((void*)CandidateKey); // FUN_063527e0
     }
