@@ -17,6 +17,7 @@
 #include "common_text.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <list>
 #include <map>
@@ -419,17 +420,33 @@ namespace Reputation
         static_assert(offsetof(VibeValue, Affiliation) == 0x00, "VibeValue::Affiliation at +0x00");
         static_assert(offsetof(VibeValue, AttitudeTowardsPlayer) == 0x04, "VibeValue::AttitudeTowardsPlayer at +0x04");
         static_assert(offsetof(VibeValue, ClientID) == 0x08, "VibeValue::ClientID at +0x08");
+        // These are native in-process offsets. Saves and RPC encode fields separately.
+#if INTPTR_MAX == INT32_MAX
         static_assert(offsetof(VibeValue, AffiliationGroup) == 0x0c, "VibeValue::AffiliationGroup at +0x0c");
         static_assert(offsetof(VibeValue, Name1) == 0x10, "VibeValue::Name1 at +0x10");
         static_assert(offsetof(VibeValue, Name2) == 0x28, "VibeValue::Name2 at +0x28");
         static_assert(offsetof(VibeValue, Infocard) == 0x40, "VibeValue::Infocard at +0x40");
         static_assert(offsetof(VibeValue, DisplayName) == 0x44, "VibeValue::DisplayName at +0x44");
+#else
+        static_assert(offsetof(VibeValue, AffiliationGroup) == 0x10, "VibeValue::AffiliationGroup at +0x10 on LP64 hosts");
+        static_assert(offsetof(VibeValue, Name1) == 0x18, "VibeValue::Name1 at +0x18 on LP64 hosts");
+        static_assert(offsetof(VibeValue, Name2) == 0x38, "VibeValue::Name2 at +0x38 on LP64 hosts");
+        static_assert(offsetof(VibeValue, Infocard) == 0x58, "VibeValue::Infocard at +0x58 on LP64 hosts");
+        static_assert(offsetof(VibeValue, DisplayName) == 0x5c, "VibeValue::DisplayName at +0x5c on LP64 hosts");
+#endif
         // Host object, not a packet/file record. Native wchar_t remains compatible
         // with the native wide libc; explicit UTF-16 conversion belongs at I/O boundaries.
+#if INTPTR_MAX == INT32_MAX
         static_assert(offsetof(VibeValue, Rank) == 0x44 + 0x18 * sizeof(wchar_t),
                       "VibeValue::Rank follows 24 native wide characters");
         static_assert(offsetof(VibeValue, Deltas) == offsetof(VibeValue, Rank) + 8,
                       "VibeValue::Deltas follows rank and reserved word");
+#else
+        static_assert(offsetof(VibeValue, Rank) == offsetof(VibeValue, DisplayName) + 0x18 * sizeof(wchar_t),
+                      "VibeValue::Rank follows 24 native wide characters on LP64 hosts");
+        static_assert(offsetof(VibeValue, Deltas) == offsetof(VibeValue, Rank) + 0xC,
+                      "VibeValue::Deltas follows rank + reserved word + pointer alignment pad on LP64 hosts");
+#endif
 
         COMMON_API unsigned __cdecl Count();
         COMMON_API bool __cdecl Verify(int GroupId);
