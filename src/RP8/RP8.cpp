@@ -470,11 +470,17 @@ namespace
         unsigned long Extra;
     };
 
-    // Pipeline-state id 7 (VIEWSPACE_LIGHTS) value slot: this+0x354 + 7*0xC. Read raw (no named
-    // field exists for this id -- it currently lives inside Pad39C_) because it gates which of
-    // View/World gets the Z-flip matrix in ApplyIdentityTransforms below (retail FUN_06d03c94).
-    static const unsigned int kOffViewspaceLights = 0x3A8;
-    static const unsigned int kOffStageCount = 0x39C;
+    enum ERp8PipelineState
+    {
+        PipelineStateAllow8Bit = 3,
+        PipelineStateAllow32Bit = 4,
+        PipelineStateAllowDxt = 5,
+        PipelineStateStageCount = 6,
+        PipelineStateViewspaceLights = 7,
+        PipelineStateBrokenMod2x = 12,
+        PipelineStateBrokenFlip = 13,
+        PipelineStateAbilityAlias = 14,
+    };
     // FUN_06d1b480(0x200): Flags = 0x200|8 (D3DUSAGE_DYNAMIC|WRITEONLY).
     static const unsigned long kVbPoolUsage = 0x208;
 
@@ -505,20 +511,6 @@ namespace
         va_end(Args);
         return Buffer;
     }
-
-    // FUN_06d020ab apply list only. Offsets from listing (format-class pads, not Ability_).
-    static const unsigned int kOffFmt8888Zero = 0x384;
-    static const unsigned int kOffFmt8888 = 0x388;
-    static const unsigned int kOffFmt8888Mirror = 0x38C;
-    static const unsigned int kOffFmtDxtZero = 0x390;
-    static const unsigned int kOffFmtDxt = 0x394;
-    static const unsigned int kOffFmtDxtMirror = 0x398;
-    static const unsigned int kOffFmtMod2xAlt = 0x3E4;
-    static const unsigned int kOffFmtMod2x = 0x3E8;
-    static const unsigned int kOffFmtMod2xMirror = 0x3EC;
-    static const unsigned int kOffNoAlpha548 = 0x548;
-    static const unsigned int kOffNoAlpha5D8 = 0x5D8;
-    static const unsigned int kOffNoAlpha5E8 = 0x5E8;
 
     // FUN_06d01000 (cdecl; the name is pushed but never read): the value of the first record
     // of the database's live set whose name has the DACOM CRC Crc, or null.
@@ -1020,8 +1012,7 @@ FDirectX8::FDirectX8()
       DeviceReady_(0), FormatCatalogBegin_(nullptr),
       FormatCatalogEnd_(nullptr), FormatCatalogCap_(nullptr), AdapterIndex_(0xFFFFFFFF),
       DeviceType_(1), Field230_(0), BbPfIndex_(0), Hwnd_(nullptr), WindowX_(0), WindowY_(0),
-      WindowW_(0), WindowH_(0), WindowOverride_(nullptr), BltNotFlip_(0), Field3F4_(0),
-      Field3F8_(0), bDepthRangeValid_(0), bViewportRectValid_(0), Outer_(nullptr)
+      WindowW_(0), WindowH_(0), WindowOverride_(nullptr), bDepthRangeValid_(0), bViewportRectValid_(0), Outer_(nullptr)
 {
     memset(SectionName_, 0, sizeof(SectionName_));
     memset(LastSection_, 0, sizeof(LastSection_));
@@ -1034,8 +1025,6 @@ FDirectX8::FDirectX8()
     BbPfIndex_ = PfIndex(0);
     memset(MgsdbPath_, 0, sizeof(MgsdbPath_));
     memset(ModeBlob_, 0, sizeof(ModeBlob_));
-    // 06d0140a: the pipeline-state slots of ids 0..0xD = {0, 0, 0}.
-    memset(Pad354_, 0, sizeof(Pad354_));
     memset(Ability_, 0, sizeof(Ability_));
     memset(&RenderStates_, 0, sizeof(RenderStates_));
     memset(&DeviceStates_, 0, sizeof(DeviceStates_));
@@ -1249,7 +1238,6 @@ void FDirectX8::ApplyMgsdbFlags(FMgsdbDatabase* Db)
              Rp8Sprintf(Text, "found d3d device %s %s", VendorName != nullptr ? VendorName : "???",
                         DeviceName != nullptr ? DeviceName : "???"));
 
-    unsigned char* Base = ObjectBase();
     if (MgsdbHasFlag(Db, "NoAlphaTest"))
     {
         Rp8Fdump(kFdumpNotice, 0x3ff, "NOTICE", "MGS: ALPHA TEST DISALED");
@@ -1286,12 +1274,12 @@ void FDirectX8::ApplyMgsdbFlags(FMgsdbDatabase* Db)
     if (MgsdbHasFlag(Db, "DefaultBltNotFlip"))
     {
         Rp8Fdump(kFdumpNotice, 0x416, "NOTICE", "MGS: SCREEN FLIP DISABLED");
-        if (Field3F4_ != 0)
+        if (PipelineStates_[PipelineStateBrokenFlip].HasDefault != 0)
         {
-            Field3F8_ = 1;
-            BltNotFlip_ = 1;
+            PipelineStates_[PipelineStateBrokenFlip].Overridden = 1;
+            PipelineStates_[PipelineStateBrokenFlip].Value = 1;
         }
-        Field3F4_ = 0;
+        PipelineStates_[PipelineStateBrokenFlip].HasDefault = 0;
     }
     if (MgsdbHasFlag(Db, "NoParallelism"))
     {
@@ -1324,32 +1312,33 @@ void FDirectX8::ApplyMgsdbFlags(FMgsdbDatabase* Db)
     if (MgsdbHasFlag(Db, "Bad8888"))
     {
         Rp8Fdump(kFdumpNotice, 0x440, "NOTICE", "MGS: 32 BIT TEXTURES DISABLED");
-        if (Field388_ != 0)
+        if (PipelineStates_[PipelineStateAllow32Bit].HasDefault != 0)
         {
-            Field38C_ = 1;
-            TextureAllow32Bit_ = 0;
+            PipelineStates_[PipelineStateAllow32Bit].Overridden = 1;
+            PipelineStates_[PipelineStateAllow32Bit].Value = 0;
         }
-        Field388_ = 0;
+        PipelineStates_[PipelineStateAllow32Bit].HasDefault = 0;
     }
     if (MgsdbHasFlag(Db, "FL_BAD_DXTN"))
     {
         Rp8Fdump(kFdumpNotice, 0x449, "NOTICE", "MGS: DTXN USAGE DISABLED");
-        if (Field394_ != 0)
+        if (PipelineStates_[PipelineStateAllowDxt].HasDefault != 0)
         {
-            Field398_ = 1;
-            TextureAllowDxt_ = 0;
+            PipelineStates_[PipelineStateAllowDxt].Overridden = 1;
+            PipelineStates_[PipelineStateAllowDxt].Value = 0;
         }
-        Field394_ = 0;
+        PipelineStates_[PipelineStateAllowDxt].HasDefault = 0;
     }
     if (MgsdbHasFlag(Db, "FL_BAD_MOD2X"))
     {
         Rp8Fdump(kFdumpNotice, 0x450, "NOTICE", "MGS: MOD2X USAGE DISABLED");
-        if (*(int*)(Base + kOffFmtMod2x) != 0)
+        auto& Slot = PipelineStates_[PipelineStateBrokenMod2x];
+        if (Slot.HasDefault != 0)
         {
-            *(unsigned long*)(Base + kOffFmtMod2xMirror) = 1;
-            *(unsigned long*)(Base + kOffFmtMod2xAlt) = 1;
+            Slot.Overridden = 1;
+            Slot.Value = 1;
         }
-        *(unsigned long*)(Base + kOffFmtMod2x) = 0;
+        Slot.HasDefault = 0;
     }
     if (MgsdbHasFlag(Db, "FL_BAD_ENVMAP"))
     {
@@ -1426,11 +1415,11 @@ void FDirectX8::ApplyDeviceCaps(const D3DCAPS8* Caps)
     if (Stages >= 8)
         Stages = 7;
     // Pipeline-state id 6 {value +0x39C, +0x3A0, +0x3A4}: written only when +0x3A0 is set.
-    unsigned long* StageSlot = (unsigned long*)(ObjectBase() + kOffStageCount);
-    if (StageSlot[1] != 0)
+    auto& StageSlot = PipelineStates_[PipelineStateStageCount];
+    if (StageSlot.HasDefault != 0)
     {
-        StageSlot[2] = 1;
-        StageSlot[0] = Stages;
+        StageSlot.Overridden = 1;
+        StageSlot.Value = Stages;
     }
 
     if (MgsdbPath_[0] != '\0')
@@ -1495,18 +1484,18 @@ bool FDirectX8::CheckTextureFormat(unsigned int Format, unsigned long Usage, D3D
     if (Format == 0)
         return false;
     // this+0x378 gate (rp8.dll.c:5208): TEXTURE_ALLOW_8BIT (default disabled) blocks D3DFMT_P8.
-    if (TextureAllow8Bit_ == 0 && Format == 1)
+    if (PipelineStates_[PipelineStateAllow8Bit].Value == 0 && Format == 1)
         return false;
     // Unconditional check (rp8.dll.c:5212-5216), not gated by any capability flag.
     if (Format != 1 && RetailPfBppBits(Format) < 0x10 && FormatClassKeyFromPfId(Format) == 0)
         return false;
     // this+900(0x384) gate (rp8.dll.c:5217-5220): TEXTURE_ALLOW_32BIT (default enabled)
     // blocks any format whose bpp is >= 32 once hardware is flagged "Bad8888".
-    if (TextureAllow32Bit_ == 0 && RetailPfBppBits(Format) > 0x1F)
+    if (PipelineStates_[PipelineStateAllow32Bit].Value == 0 && RetailPfBppBits(Format) > 0x1F)
         return false;
     // this+0x390 gate (rp8.dll.c:5221-5230): TEXTURE_ALLOW_DXT (default enabled) blocks the
     // compressed pfenum range [10..14] (DXT1..DXT5) once hardware is flagged "FL_BAD_DXTN".
-    if (TextureAllowDxt_ == 0 && (int)(Format) >= 10 && (int)(Format) <= 14)
+    if (PipelineStates_[PipelineStateAllowDxt].Value == 0 && (int)(Format) >= 10 && (int)(Format) <= 14)
         return false;
     // 06d0d5b4: D3D+0x28 CheckDeviceFormat(+0x1A8, +0x1AC, pf_to_d3d(+0x230), usage, rtype,
     // pf_to_d3d(*format)); SETZ -- true only for hr == 0.
@@ -2146,21 +2135,14 @@ unsigned int FDirectX8::PrimCountFromVerts(unsigned long Prim, unsigned int Coun
     }
 }
 
-unsigned char* FDirectX8::ObjectBase()
-{
-    return (unsigned char*)(this);
-}
-
 int FDirectX8::PipelineStateValue(int Id)
 {
-    // Retail reads [this + 0x354 + id*0xC] inline at each site (all constant ids); no range test.
-    int* Slot = (int*)(ObjectBase() + 0x354 + Id * 0xC);
-    return Slot[0];
+    return static_cast<int>(PipelineStates_[Id].Value);
 }
 
 unsigned long FDirectX8::StageCount()
 {
-    return *(unsigned long*)(ObjectBase() + kOffStageCount);
+    return PipelineStates_[PipelineStateStageCount].Value;
 }
 
 // formerly StoreMatrix12
@@ -2314,8 +2296,7 @@ void FDirectX8::ApplyIdentityTransforms()
 {
     const float Identity12[12] = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
                                   0.0f};
-    const bool bViewspaceLightsOff =
-        *(const unsigned long*)(ObjectBase() + kOffViewspaceLights) == 0;
+    const bool bViewspaceLightsOff = PipelineStateValue(PipelineStateViewspaceLights) == 0;
     struct FIdentityStep
     {
         FRp8TransformCache* Cache;
@@ -2639,15 +2620,7 @@ GENRESULT DACOM_API FDirectX8::Startup(const char* SectionName)
             continue;
         ReadProfileNumber(Dacom, Parser_, SectionName, Property.Name, Property.Default,
                           &Property.Value);
-        unsigned long* Slot = (unsigned long*)(ObjectBase() + 0x354 + Property.Id * 0xC);
-        Slot[1] = 1;
-        Slot[2] = 0;
-        Slot[0] = 0;
-        if (Slot[1] != 0)
-        {
-            Slot[2] = 1;
-            Slot[0] = Property.Value;
-        }
+        PipelineStates_[Property.Id] = {Property.Value, 1, 1};
     }
 
     // 06d07766: an ability key present in the last-read section (+0xA4) enables its node and
@@ -2722,17 +2695,24 @@ GENRESULT DACOM_API FDirectX8::ShutdownPipeline()
     return GR_OK;
 }
 
-// FUN_06d081c2 (slot 5): no startup check, no id range check. Slot = +0x354 + Id*0xC; unless
-// it already holds this value (Slot[2] != 0 && Slot[0] == Value), and only while Slot[1] != 0:
-// Slot[2] = 1, Slot[0] = Value. Always 0.
+// FUN_06d081c2 (slot 5). The last accepted id aliases the first three ability words.
 GENRESULT DACOM_API FDirectX8::SetPipelineState(int Id, int Value)
 {
-    int* Slot = (int*)(ObjectBase() + 0x354 + Id * 0xC);
-    const bool bChanged = !(Slot[2] != 0 && Slot[0] == Value);
-    if (bChanged && Slot[1] != 0)
+    const auto Word = static_cast<unsigned int>(Value);
+    if (Id >= 0 && Id < PipelineStateAbilityAlias)
     {
-        Slot[2] = 1;
-        Slot[0] = Value;
+        auto& Slot = PipelineStates_[Id];
+        if (Slot.HasDefault != 0 && (Slot.Overridden == 0 || Slot.Value != Word))
+        {
+            Slot.Overridden = 1;
+            Slot.Value = Word;
+        }
+    }
+    else if (Id == PipelineStateAbilityAlias && Ability_[1] != 0 &&
+             (Ability_[2] == 0 || Ability_[0] != Word))
+    {
+        Ability_[2] = 1;
+        Ability_[0] = Word;
     }
     return GR_OK;
 }
@@ -2745,12 +2725,10 @@ GENRESULT DACOM_API FDirectX8::GetPipelineState(int Id, int* Out)
         NeedStartup("get_pipeline_state() called outside of startup/shutdown", 1753);
     if (Ready != GR_OK)
         return Ready;
-    if (Id >= 0 && Id <= 0xE)
-    {
-        int* Slot =
-            (int*)((unsigned char*)(this) + 0x354 + Id * 0xC);
-        *Out = Slot[0];
-    }
+    if (Id >= 0 && Id < PipelineStateAbilityAlias)
+        *Out = PipelineStateValue(Id);
+    else if (Id == PipelineStateAbilityAlias)
+        *Out = static_cast<int>(Ability_[0]);
     return GR_OK;
 }
 
@@ -2959,7 +2937,7 @@ GENRESULT DACOM_API FDirectX8::CreateBuffers(HWND Hwnd, int* Mode, int* OutMode)
     DWORD SwapEffect = 0x7FFFFFFF;
     if (Desc->Fullscreen == 0)
     {
-        if (Desc->SwapExtra != 0 && BltNotFlip_ == 0 && Desc->Interval != 0)
+        if (Desc->SwapExtra != 0 && PipelineStates_[PipelineStateBrokenFlip].Value == 0 && Desc->Interval != 0)
             SwapEffect = D3DSWAPEFFECT_COPY_VSYNC;
         else
             SwapEffect = D3DSWAPEFFECT_COPY;
@@ -2967,7 +2945,7 @@ GENRESULT DACOM_API FDirectX8::CreateBuffers(HWND Hwnd, int* Mode, int* OutMode)
     else
     {
         Windowed = FALSE;
-        if (Desc->SwapExtra != 0 && BltNotFlip_ == 0)
+        if (Desc->SwapExtra != 0 && PipelineStates_[PipelineStateBrokenFlip].Value == 0)
         {
             BackBufferCount = (UINT)(Desc->BufferCount - 1);
             SwapEffect = D3DSWAPEFFECT_FLIP;
@@ -4634,8 +4612,7 @@ GENRESULT DACOM_API FDirectX8::VerifyState()
                  "verify_state() called outside of create_buffers/destroy_buffers");
         return GR_GENERIC;
     }
-    unsigned char* Base = ObjectBase();
-    const unsigned long StageCount = *(unsigned long*)(Base + kOffStageCount);
+    const unsigned long StageCount = this->StageCount();
     const unsigned int Fvf = (StageCount == 1) ? 0x152u : 0x252u;
     StreamCache_.SelectVertexStream(nullptr, Fvf);
     FlushDrawState(Device_);
@@ -4651,7 +4628,7 @@ GENRESULT DACOM_API FDirectX8::VerifyState()
             return GR_GENERIC;
         if (DeviceStates_.ReadTextureStageState(Device_, StageCount, D3DTSS_ALPHAOP) != 1)
             return GR_GENERIC;
-        const unsigned long Mod2xFlag = *(unsigned long*)(Base + 0x3E4);
+        const unsigned long Mod2xFlag = PipelineStates_[PipelineStateBrokenMod2x].Value;
         if (Mod2xFlag != 0)
         {
             for (unsigned long S = 0; S <= StageCount; ++S)
@@ -6369,16 +6346,14 @@ GENRESULT DACOM_API FDirectX8::PrintScreen(void* ParentFileSystem, const char* F
     // MapWindowPoints(hwnd, 0, rect, 2) maps it. Fullscreen passes no rect.
     RECT ClientRect;
     RECT* SourceRect = nullptr;
-    unsigned char* Base = ObjectBase();
-    if (Base[0x25D] == 0)
+    if ((ModeBlob_[9] & 0xFF00) == 0)
     {
         SourceRect = &ClientRect;
         HWND Window = nullptr;
         if (WindowOverride_ == nullptr)
         {
             Window = Hwnd_;
-            SetRect(&ClientRect, 0, 0, *(int*)(Base + 0x240),
-                    *(int*)(Base + 0x244));
+            SetRect(&ClientRect, 0, 0, ModeBlob_[2], ModeBlob_[3]);
         }
         else
         {

@@ -215,6 +215,13 @@ static_assert(offsetof(FRp8StreamCache, BaseVertex) == 3 * sizeof(void*), "strea
 static_assert(offsetof(FRp8StreamCache, Flags) == 3 * sizeof(void*) + 4, "stream dirty flags");
 static_assert(sizeof(FRp8StreamCache) == 3 * sizeof(void*) + 8, "stream cache");
 
+struct FRp8PipelineStateSlot
+{
+    unsigned long Value;
+    unsigned long HasDefault;
+    unsigned long Overridden;
+};
+
 struct FRp8TextureStageState
 {
     unsigned long Value;
@@ -555,7 +562,6 @@ public:
     GENRESULT NeedStartup(const char* Message, int Line);
     GENRESULT NeedBuffers(const char* Message, int Line);
     GENRESULT NeedDeviceLifetime(const char* Message, int Line);
-    unsigned char* ObjectBase();
     // FUN_06d0b607 / FUN_06d0bb58: MulTransform(diag(1,1,-1), M12) — negate row2 + Tz.
     void MulZFlip12(float* Out12, const float* In12);
     void ApplyIdentityTransforms();
@@ -636,22 +642,7 @@ public:
     TRp8Slot<FRp8PropertyMap, 0x14> AbilityMap_;
     TRp8Slot<FRp8PropertyMap, 0x14> RenderStateMap_;
     TRp8Slot<FRp8PropertyMap, 0x14> StageStateMaps_[8];
-    // +0x354: pipeline-state slots, 0xC per id {value, set, set-by-startup}.
-    unsigned char Pad354_[0x378 - 0x354];
-    // Pipeline-state entries are {value, hasDefault, overriddenByIni}.
-    unsigned long TextureAllow8Bit_;   // this+0x378, pipeline-state id 3 value slot
-    unsigned long Field37C_;           // this+0x37C, id 3 hasDefault slot
-    unsigned long Field380_;           // this+0x380, id 3 overriddenByIni slot
-    unsigned long TextureAllow32Bit_;  // this+0x384, pipeline-state id 4 value slot
-    unsigned long Field388_;           // this+0x388, id 4 hasDefault slot ("Bad8888" trigger)
-    unsigned long Field38C_;           // this+0x38C, id 4 overriddenByIni slot
-    unsigned long TextureAllowDxt_;    // this+0x390, pipeline-state id 5 value slot
-    unsigned long Field394_;           // this+0x394, id 5 hasDefault slot ("FL_BAD_DXTN" trigger)
-    unsigned long Field398_;           // this+0x398, id 5 overriddenByIni slot
-    unsigned char Pad39C_[0x3F0 - 0x39C];
-    unsigned long BltNotFlip_;
-    unsigned long Field3F4_;
-    unsigned long Field3F8_;
+    FRp8PipelineStateSlot PipelineStates_[14]{};
     // Preserve the existing overlap between ability 20 and render-state entry 0.
     union
     {
@@ -687,7 +678,7 @@ static_assert(offsetof(FDirectX8, PropertyMap_) == 0x278, "PropertyMap +0x278");
 static_assert(offsetof(FDirectX8, AbilityMap_) == 0x28C, "AbilityMap +0x28C");
 static_assert(offsetof(FDirectX8, RenderStateMap_) == 0x2A0, "RenderStateMap +0x2A0");
 static_assert(offsetof(FDirectX8, StageStateMaps_) == 0x2B4, "StageStateMaps +0x2B4");
-static_assert(offsetof(FDirectX8, Pad354_) == 0x354, "pipeline-state slots +0x354");
+static_assert(offsetof(FDirectX8, PipelineStates_) == 0x354, "pipeline-state slots +0x354");
 static_assert(offsetof(FDirectX8, CreateFlags_) == 0x124, "CreateFlags +0x124");
 static_assert(offsetof(FDirectX8, SwapFlags_) == 0x128, "SwapFlags +0x128");
 static_assert(offsetof(FDirectX8, D3d_) == 0x12C, "D3d +0x12C");
@@ -712,9 +703,9 @@ static_assert(offsetof(FDirectX8, ModeBlob_) == 0x238, "ModeBlob +0x238");
 static_assert(offsetof(FDirectX8, Hwnd_) == 0x260, "Hwnd +0x260");
 static_assert(offsetof(FDirectX8, WindowX_) == 0x264, "WindowX +0x264");
 static_assert(offsetof(FDirectX8, WindowOverride_) == 0x274, "WindowOverride +0x274");
-static_assert(offsetof(FDirectX8, TextureAllow8Bit_) == 0x378, "TextureAllow8Bit +0x378");
-static_assert(offsetof(FDirectX8, TextureAllow32Bit_) == 0x384, "TextureAllow32Bit +0x384");
-static_assert(offsetof(FDirectX8, TextureAllowDxt_) == 0x390, "TextureAllowDxt +0x390");
+static_assert(offsetof(FDirectX8, PipelineStates_) + 3 * sizeof(FRp8PipelineStateSlot) == 0x378);
+static_assert(offsetof(FDirectX8, PipelineStates_) + 4 * sizeof(FRp8PipelineStateSlot) == 0x384);
+static_assert(offsetof(FDirectX8, PipelineStates_) + 5 * sizeof(FRp8PipelineStateSlot) == 0x390);
 static_assert(offsetof(FDirectX8, Ability_) == 0x3FC, "Ability +0x3FC");
 static_assert(offsetof(FDirectX8, RenderStates_) == 0x44C, "RenderStates +0x44C");
 static_assert(offsetof(FDirectX8, LightManager_) == 0x21F4, "LightManager +0x21F4");
