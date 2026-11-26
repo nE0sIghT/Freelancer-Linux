@@ -178,6 +178,17 @@ int main(int argc, char** argv)
     require(font.Init(desc), "FontImp::Init(DejaVu Sans)");
     require(font.GetLineHeight() > 0, "FontImp reports a positive line height");
 
+    int before[2]{}, after[2]{};
+    font.MeasureString(before, L"Freelancer", -1);
+    const auto height = G_RenderSurfaceHeight;
+    G_RenderSurfaceHeight = 3000000;
+    FontDeviceReset();
+    font.MeasureString(after, L"Freelancer", -1);
+    require(font.Slot03() && before[0] == after[0] && before[1] == after[1],
+            "an unavailable font size preserves the last usable face");
+    G_RenderSurfaceHeight = height;
+    FontDeviceReset();
+
     auto* child = new FontStringChild();
     child->BindFont(&font);
     const wchar_t text[] = L"A\u0410\u0394";

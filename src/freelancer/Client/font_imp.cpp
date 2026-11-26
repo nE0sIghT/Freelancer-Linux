@@ -66,6 +66,7 @@ FontImp::FontImp()
     , Dc(nullptr)
     , Font(nullptr)
     , RealizedHeight(0)
+    , Metrics{}
     , LayoutGeneration(0)
 {
     // FUN_00417d50: vptr of IFont (005c8e1c), the three TString<64> emptied (+0x04/+0x08,
@@ -114,21 +115,33 @@ bool FontImp::Realize(int Height)
         {
             return true; // 00415eb8 / 00415ec0
         }
-        DeleteObject(Font);
-        Font = nullptr;
     }
-    LogFont.lfHeight = Height; // 00415eda
-    Font = CreateFontIndirectA(&LogFont);
-    if (Font == nullptr)
+    LOGFONTA Requested = LogFont;
+    Requested.lfHeight = Height; // 00415eda
+    HFONT const NewFont = CreateFontIndirectA(&Requested);
+    if (NewFont == nullptr)
     {
         // 00415f26: FDUMP(0x100001, ..., Font.cpp, 0x9ae, name +0x8, height).
         FDUMP(0x100001, "%s(%d) : *** ERROR: failed to create font %s height=%d\n", kFontCpp, 0x9ae,
               Name.Data, Height);
         return false;
     }
+    HGDIOBJ const Previous = SelectObject(Dc, NewFont);
+    TEXTMETRICA NewMetrics{};
+    if (!Previous || !GetTextMetricsA(Dc, &NewMetrics))
+    {
+        if (Previous)
+            SelectObject(Dc, Previous);
+        DeleteObject(NewFont);
+        return false;
+    }
+    // Deletion can fail while a DC still has the old handle selected.
+    if (Font)
+        DeleteObject(Font);
+    Font = NewFont;
+    LogFont = Requested;
+    Metrics = NewMetrics;
     RealizedHeight = Height; // 00415ef4
-    SelectObject(Dc, Font);
-    GetTextMetricsA(Dc, &Metrics);
     LayoutGeneration = G_FontLayoutGeneration; // 00415f19
     return true;
 }
@@ -137,7 +150,8 @@ double FontImp::MeasurePangramRatio(int Height, int Width)
 {
     // FUN_00415e40: realize, measure through the vtable (+0x20), then FILD qword {width, 0}
     // (the width read unsigned) FIDIV Width.
-    Realize(Height);
+    if (Width <= 0 || !Realize(Height))
+        return 0.0;
     int Extent[2];
     MeasureString(Extent, kPangram, -1);
     return static_cast<double>(static_cast<unsigned>(Extent[0])) / static_cast<double>(Width);
@@ -145,14 +159,19 @@ double FontImp::MeasurePangramRatio(int Height, int Width)
 
 int FontImp::SearchScaleDelta(float Fixed, int ScreenW, int ScreenH, float Target)
 {
+    if (ScreenW <= 0 || ScreenH <= 0 || !std::isfinite(Target) || Target <= 0.0f)
+        return 0;
     // FUN_00416f50
     // 00416f56: FILD ScreenH, FMUL Fixed, FADD 0.5, floor, ftol.
     int const StartHeight = static_cast<int>(
         std::floor(static_cast<double>(ScreenH) * static_cast<double>(Fixed) + 0.5));
     int Delta = 0;
-    Realize(StartHeight);
+    if (!Realize(StartHeight))
+        return 0;
     int Extent[2];
     MeasureString(Extent, kPangram, -1);
+    if (Extent[0] <= 0)
+        return 0;
     // 00416fb5: the width becomes a float once, every ratio divides by it.
     float const WidthF = static_cast<float>(ScreenW);
     double Ratio = static_cast<double>(static_cast<unsigned>(Extent[0])) / WidthF;
@@ -166,15 +185,19 @@ int FontImp::SearchScaleDelta(float Fixed, int ScreenW, int ScreenH, float Targe
     // 00416ff2..0041700a: nothing to do while |ratio - target| <= 0.001 (DAT_005c75f8, double).
     if (std::fabs(Ratio - Target) > 0.001)
     {
-        for (;;)
+        // The host rasterizer can fail or plateau across successive sizes.
+        for (unsigned Attempt = 0; Attempt < 64; ++Attempt)
         {
             // 00417010: vtable +0x18, compared unsigned (JA) with the current height.
             if (static_cast<unsigned>(GetLineHeight()) > static_cast<unsigned>(StartHeight + Delta))
             {
                 break;
             }
-            Realize(StartHeight + Step + Delta);
+            if (!Realize(StartHeight + Step + Delta))
+                break;
             MeasureString(Extent, kPangram, -1);
+            if (Extent[0] <= 0)
+                break;
             Ratio = static_cast<double>(static_cast<unsigned>(Extent[0])) / WidthF;
             if (Step > 0)
             {
@@ -245,7 +268,8 @@ int FontImp::ComputeScaleDelta()
     bool const bHadFont = Font != nullptr;  // 004161a9
     int const OldHeight = RealizedHeight;   // 004161b1
     // 00416188..004161f2: realize at round(fixed * 600) (DAT_005c8da4) and measure.
-    Realize(static_cast<int>(std::floor(static_cast<double>(FixedHeight) * 600.0 + 0.5)));
+    if (!Realize(static_cast<int>(std::floor(static_cast<double>(FixedHeight) * 600.0 + 0.5))))
+        return 0;
     int Extent[2];
     MeasureString(Extent, kPangram, -1);
     // 0041620a..0041621f: FILD qword {width, 0} FMUL 0.00125f, stored as a float.
