@@ -576,7 +576,7 @@ public:
     char*            object_name;  // +0x14 strdup'd (06356920), freed by the dtor
     IVP_Environment* environment;  // +0x18
 };
-static_assert(sizeof(IVP_Object) == 0x1c, "IVP_Object is 0x1c bytes");
+static_assert(sizeof(IVP_Object) == (sizeof(void*) == 4 ? 0x1c : 0x34));
 
 class IVP_Cluster : public IVP_Object
 {
@@ -599,7 +599,7 @@ public:
 
     IVP_Object* first_object; // +0x1c
 };
-static_assert(sizeof(IVP_Cluster) == 0x20, "IVP_Cluster is 0x20 bytes (operator new(0x20) at .text:0634ad98)");
+static_assert(sizeof(IVP_Cluster) == (sizeof(void*) == 4 ? 0x20 : 0x3c));
 
 // The intermediate layer (vtbl 063a544c). Its ctor is inlined into 06345100
 // (.text:06345131-06345140): IVP_Object(Father, Template), vptr, then the hull
@@ -688,9 +688,9 @@ struct IVP_Anchor
     IVP_U_Point core_pos;              // +0x1c
     IIVPAnchorEvents* l_actuator;       // +0x2c
 };
-static_assert(offsetof(IVP_Anchor, object_pos) == 0x0c, "IVP_Anchor+0x0c");
-static_assert(offsetof(IVP_Anchor, core_pos) == 0x1c, "IVP_Anchor+0x1c");
-static_assert(offsetof(IVP_Anchor, l_actuator) == 0x2c, "IVP_Anchor+0x2c");
+static_assert(offsetof(IVP_Anchor, object_pos) == sizeof(void*) + 0x08);
+static_assert(offsetof(IVP_Anchor, core_pos) == sizeof(void*) + 0x18);
+static_assert(offsetof(IVP_Anchor, l_actuator) == sizeof(void*) + 0x28);
 
 // IVP_Real_Object (0xA8 / 168 bytes), vtbl 063a5440.
 class IVP_Real_Object : public IVP_Real_Object_Fast_Static
@@ -1030,7 +1030,7 @@ public:
                 const IVP_U_Quat* InitialOrientationOrNull,
                 const IVP_U_Point* InitialPosition);
 };
-static_assert(sizeof(IVP_Polygon) == 0xA8, "IVP_Polygon must not change IVP_Real_Object's layout");
+static_assert(sizeof(IVP_Polygon) == sizeof(IVP_Real_Object));
 
 // FUN_06362570 (Common.dll.txt:457067-457131, 47 insns). object_type == 3.
 // Sole caller: 0634ce45.
@@ -1050,7 +1050,7 @@ public:
              const IVP_U_Quat* InitialOrientationOrNull,
              const IVP_U_Point* InitialPosition);
 };
-static_assert(sizeof(IVP_Ball) == 0xA8, "IVP_Ball must not change IVP_Real_Object's layout");
+static_assert(sizeof(IVP_Ball) == sizeof(IVP_Real_Object));
 
 // FUN_06345b20 (Common.dll.txt:06345b20-06345e2f, decomp-tracker item 2817).
 // The "second phase" of IVP_Real_Object construction -- rest-state (RotSpeed/
@@ -1139,4 +1139,4 @@ void IVP_TransformSlotToWorldSpace(struct IVP_NarrowPhaseCacheSlot* Slot, const 
 
 #pragma pack(pop)
 
-static_assert(sizeof(IVP_Real_Object) == 0xA8, "IVP_Real_Object size mismatch");
+static_assert(sizeof(IVP_Real_Object) == (sizeof(void*) == 4 ? 0xa8 : 0xfc));
