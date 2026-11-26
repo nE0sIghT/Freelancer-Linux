@@ -13,7 +13,7 @@
 #if defined(_WIN32)
 #include <intrin.h>
 #else
-#include <x86intrin.h> // native compiler's RDTSC intrinsic on the i686 target
+#include <x86intrin.h> // native compiler's RDTSC intrinsic
 #endif
 #include <windows.h>
 
@@ -72,12 +72,12 @@ namespace
         // difference -ftol - tick_delta and its CDQ/XOR/SUB abs wrap in 32 bits, and
         // the `CMP EAX,0x32; JLE` test is signed. More than 50 ms of disagreement
         // between QPC and GetTickCount falls back to the tick count (unsigned) * 0.001.
-        const unsigned long FtolNegMs = (unsigned long)(long long)(Self->Dt * -1000.0);
-        const unsigned long TickDelta = Self->StopTickCount - Self->StartTickCount;
-        int AbsDiff = (int)(0UL - FtolNegMs - TickDelta);
-        if (AbsDiff < 0)
-            AbsDiff = (int)(0UL - (unsigned long)AbsDiff);
-        if (AbsDiff > 50)
+        const auto FtolNegMs = static_cast<std::uint32_t>(
+            static_cast<long long>(Self->Dt * -1000.0));
+        const std::uint32_t TickDelta = Self->StopTickCount - Self->StartTickCount;
+        const std::uint32_t Difference = 0u - FtolNegMs - TickDelta;
+        const std::uint32_t AbsDiff = Difference <= 0x7FFFFFFFu ? Difference : 0u - Difference;
+        if (AbsDiff > 50 && AbsDiff <= 0x7FFFFFFFu)
             Self->Dt = (double)TickDelta * 0.001;
 
         return Self->Dt;

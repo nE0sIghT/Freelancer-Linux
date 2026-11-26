@@ -9,6 +9,7 @@
 #include "common_exports.h"
 
 #include <cstddef>
+#include <cstdint>
 
 // Timing -- retail CTiming.cpp, defined in common_timing.cpp.
 // Free functions: __cdecl (MSVC mangle YA...). Delta methods: __thiscall (QAE...).
@@ -49,8 +50,8 @@ namespace Timing
         alignas(8) double Dt;            // +0x00, retain the MSVC 8-byte object alignment
         long long StartTicks;           // +0x08  QPC start
         long long StopTicks;            // +0x10  QPC stop
-        unsigned long StartTickCount;   // +0x18  GetTickCount start
-        unsigned long StopTickCount;    // +0x1c  GetTickCount stop
+        std::uint32_t StartTickCount;   // +0x18  GetTickCount start
+        std::uint32_t StopTickCount;    // +0x1c  GetTickCount stop
         bool bStarted;                  // +0x20
         bool bStopped;                  // +0x21
     };
