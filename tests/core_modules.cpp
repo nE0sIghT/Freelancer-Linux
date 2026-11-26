@@ -112,6 +112,18 @@ int main(int argc, char** argv)
             "mapping token lifetime cleanup");
     require(file->MapFileView(mapping, 4, 0, 0, 1) == -1,
             "released mapping token is rejected");
+    require(file->AddRef() == 2, "hold independent parent reference");
+    FFileSystemDesc nested_desc = file_desc;
+    nested_desc.Parent = file;
+    nested_desc.Extra = 0;
+    IFileSystem* nested = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&nested_desc),
+                                   reinterpret_cast<void**>(&nested)) >= 0 && nested,
+            "nested DOS factory");
+    require(nested->Release() == 0, "nested child final release");
+    require(file->AddRef() == 3, "nested child balances one parent reference");
+    file->Release();
+    file->Release();
     file->Release();
     std::filesystem::remove_all(temp);
 

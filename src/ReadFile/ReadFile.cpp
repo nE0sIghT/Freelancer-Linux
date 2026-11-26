@@ -1591,7 +1591,7 @@ namespace
             if (NestedChild != nullptr)
             {
                 NestedChild->CloseFile(NestedHandle(0));
-                NestedChild->Release();
+                // Balance the single reference retained by AttachNestedChild.
                 NestedChild->Release();
                 NestedChild = nullptr;
             }
