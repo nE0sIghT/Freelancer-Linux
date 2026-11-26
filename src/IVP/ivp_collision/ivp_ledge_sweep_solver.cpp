@@ -842,11 +842,11 @@ namespace
 
         double Evaluate(const IVP_U_Matrix *FrameA, const IVP_U_Matrix *FrameB) const override
         {
-            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d5b0(this, FrameA, FrameB);
+            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d5b0(
+                &PointA, &Normal, &Anchor, FrameA, FrameB);
         }
     };
-    static_assert(sizeof(IVP_Sweep_PointPlane_Evaluator) == 0x44,
-                  "evaluator must be retail's 0x44-byte frame local");
+    static_assert(sizeof(IVP_Sweep_PointPlane_Evaluator) == (sizeof(void*) == 4 ? 0x44 : 0x48));
 
     // ------------------------------------------------------------------------
     // The second evaluator item 3369 installs: .rdata:PTR_LAB_0635da20 stored
@@ -868,11 +868,11 @@ namespace
 
         double Evaluate(const IVP_U_Matrix *FrameA, const IVP_U_Matrix *FrameB) const override
         {
-            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635da20(this, FrameA, FrameB);
+            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635da20(
+                &Direction, &Normal, FrameA, FrameB);
         }
     };
-    static_assert(sizeof(IVP_Sweep_EdgeNormal_Evaluator) == 0x34,
-                  "evaluator must be retail's 0x34-byte frame local");
+    static_assert(sizeof(IVP_Sweep_EdgeNormal_Evaluator) == (sizeof(void*) == 4 ? 0x34 : 0x38));
 
     // ------------------------------------------------------------------------
     // The three concrete evaluators item 3374 (FUN_0635e1d0) installs. Their
@@ -919,15 +919,12 @@ namespace
 
         double Evaluate(const IVP_U_Matrix *FrameA, const IVP_U_Matrix *FrameB) const override
         {
-            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635e080(this, FrameA, FrameB);
+            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635e080(
+                &PositionA, &DirectionA, &PositionB, &DirectionB, Scale, FrameA, FrameB);
         }
     };
-    // 0x58 is the only size consistent with Scale landing on +0x54, given the
-    // 0x14-byte base and IVP_U_Point's 0x10 stride -- offsetof is not used here
-    // because these evaluators are polymorphic and offsetof on a non-standard-
-    // layout type is only conditionally supported.
-    static_assert(sizeof(IVP_Sweep_EdgeEdge_Evaluator) == 0x58,
-                  "evaluator must be retail's 0x58-byte frame local");
+    // Retail stores Scale at +0x54, after the base and four points.
+    static_assert(sizeof(IVP_Sweep_EdgeEdge_Evaluator) == (sizeof(void*) == 4 ? 0x58 : 0x60));
 
     // Evaluator 2, frame+0xf8. vfptr stored at :0635e576; its slot is
     // Evaluate_0635e160 (item 3373), the parallel-edge degeneracy guard --
@@ -948,11 +945,11 @@ namespace
 
         double Evaluate(const IVP_U_Matrix *FrameA, const IVP_U_Matrix *FrameB) const override
         {
-            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635e160(this, FrameA, FrameB);
+            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635e160(
+                &DirectionA, &DirectionB, FrameA, FrameB);
         }
     };
-    static_assert(sizeof(IVP_Sweep_EdgeParallel_Evaluator) == 0x34,
-                  "evaluator must be retail's 0x34-byte frame local");
+    static_assert(sizeof(IVP_Sweep_EdgeParallel_Evaluator) == (sizeof(void*) == 4 ? 0x34 : 0x38));
 
     // Evaluator 3, frame+0xc4. vfptr stored at :0635e67e; its slot is
     // Evaluate_0635d6d0 (item 3363), `dot(FrameA->vmult(P14),
@@ -973,11 +970,11 @@ namespace
 
         double Evaluate(const IVP_U_Matrix *FrameA, const IVP_U_Matrix *FrameB) const override
         {
-            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d6d0(this, FrameA, FrameB);
+            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d6d0(
+                &Direction, &Normal, FrameA, FrameB);
         }
     };
-    static_assert(sizeof(IVP_Sweep_EdgeFace_Evaluator) == 0x34,
-                  "evaluator must be retail's 0x34-byte frame local");
+    static_assert(sizeof(IVP_Sweep_EdgeFace_Evaluator) == (sizeof(void*) == 4 ? 0x34 : 0x38));
 
     // ------------------------------------------------------------------------
     // The two further concrete evaluators item 3378 (FUN_0635f180) installs.
@@ -1023,11 +1020,11 @@ namespace
 
         double Evaluate(const IVP_U_Matrix *FrameA, const IVP_U_Matrix *FrameB) const override
         {
-            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d950(this, FrameA, FrameB);
+            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d950(
+                Bias, &PointA, &PointB, &DirectionB, &MeasureB, FrameA, FrameB);
         }
     };
-    static_assert(sizeof(IVP_Sweep_VertexEdgeMoment_Evaluator) == 0x58,
-                  "evaluator must be retail's 0x58-byte frame local");
+    static_assert(sizeof(IVP_Sweep_VertexEdgeMoment_Evaluator) == (sizeof(void*) == 4 ? 0x58 : 0x60));
 
     // Pass 3's evaluator, frame+0x34, vfptr PTR_LAB_0635d830 (item 3366).
     //   +0x14 PositionA  side A's feature vertex, A-local
@@ -1047,11 +1044,11 @@ namespace
 
         double Evaluate(const IVP_U_Matrix *FrameA, const IVP_U_Matrix *FrameB) const override
         {
-            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d830(this, FrameA, FrameB);
+            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d830(
+                &PositionA, &DirectionA, &PositionB, &DirectionB, FrameA, FrameB);
         }
     };
-    static_assert(sizeof(IVP_Sweep_EdgeFanEdge_Evaluator) == 0x54,
-                  "evaluator must be retail's 0x54-byte frame local");
+    static_assert(sizeof(IVP_Sweep_EdgeFanEdge_Evaluator) == (sizeof(void*) == 4 ? 0x54 : 0x58));
 
     // ------------------------------------------------------------------------
     // FUN_06347e60, Common.dll.txt:411949-411964 (bytes 0x06347e60-0x06347e80,
@@ -1100,11 +1097,11 @@ namespace
 
         double Evaluate(const IVP_U_Matrix *FrameA, const IVP_U_Matrix *FrameB) const override
         {
-            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d720(this, FrameA, FrameB);
+            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d720(
+                &PointA, &PointB, &Axis, FrameA, FrameB);
         }
     };
-    static_assert(sizeof(IVP_Sweep_CenterDistance_Evaluator) == 0x44,
-                  "evaluator must be retail's 0x44-byte frame local");
+    static_assert(sizeof(IVP_Sweep_CenterDistance_Evaluator) == (sizeof(void*) == 4 ? 0x44 : 0x48));
 
     // ------------------------------------------------------------------------
     // The fan-walk evaluator items 3375 and 3376 both install for their second
@@ -1140,11 +1137,11 @@ namespace
 
         double Evaluate(const IVP_U_Matrix *FrameA, const IVP_U_Matrix *FrameB) const override
         {
-            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d7b0(this, FrameA, FrameB);
+            return IVP_LedgeSweepEvaluatorsDeferred::Evaluate_0635d7b0(
+                &PointOther, &PointSelf, &Direction, FrameA, FrameB);
         }
     };
-    static_assert(sizeof(IVP_Sweep_VertexFanEdge_Evaluator) == 0x44,
-                  "evaluator must be retail's 0x44-byte frame local");
+    static_assert(sizeof(IVP_Sweep_VertexFanEdge_Evaluator) == (sizeof(void*) == 4 ? 0x44 : 0x48));
 }
 
 // ============================================================================

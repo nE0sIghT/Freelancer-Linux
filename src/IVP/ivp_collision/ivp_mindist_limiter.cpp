@@ -1653,8 +1653,6 @@ namespace
     // +0x14 Env, +0x18/+0x1c NowBase/NowOffset (env current_time), +0x20/+0x24
     // NextBase/NextOffset (env next PSI time), +0x28 OutCode, +0x2c/+0x30
     // OutEventBase/OutEventOffset.
-    static_assert(sizeof(IVP_Sweep_Estimator_Context) == 0x34,
-                  "estimator context must be retail's 0x34 bytes");
 
     // The estimator dispatch `CALL dword ptr [TableIndex*4 + DAT_0658af9c]`
     // (:0634f5ea) is IVP_InvokeSweepEstimator (ivp_ledge_sweep_solver.cpp):

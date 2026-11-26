@@ -473,22 +473,19 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
     // Common.dll.txt:448988-449017 (decomp-tracker item 3363, 26 insns).
     // Fully hand-traced this pass (FPU stack + ESP-relative offsets
     // simulated instruction-by-instruction across both CALLs):
-    //   Local1 = FrameA->vmult(EvaluatorThis->P0)   // P0 at +0x14
-    //   Local2 = FrameB->vmult(EvaluatorThis->P1)   // P1 at +0x24
+    //   Local1 = FrameA->vmult(Direction)   // P0 at +0x14
+    //   Local2 = FrameB->vmult(Normal)   // P1 at +0x24
     //   return dot(Local1, Local2)
     // cmn-ivp3f 2026-10-09 (.text:0635d6d0-0635d71a): both transforms are
     // FUN_06348580 calls; the dot is (L1.z*L2.z + L1.y*L2.y) + L2.x*L1.x,
     // returned unrounded.
-    inline double Evaluate_0635d6d0(const void *EvaluatorThis, const IVP_U_Matrix *FrameA,
-                                     const IVP_U_Matrix *FrameB)
+    inline double Evaluate_0635d6d0(const IVP_U_Point *InputDirection,
+                                    const IVP_U_Point *InputNormal, const IVP_U_Matrix *FrameA,
+                                    const IVP_U_Matrix *FrameB)
     {
-        const IVP_U_Point *P0 =
-            reinterpret_cast<const IVP_U_Point *>(static_cast<const char *>(EvaluatorThis) + 0x14);
-        const IVP_U_Point *P1 =
-            reinterpret_cast<const IVP_U_Point *>(static_cast<const char *>(EvaluatorThis) + 0x24);
         IVP_U_Point Local1, Local2;
-        FrameA->vmult(P0, &Local1);
-        FrameB->vmult(P1, &Local2);
+        FrameA->vmult(InputDirection, &Local1);
+        FrameB->vmult(InputNormal, &Local2);
         return ((double)(Local1.k[2]) * Local2.k[2] + (double)(Local1.k[1]) * Local2.k[1]) +
                (double)(Local2.k[0]) * Local1.k[0];
     }
@@ -497,54 +494,27 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
     // Fully hand-traced this pass, same method as Evaluate_0635d6d0 above.
     // Notably chains vmult (rotate INTO FrameB) with vimult (rotate back
     // OUT via FrameA's inverse) before the final dot -- i.e. re-expresses
-    // EvaluatorThis->P1 (transformed by FrameB) in FrameA's local space,
-    // then projects it onto the fixed local direction EvaluatorThis->P0:
-    //   Local1 = FrameB->vmult(EvaluatorThis->P1)    // P1 at +0x24
+    // Normal (transformed by FrameB) in FrameA's local space,
+    // then projects it onto the fixed local direction Direction:
+    //   Local1 = FrameB->vmult(Normal)    // P1 at +0x24
     //   Local2 = FrameA->vimult(Local1)
-    //   return dot(Local2, EvaluatorThis->P0)         // P0 at +0x14
+    //   return dot(Local2, Direction)         // P0 at +0x14
     // cmn-ivp3f 2026-10-09 (.text:0635da20-0635da68): dot is
-    // (L2.y*P0.y + L2.z*P0.z) + L2.x*P0.x, returned unrounded.
-    inline double Evaluate_0635da20(const void *EvaluatorThis, const IVP_U_Matrix *FrameA,
-                                     const IVP_U_Matrix *FrameB)
+    // (L2.y*Direction.y + L2.z*Direction.z) + L2.x*Direction.x, returned unrounded.
+    inline double Evaluate_0635da20(const IVP_U_Point *InputDirection,
+                                    const IVP_U_Point *InputNormal, const IVP_U_Matrix *FrameA,
+                                    const IVP_U_Matrix *FrameB)
     {
-        const IVP_U_Point *P0 =
-            reinterpret_cast<const IVP_U_Point *>(static_cast<const char *>(EvaluatorThis) + 0x14);
-        const IVP_U_Point *P1 =
-            reinterpret_cast<const IVP_U_Point *>(static_cast<const char *>(EvaluatorThis) + 0x24);
         IVP_U_Point Local1, Local2;
-        FrameB->vmult(P1, &Local1);
+        FrameB->vmult(InputNormal, &Local1);
         FrameA->vimult(&Local1, &Local2);
-        return ((double)(Local2.k[1]) * P0->k[1] + (double)(Local2.k[2]) * P0->k[2]) +
-               (double)(Local2.k[0]) * P0->k[0];
+        return ((double)(Local2.k[1]) * InputDirection->k[1] + (double)(Local2.k[2]) * InputDirection->k[2]) +
+               (double)(Local2.k[0]) * InputDirection->k[0];
     }
 
-    // ------------------------------------------------------------------------
-    // The seven evaluators ported 2026-09-17 by lane claude:w21-csys-chain.
-    //
-    // Each was read from its first byte to its RET; the byte range is given on
-    // each function. They are written as free functions taking the evaluator
-    // as `const void *` for the same reason the two above are: the nine are
-    // nine DISTINCT retail classes with nine different field layouts sharing
-    // one one-slot vtable shape, and item 3367 in particular proves they are
-    // not one class -- it puts a float at +0x14 and starts its points at
-    // +0x18, where every other member starts its points at +0x14. Inventing a
-    // class hierarchy to hold that would be guessing; the offsets below are
-    // measured.
-    //
-    // Helper: fetch the evaluator's own local point at a measured offset.
-    // ------------------------------------------------------------------------
-    inline const IVP_U_Point *EvaluatorPoint(const void *EvaluatorThis, int Offset)
-    {
-        return reinterpret_cast<const IVP_U_Point *>(
-            static_cast<const char *>(EvaluatorThis) + Offset);
-    }
-
-    inline float EvaluatorFloat(const void *EvaluatorThis, int Offset)
-    {
-        return *reinterpret_cast<const float *>(
-            static_cast<const char *>(EvaluatorThis) + Offset);
-    }
-
+    // These evaluators receive their concrete fields from the virtual overrides
+    // in ivp_ledge_sweep_solver.cpp. Byte offsets below refer to the retail i686
+    // layout used to trace the calculations.
     // Common.dll.txt:448882-448975, bytes 0x0635d5b0-0x0635d6c1 (item 3362,
     // 93 insns -- the largest of the nine, and the one every driver but item
     // 3374 installs).
@@ -579,13 +549,14 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
     // x = (r0.x*p.x + r0.z*p.z) + r0.y*p.y, y likewise with r1,
     // z = (r2.y*p.y + r2.x*p.x) + r2.z*p.z, each FSTP dword.
     // Result ((Dz*Nz) + Dy*Ny) + Dx*Nx with Dx/Dy float, Dz extended.
-    inline double Evaluate_0635d5b0(const void *EvaluatorThis, const IVP_U_Matrix *FrameA,
+    inline double Evaluate_0635d5b0(const IVP_U_Point *InputPointA, const IVP_U_Point *InputNormal,
+                                    const IVP_U_Point *InputAnchor, const IVP_U_Matrix *FrameA,
                                     const IVP_U_Matrix *FrameB)
     {
         IVP_U_Point Position;
-        FrameA->vmult4(EvaluatorPoint(EvaluatorThis, 0x14), &Position); // 0635d5c3
+        FrameA->vmult4(InputPointA, &Position); // 0635d5c3
 
-        const IVP_U_Point *P34 = EvaluatorPoint(EvaluatorThis, 0x34);
+        const IVP_U_Point *P34 = InputAnchor;
         const double Px = P34->k[0];
         const double Py = P34->k[1];
         const double Pz = P34->k[2];
@@ -599,7 +570,7 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
         const float AnchorY = (float)((FrameB->rows[1].k[2] * Pz + Ty) + FrameB->vv.k[1]);
         const double AnchorZ = (Ez + FrameB->rows[2].k[2] * Pz) + FrameB->vv.k[2];
 
-        const IVP_U_Point *P24 = EvaluatorPoint(EvaluatorThis, 0x24);
+        const IVP_U_Point *P24 = InputNormal;
         const float NormalX = (float)(((double)(FrameB->rows[0].k[0]) * P24->k[0] +
                                                   (double)(FrameB->rows[0].k[2]) * P24->k[2]) +
                                                  (double)(FrameB->rows[0].k[1]) * P24->k[1]);
@@ -644,20 +615,21 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
     // cmn-ivp3f 2026-10-09, x87-exact: D = B - A kept extended; Q =
     // float((Dy*Dy + Dz*Dz) + Dx*Dx) (FSTP 0635d772); Proj = ((Dy*Py + Dz*Pz)
     // + Dx*Px) * 1.2f extended; |Proj|*Proj < Q -> Proj, else sqrt(float Q).
-    inline double Evaluate_0635d720(const void *EvaluatorThis, const IVP_U_Matrix *FrameA,
+    inline double Evaluate_0635d720(const IVP_U_Point *InputPointA, const IVP_U_Point *InputPointB,
+                                    const IVP_U_Point *InputAxis, const IVP_U_Matrix *FrameA,
                                     const IVP_U_Matrix *FrameB)
     {
         IVP_U_Point PositionA;
         IVP_U_Point PositionB;
-        FrameA->vmult4(EvaluatorPoint(EvaluatorThis, 0x14), &PositionA);
-        FrameB->vmult4(EvaluatorPoint(EvaluatorThis, 0x24), &PositionB);
+        FrameA->vmult4(InputPointA, &PositionA);
+        FrameB->vmult4(InputPointB, &PositionB);
 
         const double DeltaX = (double)(PositionB.k[0]) - PositionA.k[0];
         const double DeltaY = (double)(PositionB.k[1]) - PositionA.k[1];
         const double DeltaZ = (double)(PositionB.k[2]) - PositionA.k[2];
         const float QuadLength = (float)((DeltaY * DeltaY + DeltaZ * DeltaZ) + DeltaX * DeltaX);
 
-        const IVP_U_Point *Direction = EvaluatorPoint(EvaluatorThis, 0x34);
+        const IVP_U_Point *Direction = InputAxis;
         const double Projected = ((DeltaY * Direction->k[1] + DeltaZ * Direction->k[2]) + DeltaX * Direction->k[0]) *
                                  (double)(1.2f); // DAT_063a5668
         if (std::fabs(Projected) * Projected < QuadLength)
@@ -682,15 +654,17 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
     // derived independently, is the main cross-check on both.
     // cmn-ivp3f 2026-10-09, x87-exact: D = B - A extended, result
     // (Dz*Nz + Dy*Ny) + Dx*Nx unrounded.
-    inline double Evaluate_0635d7b0(const void *EvaluatorThis, const IVP_U_Matrix *FrameA,
+    inline double Evaluate_0635d7b0(const IVP_U_Point *InputPointOther,
+                                    const IVP_U_Point *InputPointSelf,
+                                    const IVP_U_Point *InputDirection, const IVP_U_Matrix *FrameA,
                                     const IVP_U_Matrix *FrameB)
     {
         IVP_U_Point PositionA;
         IVP_U_Point PositionB;
         IVP_U_Point Normal;
-        FrameA->vmult4(EvaluatorPoint(EvaluatorThis, 0x14), &PositionA);
-        FrameB->vmult4(EvaluatorPoint(EvaluatorThis, 0x24), &PositionB);
-        FrameB->vmult(EvaluatorPoint(EvaluatorThis, 0x34), &Normal);
+        FrameA->vmult4(InputPointOther, &PositionA);
+        FrameB->vmult4(InputPointSelf, &PositionB);
+        FrameB->vmult(InputDirection, &Normal);
 
         const double DeltaX = (double)(PositionB.k[0]) - PositionA.k[0];
         const double DeltaY = (double)(PositionB.k[1]) - PositionA.k[1];
@@ -734,17 +708,20 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
     //   Perp.x = float(C.y*Bz - C.z*By), Perp.y = float(C.z*Bx - Bz*C.x),
     //   Perp.z = float(T1 - T2); FUN_06347ef0 normize;
     //   result (A.z*Perp.z + A.y*Perp.y) + Perp.x*A.x unrounded (A = DirectionA).
-    inline double Evaluate_0635d830(const void *EvaluatorThis, const IVP_U_Matrix *FrameA,
+    inline double Evaluate_0635d830(const IVP_U_Point *InputPositionA,
+                                    const IVP_U_Point *InputDirectionA,
+                                    const IVP_U_Point *InputPositionB,
+                                    const IVP_U_Point *InputDirectionB, const IVP_U_Matrix *FrameA,
                                     const IVP_U_Matrix *FrameB)
     {
         IVP_U_Point PositionA;
         IVP_U_Point DirectionA;
         IVP_U_Point PositionB;
         IVP_U_Point DirectionB;
-        FrameA->vmult4(EvaluatorPoint(EvaluatorThis, 0x14), &PositionA);
-        FrameA->vmult(EvaluatorPoint(EvaluatorThis, 0x24), &DirectionA);
-        FrameB->vmult4(EvaluatorPoint(EvaluatorThis, 0x34), &PositionB);
-        FrameB->vmult(EvaluatorPoint(EvaluatorThis, 0x44), &DirectionB);
+        FrameA->vmult4(InputPositionA, &PositionA);
+        FrameA->vmult(InputDirectionA, &DirectionA);
+        FrameB->vmult4(InputPositionB, &PositionB);
+        FrameB->vmult(InputDirectionB, &DirectionB);
 
         const double Dx = (double)(PositionA.k[0]) - PositionB.k[0];
         const double Dy = (double)(PositionA.k[1]) - PositionB.k[1];
@@ -801,17 +778,20 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
     // i.e. NOT (Value < Limit), and the jumped-to path returns Limit (which
     // FCOMP left in ST0). The fall-through, taken when Value < Limit, pops
     // Limit and reloads Value. So it is a minimum, with Value winning ties.
-    inline double Evaluate_0635d950(const void *EvaluatorThis, const IVP_U_Matrix *FrameA,
+    inline double Evaluate_0635d950(float InputBias, const IVP_U_Point *InputPointA,
+                                    const IVP_U_Point *InputPointB,
+                                    const IVP_U_Point *InputDirectionB,
+                                    const IVP_U_Point *InputMeasureB, const IVP_U_Matrix *FrameA,
                                     const IVP_U_Matrix *FrameB)
     {
         IVP_U_Point PositionA;
         IVP_U_Point PositionB;
         IVP_U_Point DirectionB;
         IVP_U_Point MeasureB;
-        FrameA->vmult4(EvaluatorPoint(EvaluatorThis, 0x18), &PositionA);
-        FrameB->vmult4(EvaluatorPoint(EvaluatorThis, 0x28), &PositionB);
-        FrameB->vmult(EvaluatorPoint(EvaluatorThis, 0x38), &DirectionB);
-        FrameB->vmult(EvaluatorPoint(EvaluatorThis, 0x48), &MeasureB);
+        FrameA->vmult4(InputPointA, &PositionA);
+        FrameB->vmult4(InputPointB, &PositionB);
+        FrameB->vmult(InputDirectionB, &DirectionB);
+        FrameB->vmult(InputMeasureB, &MeasureB);
 
         IVP_U_Point Delta;
         Delta.subtract(&PositionB, &PositionA);
@@ -828,7 +808,7 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
         const double Value = (((double)(Moment.k[2]) * MeasureB.k[2] +
                                (double)(Moment.k[1]) * MeasureB.k[1]) +
                               (double)(MeasureB.k[0]) * Moment.k[0]) +
-                             EvaluatorFloat(EvaluatorThis, 0x14);
+                             InputBias;
         if (Value < Limit)
         {
             return (float)(Value); // 0635d9fe FST dword, reloaded at 0635da0d
@@ -867,17 +847,20 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
     // d1 = (Ax.z*PA.z + Ax.y*PA.y) + PA.x*Ax.x, d2 likewise with PB;
     // Num = float(d1 - d2); Q = float((Ax.y^2 + Ax.z^2) + Ax.x^2);
     // result (FUN_06347df0(Q) * Num) * Float54 unrounded.
-    inline double Evaluate_0635e080(const void *EvaluatorThis, const IVP_U_Matrix *FrameA,
-                                    const IVP_U_Matrix *FrameB)
+    inline double Evaluate_0635e080(const IVP_U_Point *InputPositionA,
+                                    const IVP_U_Point *InputDirectionA,
+                                    const IVP_U_Point *InputPositionB,
+                                    const IVP_U_Point *InputDirectionB, float InputScale,
+                                    const IVP_U_Matrix *FrameA, const IVP_U_Matrix *FrameB)
     {
         IVP_U_Point PositionA;
         IVP_U_Point DirectionA;
         IVP_U_Point PositionB;
         IVP_U_Point DirectionB;
-        FrameA->vmult(EvaluatorPoint(EvaluatorThis, 0x24), &DirectionA);   // 0635e096
-        FrameA->vmult4(EvaluatorPoint(EvaluatorThis, 0x14), &PositionA);   // 0635e0a6
-        FrameB->vmult(EvaluatorPoint(EvaluatorThis, 0x44), &DirectionB);   // 0635e0ba
-        FrameB->vmult4(EvaluatorPoint(EvaluatorThis, 0x34), &PositionB);   // 0635e0ca
+        FrameA->vmult(InputDirectionA, &DirectionA);   // 0635e096
+        FrameA->vmult4(InputPositionA, &PositionA);   // 0635e0a6
+        FrameB->vmult(InputDirectionB, &DirectionB);   // 0635e0ba
+        FrameB->vmult4(InputPositionB, &PositionB);   // 0635e0ca
 
         IVP_U_Point Axis;
         IVP_CalcCrossProduct(&Axis, &DirectionA, &DirectionB);              // 0635e0dd
@@ -892,7 +875,7 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
         const float QuadLength = (float)(
             ((double)(Axis.k[1]) * Axis.k[1] + (double)(Axis.k[2]) * Axis.k[2]) +
             (double)(Axis.k[0]) * Axis.k[0]);                    // 0635e13d
-        return (IVP_InvSqrtFloat(QuadLength) * Numerator) * EvaluatorFloat(EvaluatorThis, 0x54);
+        return (IVP_InvSqrtFloat(QuadLength) * Numerator) * InputScale;
     }
 
     // Common.dll.txt:450001-450037, bytes 0x0635e160-0x0635e1c1 (item 3373,
@@ -915,13 +898,14 @@ namespace IVP_LedgeSweepEvaluatorsDeferred
     // cmn-ivp3f 2026-10-09, x87-exact: Axis = FUN_0628bed0 =
     // IVP_CalcCrossProduct(DirectionA, DirectionB); result
     // (z*z + y*y) + x*x unrounded.
-    inline double Evaluate_0635e160(const void *EvaluatorThis, const IVP_U_Matrix *FrameA,
+    inline double Evaluate_0635e160(const IVP_U_Point *InputDirectionA,
+                                    const IVP_U_Point *InputDirectionB, const IVP_U_Matrix *FrameA,
                                     const IVP_U_Matrix *FrameB)
     {
         IVP_U_Point DirectionA;
         IVP_U_Point DirectionB;
-        FrameA->vmult(EvaluatorPoint(EvaluatorThis, 0x14), &DirectionA);
-        FrameB->vmult(EvaluatorPoint(EvaluatorThis, 0x24), &DirectionB);
+        FrameA->vmult(InputDirectionA, &DirectionA);
+        FrameB->vmult(InputDirectionB, &DirectionB);
 
         IVP_U_Point Axis;
         IVP_CalcCrossProduct(&Axis, &DirectionA, &DirectionB);
@@ -975,8 +959,8 @@ struct FIVP_Sweep_Ledge_Side
     IVP_NarrowPhaseCacheSlot *Source;    // +0x08
     IVP_Real_Object *Object;            // +0x0c
 };
-static_assert(offsetof(FIVP_Sweep_Ledge_Side, Source) == 0x08, "FIVP_Sweep_Ledge_Side::Source");
-static_assert(offsetof(FIVP_Sweep_Ledge_Side, Object) == 0x0c, "FIVP_Sweep_Ledge_Side::Object");
+static_assert(offsetof(FIVP_Sweep_Ledge_Side, Source) == (sizeof(void*) == 4 ? 0x8 : 0x10));
+static_assert(offsetof(FIVP_Sweep_Ledge_Side, Object) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
 // ----------------------------------------------------------------------------
 // IVP_Sweep_Estimator_Context -- the driver's `this`.
@@ -1122,13 +1106,13 @@ struct IVP_Sweep_Estimator_Context
                                         IVP_NarrowPhaseCacheSlot *SourceA,
                                         FIVP_Sweep_Ledge_Side *SideB);
 };
-static_assert(sizeof(IVP_Sweep_Estimator_Context) == 0x34, "IVP_Sweep_Estimator_Context size");
+static_assert(sizeof(IVP_Sweep_Estimator_Context) == (sizeof(void*) == 4 ? 0x34 : 0x40));
 static_assert(offsetof(IVP_Sweep_Estimator_Context, ClosingBound) == 0x08, "IVP_Sweep_Estimator_Context::ClosingBound");
 static_assert(offsetof(IVP_Sweep_Estimator_Context, Mindist) == 0x10, "IVP_Sweep_Estimator_Context::Mindist");
-static_assert(offsetof(IVP_Sweep_Estimator_Context, NowBase) == 0x18, "IVP_Sweep_Estimator_Context::NowBase");
-static_assert(offsetof(IVP_Sweep_Estimator_Context, NextBase) == 0x20, "IVP_Sweep_Estimator_Context::NextBase");
-static_assert(offsetof(IVP_Sweep_Estimator_Context, OutCode) == 0x28, "IVP_Sweep_Estimator_Context::OutCode");
-static_assert(offsetof(IVP_Sweep_Estimator_Context, OutEventBase) == 0x2c, "IVP_Sweep_Estimator_Context::OutEventBase");
+static_assert(offsetof(IVP_Sweep_Estimator_Context, NowBase) == (sizeof(void*) == 4 ? 0x18 : 0x20));
+static_assert(offsetof(IVP_Sweep_Estimator_Context, NextBase) == (sizeof(void*) == 4 ? 0x20 : 0x28));
+static_assert(offsetof(IVP_Sweep_Estimator_Context, OutCode) == (sizeof(void*) == 4 ? 0x28 : 0x30));
+static_assert(offsetof(IVP_Sweep_Estimator_Context, OutEventBase) == (sizeof(void*) == 4 ? 0x2c : 0x34));
 
 // ============================================================================
 // The dispatch layer (decomp-tracker items 3380 / 3381 / 3382 / 3383, plus the
