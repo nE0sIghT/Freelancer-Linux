@@ -7,6 +7,7 @@
 #pragma once
 
 #include "common_pub.h"
+#include "common_goods.h"  // EquipDescVector (EQInfo::CargoOut storage block)
 #include "common_csys.h"   // Matrix (ShipInfo / SolarInfo orientation)
 #include "common_metalist.h" // OwnerList<CargoDesc> (ShipInfo +0x5c)
 #include "server_exports.h"
@@ -417,7 +418,7 @@ static_assert(sizeof(LootInfo) == 0x68, "LootInfo: last field read at +0x64");
 // Offsets confirmed against pub::SpaceObj::ActivateEquipment (0x193f0) and
 // pub::SpaceObj::Dock (0x1a6e0), which between them read +0x00, +0x04 (a single BYTE,
 // the on/off flag Dock derives from DOCK_HOST_RESPONSE), +0x08, +0x0c and +0x10.
-// The struct is 0x20 bytes: +0x10 is an EquipDescVector-sized block (see CargoOut).
+// The retail struct is 0x20 bytes. CargoOut holds a native EquipDescVector.
 struct EQInfo {
     unsigned int Type;              // +0x00: 0=shield/scanner, 1=countermeasure, 2=mine, 3=lights
     unsigned short EquipId;         // +0x04: low byte is the on/off flag Dock writes
@@ -425,15 +426,12 @@ struct EQInfo {
     unsigned int Count;             // +0x08: case 0 requires this to be exactly 1
     unsigned int Field_0x0c;        // +0x0c: case 1 gate — the branch is taken when != 0
                                     //        TODO: semantic name unknown
-    // +0x10: case 1 hands &CargoOut to the object's IObjInspect::scan_cargo (+0x120,
-    // `ADD ESI,0x10; PUSH ESI` at .text:06cf9490) as its EquipDescVector& out-parameter,
-    // so the field is 0x10 bytes (sizeof(EquipDescVector)), not the one dword declared
-    // here before. It is raw storage rather than an EquipDescVector member because
-    // retail EQInfo is trivial: pub::SpaceObj::Dock builds one on its stack with no
-    // constructor or destructor call (.text:06cfa755 .. 06cfa77b).
-    unsigned int CargoOut[4];       // +0x10 .. +0x1f
+    // Cargo scan constructs a vector here. Other activation requests
+    // leave the storage unused and EQInfo remains trivial.
+    alignas(EquipDescVector) unsigned char CargoOut[sizeof(EquipDescVector)];
 };
-static_assert(sizeof(EQInfo) == 0x20, "EQInfo: +0x10 carries a 0x10-byte EquipDescVector");
+static_assert(offsetof(EQInfo, CargoOut) == 0x10, "EQInfo cargo block offset");
+static_assert(sizeof(EQInfo) == 0x10 + sizeof(EquipDescVector), "EQInfo host layout");
 
 // pub::SpaceObj::ActivateEquipment — Server.dll .text:06cf93f0. Body: server_pub.cpp.
 // Content.dll FUN_06f14780 at 06f148c0: Type=2, byte at +4 = 0.

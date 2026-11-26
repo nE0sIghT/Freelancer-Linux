@@ -997,7 +997,8 @@ struct COMMON_API EquipDesc
     unsigned Owner;                 // +0x1C
 };
 
-static_assert(sizeof(EquipDesc) == 0x20, "EquipDesc sizeof 0x20");
+static_assert(sizeof(EquipDesc) == (sizeof(void*) == 4 ? 0x20 : 0x28),
+              "equipment descriptor host layout");
 
 // Retail Common.dll exports every member of this STL instantiation (VC6 std::list, 55
 // members, imported by name by FreeLancer.exe, Server.dll and rpclocal.dll). The port
@@ -1068,8 +1069,8 @@ struct COMMON_API EquipDescVector
     EquipDesc* Cap;      // +0x0C
 };
 
-static_assert(sizeof(EquipDescVector) == 0x10, "EquipDescVector sizeof 0x10");
-static_assert(offsetof(EquipDescVector, Begin) == 4, "EquipDescVector+4 begin");
+static_assert(sizeof(EquipDescVector) == 4 * sizeof(void*), "equipment vector host layout");
+static_assert(offsetof(EquipDescVector, Begin) == sizeof(void*), "equipment vector begin pointer");
 
 // ---------------------------------------------------------------------------
 // EquipDescList — retail Common.dll class, imported by freelancer.exe as a
