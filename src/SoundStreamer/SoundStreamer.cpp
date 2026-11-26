@@ -1006,7 +1006,7 @@ GENRESULT DACOM_API FSoundStreamerFactory::CreateInstance(AGGDESC* Desc, void** 
         return GR_GENERIC;
     *Instance = nullptr;
     FStreamerAggDesc* StreamDesc = reinterpret_cast<FStreamerAggDesc*>(Desc);
-    if (StreamDesc == nullptr || StreamDesc->Size != kAggDescSize)
+    if (StreamDesc == nullptr || StreamDesc->Size != sizeof(FStreamerAggDesc))
         return GR_INTERFACE_UNSUPPORTED;
     if (StreamDesc->Name == nullptr || strcmp(StreamDesc->Name, Name) != 0)
         return GR_INTERFACE_UNSUPPORTED;

@@ -86,16 +86,6 @@ namespace
     }
 #endif
 
-    // SystemContainer uses the extended descriptor; other factories consume its prefix.
-    struct FNamedAggDesc
-    {
-        unsigned long Size;
-        const char* Name;
-        void* Outer;
-        void* InnerOut;
-        const char* Extra;
-    };
-
     // Kept across calls for Shutdown's trailing-reference checks.
     unsigned long GLastReleaseCount = 0;
 }
@@ -203,7 +193,7 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
     bool bResult = true; // .text:065c1253 byte [ESP+0x17] = 1
     ISystemContainer* Container = nullptr;
     {
-        FNamedAggDesc Desc = {0x14, "SystemContainer", nullptr, nullptr, nullptr};
+        FSystemAggDesc Desc = {sizeof(FSystemAggDesc), "SystemContainer", nullptr, nullptr, nullptr};
         IDAComponent* System = nullptr;
         if (Dacom->CreateInstance((AGGDESC*)(&Desc), (void**)(&System)) ==
             GR_OK)
@@ -285,8 +275,8 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
     // .text:065c14a4-1553: CreateInstance writes DALib::Engine itself; on success the engine
     // loads its components from the container (NULL when the container failed) and is queried.
     {
-        FNamedAggDesc Desc = {8, "Engine", nullptr, nullptr, nullptr};
-        if (Dacom->CreateInstance((AGGDESC*)(&Desc), (void**)(&Engine)) ==
+        AGGDESC Desc = {sizeof(AGGDESC), "Engine"};
+        if (Dacom->CreateInstance(&Desc, (void**)(&Engine)) ==
             GR_OK)
         {
             Engine->LoadEngineComponents(Container);
@@ -301,8 +291,8 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
 
     // .text:065c1555-1590: no Alchemy check -- a NULL Alchemy is passed through.
     {
-        FNamedAggDesc Desc = {8, "FxEffectLibrary", nullptr, nullptr, nullptr};
-        if (Dacom->CreateInstance((AGGDESC*)(&Desc),
+        AGGDESC Desc = {8, "FxEffectLibrary"};
+        if (Dacom->CreateInstance(&Desc,
                                   (void**)(&FxEffectLibrary)) == GR_OK)
         {
             FxEffectLibrary->BindAlchemy(Alchemy, Alchemy);

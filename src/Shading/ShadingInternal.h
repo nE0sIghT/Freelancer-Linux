@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "dacom.h"
+#include "system.h"
 #include "render/IRenderPipeline.h"
 #include "x86math.h"
 #include "luaprofile.h"
@@ -462,15 +462,6 @@ inline bool MatchSimplePattern(const char* Pattern, const char* Text)
     const std::unique_ptr<FMaterialRegex> Expression = FMaterialRegex::Compile(Pattern);
     return FMaterialRegex::Search(Expression.get(), Text);
 }
-
-struct FSystemAggDesc
-{
-    unsigned long Size;
-    const char* Name;
-    IDAComponent* Outer;
-    IDAComponent** InnerOut;
-    const char* Extra;
-};
 
 // Shared ReadFile descriptor; Size selects its DOS/UTF prefix.
 inline void InitializeShadingFileDesc(FFileSystemDesc* Desc, const char* Path,

@@ -1369,7 +1369,7 @@ GENRESULT DACOM_API FSoundManagerFactory::CreateInstance(AGGDESC* Desc, void** I
 {
     // FUN_06ee8310 RET 0xC. No null checks on Desc, its name or Instance.
     FSoundAggDesc* SoundDesc = reinterpret_cast<FSoundAggDesc*>(Desc);
-    if (SoundDesc->Size != kAggDescSize || strcmp(SoundDesc->Name, Name) != 0)
+    if (SoundDesc->Size != sizeof(FSoundAggDesc) || strcmp(SoundDesc->Name, Name) != 0)
     {
         *Instance = nullptr; // 06ee841a
         return GR_INTERFACE_UNSUPPORTED;

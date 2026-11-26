@@ -20,7 +20,6 @@
 // Aggregate that loads System profile entries and fans interface queries out to its children.
 
 
-static const unsigned long kAggDescSize = 0x14;
 static const unsigned long kRegisterPriority = 0x40000000;
 static const unsigned int kFdumpNotice = 0x100003;
 static const int kLoadComponentsLine = 0x123;
@@ -36,17 +35,6 @@ static const char kRetailSource[] =
 static const char kFdumpPrefix[] = "%s(%d) : NOTICE:General:%s";
 static const unsigned int kFdumpScratchSize = 0x2000; // FUN_06f11480 _vsnprintf cap
 static const unsigned int kLineBufferSize = 0x100;    // ReadLine buffer @06f11246
-
-// AGGDESC size 0x14 used by this factory and when creating [System] children.
-// +8 = outer IUnknown (aggregation), +0xC = inner out, +0x10 = optional extra.
-struct FSystemAggDesc
-{
-    unsigned long Size;
-    const char* Name;
-    IDAComponent* Outer;
-    IDAComponent** InnerOut;
-    const char* Extra;
-};
 
 // Optional child lifecycle facet; cached pointers are borrowed after QI/Release.
 struct ISystemComponent : IDAComponent
@@ -119,14 +107,14 @@ public:
     unsigned long bLoaded;
 };
 
-static_assert(offsetof(FSystemContainer, Head) == 0x08, "Head at +8");
-static_assert(offsetof(FSystemContainer, Tail) == 0x0C, "Tail at +0xC");
-static_assert(offsetof(FSystemContainer, Inner) == 0x10, "Inner at +0x10");
-static_assert(offsetof(FSystemContainer, Controlling) == 0x1C, "Controlling at +0x1C");
-static_assert(offsetof(FSystemContainer, bAggregated) == 0x20, "bAggregated at +0x20");
-static_assert(offsetof(FSystemContainer, bLoaded) == 0x24, "bLoaded at +0x24");
-static_assert(sizeof(FSystemContainer) == 0x28, "calloc(0x28, 1) @06f118f6");
-static_assert(sizeof(FComponentNode) == 0x14, "FComponentNode is 0x14");
+static_assert(offsetof(FSystemContainer, Head) == 2 * sizeof(void*));
+static_assert(offsetof(FSystemContainer, Tail) == 3 * sizeof(void*));
+static_assert(offsetof(FSystemContainer, Inner) == 4 * sizeof(void*));
+static_assert(offsetof(FSystemContainer, Controlling) == 7 * sizeof(void*));
+static_assert(offsetof(FSystemContainer, bAggregated) == 8 * sizeof(void*));
+static_assert(offsetof(FSystemContainer, bLoaded) == 9 * sizeof(void*));
+static_assert(sizeof(FSystemContainer) == 10 * sizeof(void*));
+static_assert(sizeof(FComponentNode) == 5 * sizeof(void*));
 
 class FSystemContainerFactory final : public IComponentFactory
 {
@@ -142,7 +130,7 @@ public:
     const char* Name;
 };
 
-static_assert(sizeof(FSystemContainerFactory) == 0x0C, "factory is 0xC");
+static_assert(sizeof(FSystemContainerFactory) == 3 * sizeof(void*));
 
 ICOManager* GDacom = nullptr; // DAT_06f13194
 HMODULE GModule = nullptr;    // DAT_06f13198
@@ -359,7 +347,7 @@ GENRESULT DACOM_API FSystemContainer::LoadSystemComponents()
                     continue;
 
                 FSystemAggDesc Desc;
-                Desc.Size = kAggDescSize;
+                Desc.Size = sizeof(FSystemAggDesc);
                 Desc.Name = nullptr;
                 Desc.Outer = nullptr;
                 Desc.InnerOut = nullptr;
@@ -580,7 +568,7 @@ unsigned long DACOM_API FSystemContainerFactory::Release()
 GENRESULT DACOM_API FSystemContainerFactory::CreateInstance(AGGDESC* Desc, void** Instance)
 {
     FSystemAggDesc* SystemDesc = (FSystemAggDesc*)(Desc);
-    if (SystemDesc->Size != kAggDescSize || strcmp(SystemDesc->Name, Name) != 0)
+    if (SystemDesc->Size != sizeof(FSystemAggDesc) || strcmp(SystemDesc->Name, Name) != 0)
     {
         *Instance = nullptr;
         return GR_INTERFACE_UNSUPPORTED;

@@ -330,8 +330,8 @@ namespace AlchemyImpl
     }
 
     const FComponentSpec G_Specs[] = {
-        {"Alchemy", 0x14, KindAlchemy, Iids::Alchemy},
-        {"FxRuntime", 0x14, KindFxRuntime, Iids::FxRuntime},
+        {"Alchemy", sizeof(FAGGDESC14), KindAlchemy, Iids::Alchemy},
+        {"FxRuntime", sizeof(FAGGDESC14), KindFxRuntime, Iids::FxRuntime},
         {"FxNodeLibrary", 8, KindFxNodeLibrary, Iids::FxNodeLibrary},
         // The animated transform and the six ramp-family names: each is registered by
         // its own RegisterComponent thunk with its own factory and object vtable

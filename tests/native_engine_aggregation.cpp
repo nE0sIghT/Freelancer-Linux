@@ -48,9 +48,9 @@ int main(int argc, char** argv) {
     auto* manager = DACOM_Acquire(); require(manager, "component manager");
     const auto config = "[DACOM]\nIgnoreDACOMEnv=true\nDllPath=" + modules.string() +
         "\n[Libraries]\nReadFile.dll\nx86math.dll\nEngBase.dll\nsystem.dll\n"
-        "[System]\n[Engine]\nHardpoint\n";
+        "[System]\nProfileParser2\n[Engine]\nHardpoint\n";
     require(manager->SetINIConfig(config.c_str(), 2) == GR_OK, "actual factories");
-    FAGGDESC14 system_desc{sizeof(FAGGDESC14), "SystemContainer", nullptr, nullptr, 0};
+    FSystemAggDesc system_desc{sizeof(FSystemAggDesc), "SystemContainer", nullptr, nullptr, nullptr};
     IDAComponent* system_object{};
     require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&system_desc),
         reinterpret_cast<void**>(&system_object)) == GR_OK && system_object, "system creation");
@@ -62,7 +62,12 @@ int main(int argc, char** argv) {
     require(system_object->QueryInterface(Iids::SystemContainer,
         reinterpret_cast<void**>(&system)) == GR_OK && system, "system container interface");
     system_object->Release();
-    require(system->LoadSystemComponents() == GR_OK, "empty synthetic system group");
+    require(system->LoadSystemComponents() == GR_OK, "load synthetic system group");
+    IDAComponent* parser{};
+    require(system->QueryInterface(Iids::ProfileParser2,
+        reinterpret_cast<void**>(&parser)) == GR_OK && parser,
+        "SystemContainer exposes the aggregated profile parser");
+    parser->Release();
     AGGDESC engine_desc{sizeof(AGGDESC), "Engine"};
     IEngine* engine{};
     require(manager->CreateInstance(&engine_desc, reinterpret_cast<void**>(&engine)) == GR_OK &&

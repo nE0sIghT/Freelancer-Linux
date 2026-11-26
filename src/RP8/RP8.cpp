@@ -997,7 +997,7 @@ GENRESULT DACOM_API FRp8Factory::CreateInstance(AGGDESC* Desc, void** Instance)
     GENRESULT Result = GR_OK;
     FDirectX8* Object = nullptr;
     FRp8AggDesc* Ext = (FRp8AggDesc*)(Desc);
-    if (Ext->Size != 0x14 || std::strcmp(Ext->Name, Name) != 0)
+    if (Ext->Size != sizeof(FRp8AggDesc) || std::strcmp(Ext->Name, Name) != 0)
     {
         Result = GR_INTERFACE_UNSUPPORTED;
     }

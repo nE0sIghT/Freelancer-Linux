@@ -15,7 +15,6 @@
 
 // SoundManager.dll internals. The ABI other modules see is src/include/soundmanager.h.
 
-static const unsigned long kAggDescSize = 0x14;
 static const unsigned long kRegisterPriority = 0x40000000;
 
 static const char kComponentName[] = "SoundManager";
