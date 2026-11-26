@@ -1,7 +1,9 @@
 #include "dacom.h"
 #include "readfile.h"
+#include "linux_port/path_util.h"
 #include "x86math.h"
 #include "../src/EngBase/EngBase.h"
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,6 +24,65 @@ static int __cdecl count_factory(IDAComponent*, const char*, void*, void* contex
 {
     ++*static_cast<int*>(context);
     return 1;
+}
+
+static void check_utf_paths(ICOManager* manager, const std::filesystem::path& root,
+                            const FFileSystemDesc& file_desc)
+{
+    // Compact UTF archive with one member. The table is little endian on i686.
+    const std::uint32_t header[] = {
+        0x20465455, 0x101, 0x38, 0, 0, 0x0c, 0x50, 0, 0, 0x60, 0, 0, 0, 0,
+        0x80000000, 0x0c, 1, // root directory and its single child
+        0, 0, 6             // member name, data offset and length
+    };
+    constexpr char names[16] = "\0\0\0\0" "0x1234ab";
+    constexpr char payload[] = "sample";
+    const auto archive_path = root / "voice.utf";
+    {
+        std::ofstream output(archive_path, std::ios::binary);
+        output.write(reinterpret_cast<const char*>(header), sizeof(header));
+        output.write(names, sizeof(names));
+        output.write(payload, sizeof(payload) - 1);
+        require(output.good(), "write the synthetic UTF archive");
+    }
+    fl_port::clear_path_resolve_cache();
+
+    const std::string root_path = root.string();
+    FFileSystemDesc root_desc = file_desc;
+    root_desc.Path = root_path.c_str();
+    IFileSystem* directory = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&root_desc),
+                                    reinterpret_cast<void**>(&directory)) == GR_OK &&
+            directory, "DOS data directory");
+
+    const std::string absolute = (root / "voice.utf").string();
+    for (const char* path : {"voice.utf", absolute.c_str()})
+    {
+        FFileSystemDesc archive_desc = file_desc;
+        archive_desc.Implementation = "UTF";
+        archive_desc.Flags = FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN;
+        archive_desc.Path = path;
+        IFileSystem* archive = nullptr;
+        require(directory->CreateInstance(reinterpret_cast<AGGDESC*>(&archive_desc),
+                                          reinterpret_cast<void**>(&archive)) == GR_OK &&
+                archive, "open UTF archive from the DOS directory");
+
+        FFileSystemDesc member_desc = archive_desc;
+        member_desc.Path = "0x1234AB";
+        IFileSystem* member = nullptr;
+        require(archive->CreateInstance(reinterpret_cast<AGGDESC*>(&member_desc),
+                                        reinterpret_cast<void**>(&member)) == GR_OK &&
+                member, path[0] == '/' ? "absolute UTF path resolves the voice member"
+                                       : "relative UTF path resolves the voice member");
+        char actual[sizeof(payload)]{};
+        unsigned long read = 0;
+        require(member->Read(0, actual, sizeof(payload) - 1, &read, 0) == 1 &&
+                read == sizeof(payload) - 1 && std::strcmp(actual, payload) == 0,
+                "the voice member contains the expected bytes");
+        require(member->Release() == 0, "release the UTF member");
+        require(archive->Release() == 0, "release the UTF archive");
+    }
+    require(directory->Release() == 0, "release the DOS data directory");
 }
 
 int main(int argc, char** argv)
@@ -125,6 +186,7 @@ int main(int argc, char** argv)
     file->Release();
     file->Release();
     file->Release();
+    check_utf_paths(manager, temp, file_desc);
     std::filesystem::remove_all(temp);
 
     if (argc == 3)

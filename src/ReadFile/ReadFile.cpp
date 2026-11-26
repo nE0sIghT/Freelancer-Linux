@@ -2090,6 +2090,11 @@ namespace
                     ParentFs->QueryInterface(Iids::DataBuffer,
                                              (void**)(&DataBuffer)) == GR_OK)
                     bBuildPath = false;
+#if defined(__linux__)
+                // DOS callers can supply a fully resolved native archive path.
+                if (bAtRoot && OpenPath != nullptr && OpenPath[0] == '/')
+                    bBuildPath = false;
+#endif
                 if (bBuildPath)
                 {
                     char DirPath[0x104] = {};
