@@ -15,6 +15,8 @@
 #include <cstring>
 #if defined(__linux__)
 #include <io.h>
+#include <cerrno>
+#include <filesystem>
 #include <unistd.h>
 #include <vector>
 #endif
@@ -219,6 +221,22 @@ bool SaveGame_Writer::CloseChecked() {
          fwrite(Contents.data(), 1, Contents.size(), output) == Contents.size() &&
          fflush(output) == 0 && fsync(fd) == 0;
     if (fclose(output) != 0) ok = false;
+    if (ok) {
+        // Keep the last published version without exposing a partial backup.
+        const std::string backupTemp = std::string(temp.data()) + ".bak";
+        const std::string backup = target + ".bak";
+        bool haveBackup = link(target.c_str(), backupTemp.c_str()) == 0;
+        if (!haveBackup && errno != ENOENT) {
+            // Some filesystems do not support hard links.
+            std::error_code error;
+            haveBackup = std::filesystem::copy_file(target, backupTemp, error);
+            if (!haveBackup) ok = false;
+        }
+        if (haveBackup) {
+            if (rename(backupTemp.c_str(), backup.c_str()) != 0) ok = false;
+            unlink(backupTemp.c_str());
+        }
+    }
     if (ok) ok = rename(temp.data(), target.c_str()) == 0;
     if (!ok) unlink(temp.data());
     fl_port::clear_path_resolve_cache();

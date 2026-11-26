@@ -27,6 +27,9 @@ int main()
     std::ifstream stream(path, std::ios::binary);
     const std::string data((std::istreambuf_iterator<char>(stream)), {});
     if (data.size() != expected.size() + 4 || data.substr(0, 4) != "FLS1") return 5;
+    std::ifstream backup(path + ".bak", std::ios::binary);
+    const std::string previous((std::istreambuf_iterator<char>(backup)), {});
+    if (previous != "previous save") return 18;
     const char key[] = "Gene";
     for (std::size_t i = 0; i < expected.size(); ++i) {
         const unsigned char mask = static_cast<unsigned char>((key[i % 4] + i) | 0x80);
@@ -52,6 +55,6 @@ int main()
         if (writer.CloseChecked()) return 16;
         if (access(directory, F_OK) != 0) return 17;
     }
-    if (unlink(path.c_str()) || rmdir(directory)) return 7;
+    if (unlink((path + ".bak").c_str()) || unlink(path.c_str()) || rmdir(directory)) return 7;
     return 0;
 }
