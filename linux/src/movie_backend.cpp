@@ -16,6 +16,7 @@ extern "C" {
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
@@ -34,6 +35,13 @@ struct FrameDeleter {
 struct PacketDeleter {
   void operator()(AVPacket* value) const { av_packet_free(&value); }
 };
+
+struct VideoFrame {
+  std::unique_ptr<AVFrame, FrameDeleter> image;
+  double seconds;
+};
+
+constexpr std::size_t kVideoQueueDepth = 8;
 
 class MoviePlayer {
  public:
@@ -97,50 +105,19 @@ class MoviePlayer {
       close();
       return false;
     }
-    if (pending_video_) {
-      const auto now = Clock::now();
-      auto wait = std::chrono::milliseconds(0);
-      const double wall_seconds = media_start_seconds_ +
-          std::chrono::duration<double>(now - wall_start_).count();
-      if (const auto audio_seconds = audio_clock()) {
-        wait = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::duration<double>(pending_seconds_ -
-                std::max(*audio_seconds, wall_seconds)));
-      } else {
-        const auto due = wall_start_ + std::chrono::duration_cast<Clock::duration>(
-            std::chrono::duration<double>(pending_seconds_ - media_start_seconds_));
-        if (now < due) wait = std::chrono::duration_cast<std::chrono::milliseconds>(due - now);
-      }
-      if (wait.count() > 0) {
-        wait = std::min(wait, std::chrono::milliseconds(10));
-        if (wait.count() > 0) SDL_Delay(static_cast<Uint32>(wait.count()));
-        return true;
-      }
-      if (!sink_(sink_context_, bgra_.data(), frame_width_, frame_height_)) {
-        std::fprintf(stderr, "movie: could not present frame in the game window\n");
-        close();
-        return false;
-      }
-      pending_video_ = false;
-    }
-
-    // A packet-only interval must still return to the game's message pump.
-    for (int packets = 0; playing_ && !pending_video_ && packets < 64; ++packets) {
-      if (receive_video()) break;
+    // Keep demuxing while a future frame is waiting for its presentation time.
+    // Audio packets can be interleaved between frames with distant timestamps.
+    for (int work = 0; work < 64 && video_queue_.size() < kVideoQueueDepth; ++work) {
+      if (receive_video()) continue;
       if (!playing_) return false;
       receive_audio();
 
       if (input_eof_) {
         drain_decoders();
-        if (receive_video()) break;
+        if (receive_video()) continue;
+        if (!playing_) return false;
         receive_audio();
-        if (video_drained_ && audio_drained_) {
-          if (wait_for_audio()) return true;
-          playing_ = false;
-          std::fprintf(stderr, "movie: playback finished\n");
-          return false;
-        }
-        return playing_;
+        break;
       }
 
       const int result = av_read_frame(format_, packet_.get());
@@ -158,6 +135,28 @@ class MoviePlayer {
         }
       }
       av_packet_unref(packet_.get());
+    }
+    if (!video_queue_.empty()) {
+      const double wall_seconds = media_start_seconds_ +
+          std::chrono::duration<double>(Clock::now() - wall_start_).count();
+      const double audio_seconds = audio_clock().value_or(wall_seconds);
+      const double delay = video_queue_.front().seconds - std::max(audio_seconds, wall_seconds);
+      if (delay >= 0.001) {
+        SDL_Delay(static_cast<Uint32>(std::min(delay * 1000, 10.0)));
+        return true;
+      }
+
+      if (!present_video(*video_queue_.front().image)) {
+        close();
+        return false;
+      }
+      video_queue_.pop_front();
+      return true;
+    }
+
+    if (video_drained_ && audio_drained_ && !wait_for_audio()) {
+      playing_ = false;
+      std::fprintf(stderr, "movie: playback finished\n");
     }
     return playing_;
   }
@@ -185,7 +184,7 @@ class MoviePlayer {
     audio_flush_sent_ = false;
     video_drained_ = false;
     audio_drained_ = true;
-    pending_video_ = false;
+    video_queue_.clear();
     have_media_start_ = false;
     have_audio_start_ = false;
     audio_start_seconds_ = 0.0;
@@ -254,30 +253,44 @@ class MoviePlayer {
     }
     if (result < 0) return false;
     const auto timestamp = video_frame_->best_effort_timestamp;
-    pending_seconds_ = timestamp == AV_NOPTS_VALUE ? 0.0 :
+    const double seconds = timestamp == AV_NOPTS_VALUE ? 0.0 :
         timestamp * av_q2d(format_->streams[video_index_]->time_base);
     if (!have_media_start_) {
-      media_start_seconds_ = pending_seconds_;
+      media_start_seconds_ = seconds;
       wall_start_ = Clock::now();
       have_media_start_ = true;
     }
-    frame_width_ = video_frame_->width;
-    frame_height_ = video_frame_->height;
-    sws_ = sws_getCachedContext(sws_, frame_width_, frame_height_,
-        static_cast<AVPixelFormat>(video_frame_->format), frame_width_, frame_height_,
-        AV_PIX_FMT_BGRA, SWS_BILINEAR, nullptr, nullptr, nullptr);
-    bgra_.resize(static_cast<std::size_t>(frame_width_) * frame_height_ * 4 +
-                 AV_INPUT_BUFFER_PADDING_SIZE);
-    std::uint8_t* output[] = {bgra_.data(), nullptr, nullptr, nullptr};
-    int strides[] = {frame_width_ * 4, 0, 0, 0};
-    if (!sws_ || sws_scale(sws_, video_frame_->data, video_frame_->linesize, 0,
-                          frame_height_, output, strides) != frame_height_) {
-      std::fprintf(stderr, "movie: video conversion failed\n");
+
+    std::unique_ptr<AVFrame, FrameDeleter> frame(av_frame_clone(video_frame_.get()));
+    av_frame_unref(video_frame_.get());
+    if (!frame) {
+      std::fprintf(stderr, "movie: could not queue video frame\n");
       playing_ = false;
       return false;
     }
-    pending_video_ = true;
-    av_frame_unref(video_frame_.get());
+    video_queue_.push_back({std::move(frame), seconds});
+    return true;
+  }
+
+  bool present_video(const AVFrame& frame) {
+    const int frame_width = frame.width;
+    const int frame_height = frame.height;
+    sws_ = sws_getCachedContext(sws_, frame_width, frame_height,
+        static_cast<AVPixelFormat>(frame.format), frame_width, frame_height,
+        AV_PIX_FMT_BGRA, SWS_BILINEAR, nullptr, nullptr, nullptr);
+    bgra_.resize(static_cast<std::size_t>(frame_width) * frame_height * 4 +
+                 AV_INPUT_BUFFER_PADDING_SIZE);
+    std::uint8_t* output[] = {bgra_.data(), nullptr, nullptr, nullptr};
+    int strides[] = {frame_width * 4, 0, 0, 0};
+    if (!sws_ || sws_scale(sws_, frame.data, frame.linesize, 0,
+                          frame_height, output, strides) != frame_height) {
+      std::fprintf(stderr, "movie: video conversion failed\n");
+      return false;
+    }
+    if (!sink_(sink_context_, bgra_.data(), frame_width, frame_height)) {
+      std::fprintf(stderr, "movie: could not present frame in the game window\n");
+      return false;
+    }
     return true;
   }
 
@@ -376,8 +389,6 @@ class MoviePlayer {
   SDL_AudioStream* audio_stream_ = nullptr;
   int video_index_ = -1;
   int audio_index_ = -1;
-  int frame_width_ = 0;
-  int frame_height_ = 0;
   int last_queued_audio_ = -1;
   bool playing_ = false;
   bool input_eof_ = false;
@@ -385,15 +396,14 @@ class MoviePlayer {
   bool audio_flush_sent_ = false;
   bool video_drained_ = false;
   bool audio_drained_ = true;
-  bool pending_video_ = false;
   bool have_media_start_ = false;
   bool have_audio_start_ = false;
-  double pending_seconds_ = 0.0;
   double media_start_seconds_ = 0.0;
   double audio_start_seconds_ = 0.0;
   std::uint64_t audio_submitted_bytes_ = 0;
   Clock::time_point wall_start_{};
   Clock::time_point audio_progress_{};
+  std::deque<VideoFrame> video_queue_;
   std::vector<std::uint8_t> bgra_;
   std::vector<std::int16_t> audio_buffer_;
 };
