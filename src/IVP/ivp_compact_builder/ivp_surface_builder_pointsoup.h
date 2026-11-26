@@ -43,7 +43,8 @@ public:
     // 0636bdc0: sum of the squared edge lengths (x87, returned unrounded).
     double get_qlen_of_all_edges() const;
 };
-static_assert(sizeof(IVP_SurMan_PS_Plane) == 0x18, "IVP_SurMan_PS_Plane is 0x18 bytes");
+static_assert(sizeof(IVP_SurMan_PS_Plane) == (sizeof(void*) == 4 ? 0x18 : 0x20),
+              "IVP_SurMan_PS_Plane host layout");
 
 class IVP_SurfaceBuilder_Pointsoup
 {

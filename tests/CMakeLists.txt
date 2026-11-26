@@ -843,3 +843,7 @@ if(TARGET Common AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   target_compile_options(native-fmtstr-layout PRIVATE -fms-extensions -fdeclspec)
   add_test(NAME native-fmtstr-layout COMMAND native-fmtstr-layout)
 endif()
+
+add_executable(native-ivp-vector native_ivp_vector.cpp)
+target_include_directories(native-ivp-vector PRIVATE "${PROJECT_SOURCE_DIR}/src/IVP")
+add_test(NAME native-ivp-vector COMMAND native-ivp-vector)

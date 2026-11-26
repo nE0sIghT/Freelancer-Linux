@@ -56,7 +56,11 @@ void IVP_Environment_Process_Wake_Queue(IVP_Environment* env)
         core->Flags &= ~0x30;              // :0634bc01-:0634bc07
     }
 
-    if (env->event_queue.elems == reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(&env->event_queue) + 8))
+    // +8 is the retail offset of the inline (1-element SSO) storage behind
+    // the 8-byte header; on LP64 the mirrored header is 16, so derive it
+    // from the struct size (identical value and behavior on i686).
+    if (env->event_queue.elems == reinterpret_cast<void**>(
+            reinterpret_cast<uint8_t*>(&env->event_queue) + sizeof(IVP_U_Vector_Base)))
     {
         env->event_queue.n_elems = 0;
         return;
@@ -193,7 +197,9 @@ void IVP_Environment_Notify_Object_Listeners(IVP_Environment* env, void* event_d
 // ============================================================================
 static void IVP_U_Vector_Base_Clear(IVP_U_Vector_Base& v)
 {
-    void* inlineStorage = reinterpret_cast<uint8_t*>(&v) + 8;
+    // +8 = right after the retail 8-byte header (see Realloc's LEA EDX,[ESI+8]);
+    // sizeof keeps the mirror correct at host pointer widths.
+    void* inlineStorage = reinterpret_cast<uint8_t*>(&v) + sizeof(IVP_U_Vector_Base);
     if (v.elems == inlineStorage)
     {
         v.n_elems = 0;
@@ -1078,8 +1084,13 @@ IVP_Anomaly_Manager::~IVP_Anomaly_Manager()
 void IVP_U_Vector_Base_Realloc(IVP_U_Vector_Base* v)
 {
     // 063441a9-063441b1: malloc(mem_size * 8 + 8). Note the *8, not *4: the
-    // new capacity is itself 2*mem_size+1 pointers, and the +8 covers the +1.
-    void** NewBuffer = static_cast<void**>(malloc(static_cast<size_t>(v->mem_size) * 8 + 8));
+    // new capacity is itself 2*mem_size+1 pointers, and the +8 covers the +1 --
+    // i.e. (2*mem_size+2) retail 4-byte pointer slots. On LP64 hosts the slot
+    // stride is sizeof(void*) or the doubled capacity under-allocates half the
+    // buffer (same defect as IVP_U_Vector<T>::Realloc's; env.cpp:1051 notes
+    // the template "has the SAME layout", fixed there identically).
+    void** NewBuffer = static_cast<void**>(malloc(
+        static_cast<size_t>(v->mem_size) * 2u * sizeof(void*) + 2u * sizeof(void*)));
 
     // 063441b8-063441ca: capacity doubles, plus one. Retail computes this in
     // 16 bits (SHL DX,1; INC EDX with DX the live half), so it wraps at 0xFFFF
@@ -1095,7 +1106,8 @@ void IVP_U_Vector_Base_Realloc(IVP_U_Vector_Base* v)
     // one that sits immediately after this header (the LEA EDX,[ESI+8]
     // sentinel -- the same test IVP_Environment_Process_Wake_Queue makes on
     // event_queue).
-    void** InlineBuffer = reinterpret_cast<void**>(reinterpret_cast<char*>(v) + 8);
+    void** InlineBuffer = reinterpret_cast<void**>(
+        reinterpret_cast<char*>(v) + sizeof(IVP_U_Vector_Base));
     if (v->elems != InlineBuffer && v->elems != nullptr)
     {
         free(v->elems);

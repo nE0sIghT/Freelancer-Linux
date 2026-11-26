@@ -25,10 +25,12 @@ public:
 
     // FUN_06344cf0 (thiscall, RET 4): memsize = Size, n_elems = 0, elems =
     // P_MALLOC(Size * 4) (FUN_06343f70) when Size != 0, else null.
+    // 4 is the retail (i686) pointer stride; the host buffer must hold Size
+    // live T* slots at either width, so scale by sizeof(T*).
     explicit IVP_U_Vector(int Size)
         : memsize((unsigned short)Size)
         , n_elems(0)
-        , elems(Size != 0 ? (T**)malloc((size_t)Size * 4u) : nullptr)
+        , elems(Size != 0 ? (T**)malloc((size_t)Size * sizeof(T*)) : nullptr)
     {
     }
 
@@ -156,8 +158,11 @@ public:
     }
 
 protected:
-    // The inline storage of IVP_U_Vector_Fixed starts right after this 8-byte header;
-    // retail tests `elems == this+8` (e.g. .text:063441e6) before freeing.
+    // The inline storage of IVP_U_Vector_Fixed starts right after this base
+    // header (8 bytes on i686, 16 on LP64 -- sizeof(IVP_U_Vector<T>));
+    // `this + 1` is typed on the base, so it lands on Buffer[0] at either
+    // width. Retail tests `elems == this+8` (e.g. .text:063441e6) before
+    // freeing.
     T** InlineBuffer()
     {
         return (T**)(this + 1);
@@ -166,10 +171,13 @@ protected:
     // FUN_063441a0 (.text:063441a0-06344206): malloc(memsize * 8 + 8) bytes, i.e. room
     // for 2 * memsize + 2 pointers, while memsize becomes the u16 2 * memsize + 1; copy
     // the n_elems pointers; free the old block unless it is the inline buffer or null.
+    // 8m + 8 is (2m + 2) retail (4-byte) pointer slots; on LP64 hosts the same
+    // headroom must be computed with sizeof(T*), or the doubled capacity
+    // under-allocates half the buffer (heap overflow in the next Add).
     void Realloc()
     {
-        unsigned int NewByteCount = ((unsigned int)memsize * 8) + 8; // 063441a9
-        T** NewBuffer = (T**)malloc(NewByteCount);                  // 063441b1 FUN_06343f70
+        const size_t NewByteCount = (static_cast<size_t>(memsize) * 2 + 2) * sizeof(T*);
+        T** NewBuffer = (T**)malloc(NewByteCount); // 063441b1 FUN_06343f70
 
         unsigned short NewMemsize = (unsigned short)((memsize << 1) + 1); // 063441bb-063441ca
         memsize = NewMemsize;
@@ -191,7 +199,8 @@ protected:
     }
 };
 
-static_assert(sizeof(IVP_U_Vector<void>) == 0x8, "IVP_U_Vector size must be 0x8");
+static_assert(sizeof(IVP_U_Vector<void>) == (sizeof(void*) == 4 ? 0x8 : 0x10),
+              "IVP_U_Vector host layout");
 
 template <class T, int FIXED_SIZE>
 class IVP_U_Vector_Fixed : public IVP_U_Vector<T>
@@ -217,4 +226,5 @@ public:
     }
 };
 
-static_assert(sizeof(IVP_U_Vector_Fixed<void, 8>) == 0x28, "IVP_U_Vector_Fixed<8> size must be 0x28");
+static_assert(sizeof(IVP_U_Vector_Fixed<void, 8>) == (sizeof(void*) == 4 ? 0x28 : 0x50),
+              "IVP_U_Vector_Fixed<8> host layout");
