@@ -30,6 +30,8 @@ x11.XSetInputFocus.argtypes = [Display, Window, C.c_int, C.c_ulong]
 x11.XKeysymToKeycode.argtypes = [Display, C.c_ulong]
 x11.XKeysymToKeycode.restype = C.c_ubyte
 x11.XSync.argtypes = [Display, C.c_int]
+x11.XGrabServer.argtypes = [Display]
+x11.XUngrabServer.argtypes = [Display]
 x11.XCloseDisplay.argtypes = [Display]
 xtest.XTestFakeKeyEvent.argtypes = [Display, C.c_uint, C.c_int, C.c_ulong]
 display = x11.XOpenDisplay(None)
@@ -38,6 +40,17 @@ if not display:
 root = x11.XDefaultRootWindow(display)
 
 def windows():
+    # Keep the window tree stable while looking up each title. In particular,
+    # the child exits during the parent-death case and may destroy a window
+    # between XQueryTree and XGetWindowProperty.
+    x11.XGrabServer(display)
+    try:
+        return _windows_grabbed()
+    finally:
+        x11.XUngrabServer(display)
+        x11.XSync(display, 0)
+
+def _windows_grabbed():
     root_result, parent = Window(), Window()
     children = C.POINTER(Window)()
     count = C.c_uint()
