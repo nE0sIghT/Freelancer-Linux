@@ -80,6 +80,14 @@ void ApplyGameWindowLayout(HWND Hwnd, bool bFullscreen, unsigned Width, unsigned
     G_RenderSurfaceHeight = Height;
     G_bRenderSurfaceFullscreen = bFullscreen;
 
+#if defined(__linux__)
+    // Hiding a Wayland window tears down the surface still held by Vulkan.
+    // Keep the live window mapped while changing its style and video mode.
+    const LONG Visibility = GetWindowLongA(Hwnd, GWL_STYLE) & WS_VISIBLE;
+#else
+    constexpr LONG Visibility = 0;
+#endif
+
     if (bFullscreen)
     {
         // 0x00424898: never smaller than the desktop (unsigned compares, JAE).
@@ -90,7 +98,7 @@ void ApplyGameWindowLayout(HWND Hwnd, bool bFullscreen, unsigned Width, unsigned
         if (Height < static_cast<unsigned>(Desktop.bottom))
             Height = static_cast<unsigned>(Desktop.bottom);
 
-        SetWindowLongA(Hwnd, GWL_STYLE, static_cast<LONG>(0x80000000)); // WS_POPUP
+        SetWindowLongA(Hwnd, GWL_STYLE, static_cast<LONG>(0x80000000) | Visibility); // WS_POPUP
         SetWindowPos(Hwnd, nullptr, 0, 0, 0, 0, 0x27);
         SetWindowPos(Hwnd, HWND_TOPMOST, 0, 0, static_cast<int>(Width), static_cast<int>(Height),
                      0x100);
@@ -99,7 +107,7 @@ void ApplyGameWindowLayout(HWND Hwnd, bool bFullscreen, unsigned Width, unsigned
     }
 
     // 0x00424906.
-    SetWindowLongA(Hwnd, GWL_STYLE, 0x2ca0000);
+    SetWindowLongA(Hwnd, GWL_STYLE, 0x2ca0000 | Visibility);
     SetWindowPos(Hwnd, nullptr, 0, 0, 0, 0, 0x27);
     RECT Frame;
     Frame.left = 0;

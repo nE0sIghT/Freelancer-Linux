@@ -64,6 +64,22 @@ int main(int argc, char** argv)
     require(G_bRenderPostCreate, "windowed frame presents while input is inactive");
     ClientWndProc(window, WM_ACTIVATEAPP, TRUE, 0);
     require(ClientAppIsActive(), "windowed focus regain restores input activation");
+    MSG visibility{};
+    while (PeekMessageA(&visibility, window, WM_SHOWWINDOW, WM_SHOWWINDOW, PM_REMOVE)) {}
+    auto* sdl_window = reinterpret_cast<SDL_Window*>(window);
+    const SDL_PropertiesID properties = SDL_GetWindowProperties(sdl_window);
+    const auto surface = SDL_GetPointerProperty(
+        properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr);
+    ApplyGameWindowLayout(window, true, 1024, 768);
+    ApplyGameWindowLayout(window, false, 773, 517);
+    while (PeekMessageA(&visibility, window, WM_SHOWWINDOW, WM_SHOWWINDOW, PM_REMOVE))
+        require(visibility.wParam != 0, "changing video layout keeps the live window mapped");
+    require(!surface || SDL_GetPointerProperty(
+        properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr) == surface,
+        "changing video layout preserves the Wayland surface used by Vulkan");
+    require(BeginClientRenderFrame(), "frame begins after changing the window layout");
+    EndClientRenderFrame();
+    require(G_bRenderPostCreate, "frame presents after changing the window layout");
     RequestGameExit(window);
     MSG quit{};
     require(PeekMessageA(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) &&
