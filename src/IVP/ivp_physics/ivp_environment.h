@@ -37,7 +37,7 @@ class IVP_Controller_Manager
 public:
     IVP_Environment* environment; // +0x00
 };
-static_assert(sizeof(IVP_Controller_Manager) == 4, "IVP_Controller_Manager is 4 bytes");
+static_assert(sizeof(IVP_Controller_Manager) == sizeof(void*));
 
 // IVP_Environment+0x94: the IVP SDK's IVP_Cache_Object_Manager. A ring of
 // number_of_cache_objects 0x70-byte cache objects (IVP_NarrowPhaseCacheSlot,
@@ -116,7 +116,7 @@ public:
     // LAB_06360ad0 (.text:06360ad0-06360bee, RET 4).
     void simulate_time_event(IVP_Environment* Environment) override;
 };
-static_assert(sizeof(IVP_Time_Event_PSI) == 0x08, "retail operator new(8), :06360915");
+static_assert(sizeof(IVP_Time_Event_PSI) == sizeof(void*) + sizeof(int32_t));
 
 // IVP_Event_Manager -- the 8-byte strategy object at IVP_Sim_Unit_Manager+0x04,
 // vtable 063a558c (two slots, no destructor slot: the manager's destructor
@@ -143,7 +143,7 @@ public:
     virtual void simulate_variable_time_step(IVP_Sim_Unit_Manager* TimeManager, IVP_Environment* Environment,
                                              IVP_Time_Event_PSI* PsiEvent, float DeltaTime);
 };
-static_assert(sizeof(IVP_Event_Manager) == 0x08, "retail operator new(8), :063608c7");
+static_assert(sizeof(IVP_Event_Manager) == sizeof(void*) + sizeof(int32_t));
 
 // ============================================================================
 // IVP_Sim_Unit_Manager -- the 0x1C-byte object at IVP_Environment+0x04.
@@ -188,6 +188,11 @@ static_assert(sizeof(IVP_Event_Manager) == 0x08, "retail operator new(8), :06360
 class IVP_Sim_Unit_Manager
 {
 public:
+    IVP_Sim_Unit_Manager();
+    ~IVP_Sim_Unit_Manager();
+    IVP_Sim_Unit_Manager(const IVP_Sim_Unit_Manager&) = delete;
+    IVP_Sim_Unit_Manager& operator=(const IVP_Sim_Unit_Manager&) = delete;
+
     uint32_t Field_0x00;            // +0x00: zeroed by the ctor; TODO(OPEN) unidentified.
     // +0x04 / +0x0C: the two 8-byte sub-objects, materialized 2026-10-08
     // (cmn-phy5) -- they were `void* TimeListenerA/B` holding null vtables, so
@@ -249,20 +254,14 @@ public:
     // back to the caller. Returns null on an empty pool (retail's `CMP
     // word[ECX+0x10],0; JBE -> XOR EAX,EAX; RET`).
     void* PopMinEventPayload();
-
-    // FUN_06360960 (decomp-tracker item 3401, :06360960-:063609bb, 31 insns):
-    // this manager's own destructor body, called by ~IVP_Environment at
-    // Common.dll.txt:0634c79a. It does NOT free the manager itself -- the
-    // caller does that.
-    void DestroyContents();
 };
-static_assert(sizeof(IVP_Sim_Unit_Manager) == 0x1c, "IVP_Sim_Unit_Manager size must be 0x1c -- retail's own 7-dword REP STOSD at Common.dll.txt:063608bc");
-static_assert(offsetof(IVP_Sim_Unit_Manager, EventManager) == 0x04, "IVP_Sim_Unit_Manager+0x04");
-static_assert(offsetof(IVP_Sim_Unit_Manager, EventPool) == 0x08, "IVP_Sim_Unit_Manager+0x08");
-static_assert(offsetof(IVP_Sim_Unit_Manager, PsiEvent) == 0x0c, "IVP_Sim_Unit_Manager+0x0c");
-static_assert(offsetof(IVP_Sim_Unit_Manager, Field_0x10) == 0x10, "IVP_Sim_Unit_Manager+0x10");
-static_assert(offsetof(IVP_Sim_Unit_Manager, TimeBaseHi) == 0x14, "IVP_Sim_Unit_Manager+0x14");
-static_assert(offsetof(IVP_Sim_Unit_Manager, TimeBaseLo) == 0x18, "IVP_Sim_Unit_Manager+0x18");
+static_assert(sizeof(IVP_Sim_Unit_Manager) == (sizeof(void*) == 4 ? 0x1c : 0x28));
+static_assert(offsetof(IVP_Sim_Unit_Manager, EventManager) == 0x04);
+static_assert(offsetof(IVP_Sim_Unit_Manager, EventPool) == 0x04 + sizeof(void*));
+static_assert(offsetof(IVP_Sim_Unit_Manager, PsiEvent) == 0x04 + 2 * sizeof(void*));
+static_assert(offsetof(IVP_Sim_Unit_Manager, Field_0x10) == 0x04 + 3 * sizeof(void*));
+static_assert(offsetof(IVP_Sim_Unit_Manager, TimeBaseHi) == 0x08 + 3 * sizeof(void*));
+static_assert(offsetof(IVP_Sim_Unit_Manager, TimeBaseLo) == 0x0c + 3 * sizeof(void*));
 
 // src/IVP/ivp_physics/ivp_ov_element.h -- the 0x18-byte object at
 // IVP_Environment+0x10 (see `mindist_manager` below). Forward-declared for the
@@ -423,7 +422,7 @@ public:
     // +0x04. RETYPED from `void*` 2026-09-17 (lane claude:w26-simunit) -- see
     // IVP_Sim_Unit_Manager above for the field-by-field trace. Size 0x1c, ctor
     // FUN_063608a0 (decomp-tracker item 3400), ported as
-    // IVP_SimUnitManager_Construct in ivp_environment.cpp.
+    // IVP_Sim_Unit_Manager constructor in ivp_environment.cpp.
     IVP_Sim_Unit_Manager* sim_unit_manager;      // +0x04
     // +0x08: IVP_Sim_Units_Manager (ivp_simulation_unit.h), operator new(0x1a8)
     // + ctor 06349380 at .text:0634c2cf-0634c30d (cmn-phy8 2026-10-08; was
@@ -1134,11 +1133,6 @@ extern const float IVP_ENVIRONMENT_DEFAULT_DELTA_PSI_TIME;
 // IVP_Mindist_Minimize_Solver::init_mms_function_table
 // (src/IVP/ivp_collision/ivp_mindist_minimize.h).
 void IVP_InitSimUnitDispatchTable(void);   // FUN_06360090 -> DAT_0658af9c
-
-// FUN_063608a0 (decomp-tracker item 3400, Common.dll.txt:453612-453659).
-// IVP_Environment::sim_unit_manager's (+0x04) own constructor. See
-// ivp_environment.cpp for its remaining open sub-calls.
-void* IVP_SimUnitManager_Construct(void* self);
 
 // FUN_0634bf50 (decomp-tracker item 3031, Common.dll.txt:419989-420559, 487
 // insns). IVP_Environment's real constructor.

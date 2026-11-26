@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <new>
 
 // QueryPerformanceCounter / QueryPerformanceFrequency, which retail's
@@ -485,19 +486,10 @@ void IVP_Environment_Destructor(IVP_Environment* env)
 
         // 0634c77a-0634c790: operator delete of the controller manager (+0x90),
         // no null test, then +0x90 = 0.
-        ::operator delete(env->controller_manager); // FUN_06391d5a
+        delete env->controller_manager;
         env->controller_manager = nullptr;
 
-        IVP_Sim_Unit_Manager* simUnitManager = env->sim_unit_manager;
-        if (simUnitManager != nullptr)
-        {
-            // FUN_06360960 (item 3401) -- ported 2026-09-17 (lane
-            // claude:w26-simunit). Drains and frees every queued event payload,
-            // then the +0x04 listener and the pool itself; retail's caller does
-            // the free of the manager block, as here.
-            simUnitManager->DestroyContents();   // FUN_06360960
-            ::operator delete(simUnitManager);   // FUN_06391d5a (allocated with operator new(0x1c))
-        }
+        delete env->sim_unit_manager;
         env->sim_unit_manager = nullptr;
 
         // 0634c7a8-0634c7bc: operator delete of time_manager (+0x08), no null
@@ -1278,7 +1270,7 @@ void* IVP_Sim_Unit_Manager::PopMinEventPayload()
 // The +0x0C listener is NOT freed separately: it lives in the pool, so the
 // drain loop above has already freed it. Reproduced exactly, including that
 // asymmetry.
-void IVP_Sim_Unit_Manager::DestroyContents()
+IVP_Sim_Unit_Manager::~IVP_Sim_Unit_Manager()
 {
     while (EventPool->PoolCount > 0)
     {
@@ -1294,7 +1286,7 @@ void IVP_Sim_Unit_Manager::DestroyContents()
 
     // :063609a2-:063609b3 -- FUN_06362f70(pool) then free(pool). That pair is
     // exactly what `delete` is, and the pool is allocated with `new` in
-    // IVP_SimUnitManager_Construct, so it is spelled `delete` here rather than
+    // the manager constructor, so it is spelled `delete` here rather than
     // as an operator_new/free mismatch.
     delete EventPool;
     EventPool = nullptr; // :063609b3
@@ -1327,24 +1319,27 @@ void IVP_Sim_Unit_Manager::DestroyContents()
 // LAB_06360ad0 = the PSI advance). They used to be allocated with null vtables,
 // so the PSI advance never ran.
 // ============================================================================
-void* IVP_SimUnitManager_Construct(void* self)
+IVP_Sim_Unit_Manager::IVP_Sim_Unit_Manager()
+    : Field_0x00(0)
+    , EventManager(nullptr)
+    , EventPool(nullptr)
+    , PsiEvent(nullptr)
+    , Field_0x10(0.0f)
+    , TimeBaseHi(0.0f)
+    , TimeBaseLo(0.0f)
 {
-    IVP_Sim_Unit_Manager* Self = static_cast<IVP_Sim_Unit_Manager*>(self);
-    std::memset(Self, 0, sizeof(IVP_Sim_Unit_Manager)); // :063608ba-:063608c5, 7 dwords
+    auto manager = std::make_unique<IVP_Event_Manager>();
+    auto pool = std::make_unique<IVP_Priority_Pool>(static_cast<uint16_t>(0x10));
+    auto psi = std::make_unique<IVP_Time_Event_PSI>();
 
-    // :063608c3-:063608e4 -- new(8), vptr 063a558c, +4 = 0.
-    Self->EventManager = new IVP_Event_Manager();
+    EventManager = manager.get();
+    EventPool = pool.get();
+    PsiEvent = psi.get();
+    ScheduleListener(PsiEvent, 0.0f, 0.0f);
 
-    // :063608e2-:06360912 -- `operator new(0x14)` then FUN_06362ef0(p, 0x10).
-    Self->EventPool = new IVP_Priority_Pool(static_cast<uint16_t>(0x10));
-
-    // :06360908-:0636092b -- new(8), vptr 063a574c. Retail does NOT initialize
-    // its handle here; the ScheduleListener call below writes it (:063609e5).
-    Self->PsiEvent = new IVP_Time_Event_PSI();
-
-    // :0636092e-:06360942 -- FUN_063609c0(this, this->+0x0c, {0.0f, 0.0f}).
-    Self->ScheduleListener(Self->PsiEvent, 0.0f, 0.0f);
-    return Self;
+    manager.release();
+    pool.release();
+    psi.release(); // The manager tears down PSI through the event queue.
 }
 
 // FUN_06360ab0 (.text:06360ab0-06360ac3, RET 0xc): `MOV ECX,[ESP+4]` (the
@@ -1975,12 +1970,7 @@ IVP_Environment* IVP_Environment_Construct(IVP_Environment* env,
         reinterpret_cast<IVP_U_Vector_Base*>(&Registry->Environments), env);
 
     // ---- controller_manager (+0x90): 4 bytes holding `this` ----------------
-    {
-        IVP_Controller_Manager* const ControllerManager =
-            static_cast<IVP_Controller_Manager*>(::operator new(4)); // 0634c285
-        ControllerManager->environment = env;                         // 0634c291
-        env->controller_manager = ControllerManager;                  // 0634c29e
-    }
+    env->controller_manager = new IVP_Controller_Manager{env}; // 0634c285-0634c29e
 
     // 0634c297-0634c2a4: PUSH 0x3c783e10 == 1.0f/66.0f.
     IVP_Environment_SetDeltaPsiTime(env, IVP_ENVIRONMENT_DEFAULT_DELTA_PSI_TIME);
@@ -1989,11 +1979,7 @@ IVP_Environment* IVP_Environment_Construct(IVP_Environment* env,
 
     env->cluster_manager = new IVP_Cluster_Manager(env);           // 0634c2a9-0634c2dc (ctor 0634ad70)
     env->sim_units_manager = new IVP_Sim_Units_Manager(env);       // 0634c2cf-0634c30d (ctor 06349380)
-    {
-        void* p = ::operator new(0x1C);                            // 0634c303
-        IVP_SimUnitManager_Construct(p);                           // 0634c32a, FUN_063608a0
-        env->sim_unit_manager = static_cast<IVP_Sim_Unit_Manager*>(p); // 0634c33d
-    }
+    env->sim_unit_manager = new IVP_Sim_Unit_Manager();            // 0634c303-0634c33d
     env->mindist_manager = new IVP_Mindist_Manager(env);           // 0634c333-0634c371 (ctor 06350390)
     env->ov_tree_manager = new IVP_OV_Tree_Manager();              // 0634c364-0634c3a1 (ctor 0635c410)
     env->interval_gate = new IVP_Env_Interval_Gate();             // 0634c397-0634c3c7 (ctor 063605e0)
