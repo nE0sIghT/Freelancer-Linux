@@ -16,6 +16,7 @@
 #include <cstring>
 #include <filesystem>
 #include <string>
+#include <thread>
 #include <unistd.h>
 
 static int Checks, Failures;
@@ -23,6 +24,23 @@ static int Checks, Failures;
     std::fprintf(stderr,"line %d: %s\n",__LINE__,#expr); ++Failures; } } while (0)
 int main()
 {
+    std::srand(1);
+    CHECK(std::rand() == 41);
+    CHECK(std::rand() == 18467);
+    CHECK(std::rand() == 6334);
+    int otherThread = 0;
+    std::thread worker([&] { otherThread = std::rand(); });
+    worker.join();
+    CHECK(otherThread == 41);
+    CHECK(std::rand() == 26500);
+    std::srand(1);
+    for (unsigned i = 0; i < 32; ++i)
+    {
+        const Vector sample = random_inside_box(1.f, 1.f, 1.f);
+        CHECK(sample.x >= 0.f && sample.x < 1.f);
+        CHECK(sample.y >= 0.f && sample.y < 1.f);
+        CHECK(sample.z >= 0.f && sample.z < 1.f);
+    }
     // Real host objects must allocate enough space for their STL members even
     // when old unsigned padding arithmetic would wrap sizeof back to retail.
     for (unsigned i = 0; i < 32; ++i)
