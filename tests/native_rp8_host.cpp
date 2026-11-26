@@ -9,7 +9,8 @@ static void require(bool condition,const char* message)
 {
     if (!condition) { std::fprintf(stderr,"RP8 host: %s\n",message); std::abort(); }
 }
-static_assert(sizeof(FDirectX8)==0x230c,"raw state accesses retain their checked enclosing layout");
+static_assert(offsetof(FDirectX8, MovieTexture_) == 0x230c,
+              "raw state accesses retain their checked prefix before native movie state");
 static_assert(std::is_same<decltype(&D3DXGetImageInfoFromFileInMemory),
               HRESULT (*)(const void*,UINT,D3DXIMAGE_INFO*)>::value,"native D3DX C function type");
 int main()
