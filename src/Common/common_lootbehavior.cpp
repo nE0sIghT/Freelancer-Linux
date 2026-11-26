@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "common_lootbehavior.h"
+#include "common_pub.h"
 
 #include "common_aisteer.h"        // FAiTarget
 #include "common_archetype.h"      // Archetype::Ship::HoldSize, Archetype::Root::get_class_type
@@ -435,10 +436,9 @@ int LootBehavior::Slot7()
 // ----------------------------------------------------------------------------
 bool LootBehavior::Slot10(void* DirectiveOp)
 {
-    unsigned char* const Op = static_cast<unsigned char*>(DirectiveOp);
-    void* const Found = NavHelper->Timers.FindVerifiedObject((unsigned const*)(Op + 0xc));   // 062cede3
-    Target.Watcher.set(Found != nullptr ? reinterpret_cast<Watchable const*>(static_cast<char*>(Found) + 8)
-                                        : nullptr);                 // 062cedf9-062cee00
+    auto const& Op = *static_cast<pub::AI::DirectiveTractorBeamOp const*>(DirectiveOp);
+    IObjRW* const Found = NavHelper->Timers.FindVerifiedObject(&Op.TargetId);
+    Target.Watcher.set(static_cast<Watchable const*>(Found));
     if (WatchedObject(Target.Watcher) != nullptr)                   // 062cee05-062cee10
     {
         Target.bDirected = 1;                                       // 062cee1b
@@ -446,6 +446,6 @@ bool LootBehavior::Slot10(void* DirectiveOp)
         return true;
     }
     Flags28 = static_cast<unsigned char>(Flags28 & 0xfd);           // LAB_062cee29
-    Flag16c = Op[0x10];                                             // 062cee35
+    Flag16c = Op.Field_10;                                             // 062cee35
     return false;
 }

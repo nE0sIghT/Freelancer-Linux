@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "common_evadebehavior.h"
+#include "common_pub.h"
 
 #include "common_aisteer.h"        // IsPointOutsideHeadingCone, IsWithinInterceptRangeOfIface,
                                    // GetIfaceVectorMagnitude
@@ -558,21 +559,21 @@ int EvadeBehavior::Slot7()
 bool EvadeBehavior::Slot10(void* DirectiveOp)
 {
     SystemManager* const Sys = NavHelper;
-    void* Target;
+    IObjRW* Target;
     if (DirectiveOp != nullptr)
     {
         // 062c863b-062c8645: FUN_062e74a0(Sys+0x34, Op+0xc).
-        Target = Sys->Timers.FindVerifiedObject((unsigned const*)(static_cast<char*>(DirectiveOp) + 0xc));
+        auto const& Op = *static_cast<pub::AI::DirectiveEvadeOp const*>(DirectiveOp);
+        Target = Sys->Timers.FindVerifiedObject(&Op.ThreatId);
     }
     else
     {
         // LAB_062c8659: FindClosestHostileTarget(Sys+0x34, EvadeDodge.EvadeActivateRange).
-        Target = FindClosestHostileTarget(&Sys->Timers, Sys->PersonalityData.EvadeDodgeParams.EvadeActivateRange);
+        Target = static_cast<IObjRW*>(FindClosestHostileTarget(
+            &Sys->Timers, Sys->PersonalityData.EvadeDodgeParams.EvadeActivateRange));
     }
     // LAB_062c864a: `Target ? Target + 8 : 0`, deduplicated set_pointer.
-    Watcher2a0.set(Target != nullptr
-                       ? reinterpret_cast<Watchable const*>(static_cast<char*>(Target) + 8)
-                       : nullptr);
+    Watcher2a0.set(static_cast<Watchable const*>(Target));
     Flags28 = static_cast<unsigned char>(Flags28 | 0x2);           // 062c8679
     return true;
 }

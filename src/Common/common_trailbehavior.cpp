@@ -571,12 +571,12 @@ bool TrailBehavior::Slot10(void* DirectiveOp)
 {
     if (DirectiveOp != nullptr)
     {
-        unsigned char* const Op = static_cast<unsigned char*>(DirectiveOp);
-        TrailDistance1e8 = *reinterpret_cast<float const*>(Op + 0x10);   // 062cb11e DirectiveTrailOp+0x10
-        void* const Target = NavHelper->Timers.FindVerifiedObject((unsigned const*)(Op + 0xc));   // 062cb12e
+        auto const& Op = *static_cast<pub::AI::DirectiveTrailOp const*>(DirectiveOp);
+        TrailDistance1e8 = Op.TrailDistance;
+        IObjRW* const Target = NavHelper->Timers.FindVerifiedObject(&Op.TargetId);
         if (Target != nullptr)
         {
-            DirectiveTarget.set(reinterpret_cast<Watchable const*>(static_cast<char*>(Target) + 8));   // 062cb137-062cb14b
+            DirectiveTarget.set(static_cast<Watchable const*>(Target));   // 062cb137-062cb14b
             bHasDirectiveTarget1e0 = 1;                             // 062cb158
             Flags28 = static_cast<unsigned char>(Flags28 | 0x2);    // 062cb15e
             return true;

@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "common_drasticevadebehavior.h"
+#include "common_pub.h"
 
 #include <cstring>
 
@@ -126,11 +127,15 @@ int DrasticEvadeBehavior::Slot7()
 // Slot 10, LAB_062c87c0 (Common.dll.txt 195559-195584), all 26 instructions.
 bool DrasticEvadeBehavior::Slot10(void* DirectiveOp)
 {
-    unsigned char const* const Op = static_cast<unsigned char const*>(DirectiveOp);
-    std::memcpy(&TargetKind40, Op + 0xc, sizeof(TargetKind40));             // 062c87c9
+    auto const& Op = *static_cast<pub::AI::DirectiveDrasticEvadeOp const*>(DirectiveOp);
+    std::memcpy(&TargetKind40, &Op.ThreatId, sizeof(TargetKind40));
     if (TargetKind40 == 0)
-        std::memcpy(&TargetOffset, Op + 0x10, sizeof(TargetOffset));         // 062c87d0-062c87e4
-    Flags28 = static_cast<unsigned char>(Flags28 | 0x2);                     // 062c87f0
-    std::memcpy(&DurationThreshold30, Op + 0x1c, sizeof(DurationThreshold30)); // 062c87f3
+    {
+        std::memcpy(&TargetOffset.x, &Op.Field_10, sizeof(TargetOffset.x));
+        std::memcpy(&TargetOffset.y, &Op.Field_14, sizeof(TargetOffset.y));
+        std::memcpy(&TargetOffset.z, &Op.Field_18, sizeof(TargetOffset.z));
+    }
+    Flags28 = static_cast<unsigned char>(Flags28 | 0x2);
+    DurationThreshold30 = Op.Field_1C;
     return true;
 }

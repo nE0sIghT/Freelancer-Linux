@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "common_launchbehavior.h"
+#include "common_pub.h"
 
 #include <cmath>
 #include <cstring>
@@ -191,9 +192,8 @@ void LaunchBehavior::Engage()
 
     // .text:062cd84c-062cd871: `EAX = Watcher168 target; EAX = EAX ? EAX-8 : 0;
     // CALL FUN_062e6200(EAX)` (== GetObjectTypeOrZero, which null-checks its argument itself).
-    Watchable const* Watched168 = Watcher168.target();
-    void const* RawBlock = Watched168 ? (reinterpret_cast<unsigned char const*>(Watched168) - 8) : nullptr;
-    TargetType174 = GetObjectTypeOrZero(ObjInspectOf(RawBlock));
+    IObjRW* const Owner = ObjRwFromWatchable(const_cast<Watchable*>(Watcher168.target()));
+    TargetType174 = GetObjectTypeOrZero(Owner);
 
     // .text:062cd863-062cd877: `MOV ECX,[ESI+0x24]; PUSH 0; ADD ECX,0x12c;
     // CALL FUN_062e9a60` -- GunGroups.SetShieldActive (item 1832).
@@ -258,20 +258,17 @@ bool LaunchBehavior::ApplyDirective(void const* Param)
 {
     // .text:062cdf38-062cdf59: `FUN_062e74a0(NavHelperPtr24+0x34, Param+0xc)`, then
     // EAX = found ? found+8 : 0; `CMP EAX,[EDI]; JZ; set_pointer(EAX)` == BaseWatcher::set.
-    void* Found = FindLaunchHardpoint(NavHelperPtr24, Param);
-    void* Adjusted = Found ? (static_cast<unsigned char*>(Found) + 8) : nullptr;
-    Watchable const* AdjustedWatchable = static_cast<Watchable const*>(Adjusted);
+    auto const& Op = *static_cast<pub::AI::DirectiveLaunchOp const*>(Param);
+    auto* Found = static_cast<IObjRW*>(FindLaunchHardpoint(NavHelperPtr24, &Op));
+    auto const* AdjustedWatchable = static_cast<Watchable const*>(Found);
 
     if (AdjustedWatchable != Watcher168.target())
         Watcher168.set(AdjustedWatchable);
 
     // retail: `ECX = Param->+0x10; this->DirectiveField178 = ECX;`
-    DirectiveField178 = *reinterpret_cast<int const*>(static_cast<unsigned char const*>(Param) + 0x10);
+    DirectiveField178 = Op.Field_10;
 
-    Watchable const* Watched168 = Watcher168.target();
-    void const* RawBlock = Watched168 ? (reinterpret_cast<unsigned char const*>(Watched168) - 8) : nullptr;
-
-    if (RawBlock != nullptr)
+    if (Watcher168.target() != nullptr)
     {
         Flags28 = static_cast<unsigned char>(Flags28 | 0x2);
         UpdateResult10 = 1;
@@ -361,8 +358,7 @@ int LaunchBehavior::Update()
         UpdateResult10 = 3;
         return 3;
     }
-    Watchable const* Watched168 = Watcher168.target();
-    if (Watched168 == nullptr || (reinterpret_cast<unsigned char const*>(Watched168) - 8) == nullptr)
+    if (Watcher168.target() == nullptr)
     {
         UpdateResult10 = 3;
         return 3;
@@ -593,8 +589,8 @@ unsigned LaunchBehavior::FetchSystemId() const
 // SystemManagerTimerTable::FindVerifiedObject; same call FollowBehavior / FormationBehavior make).
 void* LaunchBehavior::FindLaunchHardpoint(void* NavHelper, void const* Param)
 {
-    return static_cast<SystemManager*>(NavHelper)->Timers.FindVerifiedObject(
-        (unsigned const*)(static_cast<unsigned char const*>(Param) + 0xc));
+    auto const& Op = *static_cast<pub::AI::DirectiveLaunchOp const*>(Param);
+    return static_cast<SystemManager*>(NavHelper)->Timers.FindVerifiedObject(&Op.LaunchObjectId);
 }
 
 // ----------------------------------------------------------------------------
@@ -701,8 +697,7 @@ void LaunchBehavior::ComputeLaunchApproachTransform()
     // .text:062cda2f-062cda40: `EAX = [EBX+0x168]; if (EAX) ECX = EAX-8; else ECX = 0`,
     // then an unguarded `MOV EAX,[ECX]` (Update()'s entry gate has already proved both
     // halves non-null by the time case 2 runs).
-    Watchable const* const Watched = Watcher168.target();
-    void const* const Owner = reinterpret_cast<unsigned char const*>(Watched) - 8;
+    IObjRW* const Owner = ObjRwFromWatchable(const_cast<Watchable*>(Watcher168.target()));
 
     // Retail leaves these three uninitialised too -- get_dock_hardpoints fills them.
     Transform XformA;
@@ -786,10 +781,9 @@ void LaunchBehavior::ComputeLaunchApproachTransform()
 bool LaunchBehavior::StartLaunchSequence()
 {
     // .text:062cdfa9-062cdfbc: watcher target, then target-8, both must be non-null.
-    Watchable const* const Watched = Watcher168.target();
-    if (Watched == nullptr || (reinterpret_cast<unsigned char const*>(Watched) - 8) == nullptr)
+    IObjRW* const Owner = ObjRwFromWatchable(const_cast<Watchable*>(Watcher168.target()));
+    if (Owner == nullptr)
         return false;
-    void const* const Owner = reinterpret_cast<unsigned char const*>(Watched) - 8;
 
     // Retail leaves all four out-buffers uninitialised; get_dock_hardpoints fills them.
     TERMINAL_TYPE Type;

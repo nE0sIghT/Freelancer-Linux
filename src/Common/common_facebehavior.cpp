@@ -735,9 +735,9 @@ bool FaceBehavior::Slot10(void* Message)
         return false;
     }
 
-    char* M = static_cast<char*>(Message);
-    Flag1c4 = static_cast<unsigned char>(M[0x44]);                  // 062c8b40
-    int const Kind = *reinterpret_cast<int const*>(M + 0xc);
+    auto const& Op = *static_cast<pub::AI::DirectiveFaceOp const*>(Message);
+    Flag1c4 = Op.Field_44;
+    int const Kind = Op.Mode;
     TargetKind2c = Kind;                                            // 062c8b4c
 
     switch (Kind)
@@ -746,9 +746,8 @@ bool FaceBehavior::Slot10(void* Message)
     {
         // 062c8b60-062c8b84: FUN_062e74a0(Sys+0x34, Message+0x10), Watcher30 = T ? T+8 : 0
         // (CMP/JZ dedup); then the watch must be live (`Ptr && Ptr - 8`).
-        void* const T = NavHelperPtr24->Timers.FindVerifiedObject((unsigned const*)(M + 0x10));
-        Watcher30.set(T != nullptr ? reinterpret_cast<Watchable const*>(static_cast<char*>(T) + 8)
-                                   : nullptr);
+        IObjRW* const Target = NavHelperPtr24->Timers.FindVerifiedObject(&Op.TargetId);
+        Watcher30.set(static_cast<Watchable const*>(Target));
         if (GetWatchedRawBlock() == nullptr)
         {
             Flags28 = static_cast<unsigned char>(Flags28 & ~0x2);
@@ -759,14 +758,13 @@ bool FaceBehavior::Slot10(void* Message)
     }
     case 2:
     {
-        Vector const& Src = *reinterpret_cast<Vector const*>(M + 0x14);
-        TargetPosition5c = Src;
+        TargetPosition5c = Op.FacePoint;
         Flags28 = static_cast<unsigned char>(Flags28 | 0x2);
         return true;
     }
     case 3:
     {
-        OrientMatrix38 = *reinterpret_cast<Matrix const*>(M + 0x20);
+        OrientMatrix38 = Op.Orientation;
         Flags28 = static_cast<unsigned char>(Flags28 | 0x2);
         return true;
     }

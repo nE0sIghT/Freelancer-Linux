@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "common_strafebehavior.h"
+#include "common_pub.h"
 
 #include "common_csys.h"           // Transform, Matrix, Acquire3DMathEngine
 #include "common_iface.h"          // IObjInspect, IObjRW, ObjRwFromWatchable, ObjInspectOf
@@ -140,8 +141,8 @@ bool StrafeBehavior::Slot10(void* DirectiveOp)
 {
     if (DirectiveOp != nullptr)
     {
-        unsigned const* const OpTarget = (unsigned const*)(static_cast<char*>(DirectiveOp) + 0xc);
-        if (NavHelper->Timers.FindVerifiedObject(OpTarget) != nullptr)
+        auto const& Op = *static_cast<pub::AI::DirectiveStrafeOp const*>(DirectiveOp);
+        if (NavHelper->Timers.FindVerifiedObject(&Op.TargetId) != nullptr)
         {
             Flags28 = static_cast<unsigned char>(Flags28 | 0x2);
             return true;

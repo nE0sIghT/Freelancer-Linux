@@ -688,6 +688,7 @@ static_assert(sizeof(Personality) == 0x3D8, "Personality size");
 
 // ============================================================================
 // BaseOp — base class for directive operations
+// Directive offsets in comments describe the retail i686 layout.
 // ============================================================================
 
 // Retail exports ??0BaseOp@AI@pub@@QAE@W4OP_TYPE@12@@Z (.text:062a8740),
@@ -715,8 +716,8 @@ public:
     uint32_t Priority;
 };
 
-static_assert(offsetof(BaseOp, Priority) == 0x08, "BaseOp +0x08");
-static_assert(sizeof(BaseOp) == 0x0C, "BaseOp size");
+static_assert(offsetof(BaseOp, Priority) == (sizeof(void*) == 4 ? 0x8 : 0xc));
+static_assert(sizeof(BaseOp) == (sizeof(void*) == 4 ? 0xc : 0x10));
 
 // ============================================================================
 // Directive operations
@@ -781,11 +782,11 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveGotoOp, Field_0C) == 0x0C, "DirectiveGotoOp +0x0C");
-static_assert(offsetof(DirectiveGotoOp, Destination) == 0x10, "DirectiveGotoOp +0x10");
-static_assert(offsetof(DirectiveGotoOp, Field_50) == 0x50, "DirectiveGotoOp +0x50");
-static_assert(offsetof(DirectiveGotoOp, Field_6C) == 0x6C, "DirectiveGotoOp +0x6C");
-static_assert(sizeof(DirectiveGotoOp) == 0x70, "DirectiveGotoOp size");
+static_assert(offsetof(DirectiveGotoOp, Field_0C) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(offsetof(DirectiveGotoOp, Destination) == (sizeof(void*) == 4 ? 0x10 : 0x14));
+static_assert(offsetof(DirectiveGotoOp, Field_50) == (sizeof(void*) == 4 ? 0x50 : 0x54));
+static_assert(offsetof(DirectiveGotoOp, Field_6C) == (sizeof(void*) == 4 ? 0x6c : 0x70));
+static_assert(sizeof(DirectiveGotoOp) == (sizeof(void*) == 4 ? 0x70 : 0x78));
 
 class COMMON_API DirectiveFollowOp : public BaseOp
 {
@@ -804,8 +805,8 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveFollowOp, TargetId) == 0x0C, "DirectiveFollowOp +0x0C");
-static_assert(sizeof(DirectiveFollowOp) == 0x24, "DirectiveFollowOp size");
+static_assert(offsetof(DirectiveFollowOp, TargetId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(sizeof(DirectiveFollowOp) == (sizeof(void*) == 4 ? 0x24 : 0x28));
 
 // Field meanings from FaceBehavior's directive handler (Common .text:062c8b30): Mode 1
 // watches TargetId, 2 faces FacePoint, 3 takes Orientation, 4 has no target; any other
@@ -828,11 +829,11 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveFaceOp, Mode) == 0x0C, "DirectiveFaceOp +0x0C");
-static_assert(offsetof(DirectiveFaceOp, FacePoint) == 0x14, "DirectiveFaceOp +0x14");
-static_assert(offsetof(DirectiveFaceOp, Orientation) == 0x20, "DirectiveFaceOp +0x20");
-static_assert(offsetof(DirectiveFaceOp, Field_44) == 0x44, "DirectiveFaceOp +0x44");
-static_assert(sizeof(DirectiveFaceOp) == 0x48, "DirectiveFaceOp size");
+static_assert(offsetof(DirectiveFaceOp, Mode) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(offsetof(DirectiveFaceOp, FacePoint) == (sizeof(void*) == 4 ? 0x14 : 0x18));
+static_assert(offsetof(DirectiveFaceOp, Orientation) == (sizeof(void*) == 4 ? 0x20 : 0x24));
+static_assert(offsetof(DirectiveFaceOp, Field_44) == (sizeof(void*) == 4 ? 0x44 : 0x48));
+static_assert(sizeof(DirectiveFaceOp) == (sizeof(void*) == 4 ? 0x48 : 0x50));
 
 class COMMON_API DirectiveStrafeOp : public BaseOp
 {
@@ -846,8 +847,8 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveStrafeOp, TargetId) == 0x0C, "DirectiveStrafeOp +0x0C");
-static_assert(sizeof(DirectiveStrafeOp) == 0x10, "DirectiveStrafeOp size");
+static_assert(offsetof(DirectiveStrafeOp, TargetId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(sizeof(DirectiveStrafeOp) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 class COMMON_API DirectiveTrailOp : public BaseOp
 {
@@ -864,8 +865,8 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveTrailOp, TargetId) == 0x0C, "DirectiveTrailOp +0x0C");
-static_assert(sizeof(DirectiveTrailOp) == 0x1C, "DirectiveTrailOp size");
+static_assert(offsetof(DirectiveTrailOp, TargetId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(sizeof(DirectiveTrailOp) == (sizeof(void*) == 4 ? 0x1c : 0x20));
 
 class COMMON_API DirectiveRamOp : public BaseOp
 {
@@ -879,8 +880,8 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveRamOp, TargetId) == 0x0C, "DirectiveRamOp +0x0C");
-static_assert(sizeof(DirectiveRamOp) == 0x10, "DirectiveRamOp size");
+static_assert(offsetof(DirectiveRamOp, TargetId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(sizeof(DirectiveRamOp) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 class COMMON_API DirectiveTractorBeamOp : public BaseOp
 {
@@ -895,9 +896,9 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveTractorBeamOp, TargetId) == 0x0C, "DirectiveTractorBeamOp +0x0C");
-static_assert(offsetof(DirectiveTractorBeamOp, Field_10) == 0x10, "DirectiveTractorBeamOp +0x10");
-static_assert(sizeof(DirectiveTractorBeamOp) == 0x14, "DirectiveTractorBeamOp size");
+static_assert(offsetof(DirectiveTractorBeamOp, TargetId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(offsetof(DirectiveTractorBeamOp, Field_10) == (sizeof(void*) == 4 ? 0x10 : 0x14));
+static_assert(sizeof(DirectiveTractorBeamOp) == (sizeof(void*) == 4 ? 0x14 : 0x18));
 
 class COMMON_API DirectiveFormationOp : public BaseOp
 {
@@ -912,7 +913,7 @@ public:
     bool validate() override;
 };
 
-static_assert(sizeof(DirectiveFormationOp) == 0x0C, "DirectiveFormationOp size");
+static_assert(sizeof(DirectiveFormationOp) == (sizeof(void*) == 4 ? 0xc : 0x10));
 
 class COMMON_API DirectiveEvadeOp : public BaseOp
 {
@@ -926,8 +927,8 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveEvadeOp, ThreatId) == 0x0C, "DirectiveEvadeOp +0x0C");
-static_assert(sizeof(DirectiveEvadeOp) == 0x10, "DirectiveEvadeOp size");
+static_assert(offsetof(DirectiveEvadeOp, ThreatId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(sizeof(DirectiveEvadeOp) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 class COMMON_API DirectiveDrasticEvadeOp : public BaseOp
 {
@@ -949,9 +950,9 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveDrasticEvadeOp, ThreatId) == 0x0C, "DirectiveDrasticEvadeOp +0x0C");
-static_assert(offsetof(DirectiveDrasticEvadeOp, Field_1C) == 0x1C, "DirectiveDrasticEvadeOp +0x1C");
-static_assert(sizeof(DirectiveDrasticEvadeOp) == 0x30, "DirectiveDrasticEvadeOp size");
+static_assert(offsetof(DirectiveDrasticEvadeOp, ThreatId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(offsetof(DirectiveDrasticEvadeOp, Field_1C) == (sizeof(void*) == 4 ? 0x1c : 0x20));
+static_assert(sizeof(DirectiveDrasticEvadeOp) == (sizeof(void*) == 4 ? 0x30 : 0x38));
 
 class COMMON_API DirectiveDockOp : public BaseOp
 {
@@ -972,10 +973,10 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveDockOp, DockObjectId) == 0x0C, "DirectiveDockOp +0x0C");
-static_assert(offsetof(DirectiveDockOp, DockPortIndex) == 0x18, "DirectiveDockOp +0x18");
-static_assert(offsetof(DirectiveDockOp, Field_20) == 0x20, "DirectiveDockOp +0x20");
-static_assert(sizeof(DirectiveDockOp) == 0x2C, "DirectiveDockOp size");
+static_assert(offsetof(DirectiveDockOp, DockObjectId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(offsetof(DirectiveDockOp, DockPortIndex) == (sizeof(void*) == 4 ? 0x18 : 0x1c));
+static_assert(offsetof(DirectiveDockOp, Field_20) == (sizeof(void*) == 4 ? 0x20 : 0x24));
+static_assert(sizeof(DirectiveDockOp) == (sizeof(void*) == 4 ? 0x2c : 0x30));
 
 class COMMON_API DirectiveLaunchOp : public BaseOp
 {
@@ -991,8 +992,8 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveLaunchOp, LaunchObjectId) == 0x0C, "DirectiveLaunchOp +0x0C");
-static_assert(sizeof(DirectiveLaunchOp) == 0x18, "DirectiveLaunchOp size");
+static_assert(offsetof(DirectiveLaunchOp, LaunchObjectId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(sizeof(DirectiveLaunchOp) == (sizeof(void*) == 4 ? 0x18 : 0x20));
 
 class COMMON_API DirectiveInstantTradelaneOp : public BaseOp
 {
@@ -1008,8 +1009,8 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveInstantTradelaneOp, TradeLaneId) == 0x0C, "DirectiveInstantTradelaneOp +0x0C");
-static_assert(sizeof(DirectiveInstantTradelaneOp) == 0x18, "DirectiveInstantTradelaneOp size");
+static_assert(offsetof(DirectiveInstantTradelaneOp, TradeLaneId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(sizeof(DirectiveInstantTradelaneOp) == (sizeof(void*) == 4 ? 0x18 : 0x20));
 
 class COMMON_API DirectiveDelayOp : public BaseOp
 {
@@ -1023,8 +1024,8 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveDelayOp, DelaySeconds) == 0x0C, "DirectiveDelayOp +0x0C");
-static_assert(sizeof(DirectiveDelayOp) == 0x10, "DirectiveDelayOp size");
+static_assert(offsetof(DirectiveDelayOp, DelaySeconds) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(sizeof(DirectiveDelayOp) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 class COMMON_API DirectiveCancelOp : public BaseOp
 {
@@ -1039,7 +1040,7 @@ public:
     bool validate() override;
 };
 
-static_assert(sizeof(DirectiveCancelOp) == 0x0C, "DirectiveCancelOp size");
+static_assert(sizeof(DirectiveCancelOp) == (sizeof(void*) == 4 ? 0xc : 0x10));
 
 class COMMON_API DirectiveWaitForShip : public BaseOp
 {
@@ -1054,8 +1055,8 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveWaitForShip, ShipId) == 0x0C, "DirectiveWaitForShip +0x0C");
-static_assert(sizeof(DirectiveWaitForShip) == 0x14, "DirectiveWaitForShip size");
+static_assert(offsetof(DirectiveWaitForShip, ShipId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(sizeof(DirectiveWaitForShip) == (sizeof(void*) == 4 ? 0x14 : 0x18));
 
 class COMMON_API DirectiveWaitForPlayerManeuverOp : public BaseOp
 {
@@ -1071,8 +1072,8 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveWaitForPlayerManeuverOp, BehaviorName) == 0x0C, "DirectiveWaitForPlayerManeuverOp +0x0C");
-static_assert(sizeof(DirectiveWaitForPlayerManeuverOp) == 0x10, "DirectiveWaitForPlayerManeuverOp size");
+static_assert(offsetof(DirectiveWaitForPlayerManeuverOp, BehaviorName) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(sizeof(DirectiveWaitForPlayerManeuverOp) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 class COMMON_API DirectiveIdleOp : public BaseOp
 {
@@ -1086,7 +1087,7 @@ public:
     bool validate() override;
 };
 
-static_assert(sizeof(DirectiveIdleOp) == 0x0C, "DirectiveIdleOp size");
+static_assert(sizeof(DirectiveIdleOp) == (sizeof(void*) == 4 ? 0xc : 0x10));
 
 // DirectiveGuideOp — Common.dll.c 0x7B060 (default ctor). Previously ported
 // as a struct holding a single GuidedObjectId field; retail actually embeds
@@ -1114,11 +1115,11 @@ public:
     bool validate() override;
 };
 
-static_assert(offsetof(DirectiveGuideOp, GotoParams) == 0x0C, "DirectiveGuideOp +0x0C");
-static_assert(offsetof(DirectiveGuideOp, FollowParams) == 0x7C, "DirectiveGuideOp +0x7C");
-static_assert(offsetof(DirectiveGuideOp, Field_A0) == 0xA0, "DirectiveGuideOp +0xA0");
-static_assert(offsetof(DirectiveGuideOp, Field_B8) == 0xB8, "DirectiveGuideOp +0xB8");
-static_assert(sizeof(DirectiveGuideOp) == 0xBC, "DirectiveGuideOp size");
+static_assert(offsetof(DirectiveGuideOp, GotoParams) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(offsetof(DirectiveGuideOp, FollowParams) == (sizeof(void*) == 4 ? 0x7c : 0x88));
+static_assert(offsetof(DirectiveGuideOp, Field_A0) == (sizeof(void*) == 4 ? 0xa0 : 0xb0));
+static_assert(offsetof(DirectiveGuideOp, Field_B8) == (sizeof(void*) == 4 ? 0xb8 : 0xc8));
+static_assert(sizeof(DirectiveGuideOp) == (sizeof(void*) == 4 ? 0xbc : 0xd0));
 
 // ============================================================================
 // Parameter structs for IBehaviorManager methods
@@ -1144,9 +1145,9 @@ struct COMMON_API SetFlagParams : public BaseOp
     bool validate() override;
 };
 
-static_assert(offsetof(SetFlagParams, FlagId) == 0x0C, "SetFlagParams +0x0C");
-static_assert(offsetof(SetFlagParams, bValue) == 0x10, "SetFlagParams +0x10");
-static_assert(sizeof(SetFlagParams) == 0x14, "SetFlagParams size");
+static_assert(offsetof(SetFlagParams, FlagId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(offsetof(SetFlagParams, bValue) == (sizeof(void*) == 4 ? 0x10 : 0x14));
+static_assert(sizeof(SetFlagParams) == (sizeof(void*) == 4 ? 0x14 : 0x18));
 
 // SetPersonalityParams — Common.dll.c 0x7AD10 (default ctor) / 0x48930 (copy
 // ctor). Previously ported as a struct holding a Personality*; retail
@@ -1176,11 +1177,11 @@ struct COMMON_API SetPersonalityParams : public BaseOp
     bool validate() override;
 };
 
-static_assert(offsetof(SetPersonalityParams, StateGraphId) == 0x0C, "SetPersonalityParams +0x0C");
-static_assert(offsetof(SetPersonalityParams, DirectiveCallbackObject) == 0x14, "SetPersonalityParams +0x14");
-static_assert(offsetof(SetPersonalityParams, bSetPersonality) == 0x18, "SetPersonalityParams +0x18");
-static_assert(offsetof(SetPersonalityParams, Value) == 0x1C, "SetPersonalityParams +0x1C");
-static_assert(sizeof(SetPersonalityParams) == 0x3F4, "SetPersonalityParams size");
+static_assert(offsetof(SetPersonalityParams, StateGraphId) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(offsetof(SetPersonalityParams, DirectiveCallbackObject) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(offsetof(SetPersonalityParams, bSetPersonality) == (sizeof(void*) == 4 ? 0x18 : 0x28));
+static_assert(offsetof(SetPersonalityParams, Value) == (sizeof(void*) == 4 ? 0x1c : 0x2c));
+static_assert(sizeof(SetPersonalityParams) == (sizeof(void*) == 4 ? 0x3f4 : 0x408));
 
 // Field names follow PathfindManager::UserZone (common_pathfind.h), which Server.dll
 // pub::AI::SubmitState (.text:06d5c957..06d5cb56) builds from these fields; Content's
@@ -1205,13 +1206,13 @@ struct COMMON_API SetZoneBehaviorParams : public BaseOp
     bool validate() override;
 };
 
-static_assert(offsetof(SetZoneBehaviorParams, Mode) == 0x0C, "SetZoneBehaviorParams +0x0C");
-static_assert(offsetof(SetZoneBehaviorParams, TargetPoint) == 0x14, "SetZoneBehaviorParams +0x14");
-static_assert(offsetof(SetZoneBehaviorParams, TargetId) == 0x20, "SetZoneBehaviorParams +0x20");
-static_assert(offsetof(SetZoneBehaviorParams, BoxMin) == 0x24, "SetZoneBehaviorParams +0x24");
-static_assert(offsetof(SetZoneBehaviorParams, BoxMax) == 0x30, "SetZoneBehaviorParams +0x30");
-static_assert(offsetof(SetZoneBehaviorParams, Radius) == 0x3C, "SetZoneBehaviorParams +0x3C");
-static_assert(sizeof(SetZoneBehaviorParams) == 0x40, "SetZoneBehaviorParams size");
+static_assert(offsetof(SetZoneBehaviorParams, Mode) == (sizeof(void*) == 4 ? 0xc : 0x10));
+static_assert(offsetof(SetZoneBehaviorParams, TargetPoint) == (sizeof(void*) == 4 ? 0x14 : 0x18));
+static_assert(offsetof(SetZoneBehaviorParams, TargetId) == (sizeof(void*) == 4 ? 0x20 : 0x24));
+static_assert(offsetof(SetZoneBehaviorParams, BoxMin) == (sizeof(void*) == 4 ? 0x24 : 0x28));
+static_assert(offsetof(SetZoneBehaviorParams, BoxMax) == (sizeof(void*) == 4 ? 0x30 : 0x34));
+static_assert(offsetof(SetZoneBehaviorParams, Radius) == (sizeof(void*) == 4 ? 0x3c : 0x40));
+static_assert(sizeof(SetZoneBehaviorParams) == (sizeof(void*) == 4 ? 0x40 : 0x48));
 
 // ============================================================================
 // ContentCallback — interface for content-driven AI events
