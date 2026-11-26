@@ -1,6 +1,8 @@
 # Freelancer Decomp for Linux
 
-A native Linux port of the reverse-engineered **Freelancer** (2003) client and engine. The goal is to run the game natively on Linux, including **amd64**. The playable build currently targets **i686**.
+A native Linux port of the reverse-engineered **Freelancer** (2003) client and
+engine. The goal is to run the game natively on Linux, including **amd64**. The
+playable build currently targets **i686**.
 
 You need your own copy of Freelancer for the game data.
 
@@ -8,7 +10,10 @@ You need your own copy of Freelancer for the game data.
 
 ## Run with AppImage
 
-Use a Vulkan-compatible driver with 32-bit Vulkan support for the i686 build. Import the game from its original ISO or a mounted disc. The installer requires Python 3, libarchive, libunshield and GNU UnRTF. The license dialog uses Zenity.
+Use a Vulkan-compatible driver with 32-bit Vulkan support for the i686 build.
+Import the game from its original ISO or a mounted disc. The installer requires
+Python 3, libarchive, libunshield and GNU UnRTF. The license dialog uses
+Zenity.
 
 ```sh
 chmod +x Freelancer-Linux-i686.AppImage
@@ -16,27 +21,34 @@ chmod +x Freelancer-Linux-i686.AppImage
 ./Freelancer-Linux-i686.AppImage
 ```
 
-For an installation you have already prepared, pass `--data /path/to/game/DATA`.
+For an existing installation, pass `--data /path/to/game/DATA`.
 
 ## Build from source
 
-Install CMake 3.27+, Ninja, Clang, multilib C/C++, pkg-config, Python 3, LLVM RC/LLD, MinGW resource headers and Zenity. Install the **i386** development packages for SDL3, SDL3_image, Expat, FreeType, Fontconfig, mpg123 and FFmpeg (`libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample`).
+Install CMake 3.27+, Ninja, Clang, multilib C/C++, pkg-config, Python 3, LLVM
+RC/LLD, MinGW resource headers and Zenity. Install the **i386** development
+packages for SDL3, SDL3_image, Expat, FreeType, Fontconfig, mpg123 and FFmpeg
+(`libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample`).
 
-[Build native DXVK](docs/building-linux.md#build-dxvk), then configure the client:
+[Build native DXVK](docs/building-linux.md#build-dxvk), then build the client
+with CMake.
 
 ```sh
+dxvk_lib="$PWD/build/dxvk-native-i686/install/lib"
 cmake --preset linux-core -DBUILD_TESTING=OFF \
-  -DFL_DXVK_D3D8_LIBRARY="$PWD/build/dxvk-native-i686/install/lib/libdxvk_d3d8.so"
+  -DFL_DXVK_D3D8_LIBRARY="$dxvk_lib/libdxvk_d3d8.so"
 cmake --build --preset linux-core --parallel
 ```
 
-See the [Linux build guide](docs/building-linux.md) for source-build launch, game data setup and developer checks.
+See the [Linux build guide](docs/building-linux.md) for source-build launch,
+game data setup and developer checks.
 
 ## Credits
 
-- [Mike Kozlov (Maclay74)](https://github.com/Maclay74/freelancer-remaster) — portable replacements for assembly code.
-- [Ray Hague (darkoned12000)](https://github.com/darkoned12000/Freelancer-Native-Linux) — Linux platform and build work.
-- [Rik Schreurs (Cellcote)](https://github.com/Cellcote/Freelancer-Decomp) — build improvements and amd64 adaptations.
+- [Mike Kozlov (Maclay74)][maclay74] — portable replacements for assembly code.
+- [Ray Hague (darkoned12000)][darkoned12000] — Linux platform and build work.
+- [Rik Schreurs (Cellcote)][cellcote] — build improvements and amd64
+  adaptations.
 
 ## License
 
@@ -47,3 +59,7 @@ See the [Linux build guide](docs/building-linux.md) for source-build launch, gam
 - BTC — `bc1q3qmyy5wx8antx2e44lrr4fv9h3z8hs4x7jlnat`
 - EVM — `0x6b513f6853003726502ec258351fcf6b82336d49`
 - [Boosty](https://boosty.to/ne0sight/donate)
+
+[maclay74]: https://github.com/Maclay74/freelancer-remaster
+[darkoned12000]: https://github.com/darkoned12000/Freelancer-Native-Linux
+[cellcote]: https://github.com/Cellcote/Freelancer-Decomp

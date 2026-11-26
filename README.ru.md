@@ -1,6 +1,8 @@
 # Freelancer Decomp для Linux
 
-Нативный Linux-порт восстановленных реверс-инжинирингом клиента и движка **Freelancer** (2003). Цель проекта — запуск игры на Linux, в том числе на **amd64**. Сейчас для игры используется сборка **i686**.
+Нативный Linux-порт восстановленных реверс-инжинирингом клиента и движка
+**Freelancer** (2003). Цель проекта — запуск игры на Linux, в том числе на
+**amd64**. Сейчас для игры используется сборка **i686**.
 
 Для запуска нужны данные из вашей копии Freelancer.
 
@@ -8,7 +10,10 @@
 
 ## Запуск из AppImage
 
-Для сборки i686 нужен Vulkan-драйвер с поддержкой 32-битных приложений. Импортируйте данные из оригинального ISO или со смонтированного диска. Установщику нужны Python 3, libarchive, libunshield и GNU UnRTF. Для показа лицензии используется Zenity.
+Для сборки i686 нужен Vulkan-драйвер с поддержкой 32-битных приложений.
+Импортируйте данные из оригинального ISO или со смонтированного диска.
+Установщику нужны Python 3, libarchive, libunshield и GNU UnRTF. Для показа
+лицензии используется Zenity.
 
 ```sh
 chmod +x Freelancer-Linux-i686.AppImage
@@ -20,23 +25,30 @@ chmod +x Freelancer-Linux-i686.AppImage
 
 ## Сборка из исходников
 
-Установите CMake 3.27+, Ninja, Clang, multilib C/C++, pkg-config, Python 3, LLVM RC/LLD, ресурсные заголовки MinGW и Zenity. Нужны dev-пакеты **i386** для SDL3, SDL3_image, Expat, FreeType, Fontconfig, mpg123 и FFmpeg (`libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample`).
+Установите CMake 3.27+, Ninja, Clang, multilib C/C++, pkg-config, Python 3,
+LLVM RC/LLD, ресурсные заголовки MinGW и Zenity. Нужны dev-пакеты **i386** для
+SDL3, SDL3_image, Expat, FreeType, Fontconfig, mpg123 и FFmpeg (`libavformat`,
+`libavcodec`, `libavutil`, `libswscale`, `libswresample`).
 
-[Соберите нативный DXVK](docs/building-linux.md#build-dxvk), затем клиент:
+[Соберите нативный DXVK](docs/building-linux.md#build-dxvk), затем соберите
+клиент через CMake.
 
 ```sh
+dxvk_lib="$PWD/build/dxvk-native-i686/install/lib"
 cmake --preset linux-core -DBUILD_TESTING=OFF \
-  -DFL_DXVK_D3D8_LIBRARY="$PWD/build/dxvk-native-i686/install/lib/libdxvk_d3d8.so"
+  -DFL_DXVK_D3D8_LIBRARY="$dxvk_lib/libdxvk_d3d8.so"
 cmake --build --preset linux-core --parallel
 ```
 
-[Руководство по сборке для Linux](docs/building-linux.md) описывает запуск из исходников, подготовку данных и проверки для разработчиков.
+[Руководство по сборке для Linux](docs/building-linux.md) описывает запуск из
+исходников, подготовку данных и проверки для разработчиков.
 
 ## Благодарности
 
-- [Mike Kozlov (Maclay74)](https://github.com/Maclay74/freelancer-remaster) — переносимые замены ассемблерного кода.
-- [Ray Hague (darkoned12000)](https://github.com/darkoned12000/Freelancer-Native-Linux) — платформенный слой и сборка под Linux.
-- [Rik Schreurs (Cellcote)](https://github.com/Cellcote/Freelancer-Decomp) — улучшения сборки и адаптации под amd64.
+- [Mike Kozlov (Maclay74)][maclay74] — переносимые замены ассемблерного кода.
+- [Ray Hague (darkoned12000)][darkoned12000] — платформенный слой и сборка под
+  Linux.
+- [Rik Schreurs (Cellcote)][cellcote] — улучшения сборки и адаптации под amd64.
 
 ## Лицензия
 
@@ -47,3 +59,7 @@ cmake --build --preset linux-core --parallel
 - BTC — `bc1q3qmyy5wx8antx2e44lrr4fv9h3z8hs4x7jlnat`
 - EVM — `0x6b513f6853003726502ec258351fcf6b82336d49`
 - [Boosty](https://boosty.to/ne0sight/donate)
+
+[maclay74]: https://github.com/Maclay74/freelancer-remaster
+[darkoned12000]: https://github.com/darkoned12000/Freelancer-Native-Linux
+[cellcote]: https://github.com/Cellcote/Freelancer-Decomp
