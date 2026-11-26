@@ -329,7 +329,11 @@ public:
 private:
     static void LoadFile(char const* Path);        // FUN_06cfd4e0 (thiscall on the map)
 
+#if defined(__linux__)
+    static std::map<unsigned, ServerFuse*>& Fuses;
+#else
     static std::map<unsigned, ServerFuse*> Fuses;  // DAT_06d8d870
+#endif
 };
 
 // "random" (.rdata:06d66f18) interned once at load time: the group / hardpoint name the

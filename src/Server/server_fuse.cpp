@@ -20,6 +20,7 @@
 
 #include <cstdlib> // rand (retail: MSVCRT.DLL::rand)
 #include <cstring> // _stricmp (retail: DACOM.DLL::stricmp)
+#include <new>
 
 namespace
 {
@@ -1221,7 +1222,19 @@ char const* GRandomHardpointName = StringAlloc("random", false); // DAT_06d8d8a8
 // DAT_06d8d870. Its dynamic initializer (LAB_06cfd220 -> FUN_06cfd320 tree ctor, atexit
 // FUN_06cfd240 tree dtor guarded by bit 0 of DAT_06d8d86c) is the std::map's own construction
 // and destruction; neither deletes the ServerFuse values.
+#if defined(__linux__)
+namespace {
+using ServerFuseMap = std::map<unsigned, ServerFuse*>;
+alignas(ServerFuseMap) unsigned char FuseMapStorage[sizeof(ServerFuseMap)];
+}
+
+// Client teardown runs via a callback registered before libServer is loaded.
+// Keep the map alive until ServerFuseDB::Clear releases its contents.
+std::map<unsigned, ServerFuse*>& ServerFuseDB::Fuses =
+    *::new (static_cast<void*>(FuseMapStorage)) ServerFuseMap;
+#else
 std::map<unsigned, ServerFuse*> ServerFuseDB::Fuses;
+#endif
 
 std::map<unsigned, ServerFuse*>& ServerFuseDB::Get()
 {
