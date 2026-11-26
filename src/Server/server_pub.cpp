@@ -1982,8 +1982,9 @@ bool __cdecl PlayerData_SerializeToFile(PlayerSlot& Player, char const* FileName
     //   rename(<accts>\temp.fl, <the real path>)
     // Outside single player everything above was written to temp.fl (chosen at
     // .text:06d4cf16), so the finished, already-encoded temp file replaces the
-    // real one here. That makes the save atomic: a crash mid-write leaves the
-    // previous character file intact.
+    // real one here. A crash during writing leaves the previous file intact,
+    // but unlink followed by rename is not an atomic replacement: a failure
+    // between those operations can leave no character file at SavePath.
     // -----------------------------------------------------------------------
     if (!SinglePlayer()) {
         _unlink(SavePath);
