@@ -843,33 +843,33 @@ public:
     // are now disasm-exact.
     void FinalizeImpact(IVP_Core* CoresOut[2]);
 };
-static_assert(sizeof(IVP_Impact_Solver) == 0x110, "IVP_Impact_Solver size must be 0x110 (272 bytes), per the class's own top-of-file comment");
+static_assert(sizeof(IVP_Impact_Solver) == (sizeof(void*) == 4 ? 0x110 : 0x140));
 static_assert(offsetof(IVP_Impact_Solver, EffectiveMass0) == 0x04, "IVP_Impact_Solver+0x04");
 static_assert(offsetof(IVP_Impact_Solver, EffectiveMass1) == 0x08, "IVP_Impact_Solver+0x08");
 static_assert(offsetof(IVP_Impact_Solver, bAllowDeferredCommit) == 0x0C, "IVP_Impact_Solver+0x0C");
 static_assert(offsetof(IVP_Impact_Solver, Unread_0x10) == 0x10, "IVP_Impact_Solver+0x10");
-static_assert(offsetof(IVP_Impact_Solver, MWorldFCore) == 0x1C, "IVP_Impact_Solver+0x1C");
-static_assert(offsetof(IVP_Impact_Solver, RotSpeed0) == 0x24, "IVP_Impact_Solver+0x24");
-static_assert(offsetof(IVP_Impact_Solver, RotSpeed1) == 0x34, "IVP_Impact_Solver+0x34");
-static_assert(offsetof(IVP_Impact_Solver, Speed0) == 0x44, "IVP_Impact_Solver+0x44");
-static_assert(offsetof(IVP_Impact_Solver, Speed1) == 0x54, "IVP_Impact_Solver+0x54");
-static_assert(offsetof(IVP_Impact_Solver, AngularDelta0Scratch) == 0x64, "IVP_Impact_Solver+0x64");
-static_assert(offsetof(IVP_Impact_Solver, RotDelta0) == 0x74, "IVP_Impact_Solver+0x74");
-static_assert(offsetof(IVP_Impact_Solver, SpeedDelta0) == 0x84, "IVP_Impact_Solver+0x84");
-static_assert(offsetof(IVP_Impact_Solver, RotDelta1) == 0x94, "IVP_Impact_Solver+0x94");
-static_assert(offsetof(IVP_Impact_Solver, SpeedDelta1) == 0xA4, "IVP_Impact_Solver+0xA4");
-static_assert(offsetof(IVP_Impact_Solver, PushDirection) == 0xB4, "IVP_Impact_Solver+0xB4");
-static_assert(offsetof(IVP_Impact_Solver, FrictionImpulse) == 0xC4, "IVP_Impact_Solver+0xC4");
-static_assert(offsetof(IVP_Impact_Solver, UseFrictionConeBlend) == 0xD4, "IVP_Impact_Solver+0xD4");
-static_assert(offsetof(IVP_Impact_Solver, ConeBlendScale) == 0xD8, "IVP_Impact_Solver+0xD8");
-static_assert(offsetof(IVP_Impact_Solver, FrictionReferenceAxis) == 0xDC, "IVP_Impact_Solver+0xDC");
-static_assert(offsetof(IVP_Impact_Solver, Cores) == 0xEC, "IVP_Impact_Solver+0xEC");
-static_assert(offsetof(IVP_Impact_Solver, ContactCoordsOS) == 0xF4, "IVP_Impact_Solver+0xF4");
-static_assert(offsetof(IVP_Impact_Solver, Restitution) == 0xFC, "IVP_Impact_Solver+0xFC");
-static_assert(offsetof(IVP_Impact_Solver, NormalCoeff) == 0x100, "IVP_Impact_Solver+0x100");
-static_assert(offsetof(IVP_Impact_Solver, TangentCoeff) == 0x104, "IVP_Impact_Solver+0x104");
-static_assert(offsetof(IVP_Impact_Solver, NormalVectorWS) == 0x108, "IVP_Impact_Solver+0x108");
-static_assert(offsetof(IVP_Impact_Solver, FrictionVectorWS) == 0x10C, "IVP_Impact_Solver+0x10C");
+static_assert(offsetof(IVP_Impact_Solver, MWorldFCore) == (sizeof(void*) == 4 ? 0x1c : 0x20));
+static_assert(offsetof(IVP_Impact_Solver, RotSpeed0) == (sizeof(void*) == 4 ? 0x24 : 0x30));
+static_assert(offsetof(IVP_Impact_Solver, RotSpeed1) == (sizeof(void*) == 4 ? 0x34 : 0x40));
+static_assert(offsetof(IVP_Impact_Solver, Speed0) == (sizeof(void*) == 4 ? 0x44 : 0x50));
+static_assert(offsetof(IVP_Impact_Solver, Speed1) == (sizeof(void*) == 4 ? 0x54 : 0x60));
+static_assert(offsetof(IVP_Impact_Solver, AngularDelta0Scratch) == (sizeof(void*) == 4 ? 0x64 : 0x70));
+static_assert(offsetof(IVP_Impact_Solver, RotDelta0) == (sizeof(void*) == 4 ? 0x74 : 0x80));
+static_assert(offsetof(IVP_Impact_Solver, SpeedDelta0) == (sizeof(void*) == 4 ? 0x84 : 0x90));
+static_assert(offsetof(IVP_Impact_Solver, RotDelta1) == (sizeof(void*) == 4 ? 0x94 : 0xa0));
+static_assert(offsetof(IVP_Impact_Solver, SpeedDelta1) == (sizeof(void*) == 4 ? 0xa4 : 0xb0));
+static_assert(offsetof(IVP_Impact_Solver, PushDirection) == (sizeof(void*) == 4 ? 0xb4 : 0xc0));
+static_assert(offsetof(IVP_Impact_Solver, FrictionImpulse) == (sizeof(void*) == 4 ? 0xc4 : 0xd0));
+static_assert(offsetof(IVP_Impact_Solver, UseFrictionConeBlend) == (sizeof(void*) == 4 ? 0xd4 : 0xe0));
+static_assert(offsetof(IVP_Impact_Solver, ConeBlendScale) == (sizeof(void*) == 4 ? 0xd8 : 0xe4));
+static_assert(offsetof(IVP_Impact_Solver, FrictionReferenceAxis) == (sizeof(void*) == 4 ? 0xdc : 0xe8));
+static_assert(offsetof(IVP_Impact_Solver, Cores) == (sizeof(void*) == 4 ? 0xec : 0xf8));
+static_assert(offsetof(IVP_Impact_Solver, ContactCoordsOS) == (sizeof(void*) == 4 ? 0xf4 : 0x108));
+static_assert(offsetof(IVP_Impact_Solver, Restitution) == (sizeof(void*) == 4 ? 0xfc : 0x118));
+static_assert(offsetof(IVP_Impact_Solver, NormalCoeff) == (sizeof(void*) == 4 ? 0x100 : 0x11c));
+static_assert(offsetof(IVP_Impact_Solver, TangentCoeff) == (sizeof(void*) == 4 ? 0x104 : 0x120));
+static_assert(offsetof(IVP_Impact_Solver, NormalVectorWS) == (sizeof(void*) == 4 ? 0x108 : 0x128));
+static_assert(offsetof(IVP_Impact_Solver, FrictionVectorWS) == (sizeof(void*) == 4 ? 0x10c : 0x130));
 
 // ---------------------------------------------------------------------------
 // Complex-ledge mindist spawn limiter
@@ -1548,9 +1548,8 @@ struct IVP_Friction_Info_For_Core
     IVP_U_Vector<IVP_Contact_Point> FrDists; // +0x00
     IVP_ListManager* FrictionSystem;              // +0x08
 };
-static_assert(sizeof(IVP_Friction_Info_For_Core) == 0xc, "IVP_Friction_Info_For_Core is 0xc bytes");
+static_assert(sizeof(IVP_Friction_Info_For_Core) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
-#pragma pack(push, 4)
 struct IVP_ListManager_CorePairEntry
 {
     // +0x00: embedded IVP_U_Vector<IVP_Contact_Point>, zeroed by
@@ -1599,13 +1598,12 @@ struct IVP_ListManager_CorePairEntry
     // nothing else.
     IVP_ListManager_CorePairEntry() {}
 };
-#pragma pack(pop)
-static_assert(sizeof(IVP_ListManager_CorePairEntry) == 0x30, "retail operator_new(0x30), FUN_0634b900/FUN_06356240");
-static_assert(offsetof(IVP_ListManager_CorePairEntry, MergeCacheCountdown) == 0x18, "IVP_ListManager_CorePairEntry+0x18");
-static_assert(offsetof(IVP_ListManager_CorePairEntry, LastImpactTime) == 0x1C, "IVP_ListManager_CorePairEntry+0x1C");
-static_assert(offsetof(IVP_ListManager_CorePairEntry, _field24) == 0x24, "IVP_ListManager_CorePairEntry+0x24");
-static_assert(offsetof(IVP_ListManager_CorePairEntry, CoreA) == 0x28, "IVP_ListManager_CorePairEntry+0x28");
-static_assert(offsetof(IVP_ListManager_CorePairEntry, CoreB) == 0x2C, "IVP_ListManager_CorePairEntry+0x2C");
+static_assert(sizeof(IVP_ListManager_CorePairEntry) == (sizeof(void*) == 4 ? 0x30 : 0x40));
+static_assert(offsetof(IVP_ListManager_CorePairEntry, MergeCacheCountdown) == (sizeof(void*) == 4 ? 0x18 : 0x20));
+static_assert(offsetof(IVP_ListManager_CorePairEntry, LastImpactTime) == (sizeof(void*) == 4 ? 0x1c : 0x24));
+static_assert(offsetof(IVP_ListManager_CorePairEntry, _field24) == (sizeof(void*) == 4 ? 0x24 : 0x2c));
+static_assert(offsetof(IVP_ListManager_CorePairEntry, CoreA) == (sizeof(void*) == 4 ? 0x28 : 0x30));
+static_assert(offsetof(IVP_ListManager_CorePairEntry, CoreB) == (sizeof(void*) == 4 ? 0x2c : 0x38));
 
 // ---------------------------------------------------------------------------
 // The friction system's two embedded controller handles (2026-10-08,
@@ -1651,7 +1649,7 @@ public:
     // when it is out of range.
     void DoSimulationSingleFriction(IVP_Event_Sim* EventSim);
 };
-static_assert(sizeof(IVP_Friction_Sys_Static) == 0x8, "static friction handle: vptr + back pointer");
+static_assert(sizeof(IVP_Friction_Sys_Static) == (sizeof(void*) == 4 ? 0x8 : 0x10));
 
 // IVP_ListManager+0x10. vtable .rdata:063a54e4:
 //   +0x00 062ed730  IVP_Controller's `RET 4`
@@ -1677,7 +1675,7 @@ public:
     // 0634b690
     virtual IVP_CONTROLLER_PRIORITY get_controller_priority() override { return IVP_CP_ENERGY_FRICTION; }
 };
-static_assert(sizeof(IVP_Friction_Sys_Energy) == 0x8, "energy friction handle: vptr + back pointer");
+static_assert(sizeof(IVP_Friction_Sys_Energy) == (sizeof(void*) == 4 ? 0x8 : 0x10));
 
 // IVP_ListManager itself (Ipion's IVP_Friction_System). vtable .rdata:063a54c8:
 //   +0x00 062ed730  IVP_Controller's `RET 4` (core_is_going_to_be_deleted_event default)
@@ -1688,7 +1686,6 @@ static_assert(sizeof(IVP_Friction_Sys_Energy) == 0x8, "energy friction handle: v
 //   +0x10 06356660  do_simulation_controller                 (this class)
 //   +0x14 0634b6e0  `MOV EAX,0x258; RET` -> priority 600     (this class)
 //   +0x18 0634b6f0  deleting destructor (FUN_0634b710 + operator delete)
-#pragma pack(push, 4)
 class IVP_ListManager : public IVP_Controller_Dependent
 {
 public:
@@ -1878,19 +1875,18 @@ public:
     // the RegisteredCores whose Flags & 0xc is clear.
     double MaxEnergyGain() const;
 };
-#pragma pack(pop)
-static_assert(sizeof(IVP_ListManager) == 0x4c, "retail operator_new(0x4c), FUN_0634b600/item 2992");
-static_assert(offsetof(IVP_ListManager, Environment) == 0x04, "IVP_ListManager+0x04");
-static_assert(offsetof(IVP_ListManager, ComplexNotNecessaryNumber) == 0x40, "IVP_ListManager+0x40");
-static_assert(offsetof(IVP_ListManager, StaticFsHandle) == 0x08, "IVP_ListManager+0x08 static handle (vtable 063a5500)");
-static_assert(offsetof(IVP_ListManager, EnergyFsHandle) == 0x10, "IVP_ListManager+0x10 energy handle (vtable 063a54e4)");
-static_assert(offsetof(IVP_ListManager, CtxListHead) == 0x20, "IVP_ListManager+0x20");
-static_assert(offsetof(IVP_ListManager, RegisteredCores) == 0x24, "IVP_ListManager+0x24");
-static_assert(offsetof(IVP_ListManager, RegisteredDynamicCores) == 0x2C, "IVP_ListManager+0x2C");
-static_assert(offsetof(IVP_ListManager, CorePairEntries) == 0x34, "IVP_ListManager+0x34");
-static_assert(offsetof(IVP_ListManager, RegisterCoreCallCount) == 0x3C, "IVP_ListManager+0x3C");
-static_assert(offsetof(IVP_ListManager, CtxListCount) == 0x3E, "IVP_ListManager+0x3E");
-static_assert(offsetof(IVP_ListManager, _pad48) == 0x48, "IVP_ListManager+0x44 bit-field dword ends at +0x48");
+static_assert(sizeof(IVP_ListManager) == (sizeof(void*) == 4 ? 0x4c : 0x80));
+static_assert(offsetof(IVP_ListManager, Environment) == (sizeof(void*) == 4 ? 0x4 : 0x8));
+static_assert(offsetof(IVP_ListManager, ComplexNotNecessaryNumber) == (sizeof(void*) == 4 ? 0x40 : 0x74));
+static_assert(offsetof(IVP_ListManager, StaticFsHandle) == (sizeof(void*) == 4 ? 0x8 : 0x10));
+static_assert(offsetof(IVP_ListManager, EnergyFsHandle) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(IVP_ListManager, CtxListHead) == (sizeof(void*) == 4 ? 0x20 : 0x38));
+static_assert(offsetof(IVP_ListManager, RegisteredCores) == (sizeof(void*) == 4 ? 0x24 : 0x40));
+static_assert(offsetof(IVP_ListManager, RegisteredDynamicCores) == (sizeof(void*) == 4 ? 0x2c : 0x50));
+static_assert(offsetof(IVP_ListManager, CorePairEntries) == (sizeof(void*) == 4 ? 0x34 : 0x60));
+static_assert(offsetof(IVP_ListManager, RegisterCoreCallCount) == (sizeof(void*) == 4 ? 0x3c : 0x70));
+static_assert(offsetof(IVP_ListManager, CtxListCount) == (sizeof(void*) == 4 ? 0x3e : 0x72));
+static_assert(offsetof(IVP_ListManager, _pad48) == (sizeof(void*) == 4 ? 0x48 : 0x7c));
 
 // Forward declaration: IVP_Complex_Mindist is declared in full further below,
 // but IVP_Ledge_Mindist::AttachAsPendingSynapse (D227 pass, 2026-09-10, see

@@ -175,8 +175,7 @@ namespace
     // declaration of it; merged 2026-10-08 (claude-code:cmn-phy3).
     IVP_Friction_Info_For_Core* IVP_FindFrictionInfo(IVP_Core* Core, IVP_ListManager* FrictionSystem)
     {
-        return static_cast<IVP_Friction_Info_For_Core*>(
-            Core->find_object_hash_entry(static_cast<unsigned>(reinterpret_cast<uintptr_t>(FrictionSystem))));
+        return Core->find_object_hash_entry(FrictionSystem);
     }
 }
 

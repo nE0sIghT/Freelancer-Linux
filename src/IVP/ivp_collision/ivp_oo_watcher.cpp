@@ -18,11 +18,11 @@
 #include <cstddef>
 #include <cstdlib>
 
-static_assert(offsetof(IVP_Synapse_OO, HullPoolSlot) == 0x04, "IVP_Synapse_OO+0x04");
-static_assert(offsetof(IVP_Synapse_OO, object) == 0x08, "IVP_Synapse_OO+0x08");
-static_assert(offsetof(IVP_Synapse_OO, watcher) == 0x0c, "IVP_Synapse_OO+0x0c");
-static_assert(offsetof(IVP_OO_Watcher, synapses) == 0x18, "IVP_OO_Watcher+0x18");
-static_assert(offsetof(IVP_OO_Watcher, mindists) == 0x38, "IVP_OO_Watcher+0x38");
+static_assert(offsetof(IVP_Synapse_OO, HullPoolSlot) == sizeof(void*));
+static_assert(offsetof(IVP_Synapse_OO, object) == 2 * sizeof(void*));
+static_assert(offsetof(IVP_Synapse_OO, watcher) == 3 * sizeof(void*));
+static_assert(offsetof(IVP_OO_Watcher, synapses) == (sizeof(void*) == 4 ? 0x18 : 0x28));
+static_assert(offsetof(IVP_OO_Watcher, mindists) == (sizeof(void*) == 4 ? 0x38 : 0x68));
 
 namespace
 {
@@ -98,7 +98,7 @@ void IVP_Synapse_OO::hull_manager_is_going_to_be_deleted_event(IVP_Hull_Manager*
 IVP_OO_Watcher::IVP_OO_Watcher(IVP_Collision_Delegator* Delegator, IVP_Real_Object* Object0, IVP_Real_Object* Object1)
     : IVP_Collision(Delegator)                                                     // :06369bf9-:06369c0f
     , IVP_Collision_Delegator()                                                    // :06369c1b
-    , mindists(static_cast<IVP_Collision**>(std::malloc(0x20)), 8)                 // :06369c3f-:06369c58
+    , mindists(8)                 // :06369c3f-:06369c58
 {
     synapses[0].init_synapse_oo(this, Object0); // :06369c70-:06369c77
     synapses[1].init_synapse_oo(this, Object1); // :06369c7c-:06369c85

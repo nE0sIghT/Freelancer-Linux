@@ -15,6 +15,7 @@
 class IVP_Environment;
 class IVP_Real_Object;
 class IVP_Controller;
+class IVP_ListManager;
 struct IVP_Friction_Info_For_Core; // ivp_mindist.h
 class IVP_Simulation_Unit;
 
@@ -701,15 +702,11 @@ public:
     // All three are dual-mode on `(Flags & 0xC) == 4`: hashmap mode treats
     // ObjectHashMap as a real Robin-Hood container (HashMap063525f0, item
     // 3178, IVP_VHash_Store in src/IVP/ivp_utility/ivp_vhash.cpp) keyed
-    // by each Candidate's own +0x8 field; single-slot mode instead treats
-    // ObjectHashMap as AT MOST ONE cached candidate pointer stored directly
-    // (no container object at all). The candidate entries' own concrete C++
-    // type was not determined this pass -- every confirmed call site only
-    // ever touches a candidate's +0x8 field, never anything deeper -- so they
-    // stay void* rather than guessing a struct layout.
-    void* find_object_hash_entry(unsigned Key) const;
-    void register_object_hash_entry(void* Candidate);
-    void unregister_object_hash_entry(void* Candidate);
+    // by each entry's FrictionSystem pointer. Single-slot mode stores one
+    // IVP_Friction_Info_For_Core directly in ObjectHashMap.
+    IVP_Friction_Info_For_Core* find_object_hash_entry(IVP_ListManager* Key) const;
+    void register_object_hash_entry(IVP_Friction_Info_For_Core* Candidate);
+    void unregister_object_hash_entry(IVP_Friction_Info_For_Core* Candidate);
 
     // FUN_06347d50 (Common.dll.txt:411767-411786, decomp-tracker item 2873,
     // 13 insns). D-target063555b0-followup pass (2026-09-10, traced while
@@ -718,12 +715,7 @@ public:
     // clears its own embedded IVP_U_Vector<T>-shaped header at +0x0 (via
     // FUN_063449d0/item 2767, the same generic IVP_U_Vector<T>::Clear()
     // instantiation IVP_ListManager_CorePairEntry's own teardown already
-    // uses) and frees it. Every traced caller's Candidate is a small
-    // IVP_Core_ObjectHashEntry-shaped object (see ivp_mindist_limiter.cpp) --
-    // kept void* here since find/register/unregister_object_hash_entry above
-    // stay deliberately generic (item 3290's unrelated single-slot caller
-    // does not reach this specific release path, so its own shape is not
-    // assumed).
+    // uses) and frees it.
     // 2026-10-08 (claude-code:cmn-phy3): every caller (06355490, 063555b0,
     // 06355890) releases a friction system's per-core record, which is
     // IVP_Friction_Info_For_Core (ivp_mindist.h, operator_new(0xc)), and

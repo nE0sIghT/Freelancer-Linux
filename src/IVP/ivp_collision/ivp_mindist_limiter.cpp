@@ -638,10 +638,8 @@ IVP_ListManager::IVP_ListManager(IVP_Environment* EnvironmentIn)
         {
             IVP_Core* Core = Other->RegisteredCores[I];
 
-            IVP_Friction_Info_For_Core* OtherEntry = static_cast<IVP_Friction_Info_For_Core*>(
-                Core->find_object_hash_entry(static_cast<unsigned>(reinterpret_cast<uintptr_t>(Other))));
-            IVP_Friction_Info_For_Core* TargetEntry = static_cast<IVP_Friction_Info_For_Core*>(
-                Core->find_object_hash_entry(static_cast<unsigned>(reinterpret_cast<uintptr_t>(Target))));
+            IVP_Friction_Info_For_Core* OtherEntry = Core->find_object_hash_entry(Other);
+            IVP_Friction_Info_For_Core* TargetEntry = Core->find_object_hash_entry(Target);
 
             if (TargetEntry != nullptr)
             {

@@ -1030,25 +1030,18 @@ void IVP_Core::detach_controller(IVP_Controller* Controller)
 // traces one such unrelated reuse over a DIFFERENT class's own +0x20 field,
 // left blocked since that owner is not IVP_Core. This port only covers the
 // confirmed IVP_Core call sites (e.g. FUN_06356bc0/item 3262 at
-// Common.dll.txt:06356d1d). The candidate entries' own concrete C++ type was
-// not determined this pass -- no call site was found that dereferences one
-// beyond its +0x8 key field -- so it stays void*/unsigned rather than
-// guessing a struct layout.
-void* IVP_Core::find_object_hash_entry(unsigned Key) const
+// Common.dll.txt:06356d1d). The modeled candidates are per-core friction
+// entries, keyed by a pointer to their owning friction system.
+IVP_Friction_Info_For_Core* IVP_Core::find_object_hash_entry(IVP_ListManager* Key) const
 {
-    if ((this->Flags & 0xC) == 4)
+    if ((Flags & 0xc) == 4)
     {
-        if (this->ObjectHashMap == nullptr)
-            return nullptr;
-        return ((IVP_VHash_Store*)this->ObjectHashMap)->FindElem((void*)Key); // FUN_06352930
+        auto* Entries = static_cast<IVP_VHash_Store*>(ObjectHashMap);
+        return Entries != nullptr ? static_cast<IVP_Friction_Info_For_Core*>(Entries->FindElem(Key)) : nullptr;
     }
 
-    void* Candidate = this->ObjectHashMap;
-    if (Candidate == nullptr)
-        return nullptr;
-
-    unsigned CandidateKey = *reinterpret_cast<unsigned*>(reinterpret_cast<uintptr_t>(Candidate) + 0x8);
-    return (CandidateKey == Key) ? Candidate : nullptr;
+    auto* Entry = static_cast<IVP_Friction_Info_For_Core*>(ObjectHashMap);
+    return (Entry != nullptr && Entry->FrictionSystem == Key) ? Entry : nullptr;
 }
 
 // FUN_06347c80 (Common.dll.txt:411669-411731, decomp-tracker item 2871, 50
@@ -1067,7 +1060,7 @@ void* IVP_Core::find_object_hash_entry(unsigned Key) const
 // itself (Common.dll.txt:411727), discarding whatever was previously cached
 // there -- no free, since ObjectHashMap never owns the pointer in this mode
 // (see find_object_hash_entry() above).
-void IVP_Core::register_object_hash_entry(void* Candidate)
+void IVP_Core::register_object_hash_entry(IVP_Friction_Info_For_Core* Candidate)
 {
     if ((this->Flags & 0xC) == 4)
     {
@@ -1080,8 +1073,7 @@ void IVP_Core::register_object_hash_entry(void* Candidate)
                 return;
         }
 
-        unsigned CandidateKey = *reinterpret_cast<unsigned*>(reinterpret_cast<uintptr_t>(Candidate) + 0x8);
-        ((IVP_VHash_Store*)this->ObjectHashMap)->AddElem((void*)CandidateKey, Candidate); // FUN_063526d0
+        static_cast<IVP_VHash_Store*>(ObjectHashMap)->AddElem(Candidate->FrictionSystem, Candidate); // FUN_063526d0
     }
     else
     {
@@ -1096,14 +1088,13 @@ void IVP_Core::register_object_hash_entry(void* Candidate)
 // ObjectHashMap to null (Common.dll.txt:411754, `MOV [ECX+0x5c],0`, no
 // comparison) -- retail does NOT check that Candidate actually matches the
 // cached single pointer first, so this port doesn't add one either.
-void IVP_Core::unregister_object_hash_entry(void* Candidate)
+void IVP_Core::unregister_object_hash_entry(IVP_Friction_Info_For_Core* Candidate)
 {
     if ((this->Flags & 0xC) == 4)
     {
         if (this->ObjectHashMap == nullptr)
             return;
-        unsigned CandidateKey = *reinterpret_cast<unsigned*>(reinterpret_cast<uintptr_t>(Candidate) + 0x8);
-        ((IVP_VHash_Store*)this->ObjectHashMap)->RemoveElem((void*)CandidateKey); // FUN_063527e0
+        static_cast<IVP_VHash_Store*>(ObjectHashMap)->RemoveElem(Candidate->FrictionSystem); // FUN_063527e0
     }
     else
     {

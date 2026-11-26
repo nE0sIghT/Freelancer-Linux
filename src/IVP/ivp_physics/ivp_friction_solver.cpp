@@ -36,11 +36,6 @@ namespace
     // its only reference in the listing.
     int32_t G_IVP_FrictionPassCount = 0;
 
-    unsigned IVP_FrictionKey(const IVP_ListManager* FrictionSystem)
-    {
-        return static_cast<unsigned>(reinterpret_cast<uintptr_t>(FrictionSystem));
-    }
-
     // FUN_0628be40 (this = A; B): (A.z*B.z + A.y*B.y) + A.x*B.x, left in ST0.
     double IVP_Dot(const Vector& A, const Vector& B)
     {
@@ -156,10 +151,8 @@ void IVP_Friction_Solver::SetupCoordsMindists(IVP_ListManager* FrictionSystem)
         }
 
         ++Position; // 063689ac
-        LongTerm->FrictionInfos[0] = static_cast<IVP_Friction_Info_For_Core*>(
-            Dist->Sides[0].Object->core->find_object_hash_entry(IVP_FrictionKey(FrictionSystem))); // 063689a3-063689b7
-        LongTerm->FrictionInfos[1] = static_cast<IVP_Friction_Info_For_Core*>(
-            Dist->Sides[1].Object->core->find_object_hash_entry(IVP_FrictionKey(FrictionSystem))); // 063689ba-063689cd
+        LongTerm->FrictionInfos[0] = Dist->Sides[0].Object->core->find_object_hash_entry(FrictionSystem); // 063689a3-063689b7
+        LongTerm->FrictionInfos[1] = Dist->Sides[1].Object->core->find_object_hash_entry(FrictionSystem); // 063689ba-063689cd
         LongTerm->GapDistance = Dist->GapDistance;                                            // 063689d0-063689d3
         LongTerm->HasNegativePullSince = Dist->HasNegativePullSince;                       // 063689d6-063689dc
         DistsOfSystem.Add(LongTerm);                                                       // 063689df-063689ff (063441a0 when full)
@@ -606,10 +599,8 @@ void IVP_ListManager::RemoveDistFromSystem(IVP_Contact_Point* Dist)
         union_find_necessary = 1; // 063554d0-063554db
     }
 
-    IVP_Friction_Info_For_Core* Info1 = static_cast<IVP_Friction_Info_For_Core*>(
-        Core1->find_object_hash_entry(IVP_FrictionKey(this))); // 063554e1
-    IVP_Friction_Info_For_Core* Info2 = static_cast<IVP_Friction_Info_For_Core*>(
-        Core2->find_object_hash_entry(IVP_FrictionKey(this))); // 063554eb
+    IVP_Friction_Info_For_Core* Info1 = Core1->find_object_hash_entry(this); // 063554e1
+    IVP_Friction_Info_For_Core* Info2 = Core2->find_object_hash_entry(this); // 063554eb
 
     Info1->FrDists.RemoveElement(Dist); // 063554fb: 06355310
     if (Info1->FrDists.n_elems == 0)    // 06355502: 06355370

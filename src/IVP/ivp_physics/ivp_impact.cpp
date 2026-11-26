@@ -230,12 +230,20 @@ void IVP_Mindist_Do_Impact(IVP_Ledge_Mindist* Mindist, IVP_Real_Object* ObjA, IV
     LongTerm->_field48 = (float)(EnergyAfter0 - EnergyBefore0);
     LongTerm->_field4c = (float)((double)(EnergyAfter1) - EnergyBefore1);
 
+    LongTerm->Speed = SavedSpeed;
+    IVP_Contact_Situation Situation{
+        {LongTerm->ContactNormalWS.x, LongTerm->ContactNormalWS.y, LongTerm->ContactNormalWS.z, LongTerm->CollDist},
+        {SavedSpeed.x, SavedSpeed.y, SavedSpeed.z, LongTerm->ContactRadius},
+        {LongTerm->SolverContactPointWS.x, LongTerm->SolverContactPointWS.y, LongTerm->SolverContactPointWS.z, 0.0f},
+        {LongTerm->Objects[0], LongTerm->Objects[1]},
+        {static_cast<const IVP_Compact_Edge*>(LongTerm->Feature0),
+         static_cast<const IVP_Compact_Edge*>(LongTerm->Feature1)},
+    };
     IVP_Event_Collision Event;
     Event.d_time_since_last_collision = (float)(
         (((double)(NowTime.time_base) - OldTime.time_base) + NowTime.time_offset) - OldTime.time_offset);
     Event.environment = Env;
-    Event.contact_situation = reinterpret_cast<IVP_Contact_Situation*>(LongTerm);
-    LongTerm->Speed = SavedSpeed;
+    Event.contact_situation = &Situation;
 
     IVP_Environment_Notify_Listeners_C8(Env, &Event); // FUN_0634cf60
     if ((ObjA->flags & 0x2000u) != 0)
@@ -513,8 +521,7 @@ int32_t IVP_Impact_System::test_loop_all_pairs()
 // ---------------------------------------------------------------------------
 void IVP_Impact_System::clear_processed_state_of_core_dists(IVP_Core* Core)
 {
-    IVP_Friction_Info_For_Core* const Info = static_cast<IVP_Friction_Info_For_Core*>(
-        Core->find_object_hash_entry(static_cast<unsigned>(reinterpret_cast<uintptr_t>(AssociatedFs))));
+    IVP_Friction_Info_For_Core* const Info = Core->find_object_hash_entry(AssociatedFs);
     for (int32_t Index = static_cast<int32_t>(Info->FrDists.n_elems) - 1; Index >= 0; --Index)
     {
         Info->FrDists.elems[Index]->Owner->StateProcessed = 0;
