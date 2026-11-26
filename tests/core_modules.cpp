@@ -26,6 +26,27 @@ static int __cdecl count_factory(IDAComponent*, const char*, void*, void* contex
     return 1;
 }
 
+static void check_channel_binding(IChannel* channel)
+{
+    struct Owner final : IChannelOwner
+    {
+        int DACOM_API Apply(float*, unsigned long, void*, float) override { return 0; }
+    } owner;
+    int sink{}, context{}, target{};
+    const FAnimBindOut input{2, &sink, &context, reinterpret_cast<FEngineInstance*>(&target)};
+    const unsigned long key = channel->CreateTyped(&owner, 4, &input, nullptr);
+    require(key != 0 && key != 0xffffffffUL, "create typed animation channel");
+    FAnimBindOut output{};
+    require(channel->GetHeader(&output, key) == &output && output.Kind == input.Kind &&
+            output.Extra == input.Extra && output.Typed == input.Typed &&
+            output.Instance == input.Instance, "channel binding preserves all three pointers");
+    require(channel->Destroy(key) == 0, "destroy typed animation channel");
+    require(channel->GetHeader(&output, key) == &output && output.Kind == 2 &&
+            !output.Extra && !output.Typed &&
+            output.Instance == reinterpret_cast<FEngineInstance*>(-1),
+            "removed channel returns the default descriptor");
+}
+
 static void check_utf_paths(ICOManager* manager, const std::filesystem::path& root,
                             const FFileSystemDesc& file_desc)
 {
@@ -134,6 +155,8 @@ int main(int argc, char** argv)
         require(nested->QueryInterface(primaryIid, reinterpret_cast<void**>(&recovered)) >= 0 && recovered == object,
                 "nested facet recovers the actual controlling object");
         recovered->Release();
+        if (std::strcmp(factory, "Animation") == 0)
+            check_channel_binding(static_cast<IChannel*>(nested));
         nested->Release();
         require(object->Release() == 0, "facet references release the actual object");
     }

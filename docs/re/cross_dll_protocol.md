@@ -43,6 +43,9 @@ From cheap to expensive; do not jump straight to the last steps.
 - `IEngine::QueryEngineComponent` (slot 18) accepts an archetype handle as
   `std::intptr_t`. EngBase converts it back to a pointer before dispatching
   `IEngineComponent::QueryArchetype`. The invalid-handle value is `-1`.
+- `IChannel` slots 3, 4 and 16 share `FAnimBindOut`. Its sink, context and
+  instance fields carry native pointers. Channel and mixer share the same
+  descriptor type, with the original slot order and argument count.
 - ReadFile uses the two DOS/UTF prefix sizes and the complete MEM size
   declared in `readfile.h`. These are native descriptor byte counts. The
   on-disk UTF records use 32-bit words on both architectures.

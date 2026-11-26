@@ -4434,18 +4434,14 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
     std::memcpy(&PlayBlob[4], &One, sizeof(One));
     std::memcpy(&PlayBlob[5], &One, sizeof(One));
     PlayBlob[6] = 0;
-    unsigned long CreateCookie[4];
-    CreateCookie[0] = 0;
-    CreateCookie[1] = 0;
-    CreateCookie[2] = 0;
-    CreateCookie[3] = (unsigned long)-1;
+    FAnimBindOut CreateBinding{};
     for (int Index = 0; Index < Count; ++Index)
     {
         const int JointId = JointIds[Index];
         void* const JointInstance = (void*)((ptrdiff_t)JointId);
-        CreateCookie[3] = (unsigned long)JointId;
+        CreateBinding.Instance = static_cast<FEngineInstance*>(JointInstance);
         const unsigned long Key = G_Channel->CreateTyped(
-            (IChannelOwner*)Event, 4, CreateCookie, (void*)((ptrdiff_t)BindB));
+            (IChannelOwner*)Event, 4, &CreateBinding, (void*)((ptrdiff_t)BindB));
         Event->Channels[Index] = (void*)((ptrdiff_t)Key);
         G_Channel->Play(Key, (float*)PlayBlob);
 

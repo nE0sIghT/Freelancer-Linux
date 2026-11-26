@@ -725,7 +725,7 @@ void MixerBlendAttach(FAnimationObject* Animation, FTypedChannel* Typed, float D
     if (Inner == nullptr)                                        // 066160a8: retail tests it
         return;
 
-    FAnimBindOut* Desc = TypedBindDesc(Typed);
+    FAnimBindOut* Desc = &Typed->Binding;
     FMixerDescMap::iterator Entry = Inner->find(*Desc);          // 066160b0..bb FUN_06618fa0
     if (Entry == Inner->end())                                   // 066160c4..c9
     {
@@ -811,7 +811,7 @@ void MixerBlendAttach(FAnimationObject* Animation, FTypedChannel* Typed, float D
     MixerAppend(List, Blend);                                    // 066162dd..0661630
     List->BlendDuration = Duration;                              // 06616307
 
-    if (Typed->Kind != 1)                                        // 0661630a..13
+    if (Typed->Binding.Kind != 1)                                        // 0661630a..13
         return;
     if ((Flags & 0x38) == 0)                                     // 06616319 TEST CL,0x38
         return;
@@ -819,7 +819,7 @@ void MixerBlendAttach(FAnimationObject* Animation, FTypedChannel* Typed, float D
     float Predicted[3];
     Leaf->SampleDisplacement(Predicted, Duration);
     Blend->Flags |= 2;                                           // 06616334..3d
-    const float* Start = G_AnimEngine->GetInstancePosition((void*)(Typed->Field14));
+    const float* Start = G_AnimEngine->GetInstancePosition(Typed->Binding.Instance);
     Blend->PoseStart[0] = Start[0];                              // 06616352..67
     Blend->PoseStart[1] = Start[1];
     Blend->PoseStart[2] = Start[2];
@@ -847,7 +847,7 @@ void MixerUnbindTyped(FAnimationObject* Animation, FTypedChannel* Typed)
     FMixerDescMap* Inner = MixerFindKey(Animation, TypedMixerKey(Typed)); // 06615ec7..d8
     if (Inner == nullptr)
         return;
-    FMixerDescMap::iterator Entry = Inner->find(*TypedBindDesc(Typed));  // 06615ede..f7
+    FMixerDescMap::iterator Entry = Inner->find(Typed->Binding);  // 06615ede..f7
     if (Entry == Inner->end())
         return;
     FMixerList* List = &Entry->second;
@@ -906,7 +906,7 @@ unsigned char MixerHasLeaf(FAnimationObject* Animation, FTypedChannel* Typed)
     FMixerDescMap* Inner = MixerFindKey(Animation, TypedMixerKey(Typed));
     if (Inner == nullptr)
         return 0;
-    FMixerDescMap::iterator Entry = Inner->find(*TypedBindDesc(Typed)); // 06616941..81
+    FMixerDescMap::iterator Entry = Inner->find(Typed->Binding); // 06616941..81
     if (Entry == Inner->end())
         return 0;
     FMixerNode* Node = Entry->second.Head;                       // 06616983..9b
@@ -998,9 +998,9 @@ void PlaybackWriteOverlayPos(FAnimPlayback* Playback, const float* Pos, FMixerDe
     {
         FTypedChannel* Typed = Playback->Typed[Index];
         Typed->SetOverlayPos(Pos);          // 06612a91..96
-        if (Typed->Kind == 1)                                    // 06612a99..a2
+        if (Typed->Binding.Kind == 1)                                    // 06612a99..a2
         {
-            FMixerDescMap::iterator Entry = Inner->find(*TypedBindDesc(Typed)); // 06612aa4..de
+            FMixerDescMap::iterator Entry = Inner->find(Typed->Binding); // 06612aa4..de
             if (Entry != Inner->end())
             {
                 FMixerNode* Node = Entry->second.Head;           // 06612ae0..03
@@ -1034,9 +1034,9 @@ void PlaybackWriteOverlayOrient(FAnimPlayback* Playback, const float* Matrix, FM
     {
         FTypedChannel* Typed = Playback->Typed[Index];
         Typed->SetOverlayExtra(Matrix);       // 06612bc0..cb
-        if (Typed->Kind == 1)
+        if (Typed->Binding.Kind == 1)
         {
-            FMixerDescMap::iterator Entry = Inner->find(*TypedBindDesc(Typed));
+            FMixerDescMap::iterator Entry = Inner->find(Typed->Binding);
             if (Entry != Inner->end())
             {
                 FMixerNode* Node = Entry->second.Head;           // 06612c0f..3d
@@ -1066,9 +1066,9 @@ void PlaybackAddOverlayPos(FAnimPlayback* Playback, const float* Delta, FMixerDe
     {
         FTypedChannel* Typed = Playback->Typed[Index];
         Typed->AddOverlayPos(Delta);        // 06612c80..85
-        if (Typed->Kind == 1)
+        if (Typed->Binding.Kind == 1)
         {
-            FMixerDescMap::iterator Entry = Inner->find(*TypedBindDesc(Typed));
+            FMixerDescMap::iterator Entry = Inner->find(Typed->Binding);
             if (Entry != Inner->end())
             {
                 FMixerNode* Node = Entry->second.Head;           // 06612ccd..f9

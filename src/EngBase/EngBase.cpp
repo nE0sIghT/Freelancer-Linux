@@ -1307,7 +1307,7 @@ static void TypedStoreIdentityMatrix(float* Matrix)
 static unsigned long DACOM_API TypedBindType6(FPosQuatTypedChannel* This, unsigned long* Header)
 {
     TypedBind(This, Header);
-    if (This->Kind != 1)
+    if (This->Binding.Kind != 1)
     {
         TypedStoreIdentityMatrix(This->Matrix);
         This->Delta[0] = 0.0f;
@@ -1317,7 +1317,7 @@ static unsigned long DACOM_API TypedBindType6(FPosQuatTypedChannel* This, unsign
     }
     const float* HeaderF = (const float*)Header;
     const float* Block = (const float*)((size_t)(Header[6]));
-    FEngineInstance* Instance = (FEngineInstance*)((size_t)(This->Field14));
+    FEngineInstance* Instance = This->Binding.Instance;
     if (HeaderF[0] == 0.0f || (Header[1] & 0x40) != 0)
     {
         if (Block != nullptr)
@@ -1413,22 +1413,19 @@ static unsigned long ChannelPayloadBytesFromFlags(unsigned long Flags)
     return Bytes;
 }
 
-static unsigned long DACOM_API TypedBindMap(FTypedChannel* This, unsigned long* Map, void* Bind)
+static unsigned long DACOM_API TypedBindMap(FTypedChannel* This, const FAnimBindOut* Map, void* Bind)
 {
-    This->Kind = Map[0];
-    This->Field0C = Map[1];
-    This->Field10 = Map[2];
-    This->Field14 = Map[3];
+    This->Binding = *Map;
     This->Bind = Bind;
     if (This->Owner != nullptr)
         return 1;
     unsigned long Flags = 0;
     This->Archetype->GetFlags(&Flags);
     const unsigned long Bytes = ChannelPayloadBytesFromFlags(Flags);
-    if (This->Kind == 0 && G_AnimEngine != nullptr)
+    if (This->Binding.Kind == 0 && G_AnimEngine != nullptr)
     {
         unsigned long* Relative = G_AnimEngine->GetInstanceRelative(
-            (void*)(This->Field14));
+            This->Binding.Instance);
         unsigned long MixKind = 0;
         if (Relative != nullptr)
         {
@@ -1448,18 +1445,18 @@ static unsigned long DACOM_API TypedBindMap(FTypedChannel* This, unsigned long* 
             return 1;
         return 0;
     }
-    if (This->Kind == 2)
+    if (This->Binding.Kind == 2)
         return Flags == 8 ? 1 : 0;
     return Bytes == 0x1C ? 1 : 0;
 }
 
-static unsigned long DACOM_API TypedBindMapType1(FScalarTypedChannel* This, unsigned long* Map, void* Bind)
+static unsigned long DACOM_API TypedBindMapType1(FScalarTypedChannel* This, const FAnimBindOut* Map, void* Bind)
 {
     const unsigned long bBound = TypedBindMap(This, Map, Bind);
     if (bBound != 0)
     {
         unsigned long* Relative = (unsigned long*)(
-            G_AnimEngine->GetInstanceRelative((void*)(Map[3])));
+            G_AnimEngine->GetInstanceRelative(Map->Instance));
         if (Relative != nullptr)
             This->JointType = Relative[0];
     }
@@ -1842,7 +1839,7 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
         IChannelOwner* Owner = This->Owner;
         return (unsigned long)(Owner->Apply(
             Sampled, (unsigned long)((size_t)This),
-            TypedBindDesc(This), NewTime));                       // 0661b466..7e
+            &This->Binding, NewTime));                       // 0661b466..7e
     }
 
     unsigned long Flags = 0;
@@ -1854,7 +1851,7 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
         Result = TypedCollect(This, OldTime, This->Time, 3, &Keys[0][0], 0x40, &KeyCount);
         if (KeyCount == 0)                                       // 0661b4d6..d8
             return Result;
-        void* Sink = (void*)((size_t)(This->Field0C));
+        void* Sink = This->Binding.Extra;
         if (Sink == nullptr)                                     // 0661b4de..e3
             return Result;
         FChannelKeyBatch Batch;                                  // frame +0xA0
@@ -1863,7 +1860,7 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
         std::memcpy(Batch.Keys, Keys, (KeyCount & 0x1FFFFFFFu) * 2 * sizeof(float));
         IChannelSink* KeySink = (IChannelSink*)Sink;
         KeySink->OnKeys((unsigned long)((size_t)This),
-                        (void*)((size_t)(This->Field10)),
+                        This->Binding.Typed,
                         &Batch);                                  // 0661b50c..1c
         return Result;
     }
@@ -1895,7 +1892,7 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
             // Frame +0x50: a 3x3 orientation (0..8), the applied position (9..11) and the
             // matrix QuaternionToMatrix writes (12..20), which is copied over 0..8.
             float Frame[21];
-            if (This->Kind == 1)                                 // 0661b5b3..bd
+            if (This->Binding.Kind == 1)                                 // 0661b5b3..bd
             {
                 // bLast = Weight >= 0 (or unordered): TEST AH,5; JP -> ECX 0 -> SETZ 1.
                 const unsigned char bLast = This->Weight < 0.0f ? 0 : 1;
@@ -1914,13 +1911,13 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
                 Math->QuaternionToMatrix(*(FMatrix*)(&Frame[12]),
                                          *(const FQuaternion*)(Pose->AppliedQuat));
                 std::memcpy(Frame, &Frame[12], 9 * sizeof(float)); // 0661b648..5d
-                void* Sink = (void*)((size_t)(This->Field0C));
+                void* Sink = This->Binding.Extra;
                 if (Sink != nullptr)                             // 0661b65b..6e
                 {
                     IChannelSink* LoopSink = (IChannelSink*)Sink;
                     LoopSink->OnLoop((unsigned long)((size_t)This),
                                      Frame,
-                                     (void*)((size_t)(This->Field10)));
+                                     This->Binding.Typed);
                 }
             }
             // 0661b673..0661b6d6: rebind at the start the channel wraps back to.
@@ -1933,7 +1930,7 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
             Header[3] = 0;
             std::memcpy(&Header[4], &This->Scale, sizeof(float));
             std::memcpy(&Header[5], &This->Field_0x30, sizeof(float));
-            Header[6] = This->Kind == 1
+            Header[6] = This->Binding.Kind == 1
                             ? (unsigned long)((size_t)(&Frame[0]))
                             : 0;
             This->BindHeader(Header);
@@ -1988,7 +1985,7 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
 // formerly TypedEvalType6Caf0
 static unsigned long DACOM_API SetChannelOverlayPosition(FPosQuatTypedChannel* This, const float* Target)
 {
-    if (This->Kind != 1)
+    if (This->Binding.Kind != 1)
         return 0;
     const float* KeyA = nullptr;
     const float* KeyB = nullptr;
@@ -2081,7 +2078,7 @@ static unsigned long DACOM_API ApplyPositionQuaternionSample(FPosQuatTypedChanne
 {
     float Local[7];
     This->Interpolate(Local, Left, Right, Alpha);
-    const unsigned long Kind = This->Kind;
+    const unsigned long Kind = This->Binding.Kind;
     if (Kind == 1)
     {
         const double Factor = (double)(This->Field_0x30) * (double)(This->Scale);
@@ -2413,7 +2410,7 @@ static unsigned long DACOM_API TypedStepPosType6(FPosQuatTypedChannel* This, flo
 // formerly TypedEvalType6Cc40
 static unsigned long DACOM_API SetChannelOverlayOrientation(FPosQuatTypedChannel* This, const float* Orient)
 {
-    if (This->Kind != 1)
+    if (This->Binding.Kind != 1)
         return 0;
     const unsigned char* KeyA = nullptr;
     const unsigned char* KeyB = nullptr;
@@ -2432,7 +2429,7 @@ static unsigned long DACOM_API SetChannelOverlayOrientation(FPosQuatTypedChannel
     Quat[1] = Pose[4];
     Quat[2] = Pose[5];
     Quat[3] = Pose[6];
-    FEngineInstance* Instance = (FEngineInstance*)((size_t)(This->Field14));
+    FEngineInstance* Instance = This->Binding.Instance;
     const float* InstanceOrient = G_AnimEngine->GetInstanceOrientation(Instance);
     float Transposed[9];                                         // FUN_0661caa0
     Transposed[0] = InstanceOrient[0];
@@ -2483,7 +2480,7 @@ unsigned long FTypedChannel::InterpolatePose(float* Out, const float* Left, cons
 unsigned long FTypedChannel::SetTime(float Time) { return TypedSetTime(this, Time); }
 unsigned long FTypedChannel::GetType() { return TypedGetType8(this); }
 unsigned long FTypedChannel::CopySampled(float* Out) { return NoOpTypedChannelCopy(this, Out); }
-unsigned long FTypedChannel::BindMap(unsigned long* Map, void* Bind) { return TypedBindMap(this, Map, Bind); }
+unsigned long FTypedChannel::BindMap(const FAnimBindOut* Map, void* Bind) { return TypedBindMap(this, Map, Bind); }
 unsigned long FTypedChannel::SetOverlayPos(const float* Pos) { (void)Pos; return 0; }
 unsigned long FTypedChannel::SetOverlayExtra(const float* Extra) { (void)Extra; return 0; }
 unsigned long FTypedChannel::AddOverlayPos(const float* Delta) { (void)Delta; return 0; }
@@ -2498,7 +2495,7 @@ unsigned long FScalarTypedChannel::Apply(const float* Left, const float* Right, 
 unsigned long FScalarTypedChannel::InterpolatePose(float* Out, const float* Left, const float* Right, double Alpha) { return TypedWrapLerpType2(this, Out, Left, Right, Alpha); }
 unsigned long FScalarTypedChannel::GetType() { return TypedGetType1(this); }
 unsigned long FScalarTypedChannel::CopySampled(float* Out) { return TypedCopySampledDword(this, Out); }
-unsigned long FScalarTypedChannel::BindMap(unsigned long* Map, void* Bind) { return TypedBindMapType1(this, Map, Bind); }
+unsigned long FScalarTypedChannel::BindMap(const FAnimBindOut* Map, void* Bind) { return TypedBindMapType1(this, Map, Bind); }
 float* FScalarTypedChannel::GetSampled() { return Sampled; } // LAB_066121a0: LEA EAX,[ECX+0x3C]
 
 // Type 2 (06629168): 2 LAB_0661b880, 3 LAB_0661cfa0, 5 LAB_0661d040, 6 LAB_066121d0,
@@ -2548,10 +2545,7 @@ static void TypedResetPlayState(FTypedChannel* This)
 FTypedChannel::FTypedChannel(IChannelOwner* NewOwner)
 {
     Owner = NewOwner;
-    Kind = 2;
-    Field14 = 0xFFFFFFFF;
-    Field0C = 0;
-    Field10 = 0;
+    Binding = {2, nullptr, nullptr, reinterpret_cast<FEngineInstance*>(-1)};
     Archetype = nullptr;
     TypedResetPlayState(this);
 }
@@ -2561,10 +2555,7 @@ FTypedChannel::FTypedChannel(IChannelOwner* NewOwner)
 FTypedChannel::FTypedChannel(FChannelArchetypeObject* NewArchetype)
 {
     Owner = nullptr;
-    Kind = 2;
-    Field14 = 0xFFFFFFFF;
-    Field0C = 0;
-    Field10 = 0;
+    Binding = {2, nullptr, nullptr, reinterpret_cast<FEngineInstance*>(-1)};
     Archetype = NewArchetype;
     if (NewArchetype != nullptr)
         NewArchetype->AddRef();
@@ -2706,10 +2697,10 @@ static unsigned long PlaybackTouchMappedTyped(FAnimPlayback* Playback, void* Arg
 
 // The shared tail of IChannel::CreateTyped (06615a73..06615adc) and CreateFromObject
 static unsigned long ChannelBindAndInsert(FAnimationObject* Animation, FTypedChannel* Typed,
-                                          void* BindA, void* BindB, unsigned char bFreeOnRefusal)
+                                          const FAnimBindOut* BindA, void* BindB, unsigned char bFreeOnRefusal)
 {
     const unsigned long bBound =
-        Typed->BindMap((unsigned long*)BindA, BindB);
+        Typed->BindMap(BindA, BindB);
     if ((bBound & 0xFF) == 0)
     {
         if (bFreeOnRefusal != 0)                                 // 06615aab..06615ad1
@@ -2729,7 +2720,7 @@ static unsigned long ChannelBindAndInsert(FAnimationObject* Animation, FTypedCha
 
 // LAB_06615950 / IChannel+0x0C RET 0x14 (Owner, Type, BindA, BindB). Owner null -> -1
 static unsigned long DACOM_API ChannelCreateTyped(void* ChannelThis, void* Owner, unsigned long Type,
-                                                void* BindA, void* BindB)
+                                                const FAnimBindOut* BindA, void* BindB)
 {
     if (Owner == nullptr)
         return 0xFFFFFFFF;
@@ -2738,7 +2729,7 @@ static unsigned long DACOM_API ChannelCreateTyped(void* ChannelThis, void* Owner
         EngBaseFdump(kFdumpFatal, G_FdumpFileAnimComponent, 0x44D, "FATAL", "Unknown data type!\n");
         // Retail's invalid-type continuation reinterprets the owner as a channel.
         const unsigned long bBound =
-            ((FTypedChannel*)Owner)->BindMap((unsigned long*)BindA, BindB); // 06615a81
+            ((FTypedChannel*)Owner)->BindMap(BindA, BindB); // 06615a81
         if ((bBound & 0xFF) == 0)
         {
             IDAComponent** Held =
@@ -2761,7 +2752,7 @@ static unsigned long DACOM_API ChannelCreateTyped(void* ChannelThis, void* Owner
 }
 
 // LAB_06615b00 / IChannel+0x10 RET 0x10 (Object, BindA, BindB): the type is the archetype's
-static unsigned long DACOM_API ChannelCreateFromObject(void* ChannelThis, void* Object, void* BindA,
+static unsigned long DACOM_API ChannelCreateFromObject(void* ChannelThis, void* Object, const FAnimBindOut* BindA,
                                                      void* BindB)
 {
     if (Object == nullptr)
@@ -2855,19 +2846,13 @@ static float DACOM_API ChannelGetDuration(void* ChannelThis, unsigned long Key)
     return Typed->Time;
 }
 
-// LAB_066169b0 / IChannel+0x40 RET 0xC: Out always receives 16 bytes -- the channel's bind
-static unsigned long* DACOM_API ChannelGetHeader(void* ChannelThis, unsigned long* Out, unsigned long Key)
+// LAB_066169b0 / IChannel+0x40: copy the channel's descriptor or its defaults.
+static FAnimBindOut* DACOM_API ChannelGetHeader(void* ChannelThis, FAnimBindOut* Out,
+                                                unsigned long Key)
 {
-    unsigned long Default[4];
-    Default[0] = 2;
-    Default[1] = 0;
-    Default[2] = 0;
-    Default[3] = 0xFFFFFFFF;
-    const unsigned long* Source = Default;
-    FTypedChannel* Typed = FindTypedChannel(AnimationFromNested(ChannelThis, 8), Key);
-    if (Typed != nullptr)
-        Source = (const unsigned long*)(TypedBindDesc(Typed));
-    std::memcpy(Out, Source, sizeof(Default));
+    const FTypedChannel* Typed = FindTypedChannel(AnimationFromNested(ChannelThis, 8), Key);
+    *Out = Typed ? Typed->Binding : FAnimBindOut{2, nullptr, nullptr,
+                                                 reinterpret_cast<FEngineInstance*>(-1)};
     return Out;
 }
 
@@ -4429,8 +4414,7 @@ static void BindPlaybackTracks(FAnimPlayback* Playback, FEngineInstance* Root, v
         {
             FTypedChannel* Typed = *Cursor;
             bBound = (unsigned char)(
-                Typed->BindMap(
-                    (unsigned long*)(&Bind), Root));
+                Typed->BindMap(&Bind, Root));
         }
         if (bBound != 0)
         {
@@ -4594,7 +4578,7 @@ static FTypedChannel* PlaybackFindTypedByHeader(FAnimPlayback* Playback, const F
     while (Index < Playback->Typed.size())
     {
         FTypedChannel* Typed = Playback->Typed[Index];
-        const FAnimBindOut* Desc = TypedBindDesc(Typed);
+        const FAnimBindOut* Desc = &Typed->Binding;
         if (Desc->Kind == Header->Kind)                          // 06612966..7c
         {
             if (Desc->Kind == 0 || Desc->Kind == 1)              // 0661297e..84 -> 0661298e
@@ -7308,11 +7292,11 @@ static GENRESULT DACOM_API HardpointDestroyArchetype(void* Nested, FArchetypeHan
 
 // Facet wrappers retain their specific interface receiver.
 unsigned long DACOM_API FAnimationChannelFacet::CreateTyped(void* Owner, unsigned long Type,
-                                                            void* BindA, void* BindB)
+                                                            const FAnimBindOut* BindA, void* BindB)
 {
     return ChannelCreateTyped(this, Owner, Type, BindA, BindB);              // LAB_06615950
 }
-unsigned long DACOM_API FAnimationChannelFacet::CreateFromObject(void* Object, void* BindA,
+unsigned long DACOM_API FAnimationChannelFacet::CreateFromObject(void* Object, const FAnimBindOut* BindA,
                                                                  void* BindB)
 {
     return ChannelCreateFromObject(this, Object, BindA, BindB);              // LAB_06615b00
@@ -7361,7 +7345,7 @@ unsigned long DACOM_API FAnimationChannelFacet::InMixer(unsigned long Key)
 {
     return ChannelInMixer(this, Key);
 }
-unsigned long* DACOM_API FAnimationChannelFacet::GetHeader(unsigned long* Out, unsigned long Key)
+FAnimBindOut* DACOM_API FAnimationChannelFacet::GetHeader(FAnimBindOut* Out, unsigned long Key)
 {
     return ChannelGetHeader(this, Out, Key);
 }

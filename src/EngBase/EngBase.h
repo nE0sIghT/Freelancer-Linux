@@ -453,15 +453,6 @@ protected:
     ~FAnimScript() = default;
 };
 
-// Bind descriptor: kind, sink, context token and target instance.
-struct FAnimBindOut
-{
-    unsigned long Kind;
-    void* Extra;
-    void* Typed;
-    FEngineInstance* Instance;
-};
-
 // Constructors leave unspecified members uninitialized; release the archetype before freeing.
 struct FTypedChannel
 {
@@ -475,7 +466,7 @@ struct FTypedChannel
     virtual unsigned long SetTime(float Time);
     virtual unsigned long GetType();
     virtual unsigned long CopySampled(float* Out);
-    virtual unsigned long BindMap(unsigned long* Map, void* Bind);
+    virtual unsigned long BindMap(const FAnimBindOut* Map, void* Bind);
     virtual unsigned long SetOverlayPos(const float* Pos);
     virtual unsigned long SetOverlayExtra(const float* Extra);
     virtual unsigned long AddOverlayPos(const float* Delta);
@@ -485,10 +476,7 @@ struct FTypedChannel
     virtual unsigned long Step(float* Out, float Dt);
 
     IChannelOwner* Owner;                            // +0x04
-    unsigned long Kind;                              // +0x08
-    unsigned long Field0C;                           // +0x0C
-    unsigned long Field10;                           // +0x10
-    unsigned long Field14;                           // +0x14
+    FAnimBindOut Binding;                            // +0x08
     void* Bind;                                      // +0x18
     float Time;                                      // +0x1C
     // Retail +0x20: header[1] as FUN_0661af30 stores it (0661af37..3a); bit 1 loop, bit 2
@@ -516,7 +504,7 @@ struct FScalarTypedChannel : FTypedChannel
     unsigned long InterpolatePose(float* Out, const float* Left, const float* Right, double Alpha) override; // LAB_0661b8a0
     unsigned long GetType() override;                                                         // LAB_0661b870
     unsigned long CopySampled(float* Out) override;                                           // LAB_06612190
-    unsigned long BindMap(unsigned long* Map, void* Bind) override;                           // FUN_0661b830
+    unsigned long BindMap(const FAnimBindOut* Map, void* Bind) override;                           // FUN_0661b830
     float* GetSampled() override;                                                             // LAB_066121a0
 
     float Sampled[1];                                // +0x3C
@@ -590,15 +578,7 @@ static_assert(sizeof(void*) != 4 || sizeof(FVectorTypedChannel) == 0x48, "type-2
 static_assert(sizeof(void*) != 4 || sizeof(FQuatTypedChannel) == 0x4C, "type-4 channel 0x4C");
 static_assert(sizeof(void*) != 4 || sizeof(FPosQuatTypedChannel) == 0x94, "type-6 channel 0x94");
 
-// &typed+0x08: the 16-byte bind descriptor. FTypedChannel keeps Kind/Field0C/Field10/Field14
-// as four consecutive dwords, which is FAnimBindOut's layout on this 32-bit target.
-static_assert(offsetof(FTypedChannel, Field14) - offsetof(FTypedChannel, Kind) == 0xC,
-              "bind descriptor is four consecutive dwords");
-static_assert(sizeof(FAnimBindOut) == 0x10, "bind descriptor is 16 bytes");
-inline FAnimBindOut* TypedBindDesc(FTypedChannel* This)
-{
-    return (FAnimBindOut*)(&This->Kind);
-}
+static_assert(offsetof(FTypedChannel, Binding) == 2 * sizeof(void*), "channel binding offset");
 
 // Live typed channels keyed by pointer, also shared by playback records.
 using FTypedChannelSet = std::set<FTypedChannel*>;
@@ -727,9 +707,9 @@ struct FAnimation2Facet : IAnimation2
 // IChannel @ Animation +8 (slots 3..18 of 06629370: LAB_06615950 .. LAB_06616a80).
 struct FAnimationChannelFacet : IChannel
 {
-    unsigned long DACOM_API CreateTyped(void* Owner, unsigned long Type, void* BindA,
+    unsigned long DACOM_API CreateTyped(void* Owner, unsigned long Type, const FAnimBindOut* BindA,
                                         void* BindB) override;
-    unsigned long DACOM_API CreateFromObject(void* Object, void* BindA, void* BindB) override;
+    unsigned long DACOM_API CreateFromObject(void* Object, const FAnimBindOut* BindA, void* BindB) override;
     unsigned long DACOM_API Destroy(unsigned long Key) override;
     unsigned long DACOM_API GetObject(unsigned long Key, void** Out) override;
     unsigned long DACOM_API Play(unsigned long Key, float* Time) override;
@@ -741,7 +721,7 @@ struct FAnimationChannelFacet : IChannel
     GENRESULT DACOM_API SetOverlayPos(unsigned long Key, float* Pos) override;
     GENRESULT DACOM_API SetOverlayExtra(unsigned long Key, float* Extra) override;
     unsigned long DACOM_API InMixer(unsigned long Key) override;
-    unsigned long* DACOM_API GetHeader(unsigned long* Out, unsigned long Key) override;
+    FAnimBindOut* DACOM_API GetHeader(FAnimBindOut* Out, unsigned long Key) override;
     GENRESULT DACOM_API AddOverlayPos(unsigned long Key, float* Delta) override;
     GENRESULT DACOM_API GetMapped(unsigned long Key, unsigned char* Out) override;
 };

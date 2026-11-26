@@ -445,16 +445,16 @@ COMMON_API void __cdecl Add(int PlaybackId)
     for (std::vector<void*>::const_iterator ChanIt = Channels.begin(); ChanIt != Channels.end(); ++ChanIt)
     {
         // 0627d9c8..0627d9db: IChannel slot 16 (+0x40) GetHeader(&Header, channel).
-        unsigned long Header[4];
-        DALib::Channel->GetHeader(Header, (unsigned long)*ChanIt);
+        FAnimBindOut Header;
+        DALib::Channel->GetHeader(&Header, reinterpret_cast<unsigned long>(*ChanIt));
         // 0627d9de..0627d9e4: Header[0] != 0 -> next channel.
-        if (Header[0] != 0)
+        if (Header.Kind != 0)
             continue;
         // 0627d9e6..0627d9ff: Engine+0x80 GetInstanceUserData(Header[3]).
-        CObject* const Inst = (CObject*)DALib::Engine->GetInstanceUserData((void*)Header[3]);
+        CObject* const Inst = (CObject*)DALib::Engine->GetInstanceUserData(Header.Instance);
         LastInstance = Inst;
         // 0627da03..0627da08: [Inst+4] == Header[3], no null test.
-        if (Inst->EngineInstanceId == (int)Header[3])
+        if (Inst->EngineInstanceId == reinterpret_cast<long>(Header.Instance))
         {
             // 0627da0a..0627da39: FUN_0627ea60 + FUN_0630cd00 push the CObject* onto the
             // entry's member list, size++.

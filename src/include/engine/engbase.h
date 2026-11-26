@@ -283,11 +283,24 @@ struct IChannelSink
                                   void* Context) = 0; // +0x08
 };
 
+struct FEngineInstance;
+
+// Channel bind descriptor shared by EngBase and its callers.
+struct FAnimBindOut
+{
+    unsigned long Kind;
+    void* Extra;
+    void* Typed;
+    FEngineInstance* Instance;
+};
+
+static_assert(sizeof(FAnimBindOut) == 4 * sizeof(void*));
+
 struct IChannel : IDAComponent
 {
-    virtual unsigned long DACOM_API CreateTyped(void* Owner, unsigned long Type, void* BindA,
+    virtual unsigned long DACOM_API CreateTyped(void* Owner, unsigned long Type, const FAnimBindOut* BindA,
                                                   void* BindB) = 0;                     // 3
-    virtual unsigned long DACOM_API CreateFromObject(void* Object, void* BindA,
+    virtual unsigned long DACOM_API CreateFromObject(void* Object, const FAnimBindOut* BindA,
                                                      void* BindB) = 0;                  // 4
     virtual unsigned long DACOM_API Destroy(unsigned long Key) = 0;                    // 5
     virtual unsigned long DACOM_API GetObject(unsigned long Key, void** Out) = 0;       // 6
@@ -300,8 +313,8 @@ struct IChannel : IDAComponent
     virtual GENRESULT DACOM_API SetOverlayPos(unsigned long Key, float* Pos) = 0;         // 13
     virtual GENRESULT DACOM_API SetOverlayExtra(unsigned long Key, float* Extra) = 0;  // 14
     virtual unsigned long DACOM_API InMixer(unsigned long Key) = 0;                    // 15
-    // Hidden result buffer precedes Key and receives the 16-byte bind descriptor.
-    virtual unsigned long* DACOM_API GetHeader(unsigned long* Out, unsigned long Key) = 0;
+    // The result buffer precedes Key and receives the native bind descriptor.
+    virtual FAnimBindOut* DACOM_API GetHeader(FAnimBindOut* Out, unsigned long Key) = 0;
     virtual GENRESULT DACOM_API AddOverlayPos(unsigned long Key, float* Delta) = 0;     // 17
     virtual GENRESULT DACOM_API GetMapped(unsigned long Key, unsigned char* Out) = 0;      // 18
 };
