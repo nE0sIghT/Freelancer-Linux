@@ -20,6 +20,18 @@
 DisplaySettings g_display = {};
 ClientGlobals g_client = {};
 
+void RequestGameExit(HWND window)
+{
+#if defined(__linux__)
+    // The native window owns the Vulkan surface. Keep it until the renderer
+    // has released its swapchain during ClientAtExitTeardown.
+    (void)window;
+    PostQuitMessage(0);
+#else
+    DestroyWindow(window);
+#endif
+}
+
 // RenderMgr.cpp state (retail .data/.bss next to the functions below).
 HWND G_RenderMgrWindow = nullptr;          // DAT_006679f4, written by FUN_004246e0
 unsigned G_RenderSurfaceWidth = 0x280;     // DAT_00610850 (initialised .data)
@@ -277,7 +289,7 @@ LRESULT CALLBACK ClientWndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
         ClientInputOnMouseMove();
         break;
     case WM_CLOSE:
-        DestroyWindow(hwnd);
+        RequestGameExit(hwnd);
         return 0;
     case WM_DESTROY:
         PostQuitMessage(0);

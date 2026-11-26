@@ -148,6 +148,7 @@ void ApplyMipFilterControlOption(float Value);  // LAB_004246d0
 // FUN_004247c0 -- release the render device. With bRestoreWindowedMode (the fatal-error and
 // crash paths) a fullscreen session is first switched back to a windowed surface.
 void ShutdownRenderMgr(bool bRestoreWindowedMode);
+void RequestGameExit(HWND window);
 // FUN_004249c0 -- create the device buffers for the render mode in the first 0x28 bytes of Mode;
 // the pipeline writes the mode it actually got to Out (the options object at every retail call).
 bool RenderMgrCreateBuffers(HWND Hwnd, const DisplaySettings* Mode, DisplaySettings* Out);

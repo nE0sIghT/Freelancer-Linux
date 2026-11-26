@@ -54,6 +54,11 @@ int main(int argc, char** argv)
     require(g_display.width == 773 && g_display.height == 517 &&
         g_display.color_bpp == 32 && !g_display.fullscreen,
         "windowed recovery keeps requested dimensions and uses desktop color");
+    RequestGameExit(window);
+    MSG quit{};
+    require(PeekMessageA(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) &&
+        quit.message == WM_QUIT, "game exit queues shutdown");
+    require(IsWindow(window), "window survives until the renderer is released");
     // These client caches are created by RenderMgrCreateBuffers. Follow the
     // client exit order before releasing its underlying pipeline.
     FontShutdown();

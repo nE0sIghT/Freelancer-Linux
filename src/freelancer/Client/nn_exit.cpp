@@ -158,7 +158,7 @@ void NnExit::Update()
     if (bImmediate == 0)
         return;
     Close(0);
-    DestroyWindow(g_client.window);
+    RequestGameExit(g_client.window);
 }
 
 void NnExit::Draw()
@@ -191,7 +191,7 @@ intptr_t NnExit::SetProperty(int Msg, uintptr_t A, uintptr_t B)
         if (Index == 0)
         {
             Close(0);
-            DestroyWindow(g_client.window);
+            RequestGameExit(g_client.window);
             return 0;
         }
         Close(1);
@@ -224,7 +224,7 @@ bool NnExit::OnEvent(unsigned MsgId)
     case 0x11:
     case 0x13:
         Close(0);
-        DestroyWindow(g_client.window);
+        RequestGameExit(g_client.window);
         return true;
     default:
         return false;

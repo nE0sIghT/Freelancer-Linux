@@ -612,6 +612,11 @@ namespace
         CoUninitialize();
 #if defined(__linux__)
         fl_port::shutdown_client_audio();
+        if (g_client.window)
+        {
+            DestroyWindow(g_client.window);
+            g_client.window = nullptr;
+        }
 #endif
     }
 }
