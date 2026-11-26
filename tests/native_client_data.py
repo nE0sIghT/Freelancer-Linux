@@ -25,6 +25,8 @@ with tempfile.TemporaryDirectory(prefix='fl-client-data-') as temporary:
     env = dict(os.environ)
     env.pop('FREELANCER_DATA', None)
     env['XDG_CONFIG_HOME'] = str(root / 'isolated-config')
+    env['XDG_DATA_HOME'] = str(root / 'isolated-data')
+    env['XDG_DATA_DIRS'] = str(root / 'isolated-system')
 
     def run(arguments, status, expected, overrides=None):
         current = dict(env)
@@ -62,5 +64,14 @@ with tempfile.TemporaryDirectory(prefix='fl-client-data-') as temporary:
     run(['--data', str(deep), '--check-data'], 2, '259-byte engine limit')
     ini.write_text('[Freelancer]\ndata path = ' + 'x' * 300 + '\n')
     run(['--check-data'], 2, 'configuration capacity')
+    ini.write_text('[Freelancer]\ndata path = ..\\DATA\n')
+    system = Path(env['XDG_DATA_DIRS']) / 'freelancer/game/DATA'
+    user = Path(env['XDG_DATA_HOME']) / 'freelancer/game/DATA'
+    for candidate in (system, user):
+        candidate_marker = candidate / 'characters/animations/facialmale.anm'
+        candidate_marker.parent.mkdir(parents=True)
+        candidate_marker.write_bytes(b'synthetic marker')
+        run(['--check-data'], 0, str(candidate))
+    run(['--check-data', '--data', str(data)], 0, str(data.resolve()))
     marker.unlink()
     run(['--data', str(data), '--check-data'], 2, 'startup marker is missing')

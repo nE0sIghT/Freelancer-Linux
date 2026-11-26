@@ -58,6 +58,27 @@ For a packaged build, replace `--importer …` with
 `RESOURCES/*.flres` beside `DATA/`. Only resource entries are extracted.
 The generated packs are installation data and are kept outside the AppImage.
 
+To prepare the entire installation at once, use the AppImage's installer:
+
+```sh
+./Freelancer-Linux-i686.AppImage --install-data /path/to/Freelancer.iso
+```
+
+Pass a mounted disc directory instead of the ISO, or omit the path for a
+Zenity picker. The installer uses Python 3, libarchive for ISO input,
+libunshield and GNU UnRTF. The default destination is
+`${XDG_DATA_HOME:-$HOME/.local/share}/freelancer/game`. Use
+`--destination /path/to/game` to select a new installation directory.
+With a source build, run `python3 linux/tools/install_game_data.py SOURCE
+--importer build/linux-core/linux/import-game-resources`.
+
+The client honors `--data`, then `FREELANCER_DATA`, then a custom
+`data path` in `freelancer.ini`. With the stock INI value it searches
+`freelancer/game/DATA` under `XDG_DATA_HOME`, the optional runtime
+installation root `-DFL_SYSTEM_GAME_DATA_ROOT=/path/to/game`, and then
+`XDG_DATA_DIRS`. A directory named `DATA` beside `bin/` is also supported.
+The build only records the configured path as a runtime default.
+
 The native PCM library uses SDL3's device callback for playback and native
 events for ring-buffer notifications, independently of rendering.
 The narrow pthread/std backend has no WinPR/FreeRDP dependency. Thread waits

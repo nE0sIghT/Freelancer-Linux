@@ -12,6 +12,11 @@ def absolute_data(value):
 
 def main():
     arguments = sys.argv[1:]
+    payload = Path(__file__).resolve().parent
+    if arguments[:1] == ["--install-data"]:
+        installer = payload / "tools" / "install_game_data.py"
+        os.execv(sys.executable, [sys.executable, str(installer), *arguments[1:],
+                                 "--importer", str(payload / "bin/import-game-resources")])
     index = 0
     while index < len(arguments):
         if arguments[index] == "--data" and index + 1 < len(arguments):
@@ -23,7 +28,7 @@ def main():
             index += 1
     if "FREELANCER_DATA" in os.environ:
         os.environ["FREELANCER_DATA"] = absolute_data(os.environ["FREELANCER_DATA"])
-    executable = Path(__file__).resolve().parent / "bin" / "freelancer"
+    executable = payload / "bin" / "freelancer"
     os.environ["DXVK_WSI_DRIVER"] = "SDL3"
     os.chdir(executable.parent)
     os.execv(executable, [str(executable), *arguments])

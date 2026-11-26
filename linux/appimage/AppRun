@@ -5,6 +5,11 @@ appdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 payload="$appdir/usr/lib/freelancer-linux"
 bin="$payload/bin"
 
+if [ "${1-}" = "--install-data" ]; then
+    shift
+    exec python3 "$payload/tools/install_game_data.py" "$@" --importer "$bin/import-game-resources"
+fi
+
 export DXVK_WSI_DRIVER=SDL3
 if [ -n "${LD_LIBRARY_PATH-}" ]; then
     export LD_LIBRARY_PATH="$bin:$LD_LIBRARY_PATH"

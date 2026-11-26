@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
                   "       freelancer --check-data [--data DIRECTORY]\n"
                   "       freelancer --version\n"
                   "\nNative Linux client. Game DATA is required for startup.\n"
-                  "DATA: --data overrides FREELANCER_DATA, then freelancer.ini is used.\n"
+                  "DATA: --data, FREELANCER_DATA, configured INI, then XDG/system discovery.\n"
                   "Resources are read as data; engine modules are native ELF libraries.");
         return 0;
     }

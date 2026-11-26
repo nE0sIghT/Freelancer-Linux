@@ -38,6 +38,8 @@ def main():
     if not stage.is_dir():
         raise SystemExit(f"missing staged tree: {stage}")
     for relative in ("bin/freelancer", "bin/import-game-resources",
+                     "tools/install_game_data.py", "tools/generate_eula_text.py",
+                     "tools/prepare_game_resources.py",
                      "PROVENANCE.json", "CHECKSUMS.json"):
         require_file(stage / relative, "verified stage input")
     retail_names = {"eula.rtf", "eula.txt", "newplayer.fl",

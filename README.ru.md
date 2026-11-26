@@ -51,6 +51,23 @@ python3 linux/tools/prepare_game_resources.py --cabinet /путь/к/data1.cab \
 Для готовой сборки замените `--importer …` на
 `--appimage /путь/к/Freelancer-Linux-i686.AppImage`.
 
+Полную установку из ISO или каталога смонтированного диска можно подготовить
+одной командой. Без аргумента мастер предложит выбрать образ или папку.
+
+```sh
+./Freelancer-Linux-i686.AppImage --install-data /путь/к/Freelancer.iso
+```
+
+Для мастера нужны Python 3, libarchive (для ISO), libunshield и GNU UnRTF.
+Установка сохраняется в `${XDG_DATA_HOME:-$HOME/.local/share}/freelancer/game`.
+Параметр `--destination /путь/к/игре` задаёт другой новый каталог.
+
+При запуске приоритет у `--data`, затем у `FREELANCER_DATA` и явно
+изменённого `data path` из `freelancer.ini`. Со стандартным INI клиент
+проверяет пользовательский XDG-каталог, системный путь
+`-DFL_SYSTEM_GAME_DATA_ROOT=/путь/к/игре`, каталоги из `XDG_DATA_DIRS` и
+соседний с `bin/` каталог `DATA`. Системный путь используется при запуске.
+
 Нативная PCM-библиотека выводит звук через callback SDL3 и использует события
 нативной синхронизации для кольцевых буферов независимо от рендера. Проверки используют
 синтетические сэмплы и файловый драйвер SDL; они не доказывают звук в игре.
