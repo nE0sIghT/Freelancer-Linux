@@ -45,6 +45,7 @@ game data setup and developer checks.
 
 ## Credits
 
+- [Giperion][original] — creator of the original Freelancer Decomp project.
 - [Mike Kozlov (Maclay74)][maclay74] — portable replacements for assembly code.
 - [Ray Hague (darkoned12000)][darkoned12000] — Linux platform and build work.
 - [Rik Schreurs (Cellcote)][cellcote] — build improvements and amd64
@@ -60,6 +61,7 @@ game data setup and developer checks.
 - EVM — `0x6b513f6853003726502ec258351fcf6b82336d49`
 - [Boosty](https://boosty.to/ne0sight/donate)
 
+[original]: https://github.com/FreelancerDecomp/Freelancer-Decomp
 [maclay74]: https://github.com/Maclay74/freelancer-remaster
 [darkoned12000]: https://github.com/darkoned12000/Freelancer-Native-Linux
 [cellcote]: https://github.com/Cellcote/Freelancer-Decomp
