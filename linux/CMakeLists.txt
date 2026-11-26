@@ -95,7 +95,8 @@ if(FL_BUILD_LINUX_CORE)
       PkgConfig::SWSCALE PkgConfig::SWRESAMPLE)
   endif()
   add_library(movie SHARED src/movie_backend.cpp)
-  target_link_libraries(movie PRIVATE PkgConfig::SDL3 ${fl_ffmpeg_targets})
+  target_link_libraries(movie PRIVATE fl-linux-platform PkgConfig::SDL3
+    ${fl_ffmpeg_targets})
   target_link_options(movie PRIVATE -Wl,--no-undefined)
   if(FL_FFMPEG_ROOT)
     set_target_properties(movie PROPERTIES

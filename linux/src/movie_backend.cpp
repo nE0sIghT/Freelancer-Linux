@@ -1,5 +1,7 @@
 #include <SDL3/SDL.h>
 
+#include "linux_port/path_util.h"
+
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -40,9 +42,10 @@ class MoviePlayer {
     close();
     if (!requested_path || !requested_path[0]) return -1;
 
-    std::string path(requested_path);
-    std::replace(path.begin(), path.end(), '\\', '/');
-    if (avformat_open_input(&format_, path.c_str(), nullptr, nullptr) < 0) {
+    const auto path = fl_port::normalize_path_separators(requested_path);
+    const auto resolved = fl_port::resolve_path_case_insensitive({}, path);
+    const auto open_path = resolved ? resolved->string() : path;
+    if (avformat_open_input(&format_, open_path.c_str(), nullptr, nullptr) < 0) {
       std::fprintf(stderr, "movie: cannot open '%s'\n", path.c_str());
       close();
       return -1;
