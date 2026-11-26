@@ -5027,7 +5027,8 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
         }
         Source.Skeleton.reset(ConstructSkeleton());
         const std::string SkelName = "skel_" + Source.Stem;
-        if (!LoadSkeleton(Source.Skeleton.get(), SkelName.c_str(), RootFs))
+        if (!LoadSkeleton(Source.Skeleton.get(), SkelName.c_str(), RootFs) ||
+            Source.Skeleton->BoneCount == 0)
         {
             LogDeformError(0xB0, Path);
             return false;
