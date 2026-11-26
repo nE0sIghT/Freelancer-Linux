@@ -77,11 +77,11 @@ struct HardpointInfo
     char Pad[0x10];             // +0x38..+0x47
 };
 
-static_assert(sizeof(HardpointInfo) == 0x48, "HardpointInfo sizeof 0x48");
+static_assert(sizeof(HardpointInfo) == (sizeof(long) == 4 ? 0x48 : 0x50));
 
 static_assert(offsetof(HardpointInfo, Position) == 0x04, "hardpoint position at +0x04");
 static_assert(offsetof(HardpointInfo, Orient) == 0x10, "hardpoint orientation at +0x10");
-static_assert(offsetof(HardpointInfo, ParentInstance) == 0x34, "parent instance at +0x34");
+static_assert(offsetof(HardpointInfo, ParentInstance) == (sizeof(long) == 4 ? 0x34 : 0x38));
 
 // ---------------------------------------------------------------------------
 // Hardpoint lookup -- 0xae940 / 0xae960 / 0xaeb70 / 0xaeba0.
@@ -134,7 +134,7 @@ struct COMMON_API SetpointProperties
     int Posture;                // +0x20  0=stand,1=sitlow,2=sithigh,3=special, -1 default/unset
 };
 
-static_assert(sizeof(SetpointProperties) == 0x24, "SetpointProperties sizeof 0x24");
+static_assert(sizeof(SetpointProperties) == (sizeof(void*) == 4 ? 0x24 : 0x28));
 
 // ---------------------------------------------------------------------------
 // Room sub-structures
@@ -161,7 +161,7 @@ struct COMMON_API RoomCameraInfo
     float FarPlane;             // +0x3C  default 1000000.0
 };
 
-static_assert(sizeof(RoomCameraInfo) == 0x40, "RoomCameraInfo sizeof 0x40");
+static_assert(sizeof(RoomCameraInfo) == (sizeof(void*) == 4 ? 0x40 : 0x48));
 
 // SetpointInfo — named position in a room (from Thorn type 7 or INI).
 struct COMMON_API SetpointInfo
@@ -233,7 +233,7 @@ struct COMMON_API ShipPlaceInfo
     char const* LaunchingScript; // +0x3c  [PlayerShipPlacement] "launching_script" only
 };
 
-static_assert(sizeof(ShipPlaceInfo) == 0x40, "ShipPlaceInfo sizeof 0x40");
+static_assert(sizeof(ShipPlaceInfo) == (sizeof(void*) == 4 ? 0x40 : 0x50));
 
 // RoomButtonInfo — button/hotspot in a room.
 struct COMMON_API RoomButtonInfo
@@ -259,7 +259,7 @@ struct COMMON_API RoomButtonInfo
     char const* StateTransition[4]; // +0x1c/0x20/0x24/0x28  "state_transition=", up to 4 entries
 };
 
-static_assert(sizeof(RoomButtonInfo) == 0x2c, "RoomButtonInfo sizeof 0x2c");
+static_assert(sizeof(RoomButtonInfo) == (sizeof(void*) == 4 ? 0x2c : 0x50));
 
 // RoomLightInfo — light entity from Thorn type 5.
 struct COMMON_API RoomLightInfo
@@ -350,7 +350,7 @@ struct COMMON_API RoomPropInfo
 };
 
 // operator= (0x062612b0) block-copies 0x15 dwords.
-static_assert(sizeof(RoomPropInfo) == 0x54, "RoomPropInfo sizeof 0x54");
+static_assert(sizeof(RoomPropInfo) == (sizeof(void*) == 4 ? 0x54 : 0x60));
 
 // ExhaustNozzleInfo — engine exhaust nozzle offset.
 struct COMMON_API ExhaustNozzleInfo
@@ -368,8 +368,8 @@ struct COMMON_API ExhaustNozzleInfo
     Transform Offset;            // +0x0C  hardpoint Orient then Position
 };
 
-static_assert(offsetof(ExhaustNozzleInfo, Offset) == 0x0C, "ExhaustNozzleInfo+0xC transform");
-static_assert(sizeof(ExhaustNozzleInfo) == 0x3C, "ExhaustNozzleInfo sizeof 0x3C");
+static_assert(offsetof(ExhaustNozzleInfo, Offset) == (sizeof(void*) == 4 ? 0x0C : 0x10));
+static_assert(sizeof(ExhaustNozzleInfo) == (sizeof(void*) == 4 ? 0x3C : 0x40));
 
 // ---------------------------------------------------------------------------
 // HardpointSummary — runtime hardpoint enumeration from compound instances
