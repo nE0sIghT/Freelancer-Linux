@@ -1751,7 +1751,7 @@ static FDeformMesh* LoadDeformMesh(FLodHolder* Holder, IFileSystem* MeshFs, cons
         void* Handle = G_Engine->CreateArchetypeHandle(&ArchName, MeshFs);
         IVMeshPart* Library = nullptr;
         // This query ABI accepts the const IID as an opaque mutable token.
-        if (G_Engine->QueryEngineComponent((int)((intptr_t)Handle),
+        if (G_Engine->QueryEngineComponent(reinterpret_cast<std::intptr_t>(Handle),
                                            const_cast<char*>(Iids::VMeshLibrary),
                                            (void**)(&Library)) < 0)
         {

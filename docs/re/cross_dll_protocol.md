@@ -40,6 +40,9 @@ From cheap to expensive; do not jump straight to the last steps.
   header: names needed only by the module are not exported (constant collisions between DLLs).
 - Signatures in headers use modern types (`std::string`, `wchar_t`), `DACOM_API`/`__stdcall` on every interface
   method, no `virtual ~IFoo()`. There is no need to bend types toward VC6 mangling.
+- `IEngine::QueryEngineComponent` (slot 18) accepts an archetype handle as
+  `std::intptr_t`. EngBase converts it back to a pointer before dispatching
+  `IEngineComponent::QueryArchetype`. The invalid-handle value is `-1`.
 - A module is not finished while a virtual type that other modules reference is still declared
   privately inside `src/<Module>/`, or while one type has two declarations with different slot
   counts. This complements the tracker statuses, it does not replace them.

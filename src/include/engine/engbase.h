@@ -11,6 +11,7 @@
 #include "dacom.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 
 
@@ -70,7 +71,9 @@ struct IEngine : IDAComponent
     // ([ESP+0xC]) -- same order as slot 26; FUN_06622860 pushes Handle, &Out, this.
     virtual FEngineName* DACOM_API GetArchetypeName(FEngineName* Out, void* Handle) = 0; // 16
     virtual void* DACOM_API FindArchetype(FEngineName* Name) = 0;                         // 17
-    virtual GENRESULT DACOM_API QueryEngineComponent(int Id, void* Name, void** Out) = 0; // 18
+    // The legacy integer ID carries an archetype handle.
+    virtual GENRESULT DACOM_API QueryEngineComponent(std::intptr_t Id, void* Name,
+                                                      void** Out) = 0;                 // 18
     virtual unsigned long DACOM_API IsCompoundArchetype(void* Handle) = 0;                // 19
     // LAB_06622360: walks the ARCHETYPE handle's constraint records (+0x2C, stride 0x64);
     // Callback is cdecl (parent part handle, child part handle, record + 8, ctx), AL 0 stops.

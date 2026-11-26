@@ -1163,7 +1163,7 @@ namespace Archetype
 
                 void* MatHook = nullptr;
                 GENRESULT const Qi = DALib::Engine->QueryEngineComponent(
-                    static_cast<int>(reinterpret_cast<ptrdiff_t>(Handle)),
+                    reinterpret_cast<std::intptr_t>(Handle),
                     const_cast<char*>(Iids::MatHookUp), &MatHook);
                 if (Qi >= 0)
                 {

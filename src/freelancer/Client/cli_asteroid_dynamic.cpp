@@ -511,7 +511,7 @@ void CliDynamicAsteroidParseIni(FCliDynamicAsteroid* This, INI_Reader& Reader)
         // 0x00525a24..0x00525a4d: IMesh for the archetype's engine index (+0x40).
         IMesh* Mesh = nullptr;
         IRenderableMesh* RMesh = nullptr;
-        int const EngineIndex = static_cast<int>(This->Arch->EngineIndex);
+        const std::intptr_t EngineIndex = This->Arch->EngineIndex;
         if (DALib::Engine->QueryEngineComponent(EngineIndex, const_cast<char*>(Iids::Mesh),
                                                 reinterpret_cast<void**>(&Mesh)) < 0)
         {
@@ -532,7 +532,7 @@ void CliDynamicAsteroidParseIni(FCliDynamicAsteroid* This, INI_Reader& Reader)
         Mesh->GetFaceGroupPrimitiveType(&This->PrimitiveType);
         Mesh->CloseFaceGroup();
         // 0x00525ac8..0x00525ad5: DALib::Renderer slot 13 (engine index, LOD 0).
-        DALib::Renderer->SetArchetypeLod(reinterpret_cast<void*>(static_cast<intptr_t>(EngineIndex)), 0);
+        DALib::Renderer->SetArchetypeLod(reinterpret_cast<void*>(EngineIndex), 0);
         // 0x00525ad8..0x00525aee: IRenderableMesh; the result is not tested.
         DALib::Engine->QueryEngineComponent(EngineIndex,
                                             const_cast<char*>(Iids::RenderableMesh),

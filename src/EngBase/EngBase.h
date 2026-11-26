@@ -347,7 +347,7 @@ struct FEngineObject : IEngine
     unsigned long DACOM_API ReleaseHandle(void* Handle) override;
     FEngineName* DACOM_API GetArchetypeName(FEngineName* Out, void* Handle) override;
     void* DACOM_API FindArchetype(FEngineName* Name) override;
-    GENRESULT DACOM_API QueryEngineComponent(int Id, void* Name, void** Out) override;
+    GENRESULT DACOM_API QueryEngineComponent(std::intptr_t Id, void* Name, void** Out) override;
     unsigned long DACOM_API IsCompoundArchetype(void* Handle) override;
     GENRESULT DACOM_API EnumerateArchetypeConstraints(
         void* Handle, int(__cdecl* Callback)(void*, void*, void*, void*),

@@ -6879,8 +6879,8 @@ static FArchetypeHandle* DACOM_API EngineDuplicateArchetype(FEngineObject* This,
 }
 
 // FUN_06621560 / IEngine+0x48 RET 0x10: IEC+0x1C (id, name, out); first HRESULT>=0 wins.
-static GENRESULT DACOM_API EngineQueryEngineComponent(FEngineObject* This, int Id, void* Name,
-                                                     void** Out)
+static GENRESULT DACOM_API EngineQueryEngineComponent(FEngineObject* This, std::intptr_t Id,
+                                                     void* Name, void** Out)
 {
     // 06621560: *Out = 0 (no test); Id -1 or Name null -> -2; IEC +0x1C (Id, Name, Out) over
     // +0x54, the first hr >= 0 -> 0; none -> -1. No other checks.
@@ -6892,7 +6892,7 @@ static GENRESULT DACOM_API EngineQueryEngineComponent(FEngineObject* This, int I
     for (FEngineChildNode* Node = Sentinel->Next; Node != Sentinel; Node = Node->Next)
     {
         const GENRESULT Result = AsEngineComponent(Node->Object)->QueryArchetype(
-            (void*)((ptrdiff_t)Id), (const char*)Name, Out);
+            reinterpret_cast<void*>(Id), static_cast<const char*>(Name), Out);
         if (Result >= 0)
             return GR_OK;
     }
@@ -7661,7 +7661,7 @@ void* DACOM_API FEngineObject::FindArchetype(FEngineName* Name)
 {
     return EngineFindArchetype(this, Name);
 }
-GENRESULT DACOM_API FEngineObject::QueryEngineComponent(int Id, void* Name, void** Out)
+GENRESULT DACOM_API FEngineObject::QueryEngineComponent(std::intptr_t Id, void* Name, void** Out)
 {
     return EngineQueryEngineComponent(this, Id, Name, Out);
 }

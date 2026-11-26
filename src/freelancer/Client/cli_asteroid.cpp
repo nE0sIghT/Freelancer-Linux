@@ -2332,7 +2332,7 @@ namespace
                 IRenderableMesh* RMesh = nullptr;
 
                 // 0x00521588..0x005215e0: IMesh for the archetype's engine index (+0x40).
-                int const EngineIndex = static_cast<int>(Arch->EngineIndex);
+                const std::intptr_t EngineIndex = Arch->EngineIndex;
                 if (DALib::Engine->QueryEngineComponent(EngineIndex, const_cast<char*>(Iids::Mesh),
                                                         reinterpret_cast<void**>(&Mesh)) < 0)
                 {
@@ -2356,13 +2356,13 @@ namespace
                     // to [0, count - 1] and kept for the next archetype, then set (vt+0x34).
                     int LodCount = 0;
                     DALib::Renderer->GetArchetypeLodCount(
-                        reinterpret_cast<void*>(static_cast<intptr_t>(EngineIndex)), &LodCount);
+                        reinterpret_cast<void*>(EngineIndex), &LodCount);
                     if (Lod + 1 > LodCount)
                         Lod = LodCount - 1;
                     if (Lod < 0)
                         Lod = 0;
                     DALib::Renderer->SetArchetypeLod(
-                        reinterpret_cast<void*>(static_cast<intptr_t>(EngineIndex)), Lod);
+                        reinterpret_cast<void*>(EngineIndex), Lod);
 
                     // 0x00521673..0x005216b8: IRenderableMesh for the same index.
                     if (DALib::Engine->QueryEngineComponent(
