@@ -299,6 +299,18 @@ if(TARGET fl-linux-platform)
       "-screen 0 1600x1080x24 -nolisten tcp" "$<TARGET_FILE:native-numpad>")
     set_tests_properties(native-numpad PROPERTIES TIMEOUT 60 ENVIRONMENT
       "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11")
+    if(TARGET Common)
+      add_executable(native-focus-boundary native_focus_boundary.cpp)
+      target_include_directories(native-focus-boundary PRIVATE "${FL_TEST_XTST_INCLUDE}"
+        "${PROJECT_SOURCE_DIR}/src/include")
+      target_link_libraries(native-focus-boundary PRIVATE Common fl-linux-platform
+        PkgConfig::SDL3 "${FL_TEST_X11_LIBRARY}" "${FL_TEST_XTST_LIBRARY}")
+      target_compile_options(native-focus-boundary PRIVATE -fms-extensions -fdeclspec)
+      add_test(NAME native-focus-boundary COMMAND "${FL_XVFB_RUN}" -a -s
+        "-screen 0 1280x800x24 -nolisten tcp" "$<TARGET_FILE:native-focus-boundary>")
+      set_tests_properties(native-focus-boundary PROPERTIES TIMEOUT 60 ENVIRONMENT
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null;SDL_VIDEODRIVER=x11;SDL_AUDIODRIVER=dummy")
+    endif()
   endif()
   add_executable(native-dialog-contracts native_dialog_contracts.cpp)
   target_link_libraries(native-dialog-contracts PRIVATE fl-linux-platform)
