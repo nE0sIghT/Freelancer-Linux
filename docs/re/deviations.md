@@ -353,3 +353,8 @@ a second time. Relative mission names still use that directory; Windows keeps
 the original detection rules. The regression uses the actual server mission
 loader and source-built Content module, including absolute ELF names, absolute
 retail DLL aliases and relative aliases with an unrelated working directory.
+
+The font word wrapper consumes one glyph when the line is narrower than that
+glyph. The recovered implementation instead repeatedly emitted empty lines
+without consuming input. This applies on both platforms and prevents a hang;
+ordinary widths retain their existing wrapping behavior.

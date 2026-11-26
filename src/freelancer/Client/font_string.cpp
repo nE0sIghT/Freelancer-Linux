@@ -131,6 +131,10 @@ int FontStringWordWrap(IFont* Font, wchar_t const* Text, float MaxWidth,
             // 0x00418249..0x004182a8: an overflow chunk after the first is left for the next
             // line; otherwise its characters minus CR/LF are copied, the width and the length
             // reduced and the buffer terminated.
+            // A glyph wider than the whole line must still be consumed, otherwise
+            // the outer loop repeatedly produces empty lines without advancing.
+            if (bFirstChunk && BreakKind == 3 && Taken == 0)
+                Taken = 1;
             if (bFirstChunk || BreakKind != 3)
             {
                 for (int Left = Taken; Left > 0; --Left)

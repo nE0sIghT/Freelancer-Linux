@@ -379,6 +379,15 @@ int main(int argc, char** argv)
     ScreenQuadFlush(pipeline, G_ScreenQuadCurrentListKey);
     require(pipeline->EndScene() == GR_OK, "end font-swap scene");
 
+    // A box narrower than its first glyph must still consume text and return.
+    const int saved_scale_key = text_font->ScaleKey;
+    text->SetText(L"ABC");
+    text_font->ScaleKey = 0;
+    text_font->LayoutGen = 0;
+    require(FontStringChildCount(text_font) == 3, "zero-width wrap consumes one glyph per line");
+    text_font->ScaleKey = saved_scale_key;
+    text_font->LayoutGen = 0;
+
     // Consumer 5: the free-standing FHudWideText primitives the modal and login warnings use.
     // WideTextReserve grows, WideTextAssign copies a wide string, both under the host wchar_t.
     {
