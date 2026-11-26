@@ -489,8 +489,8 @@ namespace
         const float Refinement = Contact->RecomputeTangentDirection(&Direction);
 
         IVP_Core* Cores[2];
-        Cores[0] = Contact->Object1->original_core;
-        Cores[1] = Contact->Object2->original_core;
+        Cores[0] = Contact->Sides[0].Object->original_core;
+        Cores[1] = Contact->Sides[1].Object->original_core;
 
         IVP_Impact_Solver_Long_Term* Frame = Contact->Owner;
         const Vector* const ContactPointOS[2] = { &Frame->CoordOS[0], &Frame->CoordOS[1] };
@@ -944,7 +944,7 @@ namespace
     void IVP_MergeContactPairImpulse(IVP_Contact_Point* A, IVP_Contact_Point* B,
                                       Vector* AccumForA, Vector* AccumForB, float Weight)
     {
-        const float Sign = (A->Object1->core != B->Object1->core) ? -1.0f : 1.0f;
+        const float Sign = (A->Sides[0].Object->core != B->Sides[0].Object->core) ? -1.0f : 1.0f;
 
         const IVP_Impact_Solver_Long_Term* FrameA = A->Owner;
         const IVP_Impact_Solver_Long_Term* FrameB = B->Owner;
@@ -1318,7 +1318,7 @@ float IVP_Contact_Point::ClampTangentDirection(Vector* InOutDir)
             continue;
         }
 
-        IVP_Real_Object* SideObject = (Side == 0) ? Object1 : Object2;
+        IVP_Real_Object* SideObject = Sides[Side].Object;
         const IVP_U_Matrix& CoreMatrix = SideObject->original_core->MWorldFCore;
         Vector Axis;
         Axis.x = CoreMatrix.rows[0].k[0];
@@ -1857,7 +1857,7 @@ namespace
             {
                 continue;
             }
-            const uint16_t SideTypeWord = (Side == 0) ? Cp->_hash1 : Cp->_hash2;
+            const uint16_t SideTypeWord = Cp->Sides[Side].FeatureHash;
             if (static_cast<uint8_t>(SideTypeWord & 0xffu) == 3)
             {
                 continue;
@@ -1923,7 +1923,7 @@ void IVP_Contact_Point_Calc_Impact_Priority(IVP_Contact_Point* Cp)
         return;
     }
 
-    IVP_Environment* const Env = Cp->Object1->environment;
+    IVP_Environment* const Env = Cp->Sides[0].Object->environment;
     LongTerm->LastImpactTimeStep = (float)(IVP_Contact_Point_Get_Rescue_Speed_Impact(Cp, Env));
 
     float Closing = GImpactZero;
@@ -1978,7 +1978,7 @@ void IVP_Impact_Solver_Calc_Second_Friction(IVP_Impact_Solver* Solver, IVP_Conta
             continue;
         }
 
-        IVP_Real_Object* const SideObject = (Side == 0) ? Cp->Object1 : Cp->Object2;
+        IVP_Real_Object* const SideObject = Cp->Sides[Side].Object;
         const IVP_U_Matrix& CoreMatrix = SideObject->original_core->MWorldFCore;
         Vector Axis;
         Axis.x = CoreMatrix.rows[0].k[0];
@@ -2175,31 +2175,19 @@ IVP_Contact_Point::IVP_Contact_Point(IVP_Ledge_Mindist* Mindist)
 {
     std::memset(this, 0, sizeof(IVP_Contact_Point));
 
-    const IVP_Synapse_Real* const Side1Syn = Mindist->get_sorted_synapse(0);
-    IVP_Real_Object* const Side1Obj = Side1Syn->l_obj;
-    void* const OldHead1 = Side1Obj->mindist_list;
-    Object1 = Side1Obj;
-    Delta1 = -0x08;
-    Next1 = OldHead1;
-    Prev1 = nullptr;
-    if (OldHead1 != nullptr)
-        *reinterpret_cast<void**>(static_cast<char*>(OldHead1) + 0x4) = &Next1; // OldHead1->Prev
-    Side1Obj->mindist_list = &Next1;
-    _hash1 = static_cast<uint16_t>((_hash1 & 0xff00u) | (static_cast<uint16_t>(Side1Syn->status) & 0xffu));
-    Feature1 = Side1Syn->edge;
-
     const IVP_Synapse_Real* const Side2Syn = Mindist->get_sorted_synapse(1);
-    IVP_Real_Object* const Side2Obj = Side2Syn->l_obj;
-    void* const OldHead2 = Side2Obj->mindist_list;
-    Object2 = Side2Obj;
-    Delta2 = -0x1C;
-    Next2 = OldHead2;
-    Prev2 = nullptr;
-    if (OldHead2 != nullptr)
-        *reinterpret_cast<void**>(static_cast<char*>(OldHead2) + 0x4) = &Next2; // OldHead2->Prev
-    Side2Obj->mindist_list = &Next2;
-    _hash2 = static_cast<uint16_t>((_hash2 & 0xff00u) | (static_cast<uint16_t>(Side2Syn->status) & 0xffu));
-    Feature2 = Side2Syn->edge;
+    const IVP_Synapse_Real* const Synapses[] = { Mindist->get_sorted_synapse(0), Side2Syn };
+    for (size_t Index = 0; Index < 2; ++Index)
+    {
+        IVP_Contact_Point_Link& Link = Sides[Index];
+        const IVP_Synapse_Real& Synapse = *Synapses[Index];
+        Link.Object = Synapse.l_obj;
+        Link.RecordOffset = -static_cast<int16_t>(
+            offsetof(IVP_Contact_Point, Sides) + Index * sizeof(Link));
+        Link.FeatureHash = static_cast<uint16_t>(Synapse.status) & 0xffu;
+        Link.Feature = Synapse.edge;
+        Link.Insert(Link.Object->mindist_list);
+    }
 
     // Raw dword copies of the float time halves (MOV, no FPU).
     _envTick68 = Mindist->synapse[0].l_obj->environment->current_time.time_base;

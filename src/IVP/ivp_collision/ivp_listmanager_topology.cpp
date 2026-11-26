@@ -45,8 +45,8 @@ namespace
         IVP_Real_Object* Objects[2];            // +0x3c / +0x40
         void* CompactEdges[2];                  // +0x44 / +0x48: Feature1 / Feature2
     };
-    static_assert(offsetof(FIVP_ContactPointDeletedEvent, Objects) == 0x3c, "event +0x3c");
-    static_assert(offsetof(FIVP_ContactPointDeletedEvent, CompactEdges) == 0x44, "event +0x44");
+    static_assert(offsetof(FIVP_ContactPointDeletedEvent, Objects) == (sizeof(void*) == 4 ? 0x3c : 0x48), "event +0x3c");
+    static_assert(offsetof(FIVP_ContactPointDeletedEvent, CompactEdges) == (sizeof(void*) == 4 ? 0x44 : 0x58), "event +0x44");
 }
 
 // ---------------------------------------------------------------------
@@ -68,14 +68,14 @@ namespace
 // ---------------------------------------------------------------------
 void IVP_UnlinkPairRecordFromObjects(IVP_Contact_Point* Record)
 {
-    IVP_Real_Object* Object1 = Record->Object1;
-    IVP_Real_Object* Object2 = Record->Object2;
+    IVP_Real_Object* Object1 = Record->Sides[0].Object;
+    IVP_Real_Object* Object2 = Record->Sides[1].Object;
     IVP_Environment* Environment = Object1->environment;
 
     Object1->surface_manager->remove_reference_to_ledge(
-        reinterpret_cast<IVP_Compact_Edge*>(Record->Feature1)->GetCompactLedge());
+        Record->Sides[0].Feature->GetCompactLedge());
     Object2->surface_manager->remove_reference_to_ledge(
-        reinterpret_cast<IVP_Compact_Edge*>(Record->Feature2)->GetCompactLedge());
+        Record->Sides[1].Feature->GetCompactLedge());
 
     FIVP_ContactPointDeletedEvent Event;
     std::memset(&Event, 0, sizeof(Event));
@@ -84,8 +84,8 @@ void IVP_UnlinkPairRecordFromObjects(IVP_Contact_Point* Record)
     Event.ContactPoint = Record;
     Event.Objects[0] = Object1;
     Event.Objects[1] = Object2;
-    Event.CompactEdges[0] = Record->Feature1;
-    Event.CompactEdges[1] = Record->Feature2;
+    Event.CompactEdges[0] = Record->Sides[0].Feature;
+    Event.CompactEdges[1] = Record->Sides[1].Feature;
 
     IVP_Environment_Notify_Listeners_C8_Slot3(Environment, &Event);
 
@@ -98,25 +98,8 @@ void IVP_UnlinkPairRecordFromObjects(IVP_Contact_Point* Record)
         Environment->cluster_manager->fire_event_friction_slot3(Object2, &Event); // 0634b140
     }
 
-    // Side 1 (Common.dll.txt:063552b9-063552dd): unlink node #1
-    // (Next1/Prev1, +0x08/+0x0c) from Object1->mindist_list.
-    if (Record->Next1 != nullptr)
-        *reinterpret_cast<void**>(static_cast<char*>(Record->Next1) + 0x4) = Record->Prev1;
-
-    if (Record->Prev1 != nullptr)
-        *reinterpret_cast<void**>(Record->Prev1) = Record->Next1;
-    else
-        Record->Object1->mindist_list = Record->Next1;
-
-    // Side 2 (Common.dll.txt:063552dd-0635530e): exact mirror, node #2
-    // (Next2/Prev2, +0x1c/+0x20) / Object2->mindist_list.
-    if (Record->Next2 != nullptr)
-        *reinterpret_cast<void**>(static_cast<char*>(Record->Next2) + 0x4) = Record->Prev2;
-
-    if (Record->Prev2 != nullptr)
-        *reinterpret_cast<void**>(Record->Prev2) = Record->Next2;
-    else
-        Record->Object2->mindist_list = Record->Next2;
+    Record->Sides[0].Remove(Object1->mindist_list);
+    Record->Sides[1].Remove(Object2->mindist_list);
 }
 
 // ---------------------------------------------------------------------------

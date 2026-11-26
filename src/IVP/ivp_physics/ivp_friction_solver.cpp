@@ -157,9 +157,9 @@ void IVP_Friction_Solver::SetupCoordsMindists(IVP_ListManager* FrictionSystem)
 
         ++Position; // 063689ac
         LongTerm->FrictionInfos[0] = static_cast<IVP_Friction_Info_For_Core*>(
-            Dist->Object1->core->find_object_hash_entry(IVP_FrictionKey(FrictionSystem))); // 063689a3-063689b7
+            Dist->Sides[0].Object->core->find_object_hash_entry(IVP_FrictionKey(FrictionSystem))); // 063689a3-063689b7
         LongTerm->FrictionInfos[1] = static_cast<IVP_Friction_Info_For_Core*>(
-            Dist->Object2->core->find_object_hash_entry(IVP_FrictionKey(FrictionSystem))); // 063689ba-063689cd
+            Dist->Sides[1].Object->core->find_object_hash_entry(IVP_FrictionKey(FrictionSystem))); // 063689ba-063689cd
         LongTerm->GapDistance = Dist->GapDistance;                                            // 063689d0-063689d3
         LongTerm->HasNegativePullSince = Dist->HasNegativePullSince;                       // 063689d6-063689dc
         DistsOfSystem.Add(LongTerm);                                                       // 063689df-063689ff (063441a0 when full)
@@ -596,8 +596,8 @@ void IVP_Friction_Solver::DoResultingPushes(IVP_ListManager* FrictionSystem)
 // 06355490 (RET 4)
 void IVP_ListManager::RemoveDistFromSystem(IVP_Contact_Point* Dist)
 {
-    IVP_Core* Core1 = Dist->Object1->core; // EDI
-    IVP_Core* Core2 = Dist->Object2->core; // EBX
+    IVP_Core* Core1 = Dist->Sides[0].Object->core; // EDI
+    IVP_Core* Core2 = Dist->Sides[1].Object->core; // EBX
     Core1->update_time_of_last_motion();   // 063554ad: 063470e0
     Core2->update_time_of_last_motion();   // 063554b4
     RemoveCtx(Dist);                       // 063554be: 0634b8d0
@@ -734,7 +734,7 @@ void IVP_ListManager::RecheckFrDistsBeforeSolve()
             if (!(Limit >= (double)(Dist->GapDistance)))
             {
                 // 06368dd8-06368dfd: both original cores share Flags bit 0 or 1 -> move to the head.
-                const unsigned Shared = Dist->Object2->original_core->Flags & Dist->Object1->original_core->Flags;
+                const unsigned Shared = Dist->Sides[1].Object->original_core->Flags & Dist->Sides[0].Object->original_core->Flags;
                 if ((Shared & 0x3) != 0)
                 {
                     RemoveCtx(Dist); // 0634b8d0

@@ -1188,7 +1188,49 @@ static_assert(offsetof(IVP_Impact_Solver, FrictionVectorWS) == 0x10C, "IVP_Impac
 // ivp_mindist_limiter.cpp's IVP_ListManager section).
 class IVP_ListManager;
 
-#pragma pack(push, 4)
+struct IVP_Contact_Point;
+
+struct IVP_Contact_Point_Link
+{
+    IVP_Contact_Point_Link* Next;
+    IVP_Contact_Point_Link* Prev;
+    IVP_Real_Object* Object;
+    int16_t RecordOffset;
+    uint16_t FeatureHash;
+    IVP_Compact_Edge* Feature;
+
+    IVP_Contact_Point* GetRecord()
+    {
+        return reinterpret_cast<IVP_Contact_Point*>(
+            reinterpret_cast<uintptr_t>(this) + RecordOffset);
+    }
+
+    void Insert(IVP_Contact_Point_Link*& Head)
+    {
+        Next = Head;
+        Prev = nullptr;
+        if (Head != nullptr)
+            Head->Prev = this;
+        Head = this;
+    }
+
+    void Remove(IVP_Contact_Point_Link*& Head)
+    {
+        if (Next != nullptr)
+            Next->Prev = Prev;
+        if (Prev != nullptr)
+            Prev->Next = Next;
+        else
+            Head = Next;
+    }
+};
+
+static_assert(sizeof(IVP_Contact_Point_Link) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(IVP_Contact_Point_Link, Prev) == sizeof(void*));
+static_assert(offsetof(IVP_Contact_Point_Link, Object) == 2 * sizeof(void*));
+static_assert(offsetof(IVP_Contact_Point_Link, RecordOffset) == 3 * sizeof(void*));
+static_assert(offsetof(IVP_Contact_Point_Link, Feature) == 4 * sizeof(void*));
+
 struct IVP_Contact_Point
 {
     // RETYPED (D-listmanager pass, 2026-09-10, from `_pad00[0x08]`). D-item3004
@@ -1205,37 +1247,8 @@ struct IVP_Contact_Point
     IVP_Contact_Point* ListManagerListNext; // +0x00
     IVP_Contact_Point* ListManagerListPrev; // +0x04
 
-    // Embedded intrusive-list node #1, threaded into Object1->+0x28's list.
-    // RETYPED (D-ctx-resolve pass, 2026-09-10, from `IVP_Contact_Point*`)
-    // -- these do NOT point at another record's base. Retail's raw list
-    // entries are NODE pointers (the embedded Next1/Next2 sub-struct's own
-    // address, i.e. record+0x08 or record+0x1C for whichever side a given
-    // record was linked under), recovered back to a record base only via the
-    // node's own self-relative Delta field (Delta1/Delta2 below) -- see
-    // IVP_FindExistingPairRecord/IVP_Contact_Point::IVP_Contact_Point in
-    // ivp_mindist_limiter.cpp, the real port of FUN_0635a900/FUN_063539d0,
-    // for the walking/insertion code that actually uses this convention.
-    void* Next1; // +0x08
-    void* Prev1; // +0x0C
-    IVP_Real_Object* Object1;       // +0x10: CONFIRMED (ctor FUN_063539d0:06353a05 copies one of Mindist->ObjectA/
-                                    // ObjectB here, selected by the same StateFlags-bit-0x100 tag FUN_06356bc0's own
-                                    // entry code uses; independently re-read by FUN_0634b900/item 3003 at this exact
-                                    // offset, and by FUN_063595c0 which dereferences Object1->+0x18/environment).
-    int16_t Delta1;                 // +0x14: self-relative link, base(this+0x8) to record base (always -0x8)
-    uint16_t _hash1;                 // +0x16: XOR-combined with ShapeType(side1)'s low byte at construction; exact
-                                    // purpose (type tag? hash bucket key?) not independently resolved -- placeholder.
-    void* Feature1;                  // +0x18: tagged IVP_Compact_Edge* copy (Mindist->FeatureA/FeatureB, side-1-matched)
-
-    // Embedded intrusive-list node #2 -- exact mirror of node #1, threaded into Object2->+0x28's list instead
-    // (Object2 = the OTHER of Mindist->ObjectA/ObjectB, selected via the complementary StateFlags tag).
-    // RETYPED (D-ctx-resolve pass, 2026-09-10) -- see Next1/Prev1's comment above.
-    void* Next2; // +0x1C
-    void* Prev2; // +0x20
-    IVP_Real_Object* Object2;       // +0x24: CONFIRMED, same evidence class as Object1 (also independently re-read by
-                                    // FUN_0634b900/item 3003 at this exact offset).
-    int16_t Delta2;                  // +0x28: self-relative link (always -0x1c)
-    uint16_t _hash2;                  // +0x2A: mirror of _hash1
-    void* Feature2;                   // +0x2C: mirror of Feature1, other side
+    // Each side is linked into the corresponding object's contact list.
+    IVP_Contact_Point_Link Sides[2];
 
     // RETYPED (d229:cluster-06355200 pass, 2026-09-10, from `_pad30[0x04]`).
     // FUN_06355cc0 (decomp-tracker item 3234, Common.dll.txt:436391-436432)
@@ -1411,40 +1424,31 @@ struct IVP_Contact_Point
     // Defined in ivp_contact_point.cpp; caller IVP_ListManager::reset_time.
     void ShiftTimeStamp(float DeltaBase, float DeltaOffset);
 };
-#pragma pack(pop)
-static_assert(sizeof(IVP_Contact_Point) == 0x74, "retail operator_new(0x74), FUN_0635a950/FUN_063539d0");
-static_assert(offsetof(IVP_Contact_Point, Next1) == 0x08, "IVP_Contact_Point+0x08");
-static_assert(offsetof(IVP_Contact_Point, Prev1) == 0x0C, "IVP_Contact_Point+0x0C");
-static_assert(offsetof(IVP_Contact_Point, MassFactor) == 0x30, "IVP_Contact_Point+0x30");
-static_assert(offsetof(IVP_Contact_Point, Object1) == 0x10, "IVP_Contact_Point+0x10");
-static_assert(offsetof(IVP_Contact_Point, Delta1) == 0x14, "IVP_Contact_Point+0x14");
-static_assert(offsetof(IVP_Contact_Point, Feature1) == 0x18, "IVP_Contact_Point+0x18");
-static_assert(offsetof(IVP_Contact_Point, Next2) == 0x1C, "IVP_Contact_Point+0x1C");
-static_assert(offsetof(IVP_Contact_Point, Prev2) == 0x20, "IVP_Contact_Point+0x20");
-static_assert(offsetof(IVP_Contact_Point, Object2) == 0x24, "IVP_Contact_Point+0x24");
-static_assert(offsetof(IVP_Contact_Point, Delta2) == 0x28, "IVP_Contact_Point+0x28");
-static_assert(offsetof(IVP_Contact_Point, Feature2) == 0x2C, "IVP_Contact_Point+0x2C");
-static_assert(offsetof(IVP_Contact_Point, Owner) == 0x40, "IVP_Contact_Point+0x40 -- the resolved Owner field");
-static_assert(offsetof(IVP_Contact_Point, ListManagerListNext) == 0x00, "IVP_Contact_Point+0x00");
-static_assert(offsetof(IVP_Contact_Point, SolverMode) == 0x34, "IVP_Contact_Point+0x34");
-static_assert(offsetof(IVP_Contact_Point, SpanFrictionS) == 0x38, "IVP_Contact_Point+0x38");
-static_assert(offsetof(IVP_Contact_Point, FrictionCoefficient) == 0x44, "IVP_Contact_Point+0x44");
-static_assert(offsetof(IVP_Contact_Point, FrictionCorrection) == 0x48, "IVP_Contact_Point+0x48");
-static_assert(offsetof(IVP_Contact_Point, TangentWork) == 0x50, "IVP_Contact_Point+0x50");
-static_assert(offsetof(IVP_Contact_Point, NowFrictionPressure) == 0x54, "IVP_Contact_Point+0x54");
-static_assert(offsetof(IVP_Contact_Point, _field4c) == 0x4C, "IVP_Contact_Point+0x4C");
-static_assert(offsetof(IVP_Contact_Point, GapDistance) == 0x58, "IVP_Contact_Point+0x58");
-static_assert(offsetof(IVP_Contact_Point, _const5c) == 0x5C, "IVP_Contact_Point+0x5C");
-static_assert(offsetof(IVP_Contact_Point, _flags60) == 0x60, "IVP_Contact_Point+0x60");
-static_assert(offsetof(IVP_Contact_Point, HasNegativePullSince) == 0x64, "IVP_Contact_Point+0x64");
+static_assert(sizeof(IVP_Contact_Point) == (sizeof(void*) == 4 ? 0x74 : 0xb0));
+static_assert(offsetof(IVP_Contact_Point, ListManagerListNext) == 0);
+static_assert(offsetof(IVP_Contact_Point, ListManagerListPrev) == sizeof(void*));
+static_assert(offsetof(IVP_Contact_Point, Sides) == 2 * sizeof(void*));
+static_assert(offsetof(IVP_Contact_Point, MassFactor) == (sizeof(void*) == 4 ? 0x30 : 0x60));
+static_assert(offsetof(IVP_Contact_Point, Owner) == (sizeof(void*) == 4 ? 0x40 : 0x70));
+static_assert(offsetof(IVP_Contact_Point, SolverMode) == (sizeof(void*) == 4 ? 0x34 : 0x64));
+static_assert(offsetof(IVP_Contact_Point, SpanFrictionS) == (sizeof(void*) == 4 ? 0x38 : 0x68));
+static_assert(offsetof(IVP_Contact_Point, FrictionCoefficient) == (sizeof(void*) == 4 ? 0x44 : 0x78));
+static_assert(offsetof(IVP_Contact_Point, FrictionCorrection) == (sizeof(void*) == 4 ? 0x48 : 0x7c));
+static_assert(offsetof(IVP_Contact_Point, TangentWork) == (sizeof(void*) == 4 ? 0x50 : 0x84));
+static_assert(offsetof(IVP_Contact_Point, NowFrictionPressure) == (sizeof(void*) == 4 ? 0x54 : 0x88));
+static_assert(offsetof(IVP_Contact_Point, _field4c) == (sizeof(void*) == 4 ? 0x4c : 0x80));
+static_assert(offsetof(IVP_Contact_Point, GapDistance) == (sizeof(void*) == 4 ? 0x58 : 0x8c));
+static_assert(offsetof(IVP_Contact_Point, _const5c) == (sizeof(void*) == 4 ? 0x5c : 0x90));
+static_assert(offsetof(IVP_Contact_Point, _flags60) == (sizeof(void*) == 4 ? 0x60 : 0x94));
+static_assert(offsetof(IVP_Contact_Point, HasNegativePullSince) == (sizeof(void*) == 4 ? 0x64 : 0x98));
 static_assert(offsetof(IVP_Impact_Solver_Long_Term, IndexInFs) == (sizeof(void*) == 4 ? 0x50 : 0x68));
 static_assert(offsetof(IVP_Impact_Solver_Long_Term, FrictionIsBroken) == (sizeof(void*) == 4 ? 0x55 : 0x6d));
 static_assert(offsetof(IVP_Impact_Solver_Long_Term, FrictionInfos) == (sizeof(void*) == 4 ? 0x58 : 0x70));
 static_assert(offsetof(IVP_Impact_Solver_Long_Term, HasNegativePullSince) == (sizeof(void*) == 4 ? 0x60 : 0x80));
 static_assert(offsetof(IVP_Impact_Solver_Long_Term, GapDistance) == (sizeof(void*) == 4 ? 0x64 : 0x84));
-static_assert(offsetof(IVP_Contact_Point, _envTick68) == 0x68, "IVP_Contact_Point+0x68");
-static_assert(offsetof(IVP_Contact_Point, _envTick6c) == 0x6C, "IVP_Contact_Point+0x6C");
-static_assert(offsetof(IVP_Contact_Point, ListManagerOwner) == 0x70, "IVP_Contact_Point+0x70");
+static_assert(offsetof(IVP_Contact_Point, _envTick68) == (sizeof(void*) == 4 ? 0x68 : 0x9c));
+static_assert(offsetof(IVP_Contact_Point, _envTick6c) == (sizeof(void*) == 4 ? 0x6c : 0xa0));
+static_assert(offsetof(IVP_Contact_Point, ListManagerOwner) == (sizeof(void*) == 4 ? 0x70 : 0xa8));
 
 // ---------------------------------------------------------------------------
 // "ListManager": per-(SimUnit-or-Core-group) IVP_Contact_Point registry

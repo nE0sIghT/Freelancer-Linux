@@ -894,21 +894,20 @@ void IVP_Real_Object::unlink_contact_points(bool bSilently)
 {
     for (;;)
     {
-        char* const Node = static_cast<char*>(mindist_list); // :0634555d-:06345566
+        IVP_Contact_Point_Link* const Node = mindist_list; // :0634555d-:06345566
         if (Node == nullptr)
         {
             break;
         }
-        IVP_Contact_Point* const Record =
-            reinterpret_cast<IVP_Contact_Point*>(Node + *reinterpret_cast<int16_t*>(Node + 0xc)); // :06345568 / :0634557a
+        IVP_Contact_Point* const Record = Node->GetRecord(); // :06345568 / :0634557a
         IVP_ListManager* const FrictionSystem = Record->ListManagerOwner; // :06345570 (+0x70)
-        IVP_Core* const Core2 = Record->Object2->original_core;          // :0634556c-:06345574 (+0x24 -> +0x9c)
+        IVP_Core* const Core2 = Record->Sides[1].Object->original_core;          // :0634556c-:06345574 (+0x24 -> +0x9c)
 
         // :0634557c-:06345590: `TEST EBP,EBP; JNZ` -- not silent wakes both
         // cores, Object1's first (FUN_06347d80).
         if (!bSilently)
         {
-            Record->Object1->original_core->wake_or_ensure_simulation();
+            Record->Sides[0].Object->original_core->wake_or_ensure_simulation();
             Core2->wake_or_ensure_simulation();
         }
 

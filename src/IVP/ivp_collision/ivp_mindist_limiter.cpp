@@ -277,16 +277,16 @@ namespace
     {
         const IVP_Synapse_Real& SynA = Mindist->synapse[0];
         const IVP_Synapse_Real& SynB = Mindist->synapse[1];
-        if (Record->Object1 == SynA.l_obj && Record->Object2 == SynB.l_obj)
+        if (Record->Sides[0].Object == SynA.l_obj && Record->Sides[1].Object == SynB.l_obj)
         {
-            if (IVP_CompareSideFeature(Record->_hash1, Record->Feature1, SynA.status, SynA.edge)
-             && IVP_CompareSideFeature(Record->_hash2, Record->Feature2, SynB.status, SynB.edge))
+            if (IVP_CompareSideFeature(Record->Sides[0].FeatureHash, Record->Sides[0].Feature, SynA.status, SynA.edge)
+             && IVP_CompareSideFeature(Record->Sides[1].FeatureHash, Record->Sides[1].Feature, SynB.status, SynB.edge))
                 return true;
         }
-        if (Record->Object2 == SynA.l_obj && Record->Object1 == SynB.l_obj)
+        if (Record->Sides[1].Object == SynA.l_obj && Record->Sides[0].Object == SynB.l_obj)
         {
-            if (IVP_CompareSideFeature(Record->_hash2, Record->Feature2, SynA.status, SynA.edge)
-             && IVP_CompareSideFeature(Record->_hash1, Record->Feature1, SynB.status, SynB.edge))
+            if (IVP_CompareSideFeature(Record->Sides[1].FeatureHash, Record->Sides[1].Feature, SynA.status, SynA.edge)
+             && IVP_CompareSideFeature(Record->Sides[0].FeatureHash, Record->Sides[0].Feature, SynB.status, SynB.edge))
                 return true;
         }
         return false;
@@ -317,16 +317,13 @@ namespace
     inline IVP_Contact_Point* IVP_FindExistingPairRecord(IVP_Ledge_Mindist* Mindist)
     {
         IVP_Real_Object* const ObjB = Mindist->synapse[1].l_obj;
-        void* NodePtr = Mindist->synapse[0].l_obj->mindist_list;
-        while (NodePtr != nullptr)
+        for (IVP_Contact_Point_Link* Node = Mindist->synapse[0].l_obj->mindist_list;
+             Node != nullptr; Node = Node->Next)
         {
-            char* NodeBytes = static_cast<char*>(NodePtr);
-            int16_t Delta = *reinterpret_cast<int16_t*>(NodeBytes + 0x0C); // Delta1/Delta2, self-relative
-            IVP_Contact_Point* Record = reinterpret_cast<IVP_Contact_Point*>(NodeBytes + Delta);
-            if ((Record->Object1 == ObjB || Record->Object2 == ObjB)
+            IVP_Contact_Point* const Record = Node->GetRecord();
+            if ((Record->Sides[0].Object == ObjB || Record->Sides[1].Object == ObjB)
                 && IVP_ConfirmPairRecordMatch(Record, Mindist))
                 return Record;
-            NodePtr = *reinterpret_cast<void**>(NodeBytes); // Next field, node+0x00
         }
         return nullptr;
     }
@@ -476,8 +473,8 @@ IVP_ListManager::IVP_ListManager(IVP_Environment* EnvironmentIn)
     {
         // Common.dll.txt:0634b916-0634b938: Ctx->0x24/->0x98 and Ctx->0x10/
         // ->0x98 (Object2->core / Object1->core, already-declared fields).
-        IVP_Core* CoreA = Ctx->Object1->core;
-        IVP_Core* CoreB = Ctx->Object2->core;
+        IVP_Core* CoreA = Ctx->Sides[0].Object->core;
+        IVP_Core* CoreB = Ctx->Sides[1].Object->core;
 
         IVP_ListManager_CorePairEntry* Entry = FindCorePairEntry(CoreA, CoreB);
         if (Entry == nullptr)
@@ -581,8 +578,8 @@ IVP_ListManager::IVP_ListManager(IVP_Environment* EnvironmentIn)
     //     allocator mismatch; now `delete`.
     int IVP_ListManager::RetirePairRecordBookkeeping(IVP_Contact_Point* Dist)
     {
-        IVP_Core* CoreA = Dist->Object1->core;
-        IVP_Core* CoreB = Dist->Object2->core;
+        IVP_Core* CoreA = Dist->Sides[0].Object->core;
+        IVP_Core* CoreB = Dist->Sides[1].Object->core;
         IVP_ListManager_CorePairEntry* Entry = FindCorePairEntry(CoreA, CoreB);
         if (Entry == nullptr)
         {
@@ -736,8 +733,8 @@ void IVP_ResolvePairRecordSideMaterialSlots(IVP_Contact_Point* Candidate, IVP_Ma
     {
         for (int Side = 0; Side < 2; ++Side)
         {
-            IVP_Real_Object* SideObject = (Side == 0) ? Candidate->Object1 : Candidate->Object2;
-            void* SideFeature = (Side == 0) ? Candidate->Feature1 : Candidate->Feature2;
+            IVP_Real_Object* SideObject = Candidate->Sides[Side].Object;
+            void* SideFeature = Candidate->Sides[Side].Feature;
 
             const uint32_t Tag = IVP_ReadFeatureTag7(SideFeature);
             if (Tag == 0)
@@ -746,7 +743,7 @@ void IVP_ResolvePairRecordSideMaterialSlots(IVP_Contact_Point* Candidate, IVP_Ma
             }
             else
             {
-                OutArray[Side] = Candidate->Object1->environment->l_material_manager
+                OutArray[Side] = Candidate->Sides[0].Object->environment->l_material_manager
                     ->get_material_by_index(nullptr, static_cast<int>(Tag));
             }
         }
@@ -761,8 +758,8 @@ void IVP_ResolvePairRecordSideMaterialSlots(IVP_Contact_Point* Candidate, IVP_Ma
     // 2026-10-08 (cmn-ivp3d): IVP_Core 063465a0 / 063464a0 call it too.
     void IVP_PopulatePairRecordIntoOwner(IVP_Contact_Point* Candidate, IVP_Impact_Solver_Long_Term* Owner)
     {
-        IVP_Real_Object* Object1 = Candidate->Object1;
-        IVP_Real_Object* Object2 = Candidate->Object2;
+        IVP_Real_Object* Object1 = Candidate->Sides[0].Object;
+        IVP_Real_Object* Object2 = Candidate->Sides[1].Object;
 
         // .text:06358c60-06358c64.
         IVP_ResolvePairRecordSideMaterialSlots(Candidate, Owner->Materials);
@@ -770,8 +767,8 @@ void IVP_ResolvePairRecordSideMaterialSlots(IVP_Contact_Point* Candidate, IVP_Ma
         // .text:06358c69-06358c7b.
         Owner->Objects[0] = Object1;
         Owner->Objects[1] = Object2;
-        Owner->Feature0 = Candidate->Feature1;
-        Owner->Feature1 = Candidate->Feature2;
+        Owner->Feature0 = Candidate->Sides[0].Feature;
+        Owner->Feature1 = Candidate->Sides[1].Feature;
 
         // .text:06358c7e-06358c97: slot 2 (elasticity) into Owner+0x60, then
         // slot 1 (friction) into Candidate+0x44, each stored straight off the
@@ -795,7 +792,7 @@ namespace
         static_assert(std::is_trivially_default_constructible<IVP_Impact_Solver_Long_Term>::value &&
                       std::is_trivially_destructible<IVP_Impact_Solver_Long_Term>::value,
                       "Contact frames must not construct or retain owned resources in the scratch arena");
-        IVP_Environment* const Environment = Candidate->Object1->environment;
+        IVP_Environment* const Environment = Candidate->Sides[0].Object->environment;
         void* const Storage = Environment->vector_cores_frozen->GetMem(
             static_cast<int>(sizeof(IVP_Impact_Solver_Long_Term)));
         IVP_Impact_Solver_Long_Term* const Owner = ::new (Storage) IVP_Impact_Solver_Long_Term;
@@ -805,10 +802,6 @@ namespace
         return Owner;
     }
 
-    // Retail offsets for the contact point fields used by the frame builders.
-    static_assert(offsetof(IVP_Contact_Point, _field4c) == 0x4C, "IVP_Contact_Point+0x4C");
-    static_assert(offsetof(IVP_Contact_Point, GapDistance) == 0x58, "IVP_Contact_Point+0x58");
-    static_assert(offsetof(IVP_Contact_Point, _flags60) == 0x60, "IVP_Contact_Point+0x60");
     static_assert(offsetof(IVP_Impact_Solver_Long_Term, ContactNormalWS) == 0x00, "IVP_Impact_Solver_Long_Term+0x00");
 
     // The owner's ContactNormalWS (+0x00) and TangentAxis0 (+0x78) are 16-byte
@@ -1089,26 +1082,25 @@ void IVP_UpdatePairRecordContactFrame(IVP_Contact_Point* Candidate)
 {
     IVP_Impact_Solver_Long_Term* const Owner = IVP_AllocatePairRecordOwner(Candidate);
 
-    const int32_t ShapeTag1 = static_cast<int8_t>(static_cast<uint8_t>(Candidate->_hash1 & 0xFFu));
-    const int32_t ShapeTag2 = static_cast<int8_t>(static_cast<uint8_t>(Candidate->_hash2 & 0xFFu));
+    const int32_t ShapeTag1 = static_cast<int8_t>(static_cast<uint8_t>(Candidate->Sides[0].FeatureHash & 0xFFu));
+    const int32_t ShapeTag2 = static_cast<int8_t>(static_cast<uint8_t>(Candidate->Sides[1].FeatureHash & 0xFFu));
     Vector Situation = { 0.0f, 0.0f, 0.0f };
 
-    IVP_Compact_Edge* const Edge2 = static_cast<IVP_Compact_Edge*>(Candidate->Feature2);
+    IVP_Compact_Edge* const Edge2 = Candidate->Sides[1].Feature;
     IVP_Cache_Ledge_Point Cache2;
     Cache2.compact_ledge = Edge2->GetCompactLedge();
-    Cache2.cache_object = Candidate->Object2->ResolveNarrowPhaseCacheSlot(); // :0635a290
-    Cache2.object = Candidate->Object2;
+    Cache2.cache_object = Candidate->Sides[1].Object->ResolveNarrowPhaseCacheSlot(); // :0635a290
+    Cache2.object = Candidate->Sides[1].Object;
     Cache2.compact_poly_points = Cache2.compact_ledge->GetPointArray();
-    // The library's friction synapse (record+0x1c); none of the leaves reads it.
-    Cache2.synapse = reinterpret_cast<IVP_Synapse_Real*>(&Candidate->Next2);
+    Cache2.synapse = nullptr;
 
-    IVP_Compact_Edge* const Edge1 = static_cast<IVP_Compact_Edge*>(Candidate->Feature1);
+    IVP_Compact_Edge* const Edge1 = Candidate->Sides[0].Feature;
     IVP_Cache_Ledge_Point Cache1;
     Cache1.compact_ledge = Edge1->GetCompactLedge();
-    Cache1.cache_object = Candidate->Object1->ResolveNarrowPhaseCacheSlot(); // :0635a2da
-    Cache1.object = Candidate->Object1;
+    Cache1.cache_object = Candidate->Sides[0].Object->ResolveNarrowPhaseCacheSlot(); // :0635a2da
+    Cache1.object = Candidate->Sides[0].Object;
     Cache1.compact_poly_points = Cache1.compact_ledge->GetPointArray();
-    Cache1.synapse = reinterpret_cast<IVP_Synapse_Real*>(&Candidate->Next1); // record+0x8
+    Cache1.synapse = nullptr;
 
     IVP_U_Point PointA; // local_38
     IVP_U_Point PointB; // local_68
@@ -1160,14 +1152,14 @@ void IVP_UpdatePairRecordContactFrame(IVP_Contact_Point* Candidate)
     }
 
     // :0635a41d-:0635a432 FUN_0628be60(dst = base = &SolverContactPointWS, dir = &ContactNormalWS, r1).
-    const float Radius1 = Candidate->Object1->field_94;
+    const float Radius1 = Candidate->Sides[0].Object->field_94;
     Owner->SolverContactPointWS.y = (float)((double)(Radius1) * Owner->ContactNormalWS.y + Owner->SolverContactPointWS.y);
     Owner->SolverContactPointWS.z = (float)((double)(Radius1) * Owner->ContactNormalWS.z + Owner->SolverContactPointWS.z);
     Owner->SolverContactPointWS.x = (float)((double)(Radius1) * Owner->ContactNormalWS.x + Owner->SolverContactPointWS.x);
 
     // :0635a437-:0635a45b.
     const double SurfaceGap = (double)(Candidate->GapDistance) -
-                              ((double)(Candidate->Object2->field_94) + Radius1);
+                              ((double)(Candidate->Sides[1].Object->field_94) + Radius1);
     Candidate->GapDistance = (float)(SurfaceGap);
     if (!(SurfaceGap >= 0.0))
         Candidate->GapDistance = 0.0f;
@@ -1187,7 +1179,7 @@ void IVP_UpdatePairRecordContactFrame(IVP_Contact_Point* Candidate)
     Vector RelativeSpeed; // local_58
 
     // ---- side 1, object1's core (:0635a4b3-:0635a685) ----
-    IVP_Core* const Core0 = Candidate->Object1->core;
+    IVP_Core* const Core0 = Candidate->Sides[0].Object->core;
     if ((*reinterpret_cast<const uint8_t*>(Core0) & 0x0Cu) != 0)
     {
         // :0635a64e-:0635a67f
@@ -1243,7 +1235,7 @@ void IVP_UpdatePairRecordContactFrame(IVP_Contact_Point* Candidate)
     }
 
     // ---- side 2, object2's core (:0635a688-:0635a85b) ----
-    IVP_Core* const Core1 = Candidate->Object2->core;
+    IVP_Core* const Core1 = Candidate->Sides[1].Object->core;
     if ((*reinterpret_cast<const uint8_t*>(Core1) & 0x0Cu) != 0)
     {
         // :0635a835-:0635a859
@@ -1304,7 +1296,7 @@ void IVP_UpdatePairRecordContactFrame(IVP_Contact_Point* Candidate)
     Owner->EffectiveMassDenomRecip = (float)(1.0 / (double)(Owner->EffectiveMassDenom));
 
     // :0635a86a-:0635a899 the environment's split current_time (two floats).
-    IVP_Environment* const Env = Candidate->Object1->environment;
+    IVP_Environment* const Env = Candidate->Sides[0].Object->environment;
     const float NowBase = *reinterpret_cast<const float*>(&Env->current_time.time_base);
     const float NowOffset = *reinterpret_cast<const float*>(&Env->current_time.time_offset);
     const double DeltaTime = (((double)(NowBase) - Candidate->_envTick68) + NowOffset) - Candidate->_envTick6c;
@@ -2291,7 +2283,7 @@ namespace
     //     re-read through Object->environment.
     void IVP_Create_Cp_In_Advance_Pretension(IVP_Ledge_Mindist* Mindist, IVP_Real_Object* Object, float Gap)
     {
-        char* const Node = static_cast<char*>(Object->mindist_list);
+        IVP_Contact_Point_Link* const Node = Object->mindist_list;
         if (Node == nullptr)
         {
             return;
@@ -2304,8 +2296,7 @@ namespace
             IVP_Try_To_Generate_Managed_Friction(Mindist, &FrictionSystem, &HavingNew, nullptr, 1);
         if (HavingNew == 1)
         {
-            IVP_Contact_Point* const Old = reinterpret_cast<IVP_Contact_Point*>(
-                Node + *reinterpret_cast<const int16_t*>(Node + 0xc));
+            IVP_Contact_Point* const Old = Node->GetRecord();
             const float SavedTick68 = Old->_envTick68;
             const float SavedTick6c = Old->_envTick6c;
             IVP_Environment* const Env = Object->environment;
@@ -3609,8 +3600,8 @@ void IVP_ComputePairRecordMassFactor(IVP_Contact_Point* Record)
         Record->SolverMode = 1;
     }
 
-    IVP_Core* Core1 = Record->Object1->core;
-    IVP_Core* Core2 = Record->Object2->core;
+    IVP_Core* Core1 = Record->Sides[0].Object->core;
+    IVP_Core* Core2 = Record->Sides[1].Object->core;
 
     if ((Core1->Flags & 0xc) != 0 || (Core1->Flags & 0x300) != 0)
     {

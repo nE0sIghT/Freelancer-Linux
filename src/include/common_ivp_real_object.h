@@ -33,6 +33,7 @@ class IVP_OV_Element; // src/IVP/ivp_physics/ivp_ov_element.h -- IVP_Real_Object
 // src/IVP/ivp_physics/ivp_mindist.h -- the node type IVP_Real_Object::
 // synapse_list_head (+0x20) heads. Only a pointer is needed here.
 class IVP_Synapse_Real;
+struct IVP_Contact_Point_Link;
 class IVP_Controller_Phantom; // src/IVP/ivp_physics/ivp_phantom.h (cmn-ivp3d)
 class IVP_Template_Phantom;   // src/IVP/ivp_physics/ivp_phantom.h (cmn-ivp3d)
 
@@ -643,7 +644,7 @@ public:
     // Prev(+0xc) threading as synapse_list_head (cmn-phy5, 2026-10-08; was
     // `void* field_24`).
     IVP_Synapse_Real* invalid_synapse_list_head; // +0x24
-    void*               mindist_list;     // +0x28
+    IVP_Contact_Point_Link* mindist_list;     // +0x28
     IVP_U_Quat*         q_core_f_object;  // +0x2C
     IVP_U_Point         shift_core_f_object; // +0x30 (16 bytes)
     // +0x40: D-item3192-leaves pass (2026-09-10). RETYPED from a bare

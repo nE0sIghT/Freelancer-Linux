@@ -58,16 +58,6 @@ namespace
         std::memcpy(&Value, &Bits, sizeof(Value));
         return Value;
     }
-
-    char* IVP_Contact_Node_Next(char* Node)
-    {
-        return *reinterpret_cast<char**>(Node); // `MOV EDI,[EAX]`
-    }
-
-    IVP_Contact_Point* IVP_Contact_Node_Record(char* Node)
-    {
-        return reinterpret_cast<IVP_Contact_Point*>(Node + *reinterpret_cast<int16_t*>(Node + 0xc)); // `MOVSX ESI,word [EAX+0xc]; ADD ESI,EAX`
-    }
 }
 
 // ============================================================================
@@ -132,19 +122,19 @@ static void IVP_Core_Recalc_Contact_Points_Of_Fixed_Core(IVP_Core* Core)
     IVP_Impact_Solver_Long_Term Info; // the stack long-term info (ESP+0x14), only +0x52 / +0x54 reset per use
     for (int32_t ObjIndex = static_cast<int32_t>(Core->Objects.n_elems) - 1; ObjIndex >= 0; --ObjIndex) // count read once (:063464b8)
     {
-        char* Node = static_cast<char*>(Core->Objects.elems[ObjIndex]->mindist_list); // :063464cc-:063464d2
+        IVP_Contact_Point_Link* Node = Core->Objects.elems[ObjIndex]->mindist_list; // :063464cc-:063464d2
         while (Node != nullptr)
         {
-            IVP_Contact_Point* const Record = IVP_Contact_Node_Record(Node);
-            char* const Next = IVP_Contact_Node_Next(Node); // read first (:063464e1)
+            IVP_Contact_Point* const Record = Node->GetRecord();
+            IVP_Contact_Point_Link* const Next = Node->Next; // read first (:063464e1)
 
             IVP_ListManager* const FrictionSystem = Record->ListManagerOwner;              // :063464e5
             FrictionSystem->union_find_necessary = 1;                                      // :063464e8-:063464f4
 
-            IVP_Core* OtherCore = Record->Object1->core;                                   // :063464f7-:063464fa
+            IVP_Core* OtherCore = Record->Sides[0].Object->core;                                   // :063464f7-:063464fa
             if (OtherCore == Core)
             {
-                OtherCore = Record->Object2->core;                                         // :06346504-:06346507
+                OtherCore = Record->Sides[1].Object->core;                                         // :06346504-:06346507
             }
 
             if ((static_cast<uint8_t>(OtherCore->Flags) & 0xcu) != 0)                      // :0634650d `TEST byte [ECX],0xc`
@@ -222,17 +212,17 @@ void __fastcall FUN_063465a0(IVP_Core* Core)
     ++Core->Environment->vector_cores_frozen->State;
     for (int32_t ObjIndex = static_cast<int32_t>(Core->Objects.n_elems) - 1; ObjIndex >= 0; --ObjIndex) // count read once (:06346651)
     {
-        char* Node = static_cast<char*>(Core->Objects.elems[ObjIndex]->mindist_list); // :06346661-:06346667
+        IVP_Contact_Point_Link* Node = Core->Objects.elems[ObjIndex]->mindist_list; // :06346661-:06346667
         if (Node == nullptr)
         {
             continue;
         }
         // The friction system of the first contact point; every other one is
         // merged into it (:06346672-:06346676, :06346684-:0634668b).
-        IVP_ListManager* const FrictionSystem = IVP_Contact_Node_Record(Node)->ListManagerOwner;
+        IVP_ListManager* const FrictionSystem = Node->GetRecord()->ListManagerOwner;
         do
         {
-            IVP_Contact_Point* const Record = IVP_Contact_Node_Record(Node);
+            IVP_Contact_Point* const Record = Node->GetRecord();
             if (Record->ListManagerOwner != FrictionSystem)
             {
                 FrictionSystem->MergeFrom(Record->ListManagerOwner); // FUN_063555b0
@@ -246,7 +236,7 @@ void __fastcall FUN_063465a0(IVP_Core* Core)
             IVP_PopulatePairRecordIntoOwner(Record, &Info);  // :063466e9 FUN_06358c50
             IVP_ComputePairRecordMassFactor(Record);         // :063466f0 FUN_063562d0
 
-            Node = IVP_Contact_Node_Next(Node); // :063466f5, read after the calls
+            Node = Node->Next; // :063466f5, read after the calls
         } while (Node != nullptr);
     }
     --Core->Environment->vector_cores_frozen->State;        // :0634670f-:06346718
