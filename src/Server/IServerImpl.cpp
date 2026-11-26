@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "../include/common_server.h"
+#include "game_random.h"
 #include "../include/server_iserverimpl.h"   // IServerImpl, Server
 #include "../include/server_cobject.h"
 #include "../include/server_gameobject.h"
@@ -3196,7 +3197,7 @@ extern "C" int __cdecl Server_ControllerSetHeartbeat(unsigned int Flid, float In
     FControllerNode* node = Server_ControllerFind(Flid);   // .text:06d4403c FUN_06d43600
     if (node == nullptr) return -2;
     node->HeartbeatTimer = Interval;
-    node->HeartbeatAccum = (float)rand() * (1.0f / 32768.0f) * Interval;
+    node->HeartbeatAccum = (float)GameRand15() * (1.0f / 32768.0f) * Interval;
     return 0;
 }
 

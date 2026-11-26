@@ -12,6 +12,7 @@
 // spawner (StarSystem FUN_06d092c0) allocates 0x60.
 
 #include "../include/server_gameobject.h"
+#include "game_random.h"
 #include "../include/server_sysdb.h"   // StarSystem::explode / find_object
 #include "../include/common_misc.h"    // SUBOBJ_ID_NONE, DamageList
 #include "../include/common_id.h"      // ID_String::IsEmpty
@@ -147,7 +148,7 @@ void CounterMeasure::divert_missiles()
 
         // .text:06ce6399-06ce63b0: `rand() * 100` divided by 0x8000 with the
         // signed-division rounding fix-up (CDQ / AND EDX,0x7fff / ADD / SAR 0xf).
-        int const Roll = (std::rand() * 100) / 0x8000;
+        int const Roll = (GameRand15() * 100) / 0x8000;
 
         // .text:06ce63a2-06ce63bf: JG -- a roll above DiversionPctg (+0x88, the
         // archetype fetched again through the raw CBase::Object) keeps the target.

@@ -1,4 +1,5 @@
 #include "portable_utf16.h"
+#include "game_random.h"
 // Freelancer Decomp: a reimplementation of the Freelancer (2003) game client and engine,
 // faithful to the behaviour of the original game.
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
@@ -4052,14 +4053,14 @@ SERVER_API int __cdecl GetEmptyPos(const unsigned int& system_id_ref, const Tran
             double const Step = 3.0517578125e-05;                        // .rdata:06d656b8 (float 2^-15)
             double const TwoPi = 6.2831854820251465;                     // .rdata:06d66b80
             if (Selection == 3u) {
-                double const U1 = static_cast<double>(rand()) * Step;    // .text:06cf9da8
-                double const U2 = static_cast<double>(rand()) * Step;    // .text:06cf9dbf
-                Offset.x = static_cast<float>(static_cast<double>(rand()) * Step *
+                double const U1 = static_cast<double>(GameRand15()) * Step;    // .text:06cf9da8
+                double const U2 = static_cast<double>(GameRand15()) * Step;    // .text:06cf9dbf
+                Offset.x = static_cast<float>(static_cast<double>(GameRand15()) * Step *
                                               static_cast<double>(Radius)); // .text:06cf9dda
                 Offset.y = static_cast<float>(static_cast<double>(Radius) * U2); // .text:06cf9ded
                 Offset.z = static_cast<float>(static_cast<double>(Radius) * U1); // .text:06cf9e00
             } else {
-                double const Angle = static_cast<double>(rand()) * Step * TwoPi; // .text:06cf9cd4 / 06cf9cda
+                double const Angle = static_cast<double>(GameRand15()) * Step * TwoPi; // .text:06cf9cd4 / 06cf9cda
                 float const C = static_cast<float>(std::cos(Angle) * static_cast<double>(Radius)); // FCOS
                 float const S = static_cast<float>(std::sin(Angle) * static_cast<double>(Radius)); // FSIN
                 if (Selection == 0u) {                                   // .text:06cf9cba

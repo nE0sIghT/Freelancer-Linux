@@ -26,6 +26,7 @@
 //    is PlayerData_LoadSelectedCharacter below.
 
 #include "../include/common_pub.h"
+#include "game_random.h"
 #include "../include/common_server.h"          // Players (PlayerDB::operator[])
 #include "../include/common_server_playerdb.h"
 #include "../include/server_savegame.h"
@@ -705,7 +706,7 @@ bool __cdecl PlayerData_SaveGame(PlayerData& Slot, char const* Name,
         // .text:06d4c91e -- ESI = rand(); up to 200 probes of <dir>\Save%04x.fl
         // (the extension is NOT masked in MP here). A name is free when
         // GetFileAttributesA fails with ERROR_FILE_NOT_FOUND.
-        int Seed = rand();
+        int Seed = GameRand15();
         for (int Attempt = 1; ; ++Attempt) {
             char Candidate[0x20];
             sprintf(Candidate, "Save%04x", static_cast<int>(static_cast<short>(Seed))); // MOVSX

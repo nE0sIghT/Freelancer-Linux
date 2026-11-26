@@ -11,6 +11,7 @@
 // ===========================================================================
 
 #include "../include/server_gameobject.h"
+#include "game_random.h"
 #include "../include/common_timing.h"  // Timing::read
 #include "../include/server_sysdb.h"   // StarSystem::on_object_destroyed (GameObject::destroy)
 #include "../include/common_misc.h"    // SUBOBJ_ID_NONE (Ship::allocate_equip_id)
@@ -3960,7 +3961,7 @@ int EqObj::build_loot(EquipDesc const& Desc, std::vector<FLootRecord>& Out)
         // .text:06cec051 .. 06cec105 -- a random push: Scale = rand() / 32768
         // (DAT_06d656b8, kept as a double), a random unit vector times 2 * Scale
         // (each component rounded to float), times 15 (DAT_06d651a8), added.
-        double const Scale = static_cast<double>(rand()) * 3.0517578125e-05;
+        double const Scale = static_cast<double>(GameRand15()) * 3.0517578125e-05;
         Vector const Direction = random_on_unit_sphere();
         Vector const Push = { static_cast<float>((Scale + Scale) * Direction.x),
                               static_cast<float>((Scale + Scale) * Direction.y),
@@ -3974,12 +3975,12 @@ int EqObj::build_loot(EquipDesc const& Desc, std::vector<FLootRecord>& Out)
         // first and third columns: A, B = rand() / 32768 * 0.8 - 0.4 (doubles
         // DAT_06d656b0 / DAT_06d656a8, each rounded to float);
         // AngularVelocity = col0 * A + col2 * B.
-        float const SpinA = static_cast<float>(static_cast<double>(rand()) * 3.0517578125e-05 *
+        float const SpinA = static_cast<float>(static_cast<double>(GameRand15()) * 3.0517578125e-05 *
                                                0.800000011920929 - 0.4000000059604645);
         float const Col0X = Record.Orientation.E[0][0] * SpinA;
         float const Col0Y = Record.Orientation.E[1][0] * SpinA;
         float const Col0Z = Record.Orientation.E[2][0] * SpinA;
-        float const SpinB = static_cast<float>(static_cast<double>(rand()) * 3.0517578125e-05 *
+        float const SpinB = static_cast<float>(static_cast<double>(GameRand15()) * 3.0517578125e-05 *
                                                0.800000011920929 - 0.4000000059604645);
         // .text:06cec1b3 .. 06cec211 -- the x and y products stay on the x87
         // stack before the add; only z's product is stored (FSTP [ESP+0xe0])
@@ -4062,7 +4063,7 @@ bool EqObj::build_equip_loot(CAttachedEquip const* Equip, FLootRecord& Out)
 
     // .text:06cec38b .. 06cec3ca -- times rand() / 32768 * 0.5 + 0.75 (doubles
     // DAT_06d656d8 / DAT_06d656d0).
-    double const Jitter = static_cast<double>(rand()) * 3.0517578125e-05 * 0.5 + 0.75;
+    double const Jitter = static_cast<double>(GameRand15()) * 3.0517578125e-05 * 0.5 + 0.75;
     Impulse.x = static_cast<float>(Jitter * Impulse.x);
     Impulse.y = static_cast<float>(Jitter * Impulse.y);
     Impulse.z = static_cast<float>(Jitter * Impulse.z);
@@ -4076,16 +4077,16 @@ bool EqObj::build_equip_loot(CAttachedEquip const* Equip, FLootRecord& Out)
 
     // .text:06cec3ee .. 06cec448 -- three rand() / 32768 values; the FIRST goes
     // to y, the second to x, the third to z.
-    float const SpinY = static_cast<float>(rand()) * 3.0517578125e-05f;
-    float const SpinX = static_cast<float>(rand()) * 3.0517578125e-05f;
-    float const SpinZ = static_cast<float>(rand()) * 3.0517578125e-05f;
+    float const SpinY = static_cast<float>(GameRand15()) * 3.0517578125e-05f;
+    float const SpinX = static_cast<float>(GameRand15()) * 3.0517578125e-05f;
+    float const SpinZ = static_cast<float>(GameRand15()) * 3.0517578125e-05f;
     Out.AngularVelocity.x = SpinX;
     Out.AngularVelocity.y = SpinY;
     Out.AngularVelocity.z = SpinZ;
 
     // .text:06cec44b .. 06cec4ae -- normalised and scaled to rand() / 32768 * 3
     // + 2 (doubles DAT_06d656c8 / DAT_06d656c0): factor = (float)(s / |v|).
-    double const Spin = static_cast<double>(rand()) * 3.0517578125e-05 * 3.0 + 2.0;
+    double const Spin = static_cast<double>(GameRand15()) * 3.0517578125e-05 * 3.0 + 2.0;
     double const Length = sqrt(static_cast<double>(SpinX) * SpinX +
                                static_cast<double>(SpinY) * SpinY +
                                static_cast<double>(SpinZ) * SpinZ);
@@ -5166,13 +5167,13 @@ void Ship::tick_jettison(float Dt)
     // the first scales the orientation's column 0, the second its column 2.
     Matrix const& M = Record.Orientation;
     float const A = static_cast<float>(
-        static_cast<double>(static_cast<float>(rand()) * 3.0517578125e-05f) *
+        static_cast<double>(static_cast<float>(GameRand15()) * 3.0517578125e-05f) *
         static_cast<double>(0.8f) - static_cast<double>(0.4f));
     float const Ax = M.E[0][0] * A;                         // .text:06d0172c
     float const Ay = M.E[1][0] * A;                         // .text:06d01738
     float const Az = M.E[2][0] * A;                         // .text:06d01744
     float const B = static_cast<float>(
-        static_cast<double>(static_cast<float>(rand()) * 3.0517578125e-05f) *
+        static_cast<double>(static_cast<float>(GameRand15()) * 3.0517578125e-05f) *
         static_cast<double>(0.8f) - static_cast<double>(0.4f));
     // .text:06d01785 .. 06d017db  column 2 * B, plus the column-0 terms.
     Record.AngularVelocity.x = M.E[0][2] * B + Ax;
@@ -5245,7 +5246,7 @@ void Ship::compute_jettison_launch(Vector* OutPos, Matrix* OutOrient, Vector* Ou
     // .text:06d01973 .. 06d019aa  speed = (rand() * 2^-15 * 0.5 + 0.75)
     // (.rdata:06d656d8 / .rdata:06d656d0, doubles) * JETTISONED_CARGO_VELOCITY.
     double const Speed =
-        (static_cast<double>(static_cast<float>(rand()) * 3.0517578125e-05f) * 0.5 + 0.75) *
+        (static_cast<double>(static_cast<float>(GameRand15()) * 3.0517578125e-05f) * 0.5 + 0.75) *
         static_cast<double>(JETTISONED_CARGO_VELOCITY);
     // .text:06d019ac .. 06d019c4  |OutVel| = sqrt((x*x + y*y) + z*z); the scale
     // Speed / |OutVel| is stored as a float (.text:06d019c4 FSTP [ESP+0x34]).
@@ -6278,7 +6279,7 @@ void Solar::ChooseSystemArrivalLocation(GameObject* Arriving, Vector& OutPos, Ma
     if ((TypeBits & 0x40u) != 0 || (TypeBits & 0x800u) != 0)
     {
         Transform const Xform = reinterpret_cast<Transform const&>(get_orientation());
-        int const Random = rand();
+        int const Random = GameRand15();
         double const Angle = static_cast<double>(static_cast<float>(Random) * 3.0517578125e-05f)
                            * 6.2831854820251465;
         Vector Local;

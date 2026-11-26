@@ -10,6 +10,7 @@
 // server_gameobject.cpp.
 
 #include "../include/server_gameobject.h"
+#include "game_random.h"
 #include "../include/server_sysdb.h"   // StarSystem::explode / find_object, StarSystem_DamageObject
 #include "../include/common_misc.h"    // LOOT_UNSEEN_*, SUBOBJ_ID_ROOT / SUBOBJ_ID_POWER
 #include "../include/common_id.h"      // ID_String::IsEmpty / get_string
@@ -386,7 +387,7 @@ void Loot::split_stack()
         // .text:06cf2e4b-06cf2edd: a random push. rand() * 2^-15 (.rdata:06d656b8) is kept as a
         // double, doubled (FADD ST0,ST0), times random_on_unit_sphere -- each component stored as
         // a float -- then times 10.0f (.rdata:06d65f98) and added to the velocity.
-        int const SpeedRoll = rand();
+        int const SpeedRoll = GameRand15();
         double const Speed = static_cast<double>(SpeedRoll) * (1.0 / 32768.0);
         Vector const Direction = random_on_unit_sphere();
         double const Speed2 = Speed + Speed;
@@ -409,7 +410,7 @@ void Loot::split_stack()
         // E[2][0]) scaled by rand() * 2^-15 * 0.8 - 0.4 (.rdata:06d656b0 / 06d656a8, doubles);
         // the scale is stored as a float.
         Matrix const& Rot = Record.Orientation;
-        int const SpinRollA = rand();
+        int const SpinRollA = GameRand15();
         float const SpinA = static_cast<float>(
             static_cast<double>(SpinRollA) * (1.0 / 32768.0) * 0.8 - 0.4);
         Vector SpinX;
@@ -418,7 +419,7 @@ void Loot::split_stack()
         SpinX.z = static_cast<float>(static_cast<double>(Rot.E[2][0]) * static_cast<double>(SpinA));
 
         // .text:06cf2f34-06cf2f81: the same about the third column (E[0][2], E[1][2], E[2][2]).
-        int const SpinRollB = rand();
+        int const SpinRollB = GameRand15();
         float const SpinB = static_cast<float>(
             static_cast<double>(SpinRollB) * (1.0 / 32768.0) * 0.8 - 0.4);
         Vector SpinZ;

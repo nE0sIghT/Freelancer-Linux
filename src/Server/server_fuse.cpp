@@ -8,6 +8,7 @@
 // See src/include/server_fuse.h for what is and is not ported.
 
 #include "../include/server_fuse.h"
+#include "game_random.h"
 
 #include "../include/common_ini.h"
 #include "../include/common_cequip.h"      // CEquipTraverser, CExternalEquip (DestroyHardpoint)
@@ -445,7 +446,7 @@ void DestroyGroupAction::Trigger(unsigned SourceId, unsigned short SubObjId)
             if (Living > 0)
             {
                 // .text:06cfe4f6-06cfe517: rand() * Living, signed divide by 0x8000.
-                int const Target = (rand() * Living) / 0x8000;
+                int const Target = (GameRand15() * Living) / 0x8000;
                 // .text:06cfe51a / 06cfe522: counter = 0, traverser "at start" = 1.
                 int Counter = 0;
                 CArchGrpTraverser Walk;
@@ -654,7 +655,7 @@ void DestroyHardpointAttachmentAction::Trigger(unsigned SourceId, unsigned short
             if (Count != 0) // .text:06cfeb85 TEST EBX,EBX
             {
                 // .text:06cfeb89-06cfeba6: rand() * Count, signed divide by 0x8000.
-                int const Target = (rand() * Count) / 0x8000;
+                int const Target = (GameRand15() * Count) / 0x8000;
                 // .text:06cfeba9 counter = 0; .text:06cfebad traverser +0x08 = 0 (Restart
                 // inlined).
                 Count = 0;
@@ -1039,9 +1040,9 @@ void TumbleAction::Trigger(unsigned SourceId, unsigned short SubObjId)
 
                     // .text:06cff773-06cff809: three random turn throttles in x, y, z order.
                     FVector Axis;
-                    Axis.X = RandomBetween(rand(), TurnThrottleLow.x, TurnThrottleHigh.x);
-                    Axis.Y = RandomBetween(rand(), TurnThrottleLow.y, TurnThrottleHigh.y);
-                    Axis.Z = RandomBetween(rand(), TurnThrottleLow.z, TurnThrottleHigh.z);
+                    Axis.X = RandomBetween(GameRand15(), TurnThrottleLow.x, TurnThrottleHigh.x);
+                    Axis.Y = RandomBetween(GameRand15(), TurnThrottleLow.y, TurnThrottleHigh.y);
+                    Axis.Z = RandomBetween(GameRand15(), TurnThrottleLow.z, TurnThrottleHigh.z);
 
                     // .text:06cff80f CALL [EDX + 0x10]: IObjInspect::get_orientation.
                     Matrix const& Orientation = Owner->get_orientation();
@@ -1064,7 +1065,7 @@ void TumbleAction::Trigger(unsigned SourceId, unsigned short SubObjId)
 
                     // .text:06cff860-06cff899: a random throttle, IObjAffect slot 0,
                     // set_throttle. Result unused.
-                    float const Throttle = RandomBetween(rand(), ThrottleLow, ThrottleHigh);
+                    float const Throttle = RandomBetween(GameRand15(), ThrottleLow, ThrottleHigh);
                     static_cast<IObjAffect*>(Owner)->set_throttle(Throttle);
 
                     // .text:06cff89b-06cff8cf: engine_kill -- the first engine (type mask

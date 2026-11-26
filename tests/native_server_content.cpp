@@ -1,4 +1,5 @@
 #include "server_iserverimpl.h"
+#include "server_cobject.h"
 #include "content.h"
 #include "common_server.h"
 #include "DALib.h"
@@ -49,6 +50,18 @@ int main(int argc, char** argv)
     const std::string config = "[DACOM]\nIgnoreDACOMEnv=true\nDllPath=" + directory.string() +
         "\n[Libraries]\nReadFile.dll\nx86math.dll\nEngBase.dll\nsystem.dll\n";
     CHECK(manager->SetINIConfig(config.c_str(),2) >= 0);
+    const Transform base{Matrix(1, 0, 0, 0, 1, 0, 0, 0, 1), Vector{10, -20, 30}};
+    constexpr float radius = 100.0f;
+    std::srand(17);
+    for (unsigned draw = 0; draw < 12; ++draw) {
+        Vector result{};
+        CHECK(pub::SpaceObj::GetEmptyPos(0, base, radius, 0.0f,
+                                        pub::SpaceObj::POS_SEL_3D_VOLUME, result) == 0);
+        CHECK(result.x >= 10 && result.x <= 110 &&
+              result.y >= -20 && result.y <= 80 &&
+              result.z >= 30 && result.z <= 130);
+    }
+
     DALib::Dacom = manager;
     char temporary[] = "/tmp/fl-content-data-XXXXXX";
     CHECK(mkdtemp(temporary));
