@@ -390,8 +390,11 @@ public:
     int32_t  CountPSIs;        // +0x14: Slot01(1) calls since the last reset
     FCounter Counters[17];     // +0x18..+0x9f
     IVP_Time TimeOfLastReset;  // +0xa0: Slot04's argument
+
+private:
+    void Reset(float TimeHi, float TimeLo);
 };
-static_assert(sizeof(IVP_PerformanceCounter_Simple) == 0xa8, "operator_new(0xa8) at .text:0634c41a");
+static_assert(sizeof(IVP_PerformanceCounter_Simple) == (sizeof(void*) == 4 ? 0xa8 : 0xac));
 
 // A node of IVP_Environment::buffer_node_list (+0x13C). Only the two members the
 // teardown reads are known: the next link at +0x00 and a malloc'd buffer at +0x28

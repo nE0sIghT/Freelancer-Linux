@@ -1733,7 +1733,20 @@ void IVP_Range_Manager::environment_will_be_deleted(IVP_Environment* /*Environme
 // ECX = 0x29 from +0x04 (0xa4 bytes, the whole object after the vptr).
 IVP_PerformanceCounter_Simple::IVP_PerformanceCounter_Simple()
 {
-    std::memset(reinterpret_cast<char*>(this) + 4, 0, 0xa4);
+    Reset(0.0f, 0.0f);
+}
+
+void IVP_PerformanceCounter_Simple::Reset(float TimeHi, float TimeLo)
+{
+    Field_0x04 = 0;
+    LastCounterLow = 0;
+    LastCounterHigh = 0;
+    CurrentElement = 0;
+    CountPSIs = 0;
+    for (FCounter& Counter : Counters)
+        Counter = {};
+    TimeOfLastReset.time_base = TimeHi;
+    TimeOfLastReset.time_offset = TimeLo;
 }
 
 // LAB_06360350: `MOV dword ptr [ECX+0x10],0; RET`.
@@ -1813,9 +1826,7 @@ void IVP_PerformanceCounter_Simple::Slot04(float TimeHi, float TimeLo)
                  (double)(Counters[8].Microseconds) * Scale);
 
     // :06360256-:0636026e -- clear +0x04..+0xa7, then +0xa0/+0xa4 = the argument.
-    std::memset(reinterpret_cast<char*>(this) + 4, 0, 0xa4);
-    TimeOfLastReset.time_base = TimeHi;
-    TimeOfLastReset.time_offset = TimeLo;
+    Reset(TimeHi, TimeLo);
 }
 
 // ============================================================================
