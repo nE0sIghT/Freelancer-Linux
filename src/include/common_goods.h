@@ -418,7 +418,7 @@ private:
 };
 
 // freelancer.exe FUN_00457f10 allocates operator new(0x20) for one.
-static_assert(sizeof(HardpointSummary) == 0x20, "HardpointSummary sizeof 0x20");
+static_assert(sizeof(HardpointSummary) == (sizeof(void*) == 4 ? 0x20 : 0x40));
 
 // ---------------------------------------------------------------------------
 // MissionVendorProperties / NewsBroadcastProperties / CharacterProperties
@@ -746,7 +746,7 @@ public:
     char* Name;             // +0x10  heap-owned (malloc_strcpy/malloc_strfree)
 };
 
-static_assert(sizeof(AmbientScriptProperties) == 0x14, "AmbientScriptProperties sizeof 0x14");
+static_assert(sizeof(AmbientScriptProperties) == (sizeof(void*) == 4 ? 0x14 : 0x18));
 
 // ---------------------------------------------------------------------------
 // AmbientScriptInfo -- retail Common.dll exports four members and nothing else
@@ -785,7 +785,7 @@ struct COMMON_API AmbientScriptInfo
     unsigned Priority;      // +0x08  CreateID(priority token), 0 without one; RtcSlider gate
 };
 
-static_assert(sizeof(AmbientScriptInfo) == 0x0c, "AmbientScriptInfo sizeof 0x0c");
+static_assert(sizeof(AmbientScriptInfo) == (sizeof(void*) == 4 ? 0x0c : 0x18));
 
 // ---------------------------------------------------------------------------
 // CostumeHint / BaseHint — serializable hint structs
@@ -817,8 +817,8 @@ struct COMMON_API BaseHint
     unsigned Kind;              // +0x04
 };
 
-static_assert(sizeof(BaseHint) == 0x08, "BaseHint sizeof 0x08 (vtable + Kind)");
-static_assert(offsetof(BaseHint, Kind) == 0x04, "BaseHint+0x04 kind");
+static_assert(sizeof(BaseHint) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(BaseHint, Kind) == sizeof(void*));
 
 struct COMMON_API CostumeHint : public BaseHint
 {
@@ -839,8 +839,10 @@ struct COMMON_API CostumeHint : public BaseHint
     Costume Cost;               // +0x08..+0x3B
 };
 
-static_assert(sizeof(CostumeHint) == 0x3C, "CostumeHint sizeof 0x3C (BaseHint + Costume)");
-static_assert(offsetof(CostumeHint, Cost) == 0x08, "CostumeHint+0x08 costume");
+static_assert(sizeof(CostumeHint) == (sizeof(void*) == 4 ? 0x3C : 0x40));
+// The Linux C++ ABI can use the base tail padding for the first costume word.
+static_assert(offsetof(CostumeHint, Cost) == sizeof(void*) + sizeof(unsigned));
+static_assert(sizeof(Costume) == 0x34, "serialized costume remains thirteen words");
 
 // ---------------------------------------------------------------------------
 // CBase — lightweight CObject-holding base. Retail ctor/copy-ctor (0x48250/0x48260)

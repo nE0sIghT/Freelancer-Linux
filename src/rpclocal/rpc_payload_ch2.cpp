@@ -2409,12 +2409,12 @@ static bool DeliverSetMissionObjectives(const FPacketBase* Packet, IClient* Clie
 // derived class local to this module: its ctor runs COMMON's ctor and then stores this
 // module's vftable, its deleting dtor runs COMMON's dtor and frees with this module's
 // operator delete, and the three hint methods are inherited unchanged. No members are
-// added, so the object stays 0x3c bytes.
+// added, so the derived object has the native CostumeHint size.
 struct FRpcLocalCostumeHint final : public CostumeHint
 {
 };
 
-static_assert(sizeof(FRpcLocalCostumeHint) == 0x3C, "operator new(0x3c) at 06d81bad");
+static_assert(sizeof(FRpcLocalCostumeHint) == sizeof(CostumeHint));
 
 static bool MarshalLoadHint(FPacketBase* Packet, const unsigned int* Args,
                             unsigned int ArgCount) {
