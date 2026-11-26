@@ -303,8 +303,10 @@ struct FThornSubtitleEventDesc
     unsigned int Strid;
 };
 
-static_assert(sizeof(FThornSubtitleEventDesc) == 0x30,
+static_assert(sizeof(FThornSubtitleEventDesc) == (sizeof(void*) == 4 ? 0x30 : 0x40),
               "SUBTITLE common descriptor plus string resource id");
+static_assert(offsetof(FThornSubtitleEventDesc, Strid) == sizeof(FThornEventDesc),
+              "SUBTITLE string resource id follows the common descriptor");
 
 // START_MOTION's descriptor (retail object 0x9c, FUN_06f439b0; the descriptor at +0x28 is
 // filled by FUN_06f43af0 and by the loader's Lua reads 0x06f25b5c..0x06f25e5f). This is what

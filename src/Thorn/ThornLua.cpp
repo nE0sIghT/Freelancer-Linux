@@ -1684,7 +1684,9 @@ namespace
 
     void ParseSubtitleEvent(lua_Object Props, FThornEventDesc& Common)
     {
-        FThornEvent* Temporary = new FThornEvent(kThornTypeSubtitle, &Common);
+        FThornSubtitleEventDesc Input{};
+        Input.Common = Common;
+        FThornEvent* Temporary = new FThornEvent(kThornTypeSubtitle, &Input);
         FThornSubtitleEventDesc* Descriptor = static_cast<FThornSubtitleEventDesc*>(Temporary->GetDesc());
         Descriptor->Strid = 0; // 26027, raw integer default after construction.
         if (lua_istable(Props) != 0)

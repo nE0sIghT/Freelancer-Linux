@@ -2742,9 +2742,12 @@ void FThornEvent::ApplySubtitleDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeSubtitle;
     // FUN_06f49d00 preserves the existing subtitle id on a mismatched
-    // descriptor, while the matching type copies dword 11.
+    // descriptor, while the matching type copies the string resource id.
     if (ReadEventWord(DescIn, 0) == kThornTypeSubtitle)
-        std::memcpy(&Strid, static_cast<const unsigned char*>(DescIn) + 44, sizeof(Strid));
+    {
+        const auto& Subtitle = *static_cast<const FThornSubtitleEventDesc*>(DescIn);
+        std::memcpy(&Strid, &Subtitle.Strid, sizeof(Strid));
+    }
     FinalizeDesc();
 }
 
