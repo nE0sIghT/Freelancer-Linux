@@ -13,6 +13,7 @@
 
 #include <stddef.h>
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <vector>
@@ -385,6 +386,9 @@ public:
     GENRESULT DACOM_API DestroyGpuResources() override;
     GENRESULT DACOM_API ClearBuffers(unsigned long Flags, const void* Rects) override;
     GENRESULT DACOM_API SwapBuffers() override;
+#ifdef __linux__
+    bool BlitMovieFrame(const std::uint8_t* Bgra, int Width, int Height);
+#endif
     GENRESULT DACOM_API LockBuffer(void* Out) override;
     GENRESULT DACOM_API UnlockBuffer() override;
     GENRESULT DACOM_API GetBufferInterface(void* Out, void* Unused) override;

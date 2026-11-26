@@ -1,5 +1,6 @@
 #include <SDL3/SDL.h>
 
+#include "linux_port/movie.h"
 #include "linux_port/path_util.h"
 
 extern "C" {
@@ -38,9 +39,11 @@ class MoviePlayer {
  public:
   ~MoviePlayer() { close(); }
 
-  long play(SDL_Window* parent, bool fullscreen, const char* requested_path) {
+  long play(const char* requested_path, MovieFrameSink sink, void* context) {
     close();
-    if (!requested_path || !requested_path[0]) return -1;
+    if (!requested_path || !requested_path[0] || !sink) return -1;
+    sink_ = sink;
+    sink_context_ = context;
 
     const auto path = fl_port::normalize_path_separators(requested_path);
     const auto resolved = fl_port::resolve_path_case_insensitive({}, path);
@@ -65,41 +68,15 @@ class MoviePlayer {
     }
     if (audio_index_ >= 0 && !open_codec(audio_index_, audio_codec_)) audio_index_ = -1;
 
-    parent_ = parent;
-    int width = video_codec_->width;
-    int height = video_codec_->height;
-    if (parent_) SDL_GetWindowSize(parent_, &width, &height);
-    width = std::max(width, 1);
-    height = std::max(height, 1);
-    window_ = SDL_CreateWindow("Freelancer", width, height,
-        SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP |
-        SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
-    if (!window_) return fail_sdl("SDL_CreateWindow");
-    if (parent_ && !fullscreen && !(SDL_GetWindowFlags(parent_) & SDL_WINDOW_HIDDEN) &&
-        !SDL_SetWindowParent(window_, parent_))
-      return fail_sdl("SDL_SetWindowParent");
-    if (fullscreen && !SDL_SetWindowFullscreen(window_, true))
-      return fail_sdl("SDL_SetWindowFullscreen");
-    // An automatic renderer can select a separate OpenGL driver while the game
-    // uses Vulkan. These video frames only need the SDL window framebuffer.
-    renderer_ = SDL_CreateRenderer(window_, "software");
-    if (!renderer_) return fail_sdl("SDL_CreateRenderer");
-    texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32,
-        SDL_TEXTUREACCESS_STREAMING, video_codec_->width, video_codec_->height);
-    if (!texture_) return fail_sdl("SDL_CreateTexture");
-    if (!SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_LINEAR) ||
-        !SDL_SetTextureBlendMode(texture_, SDL_BLENDMODE_NONE))
-      return fail_sdl("configure video texture");
-
     sws_ = sws_getContext(video_codec_->width, video_codec_->height,
         video_codec_->pix_fmt, video_codec_->width, video_codec_->height,
-        AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
+        AV_PIX_FMT_BGRA, SWS_BILINEAR, nullptr, nullptr, nullptr);
     if (!sws_) {
       std::fprintf(stderr, "movie: cannot create video converter\n");
       close();
       return -1;
     }
-    rgba_.resize(static_cast<std::size_t>(video_codec_->width) * video_codec_->height * 4);
+    bgra_.resize(static_cast<std::size_t>(video_codec_->width) * video_codec_->height * 4);
 
     if (audio_codec_) open_audio();
     packet_.reset(av_packet_alloc());
@@ -112,14 +89,13 @@ class MoviePlayer {
 
     wall_start_ = Clock::now();
     playing_ = true;
-    if (!SDL_ShowWindow(window_)) return fail_sdl("SDL_ShowWindow");
-    SDL_RaiseWindow(window_);
     return 0;
   }
 
   bool update() {
     if (!playing_) return false;
     SDL_PumpEvents();
+    if (SDL_HasEvent(SDL_EVENT_QUIT)) return true;
     const bool* keys = SDL_GetKeyboardState(nullptr);
     if (keys && (keys[SDL_SCANCODE_ESCAPE] || keys[SDL_SCANCODE_LSHIFT] ||
                  keys[SDL_SCANCODE_RSHIFT])) {
@@ -145,8 +121,9 @@ class MoviePlayer {
         if (wait.count() > 0) SDL_Delay(static_cast<Uint32>(wait.count()));
         return true;
       }
-      if (!present_video()) {
-        fail_sdl("present video");
+      if (!sink_(sink_context_, bgra_.data(), video_codec_->width, video_codec_->height)) {
+        std::fprintf(stderr, "movie: could not present frame in the game window\n");
+        close();
         return false;
       }
       pending_video_ = false;
@@ -194,14 +171,8 @@ class MoviePlayer {
     playing_ = false;
     if (audio_stream_) SDL_DestroyAudioStream(audio_stream_);
     audio_stream_ = nullptr;
-    if (texture_) SDL_DestroyTexture(texture_);
-    texture_ = nullptr;
-    if (renderer_) SDL_DestroyRenderer(renderer_);
-    renderer_ = nullptr;
-    if (window_) SDL_DestroyWindow(window_);
-    window_ = nullptr;
-    if (parent_) SDL_RaiseWindow(parent_);
-    parent_ = nullptr;
+    sink_ = nullptr;
+    sink_context_ = nullptr;
     if (swr_) swr_free(&swr_);
     if (sws_) sws_freeContext(sws_);
     sws_ = nullptr;
@@ -224,7 +195,7 @@ class MoviePlayer {
     have_audio_start_ = false;
     audio_start_seconds_ = 0.0;
     audio_submitted_bytes_ = 0;
-    rgba_.clear();
+    bgra_.clear();
     audio_buffer_.clear();
   }
 
@@ -236,12 +207,6 @@ class MoviePlayer {
     out.reset(avcodec_alloc_context3(decoder));
     return out && avcodec_parameters_to_context(out.get(), stream->codecpar) >= 0 &&
         avcodec_open2(out.get(), decoder, nullptr) >= 0;
-  }
-
-  long fail_sdl(const char* operation) {
-    std::fprintf(stderr, "movie: %s failed: %s\n", operation, SDL_GetError());
-    close();
-    return -1;
   }
 
   void open_audio() {
@@ -289,7 +254,7 @@ class MoviePlayer {
       wall_start_ = Clock::now();
       have_media_start_ = true;
     }
-    std::uint8_t* output[] = {rgba_.data(), nullptr, nullptr, nullptr};
+    std::uint8_t* output[] = {bgra_.data(), nullptr, nullptr, nullptr};
     int strides[] = {video_codec_->width * 4, 0, 0, 0};
     sws_scale(sws_, video_frame_->data, video_frame_->linesize, 0,
         video_codec_->height, output, strides);
@@ -352,25 +317,6 @@ class MoviePlayer {
     if (!audio_codec_) audio_drained_ = true;
   }
 
-  bool present_video() {
-    int width = 0;
-    int height = 0;
-    if (!SDL_UpdateTexture(texture_, nullptr, rgba_.data(), video_codec_->width * 4) ||
-        !SDL_GetCurrentRenderOutputSize(renderer_, &width, &height))
-      return false;
-    const float scale = std::min(static_cast<float>(width) / video_codec_->width,
-                                 static_cast<float>(height) / video_codec_->height);
-    SDL_FRect destination{
-        (width - video_codec_->width * scale) * 0.5f,
-        (height - video_codec_->height * scale) * 0.5f,
-        video_codec_->width * scale,
-        video_codec_->height * scale};
-    return SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255) &&
-           SDL_RenderClear(renderer_) &&
-           SDL_RenderTexture(renderer_, texture_, nullptr, &destination) &&
-           SDL_RenderPresent(renderer_);
-  }
-
   AVFormatContext* format_ = nullptr;
   std::unique_ptr<AVCodecContext, CodecContextDeleter> video_codec_;
   std::unique_ptr<AVCodecContext, CodecContextDeleter> audio_codec_;
@@ -379,10 +325,8 @@ class MoviePlayer {
   std::unique_ptr<AVPacket, PacketDeleter> packet_;
   SwsContext* sws_ = nullptr;
   SwrContext* swr_ = nullptr;
-  SDL_Window* parent_ = nullptr;
-  SDL_Window* window_ = nullptr;
-  SDL_Renderer* renderer_ = nullptr;
-  SDL_Texture* texture_ = nullptr;
+  MovieFrameSink sink_ = nullptr;
+  void* sink_context_ = nullptr;
   SDL_AudioStream* audio_stream_ = nullptr;
   int video_index_ = -1;
   int audio_index_ = -1;
@@ -400,7 +344,7 @@ class MoviePlayer {
   double audio_start_seconds_ = 0.0;
   std::uint64_t audio_submitted_bytes_ = 0;
   Clock::time_point wall_start_{};
-  std::vector<std::uint8_t> rgba_;
+  std::vector<std::uint8_t> bgra_;
   std::vector<std::int16_t> audio_buffer_;
 };
 
@@ -410,9 +354,9 @@ MoviePlayer g_player;
 
 extern "C" __attribute__((visibility("default"))) void MediaPlayer_SetApproach(int) {}
 extern "C" __attribute__((visibility("default"))) void MediaPlayer_Startup() {}
-extern "C" __attribute__((visibility("default"))) long MediaPlayer_PlayMovie(
-    void* window, bool fullscreen, const char* path) {
-  return g_player.play(static_cast<SDL_Window*>(window), fullscreen, path);
+extern "C" __attribute__((visibility("default"))) long MediaPlayer_PlayMovieInGame(
+    const char* path, MovieFrameSink sink, void* context) {
+  return g_player.play(path, sink, context);
 }
 extern "C" __attribute__((visibility("default"))) bool MediaPlayer_UpdateMovie() {
   return g_player.update();

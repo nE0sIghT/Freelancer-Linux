@@ -21,7 +21,9 @@
 #include <ddraw.h>
 #else
 #include <SDL3/SDL_video.h>
+#include "linux_port/movie.h"
 #endif
+#include <algorithm>
 #include <map>
 #include <new>
 #include <string>
@@ -3184,6 +3186,55 @@ GENRESULT DACOM_API FDirectX8::ClearBuffers(unsigned long Flags, const void* Rec
         FdumpHr("clear: %s", Hr, 2435);
     return (GENRESULT)(Hr);
 }
+
+#ifdef __linux__
+bool FDirectX8::BlitMovieFrame(const std::uint8_t* Bgra, int Width, int Height)
+{
+    if (Device_ == nullptr || !Bgra || Width <= 0 || Height <= 0)
+        return false;
+
+    IDirect3DSurface8* Back = nullptr;
+    HRESULT Result = Device_->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &Back);
+    if (FAILED(Result))
+        return false;
+    D3DSURFACE_DESC Desc{};
+    Result = Back->GetDesc(&Desc);
+    IDirect3DSurface8* Upload = nullptr;
+    if (SUCCEEDED(Result))
+    {
+        const double Scale = std::min(double(Desc.Width) / Width, double(Desc.Height) / Height);
+        const LONG W = std::max<LONG>(1, static_cast<LONG>(Width * Scale));
+        const LONG H = std::max<LONG>(1, static_cast<LONG>(Height * Scale));
+        const RECT Src{0, 0, Width, Height};
+        const RECT Copy{0, 0, W, H};
+        const POINT Center{(LONG(Desc.Width) - W) / 2, (LONG(Desc.Height) - H) / 2};
+
+        // The swapchain buffer may be non-lockable. Fill a matching system
+        // surface, then upload to the active game swapchain through DXVK.
+        Result = Device_->CreateImageSurface(W, H, Desc.Format, &Upload);
+        if (SUCCEEDED(Result))
+            Result = D3DXLoadSurfaceFromMemory(Upload, nullptr, nullptr, Bgra,
+                D3DFMT_A8R8G8B8, UINT(Width) * 4, nullptr, &Src, D3DX_FILTER_TRIANGLE, 0);
+        if (SUCCEEDED(Result))
+            Result = Device_->Clear(0, nullptr, D3DCLEAR_TARGET, 0xff000000, 1.0f, 0);
+        if (SUCCEEDED(Result))
+            Result = Device_->CopyRects(Upload, &Copy, 1, Back, &Center);
+    }
+    if (Upload)
+        Upload->Release();
+    Back->Release();
+    if (FAILED(Result))
+        FdumpHr("blit movie frame: %s", Result, 0);
+    return SUCCEEDED(Result);
+}
+
+extern "C" __attribute__((visibility("default"))) bool FlRp8BlitMovieFrame(
+    IRenderPipeline* Pipeline, const std::uint8_t* Bgra, int Width, int Height)
+{
+    auto* Rp8 = dynamic_cast<FDirectX8*>(Pipeline);
+    return Rp8 && Rp8->BlitMovieFrame(Bgra, Width, Height);
+}
+#endif
 
 GENRESULT DACOM_API FDirectX8::SwapBuffers()
 {

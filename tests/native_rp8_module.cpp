@@ -1,6 +1,7 @@
 #include "RP8.h"
 #include "TexConvert.h"
 #include "linux_port/module_loader.h"
+#include "linux_port/movie.h"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -21,6 +22,30 @@ static int __cdecl count_factory(IDAComponent*, const char*, void*, void* contex
 {
     ++*static_cast<unsigned*>(context);
     return 1;
+}
+
+static void movie_frame_pixels(IRenderPipeline* pipeline)
+{
+    HMODULE rp8 = GetModuleHandleA("RP8.dll");
+    require(rp8 != nullptr, "find active RP8 movie presentation module");
+    const auto blit = reinterpret_cast<MovieFrameBlit>(
+        GetProcAddress(rp8, "FlRp8BlitMovieFrame"));
+    const std::uint8_t frame[] = {
+        20, 40, 200, 255, 20, 40, 200, 255,
+        20, 40, 200, 255, 20, 40, 200, 255,
+    };
+    require(blit && blit(pipeline, frame, 4, 1), "upload movie frame to game back buffer");
+    std::uint32_t locked[5]{};
+    require(pipeline->LockBuffer(locked) == GR_OK && locked[0] == 64 && locked[1] == 64 &&
+            locked[2] >= 256 && locked[3], "read back movie from game back buffer");
+    const auto* pixels = reinterpret_cast<const std::uint8_t*>(locked[3]);
+    const auto* center = pixels + 32 * locked[2] + 32 * 4;
+    require(center[0] == 20 && center[1] == 40 && center[2] == 200,
+            "movie frame color at center of game buffer");
+    require(pixels[0] == 0 && pixels[1] == 0 && pixels[2] == 0,
+            "movie letterbox is black");
+    require(pipeline->UnlockBuffer() == GR_OK, "unlock movie readback");
+    require(pipeline->SwapBuffers() == GR_OK, "present movie in original game window");
 }
 
 static void material_pixels(IRenderPipeline* pipeline)
@@ -218,6 +243,7 @@ int main(int argc, char** argv)
         FRp8Mode mode{};mode.Field00=-1;mode.Width=64;mode.Height=64;mode.Format=-1;
         mode.WantedZ=16;mode.WantedStencil=0;mode.BufferCount=2;
         require(pipeline->CreateBuffers(window,reinterpret_cast<int*>(&mode),nullptr)==GR_OK,"actual RP8 CreateBuffers");
+        movie_frame_pixels(pipeline);
         require(pipeline->SetPipelineState(8,0xff123456)==GR_OK,"actual RP8 clear color state");
         require(pipeline->ClearBuffers(1,nullptr)==GR_OK,"actual RP8 ClearBuffers");
         require(pipeline->SetRenderState(D3DRS_LIGHTING, FALSE) == GR_OK,

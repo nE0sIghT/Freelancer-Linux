@@ -64,6 +64,7 @@
 
 #if defined(__linux__)
 #include <SDL3/SDL_events.h>
+#include "linux_port/movie.h"
 #endif
 
 #pragma comment(lib, "winmm.lib")
@@ -291,6 +292,22 @@ namespace
 
 namespace
 {
+#if defined(__linux__)
+    bool PresentMovieFrame(void* Context, const std::uint8_t* Bgra, int Width, int Height)
+    {
+        if (!ClientAppIsActive())
+            return true;
+        if (!G_bRenderPostCreate &&
+            !RenderMgrCreateBuffers(G_RenderMgrWindow, &g_display, &g_display))
+            return false;
+        const auto Blit = *static_cast<MovieFrameBlit*>(Context);
+        if (!Blit(DALib::Pipeline, Bgra, Width, Height))
+            return false;
+        G_bRenderPostCreate = DALib::Pipeline->SwapBuffers() == GR_OK;
+        return G_bRenderPostCreate;
+    }
+#endif
+
     // FUN_005b1300's three [Startup] movies (0x005b18c0..0x005b19bc).
     // DEVIATION (existing): retail imports MOVIE.DLL statically; the port binds MediaPlayer by
     // GetProcAddress because src/movie publishes no header in src/include. A missing movie.dll
@@ -309,18 +326,18 @@ namespace
 
         using FnSetApproach = void(__cdecl*)(int);
         using FnStartup = void(__cdecl*)();
-        using FnPlayMovie = long(__cdecl*)(HWND, bool, const char*);
         using FnUpdateMovie = bool(__cdecl*)();
         using FnStopMovie = void(__cdecl*)();
         using FnShutdown = void(__cdecl*)();
 
 #if defined(__linux__)
+        using FnPlayMovie = decltype(&MediaPlayer_PlayMovieInGame);
         FnSetApproach SetApproach = reinterpret_cast<FnSetApproach>(
             GetProcAddress(MovieDll, "MediaPlayer_SetApproach"));
         FnStartup Startup = reinterpret_cast<FnStartup>(
             GetProcAddress(MovieDll, "MediaPlayer_Startup"));
         FnPlayMovie PlayMovie = reinterpret_cast<FnPlayMovie>(
-            GetProcAddress(MovieDll, "MediaPlayer_PlayMovie"));
+            GetProcAddress(MovieDll, "MediaPlayer_PlayMovieInGame"));
         FnUpdateMovie UpdateMovie = reinterpret_cast<FnUpdateMovie>(
             GetProcAddress(MovieDll, "MediaPlayer_UpdateMovie"));
         FnStopMovie StopMovie = reinterpret_cast<FnStopMovie>(
@@ -328,6 +345,7 @@ namespace
         FnShutdown Shutdown = reinterpret_cast<FnShutdown>(
             GetProcAddress(MovieDll, "MediaPlayer_Shutdown"));
 #else
+        using FnPlayMovie = long(__cdecl*)(HWND, bool, const char*);
         FnSetApproach SetApproach = reinterpret_cast<FnSetApproach>(
             GetProcAddress(MovieDll, "?SetApproach@MediaPlayer@@YAXW4Approach@1@@Z"));
         FnStartup Startup = reinterpret_cast<FnStartup>(
@@ -353,6 +371,17 @@ namespace
             return true;
         }
 
+#if defined(__linux__)
+        HMODULE Rp8Dll = GetModuleHandleA("RP8.dll");
+        auto Blit = Rp8Dll ? reinterpret_cast<MovieFrameBlit>(
+            GetProcAddress(Rp8Dll, "FlRp8BlitMovieFrame")) : nullptr;
+        if (!Blit)
+        {
+            std::fprintf(stderr, "movie: game renderer has no movie frame upload\n");
+            FreeLibrary(MovieDll);
+            return true;
+        }
+#endif
         SetApproach(0); // DAT_0067eccc, zero .bss, never written
         Startup();
 
@@ -365,7 +394,12 @@ namespace
             // FUN_00402180: _vsnprintf into a 0x2000-byte buffer, "%s\%s" (data path, movie).
             char Path[0x2000];
             _snprintf(Path, 0x2000, "%s\\%s", g_display.data_path.Text, Movie.Text);
-            if (PlayMovie(g_client.window, g_display.fullscreen != 0, Path) < 0)
+#if defined(__linux__)
+            const long PlayResult = PlayMovie(Path, PresentMovieFrame, &Blit);
+#else
+            const long PlayResult = PlayMovie(g_client.window, g_display.fullscreen != 0, Path);
+#endif
+            if (PlayResult < 0)
             {
                 FDUMP(0x100002,
                       "%s(%d) : *** WARNING: failed to play startup movie '%s'\n",
