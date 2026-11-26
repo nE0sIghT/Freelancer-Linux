@@ -13,6 +13,7 @@
 #include "dacom.h"
 
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
@@ -740,7 +741,7 @@ namespace
     struct FRdlTraRecord        // type 1, Length 8
     {
         FRdlRecordHeader Header;
-        unsigned long Attrs;    // +0x08  TRANode +0x04
+        std::uint32_t Attrs;    // +0x08  packed TRANode attributes on disk
         unsigned int Mask;      // +0x0c  TRANode +0x0c
     };
     struct FRdlPositionRecord   // type 4, Length 9

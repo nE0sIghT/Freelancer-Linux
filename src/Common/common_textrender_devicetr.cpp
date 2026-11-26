@@ -87,7 +87,15 @@ DeviceTRC& DeviceTRC::operator=(const DeviceTRC& Other)
 // is (Style << 3) | Combination, one byte of TextRenderAttributes::Packed.
 static const int GMaxFontIndices = 32;
 static const int GSubEntriesPerFont = 8;
+// WinFont is a pure host record (GDI shim structures + one HFONT handle pointer; LOGFONTA/
+// TEXTMETRICA are fixed-width in the win32_compat shim, 0x3C/0x38 on both widths). Retail
+// stride 0x7C; on LP64 the HFONT pointer and its alignment pad add 4 -- mFont[] is private
+// static data whose layout no code outside DeviceTRC's own translation unit observes.
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(DeviceTRC::WinFont) == 0x7C, "retail WinFont stride is 0x7C");
+#else
+static_assert(sizeof(DeviceTRC::WinFont) == 0x80, "WinFont stride is 0x80 on LP64 hosts");
+#endif
 DeviceTRC::WinFont DeviceTRC::mFont[256];
 
 // The 32 standard styles — retail DAT_06409588, 0x8C per style. SetStandardFont writes
@@ -103,7 +111,11 @@ struct FStandardFontStyle
     unsigned char Pad0B;        // +0x0B
     char NameBuffer[0x80];      // +0x0C
 };
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(FStandardFontStyle) == 0x8C, "retail style stride is 0x8C");
+#else
+static_assert(sizeof(FStandardFontStyle) == 0x98, "LP64 style stride is 0x98");
+#endif
 static FStandardFontStyle GStandardFonts[GMaxFontIndices];
 
 // RVA 0xC5F20 (LAB_06325f20) — a DAT_063ea574 static-initializer table entry that runs at
