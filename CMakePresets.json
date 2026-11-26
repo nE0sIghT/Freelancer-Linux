@@ -31,6 +31,20 @@
       }
     },
     {
+      "name": "linux-x64",
+      "inherits": "portable",
+      "displayName": "Linux x86_64 foundation",
+      "toolchainFile": "${sourceDir}/linux/cmake/toolchain-linux-x86_64.cmake"
+    },
+    {
+      "name": "linux-x64-asan",
+      "inherits": "linux-x64",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FL_SANITIZE": "ON"
+      }
+    },
+    {
       "name": "linux-x86",
       "inherits": "portable",
       "displayName": "Linux i686 foundation",
@@ -61,6 +75,22 @@
       }
     },
     {
+      "name": "linux-platform-x64",
+      "inherits": "linux-x64",
+      "displayName": "Linux x86_64 platform and contract tests",
+      "cacheVariables": {
+        "FL_BUILD_LINUX_PLATFORM": "ON"
+      }
+    },
+    {
+      "name": "linux-platform-x64-asan",
+      "inherits": "linux-platform-x64",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FL_SANITIZE": "ON"
+      }
+    },
+    {
       "name": "linux-core",
       "inherits": "linux-platform",
       "cacheVariables": {
@@ -73,6 +103,23 @@
       "cacheVariables": {
         "FL_BUILD_LINUX_CORE": "ON"
       }
+    },
+    {
+      "name": "linux-core-x64",
+      "inherits": "linux-platform-x64",
+      "displayName": "Linux x86_64 core engine modules (64-bit bring-up)",
+      "cacheVariables": {
+        "FL_BUILD_LINUX_CORE": "ON",
+        "FL_ALLOW_64BIT_CORE": "ON"
+      }
+    },
+    {
+      "name": "linux-core-x64-asan",
+      "inherits": "linux-core-x64",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FL_SANITIZE": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -83,6 +130,14 @@
     {
       "name": "portable-asan",
       "configurePreset": "portable-asan"
+    },
+    {
+      "name": "linux-x64",
+      "configurePreset": "linux-x64"
+    },
+    {
+      "name": "linux-x64-asan",
+      "configurePreset": "linux-x64-asan"
     },
     {
       "name": "linux-x86",
@@ -101,12 +156,28 @@
       "configurePreset": "linux-platform-asan"
     },
     {
+      "name": "linux-platform-x64",
+      "configurePreset": "linux-platform-x64"
+    },
+    {
+      "name": "linux-platform-x64-asan",
+      "configurePreset": "linux-platform-x64-asan"
+    },
+    {
       "name": "linux-core",
       "configurePreset": "linux-core"
     },
     {
       "name": "linux-core-asan",
       "configurePreset": "linux-core-asan"
+    },
+    {
+      "name": "linux-core-x64",
+      "configurePreset": "linux-core-x64"
+    },
+    {
+      "name": "linux-core-x64-asan",
+      "configurePreset": "linux-core-x64-asan"
     }
   ],
   "testPresets": [
@@ -162,6 +233,48 @@
     {
       "name": "linux-core-asan",
       "configurePreset": "linux-core-asan",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-x64",
+      "configurePreset": "linux-x64",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-x64-asan",
+      "configurePreset": "linux-x64-asan",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-platform-x64",
+      "configurePreset": "linux-platform-x64",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-platform-x64-asan",
+      "configurePreset": "linux-platform-x64-asan",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-core-x64",
+      "configurePreset": "linux-core-x64",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-core-x64-asan",
+      "configurePreset": "linux-core-x64-asan",
       "output": {
         "outputOnFailure": true
       }

@@ -25,3 +25,27 @@ set(CMAKE_MODULE_LINKER_FLAGS_INIT "")
 
 # Improve diagnostics for portability/ABI issues early.
 set(FL_LINUX_PORT_WARNING_FLAGS "-Wall -Wextra -Wconversion -Wno-unused-parameter" CACHE STRING "Default warning flags for Linux port targets")
+
+# Resolve native x86_64 dev packages rather than the i686 multilib ones an
+# ambient PKG_CONFIG_LIBDIR (e.g. the i686 port environment) may point at.
+set(FL_PKG_CONFIG_LIBDIR "" CACHE STRING "Override pkg-config search dirs for the x86_64 target")
+if(FL_PKG_CONFIG_LIBDIR)
+  set(ENV{PKG_CONFIG_LIBDIR} "${FL_PKG_CONFIG_LIBDIR}")
+else()
+  if(NOT DEFINED CMAKE_C_COMPILER)
+    find_program(CMAKE_C_COMPILER NAMES clang gcc)
+  endif()
+  set(FL_NATIVE_MULTIARCH "")
+  if(CMAKE_C_COMPILER)
+    execute_process(COMMAND "${CMAKE_C_COMPILER}" -print-multiarch
+      OUTPUT_VARIABLE FL_NATIVE_MULTIARCH
+      ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
+  endif()
+  if(FL_NATIVE_MULTIARCH AND EXISTS "/usr/lib/${FL_NATIVE_MULTIARCH}/pkgconfig")
+    set(ENV{PKG_CONFIG_LIBDIR} "/usr/lib/${FL_NATIVE_MULTIARCH}/pkgconfig:/usr/share/pkgconfig")
+  elseif(EXISTS "/usr/lib/x86_64-linux-gnu/pkgconfig")
+    set(ENV{PKG_CONFIG_LIBDIR} "/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig")
+  elseif(EXISTS "/usr/lib64/pkgconfig")
+    set(ENV{PKG_CONFIG_LIBDIR} "/usr/lib64/pkgconfig")
+  endif()
+endif()

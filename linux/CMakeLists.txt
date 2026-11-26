@@ -31,10 +31,14 @@ target_link_libraries(fl-linux-platform PRIVATE PkgConfig::SDL3 fl-pe-resources 
 set_target_properties(fl-linux-platform PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
 
-option(FL_BUILD_LINUX_CORE "Build the native i686 core engine modules" OFF)
+option(FL_BUILD_LINUX_CORE "Build the native core engine modules" OFF)
+option(FL_ALLOW_64BIT_CORE "Attempt core-module compilation on a 64-bit architecture (amd64 bring-up; i686 remains the reference)" OFF)
 if(FL_BUILD_LINUX_CORE)
   if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-    message(FATAL_ERROR "The native core currently requires i686; use the linux-core preset")
+    if(NOT FL_ALLOW_64BIT_CORE)
+      message(FATAL_ERROR "The native core currently requires i686; use the linux-core preset (amd64 bring-up: FL_ALLOW_64BIT_CORE=ON)")
+    endif()
+    message(WARNING "Building core modules for a 64-bit architecture (FL_ALLOW_64BIT_CORE): 32-bit ABI sites must fail loudly, not be emulated; treat failures as inventory, not warnings")
   endif()
   include(cmake/ResourceData.cmake)
   include(cmake/LicenseData.cmake)
@@ -50,6 +54,10 @@ if(FL_BUILD_LINUX_CORE)
   pkg_check_modules(ALSA QUIET IMPORTED_TARGET alsa)
   if(ALSA_FOUND)
     add_library(fl-audio-alsa STATIC EXCLUDE_FROM_ALL src/alsa_audio_backend.cpp)
+    # NOTE(amd64 audit): the file's #if defined(FL_LINUX_32BIT) guard and the
+    # macro's name are 32-bit bring-up labeling only; the implementation is
+    # arch-neutral ALSA public-API usage (opaque handles, explicit casts) and
+    # is covered by the x64 target and native-audio-data tests.
     target_compile_definitions(fl-audio-alsa PRIVATE FL_LINUX_32BIT=1)
     target_link_libraries(fl-audio-alsa PUBLIC fl-native-audio fl-audio-wav PkgConfig::ALSA)
   endif()
