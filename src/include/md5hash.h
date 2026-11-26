@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 // Preserve per-module class exports for header-defined members; bodies live in DALib.
 #if defined(DALIB_EXPORTS) || defined(COMMON_EXPORTS) || defined(SERVER_EXPORTS) || defined(FREELANCER_EXPORTS)
 #define MD5HASH_API __declspec(dllexport)
@@ -35,16 +37,16 @@ public:
 
 protected:
     void Transform(unsigned char* Block);
-    void Encode(unsigned char* Output, unsigned long* Input, unsigned long Length);
-    void Decode(unsigned long* Output, unsigned char* Input, unsigned long Length);
+    void Encode(unsigned char* Output, const std::uint32_t* Input, unsigned long Length);
+    void Decode(std::uint32_t* Output, unsigned char* Input, unsigned long Length);
 
-    unsigned long State[4];         // +0x04
-    unsigned long BitCountLow;      // +0x14
-    unsigned long BitCountHigh;     // +0x18
+    std::uint32_t State[4];         // +0x04
+    std::uint32_t BitCountLow;      // +0x14
+    std::uint32_t BitCountHigh;     // +0x18
     unsigned char Buffer[64];       // +0x1c
     char StringValue[128];          // +0x5c
 };
 
 // Server .text:06ce15da: PUSH 0xdc is the element size its vector deleting
 // destructor hands the array helper.
-static_assert(sizeof(MD5Hash) == 0xdc, "MD5Hash sizeof 0xdc");
+static_assert(sizeof(MD5Hash) == sizeof(void*) + 216);

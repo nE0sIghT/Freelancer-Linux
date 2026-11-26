@@ -6,32 +6,33 @@
 
 #include "md5hash.h"
 
+#include <cinttypes>
 #include <stdio.h>
 #include <string.h>
 
 namespace
 {
-    inline unsigned long RotateLeft(unsigned long Value, unsigned long Bits)
+    inline std::uint32_t RotateLeft(std::uint32_t Value, std::uint32_t Bits)
     {
         return (Value << Bits) | (Value >> (32 - Bits));
     }
 
-    inline unsigned long F(unsigned long X, unsigned long Y, unsigned long Z)
+    inline std::uint32_t F(std::uint32_t X, std::uint32_t Y, std::uint32_t Z)
     {
         return (X & Y) | (~X & Z);
     }
 
-    inline unsigned long G(unsigned long X, unsigned long Y, unsigned long Z)
+    inline std::uint32_t G(std::uint32_t X, std::uint32_t Y, std::uint32_t Z)
     {
         return (X & Z) | (Y & ~Z);
     }
 
-    inline unsigned long H(unsigned long X, unsigned long Y, unsigned long Z)
+    inline std::uint32_t H(std::uint32_t X, std::uint32_t Y, std::uint32_t Z)
     {
         return X ^ Y ^ Z;
     }
 
-    inline unsigned long I(unsigned long X, unsigned long Y, unsigned long Z)
+    inline std::uint32_t I(std::uint32_t X, std::uint32_t Y, std::uint32_t Z)
     {
         return Y ^ (X | ~Z);
     }
@@ -55,11 +56,11 @@ MD5Hash::~MD5Hash() = default;
 // .text:065c67d0 (RET 0xc): Length is a BYTE count. Length 0 -> nothing (JBE); otherwise one
 // word per step, low byte first, while the byte offset (a multiple of 4) is below Length --
 // a Length that is not a multiple of 4 still writes the whole last word, as retail does.
-void MD5Hash::Encode(unsigned char* Output, unsigned long* Input, unsigned long Length)
+void MD5Hash::Encode(unsigned char* Output, const std::uint32_t* Input, unsigned long Length)
 {
     for (unsigned long Offset = 0; Offset < Length; Offset += 4)
     {
-        const unsigned long Word = Input[Offset / 4];
+        const std::uint32_t Word = Input[Offset / 4];
         Output[Offset] = (unsigned char)(Word & 0xFF);
         Output[Offset + 1] = (unsigned char)((Word >> 8) & 0xFF);
         Output[Offset + 2] = (unsigned char)((Word >> 16) & 0xFF);
@@ -69,25 +70,25 @@ void MD5Hash::Encode(unsigned char* Output, unsigned long* Input, unsigned long 
 
 // .text:065c6820 (RET 0xc): Length is a BYTE count, the same loop shape as Encode -- one
 // little-endian word per 4 input bytes while the byte offset is below Length.
-void MD5Hash::Decode(unsigned long* Output, unsigned char* Input, unsigned long Length)
+void MD5Hash::Decode(std::uint32_t* Output, unsigned char* Input, unsigned long Length)
 {
     for (unsigned long Offset = 0; Offset < Length; Offset += 4)
     {
-        Output[Offset / 4] = (unsigned long)(Input[Offset]) |
-                             ((unsigned long)(Input[Offset + 1]) << 8) |
-                             ((unsigned long)(Input[Offset + 2]) << 16) |
-                             ((unsigned long)(Input[Offset + 3]) << 24);
+        Output[Offset / 4] = (std::uint32_t)(Input[Offset]) |
+                             ((std::uint32_t)(Input[Offset + 1]) << 8) |
+                             ((std::uint32_t)(Input[Offset + 2]) << 16) |
+                             ((std::uint32_t)(Input[Offset + 3]) << 24);
     }
 }
 
 // Decode one 64-byte block, mix all MD5 rounds and accumulate the four state words.
 void MD5Hash::Transform(unsigned char* Block)
 {
-    unsigned long A = State[0];
-    unsigned long B = State[1];
-    unsigned long C = State[2];
-    unsigned long D = State[3];
-    unsigned long X[16];
+    std::uint32_t A = State[0];
+    std::uint32_t B = State[1];
+    std::uint32_t C = State[2];
+    std::uint32_t D = State[3];
+    std::uint32_t X[16];
     Decode(X, Block, 64);
 
 #define STEP(Func, ARef, BRef, CRef, DRef, XIndex, Sin, Shift) \
@@ -175,11 +176,11 @@ void MD5Hash::Transform(unsigned char* Block)
 bool MD5Hash::AddData(void* const Data, unsigned long Length)
 {
     unsigned char* const Input = (unsigned char*)Data;
-    unsigned long BitCount = BitCountLow;
-    BitCountLow += Length << 3;
+    const std::uint32_t BitCount = BitCountLow;
+    BitCountLow += static_cast<std::uint32_t>(Length) << 3;
     if (BitCountLow < BitCount)
         BitCountHigh += 1;
-    BitCountHigh += Length >> 29;
+    BitCountHigh += static_cast<std::uint32_t>(Length >> 29);
 
     unsigned long BufferIndex = (BitCount >> 3) & 0x3F;
     const unsigned long PartLength = 64 - BufferIndex;
@@ -190,7 +191,7 @@ bool MD5Hash::AddData(void* const Data, unsigned long Length)
         memcpy(Buffer + BufferIndex, Input, PartLength);
         Transform(Buffer);
         // .text:065c68d4..68f9: ESI = Index + 0x3f, loop while ESI < Length.
-        for (Index = PartLength; Index + 63 < Length; Index += 64)
+        for (Index = PartLength; Length - Index >= 64; Index += 64)
             Transform(Input + Index);
         BufferIndex = 0;
     }
@@ -209,7 +210,8 @@ static unsigned char G_Md5Padding[64] = {0x80};
 bool MD5Hash::CalcValue()
 {
     unsigned char Bits[8];
-    Encode(Bits, &BitCountLow, 8);
+    const std::uint32_t Count[] = {BitCountLow, BitCountHigh};
+    Encode(Bits, Count, sizeof(Count));
 
     const unsigned long BufferIndex = (BitCountLow >> 3) & 0x3F;
     const unsigned long PadLength = (BufferIndex < 56) ? (56 - BufferIndex) : (120 - BufferIndex);
@@ -222,14 +224,16 @@ bool MD5Hash::CalcValue()
 // returns this+0x5c.
 const char* MD5Hash::AsString()
 {
-    sprintf(StringValue, "%08x-%08x-%08x-%08x", State[0], State[1], State[2], State[3]);
+    sprintf(StringValue, "%08" PRIx32 "-%08" PRIx32 "-%08" PRIx32 "-%08" PRIx32,
+            State[0], State[1], State[2], State[3]);
     return StringValue;
 }
 
 // Retail .text:065c69e0: sscanf(Text, "%x-%x-%x-%x", &+4, &+8, &+0xc, &+0x10) -- no NULL check.
 void MD5Hash::FromString(const char* Text)
 {
-    sscanf(Text, "%x-%x-%x-%x", &State[0], &State[1], &State[2], &State[3]);
+    sscanf(Text, "%" SCNx32 "-%" SCNx32 "-%" SCNx32 "-%" SCNx32,
+           &State[0], &State[1], &State[2], &State[3]);
 }
 
 // .text:065c6a10 (RET 4): REPE CMPSD over the four state words of both objects, SETZ.
