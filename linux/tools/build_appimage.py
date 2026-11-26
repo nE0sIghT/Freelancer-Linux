@@ -39,10 +39,11 @@ def main():
         raise SystemExit(f"missing staged tree: {stage}")
     for relative in ("bin/freelancer", "PROVENANCE.json", "CHECKSUMS.json"):
         require_file(stage / relative, "verified stage input")
-    retail_names = {"data", "eula.rtf", "eula.txt", "newplayer.fl",
+    retail_names = {"eula.rtf", "eula.txt", "newplayer.fl",
                     "mpnewcharacter.fl", "newcharacter.fl", "ebueula.dll", "gundll.dll"}
     for path in stage.rglob("*"):
-        if path.name.casefold() in retail_names:
+        name = path.name.casefold()
+        if name in retail_names or (path.parent == stage and name == "data"):
             raise SystemExit(f"retail files must remain outside the AppImage: {path}")
 
     appimagetool = require_file(args.appimagetool, "appimagetool")
