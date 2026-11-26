@@ -773,3 +773,22 @@ if(TARGET DALib AND TARGET RP8)
       ENVIRONMENT "SDL_VIDEODRIVER=dummy")
   endforeach()
 endif()
+
+# FSpatialEntry dual-width layout pins + spatial partition behavior
+# The layout half builds and runs on both i686 and amd64; the production-
+# behavior half links Common and is built on i686 today because compiling
+# src/Common/common_spatial.cpp on LP64 is still blocked by the separate
+# common_misc.h File/Heap layout family.
+add_executable(native-spatial-layout native_spatial_layout.cpp)
+target_include_directories(native-spatial-layout PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+target_compile_options(native-spatial-layout PRIVATE -fms-extensions -fdeclspec)
+add_test(NAME native-spatial-layout COMMAND native-spatial-layout)
+
+if(TARGET Common AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+  add_executable(native-spatial-behavior native_spatial_layout.cpp)
+  target_include_directories(native-spatial-behavior PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+  target_compile_options(native-spatial-behavior PRIVATE -fms-extensions -fdeclspec)
+  target_compile_definitions(native-spatial-behavior PRIVATE FL_SPATIAL_BEHAVIOR=1)
+  target_link_libraries(native-spatial-behavior PRIVATE Common)
+  add_test(NAME native-spatial-behavior COMMAND native-spatial-behavior)
+endif()

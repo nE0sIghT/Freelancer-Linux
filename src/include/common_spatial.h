@@ -9,22 +9,47 @@
 #include "common_exports.h"
 #include "common_ini.h" // Vector
 
+#include <cstddef>
+
 // Common.dll spatial partitions: NewSpatial / FreeSpatial and the two concrete partitions
 // behind them, BspPartition ("BSP") and LinearPartition ("Linear"). The implementation is
 // src/Common/common_spatial.cpp.
 
 namespace Geometry { struct Sphere; struct Frustum; } // common_misc.h
 
-// The 0x14-byte entry the partitions store and Add (+0x10) / AddArray (+0x14) take. SYSTEM's
+// The entry the partitions store and Add (+0x10) / AddArray (+0x14) take. SYSTEM's
 // zone-tree build fills one per listed zone as {zone, zone->Pos, zone radius}
 // (.text:0633b061-0633b0a6).
+//
+// This is a HOST-MEMORY record only: every construction site (Server
+// server_classes.cpp:6898/7186, client_objdb.cpp:419/1104,
+// common_universe_system.cpp:124) builds it on the stack or in a scratch
+// operator-new array, hands it to the vtable slots +0x10/+0x14 as
+// FSpatialEntry const*, and releases it. It is never serialized, streamed,
+// RPC-transported or read at fixed byte offsets. The cross-library contract
+// is only "same layout both sides of the call", which holds per architecture
+// because every image in a process is built together.
+//
+// Pin the full layout (every member offset + total size) for each pointer
+// width instead of weakening the assert: the 32-bit branch preserves the
+// retail layout the reverse-engineered vtable ABI came from; the 64-bit
+// branch pins the actual LP64 host layout (void* 0x08 wide shifts the rest).
 struct FSpatialEntry
 {
     void* Object;    // +0x00
-    Vector Position; // +0x04
-    float Radius;    // +0x10
+    Vector Position; // +0x04 (i686) / +0x08 (LP64)
+    float Radius;    // +0x10 (i686) / +0x14 (LP64)
 };
-static_assert(sizeof(FSpatialEntry) == 0x14, "FSpatialEntry size is 0x14");
+static_assert(sizeof(FSpatialEntry) == (sizeof(void*) == 4 ? 0x14 : 0x18),
+              "FSpatialEntry size follows the host pointer width");
+static_assert(offsetof(FSpatialEntry, Object) == 0x00,
+              "FSpatialEntry.Object is 0x00");
+static_assert(offsetof(FSpatialEntry, Position) ==
+                  (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "FSpatialEntry.Position follows the host pointer width");
+static_assert(offsetof(FSpatialEntry, Radius) ==
+                  (sizeof(void*) == 4 ? 0x10 : 0x14),
+              "FSpatialEntry.Radius follows the host pointer width");
 
 // The result buffer the queries write into. Every retail caller builds it on the stack as
 // {0x800, 0, items} (SYSTEM slots 8-12, Server.dll pub::System::InZones .text:06cfb640/06cfb760).

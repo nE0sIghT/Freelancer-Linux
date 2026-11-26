@@ -514,7 +514,13 @@ namespace
             return nullptr;
         }
     };
-    static_assert(sizeof(FSpatialNode) == 0xbc, "FSpatialNode size is 0xbc");
+    // FSpatialEntry is a per-pointer-width host record (see common_spatial.h);
+    // the node is sized by it, so pin the full layout per width. 32-bit
+    // children 3*4 and 0x14-byte slots put Slots[7].Object at +0xa8 (retail
+    // "full" test); 64-bit children 3*8 and 0x18-byte slots put it at +0xe0.
+    // Nothing reads these offsets numerically -- every access is typed.
+    static_assert(sizeof(FSpatialNode) == (sizeof(void*) == 4 ? 0xbc : 0xe8),
+                  "FSpatialNode size follows the host pointer width");
 
     // DAT_0658e740 (guard DAT_0658e738): the zeroed node every new node is copied from, built on
     // first use (FUN_063300c0 zeroes 0x2f dwords; the AddObject / AddArray copies of the guard
@@ -554,7 +560,9 @@ namespace
             FListNode* Prev;    // +0x04
             FSpatialNode Value; // +0x08
         };
-        static_assert(sizeof(FListNode) == 0xc4, "FListNode size is 0xc4");
+        // Sized by FSpatialNode; same per-width pin as above (0x8 header + node).
+        static_assert(sizeof(FListNode) == (sizeof(void*) == 4 ? 0xc4 : 0xf8),
+                      "FListNode size follows the host pointer width");
 
         // The payload of the +0x04 list: one malloc block (FUN_063323b0 frees it).
         struct FBlock
