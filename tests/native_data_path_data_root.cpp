@@ -4,6 +4,7 @@
 #include "dacom_iids.h"
 #include "globals.h"
 #include "linux_port/module_loader.h"
+#include "linux_port/path_util.h"
 #include "nn_preferences.h"
 #include "render/IRenderPipeline.h"
 #include "server_playerdb.h"
@@ -93,10 +94,27 @@ int RunSeedChild(const std::filesystem::path& Cwd, const std::filesystem::path& 
     FPerfOption* marker = FindPerfOptionByIds(0x578);
     Require(marker != nullptr, "real enable_tooltips option registered");
     marker->Value = -7.0f;
+    Require(!NnPreferences::SeedGraphicsDefaults(), "missing optlist reports seed failure");
+    Require(marker->Value == -7.0f && marker->Applied == -1.0f,
+            "missing optlist does not assign or apply the option");
+    // A BINI [Interface] section with one option and five integer parameters.
+    const char optlist[] =
+        "BINI\x01\0\0\0\x2c\0\0\0"
+        "\0\0\x01\0"
+        "\x0a\0\x05"
+        "\x01\x78\x05\0\0"  // option ID 1400
+        "\x01\0\0\0\0"
+        "\x01\x25\0\0\0"  // default 37%
+        "\x01\x01\0\0\0"
+        "\x01\0\0\0\0"
+        "Interface\0option\0";
+    WriteFile(DataRoot / "INTERFACE/optlist.ini", {optlist, sizeof(optlist) - 1});
+    // A new process starts with an empty case resolution cache.
+    fl_port::clear_path_resolve_cache();
     const bool SeedOk = NnPreferences::SeedGraphicsDefaults();
     Require(SeedOk, "SeedGraphicsDefaults reports success after configured DATA routing");
     Require(std::fabs(marker->Value - 0.37f) < 0.00001f,
-            "configured optlist content applied to the real option registry");
+            "restored BINI optlist content applied to the real option registry");
 
     const auto profile = DataRoot.parent_path() / "profile";
     const auto configHome = profile / "config";
@@ -192,8 +210,6 @@ int main(int argc, char** argv)
     const auto cwd = root / "runtime's folder/bin";
     const auto data = root / "external data/DATA";
     std::filesystem::create_directories(cwd);
-    WriteFile(data / "INTERFACE/optlist.ini",
-              "[Interface]\noption = 1400, 0, 37, 1, 0\n[Audio]\n[Video]\n");
     WriteFile(data / "WORLD/SOLARWRLD.INI",
               "[native_world]\nmarker = external-world-73\n");
     int result = 1;

@@ -831,6 +831,14 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     if (!SelectInitialRenderMode(g_client.window, &Mode, Mode.fullscreen))
         ShowEngineFatalError(0xc9);
 
+#if defined(__linux__)
+    // An incomplete DATA install has no defaults to apply or persist.
+    const bool bSeeded = !bPerfOptionsCurrent && NnPreferences::SeedGraphicsDefaults();
+    if (bSeeded)
+        ApplyChangedPerfOptions();
+    if (bPerfOptionsCurrent || bSeeded)
+        SavePerfOptions("PerfOptions.ini");
+#else
     if (!bPerfOptionsCurrent)
     {
         NnPreferences::SeedGraphicsDefaults(); // FUN_004a9380 (result not read, 0x005b1876)
@@ -838,6 +846,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     }
     // 0x005b1885: FUN_005b3ec0 writes [Display] from the options object (DAT_00679bc8..bd4).
     SavePerfOptions("PerfOptions.ini");
+#endif
     DALib::Alchemy->CreateVertexBuffer(); // +0x34, no null check (retail)
 
     if (!PlayStartupMovies())

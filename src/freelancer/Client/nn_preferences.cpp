@@ -2139,7 +2139,15 @@ bool NnPreferences::SeedGraphicsDefaults()
     // every option's default; then the machine score (FUN_004a92a0).
     NnPreferences* const Dialog = new NnPreferences();
     Dialog->bSeedMode = 1;
+#if defined(__linux__)
+    if (!Dialog->LoadOptList(kOptListPath))
+    {
+        delete Dialog;
+        return false;
+    }
+#else
     Dialog->LoadOptList(kOptListPath);
+#endif
     float const Score = ProbeMachineGraphicsLevel();
 
     // 0x004a94b7: FCOMP 0.0f / TEST AH,5 / JP -- only "less" returns (unordered goes on). The
