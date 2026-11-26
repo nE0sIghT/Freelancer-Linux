@@ -51,6 +51,20 @@ struct IInstanceTransform
     virtual unsigned long DACOM_API MarkWorldDirty(void* Instance) = 0; // formerly Slot13; +0x34
 };
 
+// Descriptor used by Engine when aggregating components from the [Engine] group.
+struct FEngineComponentDesc
+{
+    unsigned long Size;
+    const char* Name;
+    IDAComponent* Controller;
+    IDAComponent** InnerOut;
+    const char* Options;
+    IDAComponent* System;
+};
+
+static_assert(sizeof(FEngineComponentDesc) == 6 * sizeof(void*));
+static_assert(offsetof(FEngineComponentDesc, Name) == offsetof(AGGDESC, interface_name));
+
 struct IEngine : IDAComponent
 {
     virtual GENRESULT DACOM_API LoadEngineComponents(IDAComponent* SystemContainer) = 0; // 3 +0x0C

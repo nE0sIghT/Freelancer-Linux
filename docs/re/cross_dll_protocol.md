@@ -46,6 +46,10 @@ From cheap to expensive; do not jump straight to the last steps.
 - The joint payload at `IEngine` slots 47 and 49 is 23 four-byte words.
   EngBase keeps those words in each instance and decodes the UTF constraint
   records at the same width on both architectures.
+- Components loaded from the `[Engine]` group share
+  `FEngineComponentDesc`. The controller is borrowed for delegation and the
+  inner result slot receives the non-delegating interface. The size follows
+  the native pointer width.
 - `IChannel` slots 3, 4 and 16 share `FAnimBindOut`. Its sink, context and
   instance fields carry native pointers. Channel and mixer share the same
   descriptor type, with the original slot order and argument count.

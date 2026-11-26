@@ -17,19 +17,6 @@
 #include <new>
 #include <utility>
 
-// Engine aggregate descriptor as FUN_06c34b90 reads it: +8 the controlling outer (the engine,
-// null when not aggregated), +0xC where the inner non-delegating IDAComponent is written back,
-// +0x14 the system container (FUN_06c32350).
-struct FAggDesc18
-{
-    unsigned long Size;
-    const char* Name;
-    IDAComponent* Outer;
-    void** InnerOut;
-    const char* Value;
-    IDAComponent* Parent;
-};
-
 // IRenderer Slot7 flag bits (LAB_06c32a80).
 static const unsigned long kDrawPickSwitch = 0x08;     // pick the LOD by distance (FUN_06c32040)
 static const unsigned long kDrawRotateOffset = 0x10;   // rotate the matrix offset by its own 3x3
@@ -138,7 +125,7 @@ public:
     int WalkPlugins(int Id, void* File);
     int LoadPlugins();
     int UnloadPlugins();
-    int SetParentFromDesc(FAggDesc18* Desc);
+    int SetParentFromDesc(FEngineComponentDesc* Desc);
 };
 
 // FUN_06c31f30: drop both arrays, then CurrentLod = 0 and LodCount = Count; a non-zero Count
@@ -1134,19 +1121,19 @@ int DACOM_API FRenderManager::GetInstanceRootLodSelection(void* Id, void* A, voi
 }
 
 // FUN_06c32350: the system container from AGGDESC+0x14, AddRef'd; none -> -2.
-int FRenderManager::SetParentFromDesc(FAggDesc18* Desc)
+int FRenderManager::SetParentFromDesc(FEngineComponentDesc* Desc)
 {
-    if (Desc == nullptr || Desc->Parent == nullptr)
+    if (Desc == nullptr || Desc->System == nullptr)
         return GR_INVALID_PARMS;
-    Parent = Desc->Parent;
+    Parent = Desc->System;
     Parent->AddRef();
     return GR_OK;
 }
 
 GENRESULT DACOM_API RenderManagerFactoryCreate(FDacomFactory* This, AGGDESC* Desc, void** Out)
 {
-    FAggDesc18* Extended = (FAggDesc18*)Desc;
-    if (Extended->Size != 0x18 || std::strcmp(Extended->Name, This->Name) != 0)
+    FEngineComponentDesc* Extended = (FEngineComponentDesc*)Desc;
+    if (Extended->Size != sizeof(FEngineComponentDesc) || std::strcmp(Extended->Name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -1158,7 +1145,7 @@ GENRESULT DACOM_API RenderManagerFactoryCreate(FDacomFactory* This, AGGDESC* Des
         *Out = nullptr;
         return GR_OUT_OF_MEMORY;
     }
-    Object->Outer = Extended->Outer;
+    Object->Outer = Extended->Controller;
     if (Object->Outer != nullptr)
         *Extended->InnerOut = (IDAComponent*)(&Object->Inner);
     else

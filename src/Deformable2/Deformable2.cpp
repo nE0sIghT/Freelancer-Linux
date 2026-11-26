@@ -4688,9 +4688,9 @@ static void ApplyParsedRate(unsigned long Rate)
 }
 
 // FUN_065f1900 (thiscall on the component, RET 4: Desc), 065f1900..1be5.
-static GENRESULT ApplyCreateInstanceInit(FDeformableObject* Object, FAggDesc18* Desc)
+static GENRESULT ApplyCreateInstanceInit(FDeformableObject* Object, FEngineComponentDesc* Desc)
 {
-    G_System = Desc->SystemAt14;
+    G_System = Desc->System;
     if (G_System == nullptr)
         return GR_GENERIC;
 
@@ -6263,8 +6263,8 @@ static GENRESULT DACOM_API FactoryCreateInstance(FDeformableFactory* This, AGGDE
     // FUN_065f22f0 (RET 0xC), 065f22f0..23fb. Size != 0x18 or strcmp(desc+4, factory+8) != 0
     // -> *Out = 0, 0xFFFFFFFD. operator new(0x18) (VC6 MSVCRT: null on failure, tested at
     // 065f2352) null -> *Out = 0, 0xFFFFFFFC. No test of This, Desc, Out or either name.
-    FAggDesc18* Extended = (FAggDesc18*)Desc;
-    if (Extended->Size != 0x18 || std::strcmp(Extended->NameAt4, This->Name) != 0)
+    FEngineComponentDesc* Extended = (FEngineComponentDesc*)Desc;
+    if (Extended->Size != sizeof(FEngineComponentDesc) || std::strcmp(Extended->Name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -6286,12 +6286,12 @@ static GENRESULT DACOM_API FactoryCreateInstance(FDeformableFactory* This, AGGDE
 #endif
     IDAComponent* const InnerUnknown = &Object->Inner;
 
-    if (Extended->Outer == nullptr)
+    if (Extended->Controller == nullptr)
         Object->Controlling = InnerUnknown;                      // 065f2387
     else
     {
         // 065f23c5: *InnerOut = &inner with no test (only the failure path tests it).
-        Object->Controlling = (IDAComponent*)Extended->Outer;
+        Object->Controlling = Extended->Controller;
         *Extended->InnerOut = InnerUnknown;
     }
 

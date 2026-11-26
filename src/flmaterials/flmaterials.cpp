@@ -202,13 +202,13 @@ namespace
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
             // LAB_066fd830: descriptor and result pointer are mandatory.
-            if (Desc->size != 0x18)
+            if (Desc->size != sizeof(FEngineComponentDesc))
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
             }
-            FAggDesc18* Agg = (FAggDesc18*)Desc;
-            if (std::strcmp(Agg->NameAt4, G_NameFlAppearance) != 0)
+            FEngineComponentDesc* Agg = (FEngineComponentDesc*)Desc;
+            if (std::strcmp(Agg->Name, G_NameFlAppearance) != 0)
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;

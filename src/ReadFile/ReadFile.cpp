@@ -3488,7 +3488,7 @@ namespace
         // calloc(0x118) failure -> *Out = 0, -4; success -> refcount 1, *Out = object, 0.
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
-            if (Desc->size != 0x8 || std::strcmp(Desc->interface_name, Name) != 0)
+            if (Desc->size != sizeof(AGGDESC) || std::strcmp(Desc->interface_name, Name) != 0)
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;

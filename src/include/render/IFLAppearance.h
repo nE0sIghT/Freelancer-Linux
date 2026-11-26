@@ -26,13 +26,3 @@ struct IFLAppearance : IDAComponent
     virtual GENRESULT DACOM_API DrawFixedShadows(void* A, void* B, void* C, void* D) = 0;
     virtual GENRESULT DACOM_API CountVisibleGeometry(void* A, void* B, void* C) = 0;
 };
-
-struct FAggDesc18
-{
-    unsigned long Size;
-    const char* NameAt4;
-    void* OuterAt8;
-    void** InnerOutAtC;
-    const char* ValueAt10;
-    IDAComponent* SystemAt14;
-};

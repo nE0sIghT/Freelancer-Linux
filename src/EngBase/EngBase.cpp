@@ -84,7 +84,7 @@ static const char* const G_StatusFailed = "[FAILED]";
 
 // FEngineObject holds a real std::map (the instance-root map), so only the facet offset is
 // asserted; the retail byte layout is documented on the struct.
-static_assert(offsetof(FEngineObject, SearchPath) == 0x04, "Engine.SearchPath");
+static_assert(offsetof(FEngineObject, SearchPath) == (sizeof(void*) == 4 ? 0x04 : 0x08), "Engine.SearchPath");
 static_assert(sizeof(FConstraintRecord) == (sizeof(void*) == 4 ? 0x64 : 0x70), "constraint record 0x64");
 static_assert(offsetof(FConstraintRecord, ChildPart) == 0x00, "constraint.ChildPart");
 static_assert(offsetof(FConstraintRecord, ParentPart) == (sizeof(void*) == 4 ? 0x04 : 0x08), "constraint.ParentPart");
@@ -92,22 +92,21 @@ static_assert(offsetof(FConstraintRecord, Payload) == (sizeof(void*) == 4 ? 0x08
 static_assert(sizeof(FArchetypeChild) == (sizeof(void*) == 4 ? 0x48 : 0x50), "archetype child size");
 static_assert(offsetof(FArchetypeChild, Crc) == 0x40, "child.Crc");
 static_assert(offsetof(FArchetypeChild, Handle) == (sizeof(void*) == 4 ? 0x44 : 0x48), "child.Handle");
-static_assert(sizeof(FHardpointRecord) == 0x50, "hardpoint list value 0x50 (node 0x58)");
-static_assert(offsetof(FEngineChildNode, Name) == 0x08, "child node Name");
-static_assert(offsetof(FEngineChildNode, Object) == 0x38, "child node Object");
-static_assert(sizeof(FEngineChildNode) == 0x3C, "child node size");
-static_assert(offsetof(FAnimationObject, NextPlaybackId) == 0x10, "Animation.NextPlaybackId");
-static_assert(offsetof(FAnimationObject, Playbacks) == 0x14, "Animation.Playbacks");
-static_assert(offsetof(FAnimationObject, Channels) == 0x28, "Animation.Channels");
-static_assert(offsetof(FAnimationObject, Controller) == 0x50, "Animation.Controller");
-static_assert(offsetof(FAnimationObject, Inner) == 0x54, "Animation.Inner");
-static_assert(sizeof(FAnimationObject) == G_AnimationObjectSize, "Animation object size");
-static_assert(offsetof(FChannelArchetypeObject, RefCount) == 0x1C, "ChannelArchetype.RefCount");
-static_assert(offsetof(FChannelArchetypeObject, FrameCount) == 0x04, "ChannelArchetype.FrameCount");
-static_assert(offsetof(FChannelArchetypeObject, Duration) == 0x18, "ChannelArchetype.Duration");
-static_assert(sizeof(FChannelArchetypeObject) == G_ChannelArchetypeObjectSize,
+static_assert(sizeof(FHardpointRecord) == (sizeof(void*) == 4 ? 0x50 : 0x58), "hardpoint list value 0x50 (node 0x58)");
+static_assert(offsetof(FEngineChildNode, Name) == (sizeof(void*) == 4 ? 0x08 : 0x10), "child node Name");
+static_assert(offsetof(FEngineChildNode, Object) == (sizeof(void*) == 4 ? 0x38 : 0x40), "child node Object");
+static_assert(sizeof(FEngineChildNode) == (sizeof(void*) == 4 ? 0x3C : 0x48), "child node size");
+static_assert(offsetof(FAnimationObject, NextPlaybackId) == (sizeof(void*) == 4 ? 0x10 : 0x20), "Animation.NextPlaybackId");
+static_assert(offsetof(FAnimationObject, Playbacks) == (sizeof(void*) == 4 ? 0x14 : 0x28), "Animation.Playbacks");
+static_assert(offsetof(FAnimationObject, Channels) == (sizeof(void*) == 4 ? 0x28 : 0x40), "Animation.Channels");
+static_assert(offsetof(FAnimationObject, Controller) == (sizeof(void*) == 4 ? 0x50 : 0x70), "Animation.Controller");
+static_assert(offsetof(FAnimationObject, Inner) == (sizeof(void*) == 4 ? 0x54 : 0x78), "Animation.Inner");
+static_assert(sizeof(FAnimationObject) == (sizeof(void*) == 4 ? 0x60 : 0x90), "Animation object size");
+static_assert(offsetof(FChannelArchetypeObject, RefCount) == (sizeof(void*) == 4 ? 0x1C : 0x38), "ChannelArchetype.RefCount");
+static_assert(offsetof(FChannelArchetypeObject, FrameCount) == (sizeof(void*) == 4 ? 0x04 : 0x08), "ChannelArchetype.FrameCount");
+static_assert(offsetof(FChannelArchetypeObject, Duration) == (sizeof(void*) == 4 ? 0x18 : 0x30), "ChannelArchetype.Duration");
+static_assert(sizeof(FChannelArchetypeObject) == (sizeof(void*) == 4 ? 0x20 : 0x40),
               "ChannelArchetype object size");
-static_assert(sizeof(FAggDesc18) == 0x18, "AGGDESC 0x18");
 static_assert(sizeof(FEngineInstance) == (sizeof(void*) == 4 ? 0xEC : 0x120), "instance size");
 static_assert(offsetof(FEngineInstance, Archetype) == (sizeof(void*) == 4 ? 0x08 : 0x10), "instance.Archetype");
 static_assert(offsetof(FEngineInstance, ParentArchetype) == (sizeof(void*) == 4 ? 0x0C : 0x18), "instance.ParentArchetype");
@@ -3329,15 +3328,10 @@ static GENRESULT DACOM_API EngineLoadEngineComponents(FEngineObject* This, IDACo
         if (Name == nullptr)
             continue;
 
-        void* OuterInner = nullptr;
+        IDAComponent* Inner = nullptr;
         void* Created = nullptr;
-        FAggDesc18 Desc;
-        Desc.Size = G_AggDescSizeAnimation;
-        Desc.Name = Name;
-        Desc.Inner = This;
-        Desc.Outer = &OuterInner;
-        Desc.Value = Value;
-        Desc.SystemContainer = SystemContainer;
+        FEngineComponentDesc Desc{sizeof(FEngineComponentDesc), Name, This, &Inner,
+                                  Value, SystemContainer};
 
         const char* Status = G_StatusFailed;
         if (Dacom->CreateInstance((AGGDESC*)(&Desc), &Created) >= 0)
@@ -3345,7 +3339,7 @@ static GENRESULT DACOM_API EngineLoadEngineComponents(FEngineObject* This, IDACo
             Status = G_StatusOk;
             BuildNodeName(NodeName, Name);
             InsertChildNode(This->ComponentList, &This->ComponentCount, NodeName,
-                            (IDAComponent*)OuterInner);
+                            Inner);
         }
 
         char Notice[0x1FF0];
@@ -3424,9 +3418,7 @@ static GENRESULT DACOM_API EngineSetSearchPath(FEngineObject* This, const char* 
     }
     else
     {
-        FAggDesc8 Desc;
-        Desc.Size = G_AggDescSizeSearchPath;
-        Desc.Name = G_NameSearchPath;
+        AGGDESC Desc{sizeof(AGGDESC), G_NameSearchPath};
         if (DACOM_Acquire()->CreateInstance((AGGDESC*)(&Desc),
                                             (void**)(&Created)) >= 0)
         {
@@ -4643,9 +4635,7 @@ static void LoadChannelNode(FAnimTrack* Track, void* FileSystem)
         Track->Channel->Release();
         Track->Channel = nullptr;
     }
-    FAggDesc8 Desc;
-    Desc.Size = G_AggDescSizeChannelArchetype;
-    Desc.Name = G_NameChannelArchetype;
+    AGGDESC Desc{sizeof(AGGDESC), G_NameChannelArchetype};
     ICOManager* Dacom = DACOM_Acquire();
     if (Dacom->CreateInstance((AGGDESC*)(&Desc),
                               (void**)(&Track->Channel)) == 0) // +0xC
@@ -7365,7 +7355,7 @@ unsigned char DACOM_API FAnimationObject::Eval(unsigned long PlaybackId, void* T
 // LAB_06625380 (RET 0xC): size != 8 or a name that differs from the factory's (inline strcmp)
 GENRESULT DACOM_API EngineFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc, void** Out)
 {
-    if (Desc->size != G_AggDescSizeEngine || std::strcmp(Desc->interface_name, This->Name) != 0)
+    if (Desc->size != sizeof(AGGDESC) || std::strcmp(Desc->interface_name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -7394,7 +7384,7 @@ GENRESULT DACOM_API EngineFactoryCreateInstance(FDacomFactory* This, AGGDESC* De
 // FUN_0661a750 (RET 0xC). No checks of This / Desc / Out.
 GENRESULT DACOM_API AnimationFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc, void** Out)
 {
-    if (Desc->size != G_AggDescSizeAnimation || std::strcmp(Desc->interface_name, This->Name) != 0)
+    if (Desc->size != sizeof(FEngineComponentDesc) || std::strcmp(Desc->interface_name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -7419,19 +7409,19 @@ GENRESULT DACOM_API AnimationFactoryCreateInstance(FDacomFactory* This, AGGDESC*
     Object->Inner.RefCount = 1;
     Object->Inner.Object = Object;
 
-    FAggDesc18* Agg = (FAggDesc18*)Desc;
+    auto* Agg = reinterpret_cast<FEngineComponentDesc*>(Desc);
     IDAComponent* const InnerUnknown = &Object->Inner;
-    Object->Controller = (IDAComponent*)(Agg->Inner);
-    if (Agg->Inner != nullptr)
-        *Agg->Outer = InnerUnknown;
+    Object->Controller = Agg->Controller;
+    if (Agg->Controller != nullptr)
+        *Agg->InnerOut = InnerUnknown;
     else
         Object->Controller = InnerUnknown;
 
     const int HookResult = EngBaseAggregationHook(Desc);
     if (HookResult != 0)
     {
-        if (Agg->Outer != nullptr)
-            *Agg->Outer = nullptr;
+        if (Agg->InnerOut != nullptr)
+            *Agg->InnerOut = nullptr;
         DestroyAnimationLists(Object);
         std::free(Object);
         *Out = nullptr;
@@ -7445,7 +7435,7 @@ GENRESULT DACOM_API AnimationFactoryCreateInstance(FDacomFactory* This, AGGDESC*
 // FUN_06627c40 (RET 0xC). No checks of This / Desc / Out.
 GENRESULT DACOM_API HardpointFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc, void** Out)
 {
-    if (Desc->size != G_AggDescSizeHardpoint || std::strcmp(Desc->interface_name, This->Name) != 0)
+    if (Desc->size != sizeof(FEngineComponentDesc) || std::strcmp(Desc->interface_name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -7464,19 +7454,19 @@ GENRESULT DACOM_API HardpointFactoryCreateInstance(FDacomFactory* This, AGGDESC*
     Object->Inner.RefCount = 1;
     Object->Inner.Object = Object;
 
-    FAggDesc18* Agg = (FAggDesc18*)Desc;
+    auto* Agg = reinterpret_cast<FEngineComponentDesc*>(Desc);
     IDAComponent* const InnerUnknown = &Object->Inner;
-    Object->Controller = (IDAComponent*)(Agg->Inner);
-    if (Agg->Inner == nullptr)
+    Object->Controller = Agg->Controller;
+    if (Agg->Controller == nullptr)
         Object->Controller = InnerUnknown;
     else
-        *Agg->Outer = InnerUnknown;
+        *Agg->InnerOut = InnerUnknown;
 
     const int HookResult = EngBaseAggregationHook(Desc);
     if (HookResult != 0)
     {
-        if (Agg->Outer != nullptr)
-            *Agg->Outer = nullptr;
+        if (Agg->InnerOut != nullptr)
+            *Agg->InnerOut = nullptr;
         HardpointDestruct(Object);
         std::free(Object);
         *Out = nullptr;
@@ -7491,7 +7481,7 @@ GENRESULT DACOM_API HardpointFactoryCreateInstance(FDacomFactory* This, AGGDESC*
 GENRESULT DACOM_API ChannelArchetypeFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc,
                                                          void** Out)
 {
-    if (Desc->size != G_AggDescSizeChannelArchetype ||
+    if (Desc->size != sizeof(AGGDESC) ||
         std::strcmp(Desc->interface_name, This->Name) != 0)
     {
         *Out = nullptr;

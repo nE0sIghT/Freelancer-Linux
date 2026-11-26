@@ -262,17 +262,6 @@ void MathTransformVec3(float* Dest, const float* A, const float* B); // FUN_065f
 void FillFileDesc(FFileSystemDesc* Desc, const char* Path);      // FUN_065f3e80
 
 
-// Aggregate descriptor used to create the Deformable component.
-struct FAggDesc18
-{
-    unsigned long Size;
-    const char* NameAt4;
-    void* Outer;
-    void** InnerOut;
-    unsigned long Pad10;
-    IDAComponent* SystemAt14;
-};
-
 // Factory FUN_065f2250: operator_new(0xC). CreateInstance stays on derived types.
 struct FDeformableFactory : IComponentFactory
 {

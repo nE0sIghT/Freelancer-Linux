@@ -2,7 +2,7 @@
 #include "readfile.h"
 #include "linux_port/path_util.h"
 #include "x86math.h"
-#include "../src/EngBase/EngBase.h"
+#include "engine/engbase.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -139,7 +139,7 @@ int main(int argc, char** argv)
 
     for (const char* factory : {"Animation", "Hardpoint"})
     {
-        FAggDesc18 desc{};
+        FEngineComponentDesc desc{};
         desc.Size = sizeof(desc);
         desc.Name = factory;
         IDAComponent* object = nullptr;

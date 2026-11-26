@@ -104,33 +104,6 @@ static const unsigned long G_PriorityAnimation = 0x40000000;
 static const unsigned long G_PriorityHardpoint = 0x80000000;
 static const unsigned long G_PriorityChannelArchetype = 0x80000000;
 
-static const unsigned long G_AggDescSizeEngine = 0x8;
-static const unsigned long G_AggDescSizeSearchPath = 0x8;
-static const unsigned long G_AggDescSizeChannelArchetype = 0x8;
-static const unsigned long G_AggDescSizeAnimation = 0x18;
-static const unsigned long G_AggDescSizeHardpoint = 0x18;
-
-static const unsigned long G_EngineObjectSize = 0x64;
-static const unsigned long G_AnimationObjectSize = 0x60;
-static const unsigned long G_HardpointObjectSize = 0x44;
-static const unsigned long G_ChannelArchetypeObjectSize = 0x20;
-
-struct FAggDesc8
-{
-    unsigned long Size;
-    const char* Name;
-};
-
-// load_engine_components stack @ 0661fac5–0661fad9 + factory FUN_0661a750 / FUN_06627c40.
-struct FAggDesc18
-{
-    unsigned long Size;
-    const char* Name;
-    void* Inner;
-    void** Outer;
-    const char* Value;
-    void* SystemContainer;
-};
 
 struct FDacomFactory : IComponentFactory
 {
