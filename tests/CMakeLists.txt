@@ -14,6 +14,13 @@ add_executable(portable-utf16-login portable_utf16_login.cpp)
 target_include_directories(portable-utf16-login PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
 add_test(NAME portable-utf16-login COMMAND portable-utf16-login)
 
+add_executable(native-ui-page-desc native_ui_page_desc.cpp
+  "${PROJECT_SOURCE_DIR}/src/freelancer/Client/ui_page_desc.cpp")
+target_include_directories(native-ui-page-desc PRIVATE
+  "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
+add_test(NAME native-ui-page-desc COMMAND native-ui-page-desc)
+set_tests_properties(native-ui-page-desc PROPERTIES TIMEOUT 15)
+
 add_executable(audio-wav "${PROJECT_SOURCE_DIR}/linux/tests/audio_wav_tests.cpp")
 target_link_libraries(audio-wav PRIVATE fl-audio-wav)
 add_test(NAME audio-wav COMMAND audio-wav)

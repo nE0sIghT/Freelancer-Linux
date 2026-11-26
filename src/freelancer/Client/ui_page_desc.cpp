@@ -85,11 +85,13 @@ wchar_t* FUiPageDesc::TrackedWiden(char const* Src)
     // 005925ed..00592634: operator_new(len*2+2); each byte MOVSX DX,DL (sign-extended) into a
     // 16-bit unit; terminating 0 unit.
     unsigned Length = static_cast<unsigned>(strlen(Src));
-    wchar_t* Wide = static_cast<wchar_t*>(TrackedNew(Length * 2 + 2));
+    // Preserve the retail 16-bit code units while storing them in the host wchar_t type.
+    wchar_t* Wide = static_cast<wchar_t*>(TrackedNew((Length + 1) * sizeof(wchar_t)));
     unsigned Index = 0;
     while (Src[Index] != '\0')
     {
-        Wide[Index] = static_cast<wchar_t>(static_cast<short>(static_cast<signed char>(Src[Index])));
+        Wide[Index] = static_cast<wchar_t>(
+            static_cast<unsigned short>(static_cast<short>(static_cast<signed char>(Src[Index]))));
         ++Index;
     }
     Wide[Index] = 0;
@@ -365,8 +367,8 @@ bool FUiPageDesc::LoadFromFile(char const* FullPath)
             unsigned MagicBits = kUiPageLoadMagicBits;
             memcpy(&Data.Aspect, &MagicBits, sizeof(float));
             unsigned Count = static_cast<unsigned>(EntryList.size());
-            FUiWidgetEntry** Array =
-                static_cast<FUiWidgetEntry**>(TrackedNew(Count * 4 + 4));
+            FUiWidgetEntry** Array = static_cast<FUiWidgetEntry**>(
+                TrackedNew((Count + 1) * sizeof(FUiWidgetEntry*)));
             Data.Entries = Array;
             unsigned Index = 0;
             for (std::list<FUiWidgetEntry*>::iterator It = EntryList.begin(); It != EntryList.end();
