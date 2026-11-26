@@ -68,20 +68,28 @@ class MoviePlayer {
     parent_ = parent;
     int width = video_codec_->width;
     int height = video_codec_->height;
-    if (parent_) SDL_GetWindowSizeInPixels(parent_, &width, &height);
+    if (parent_) SDL_GetWindowSize(parent_, &width, &height);
     width = std::max(width, 1);
     height = std::max(height, 1);
     window_ = SDL_CreateWindow("Freelancer", width, height,
-        SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP);
+        SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP |
+        SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
     if (!window_) return fail_sdl("SDL_CreateWindow");
-    if (parent_) SDL_SetWindowParent(window_, parent_);
-    if (fullscreen) SDL_SetWindowFullscreen(window_, true);
-    renderer_ = SDL_CreateRenderer(window_, nullptr);
+    if (parent_ && !fullscreen && !(SDL_GetWindowFlags(parent_) & SDL_WINDOW_HIDDEN) &&
+        !SDL_SetWindowParent(window_, parent_))
+      return fail_sdl("SDL_SetWindowParent");
+    if (fullscreen && !SDL_SetWindowFullscreen(window_, true))
+      return fail_sdl("SDL_SetWindowFullscreen");
+    // An automatic renderer can select a separate OpenGL driver while the game
+    // uses Vulkan. These video frames only need the SDL window framebuffer.
+    renderer_ = SDL_CreateRenderer(window_, "software");
     if (!renderer_) return fail_sdl("SDL_CreateRenderer");
     texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32,
         SDL_TEXTUREACCESS_STREAMING, video_codec_->width, video_codec_->height);
     if (!texture_) return fail_sdl("SDL_CreateTexture");
-    SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_LINEAR);
+    if (!SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_LINEAR) ||
+        !SDL_SetTextureBlendMode(texture_, SDL_BLENDMODE_NONE))
+      return fail_sdl("configure video texture");
 
     sws_ = sws_getContext(video_codec_->width, video_codec_->height,
         video_codec_->pix_fmt, video_codec_->width, video_codec_->height,
@@ -104,7 +112,7 @@ class MoviePlayer {
 
     wall_start_ = Clock::now();
     playing_ = true;
-    SDL_ShowWindow(window_);
+    if (!SDL_ShowWindow(window_)) return fail_sdl("SDL_ShowWindow");
     SDL_RaiseWindow(window_);
     return 0;
   }
@@ -137,7 +145,10 @@ class MoviePlayer {
         if (wait.count() > 0) SDL_Delay(static_cast<Uint32>(wait.count()));
         return true;
       }
-      present_video();
+      if (!present_video()) {
+        fail_sdl("present video");
+        return false;
+      }
       pending_video_ = false;
     }
 
@@ -341,11 +352,12 @@ class MoviePlayer {
     if (!audio_codec_) audio_drained_ = true;
   }
 
-  void present_video() {
-    SDL_UpdateTexture(texture_, nullptr, rgba_.data(), video_codec_->width * 4);
+  bool present_video() {
     int width = 0;
     int height = 0;
-    SDL_GetCurrentRenderOutputSize(renderer_, &width, &height);
+    if (!SDL_UpdateTexture(texture_, nullptr, rgba_.data(), video_codec_->width * 4) ||
+        !SDL_GetCurrentRenderOutputSize(renderer_, &width, &height))
+      return false;
     const float scale = std::min(static_cast<float>(width) / video_codec_->width,
                                  static_cast<float>(height) / video_codec_->height);
     SDL_FRect destination{
@@ -353,10 +365,10 @@ class MoviePlayer {
         (height - video_codec_->height * scale) * 0.5f,
         video_codec_->width * scale,
         video_codec_->height * scale};
-    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
-    SDL_RenderClear(renderer_);
-    SDL_RenderTexture(renderer_, texture_, nullptr, &destination);
-    SDL_RenderPresent(renderer_);
+    return SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255) &&
+           SDL_RenderClear(renderer_) &&
+           SDL_RenderTexture(renderer_, texture_, nullptr, &destination) &&
+           SDL_RenderPresent(renderer_);
   }
 
   AVFormatContext* format_ = nullptr;

@@ -62,6 +62,10 @@
 #include <windows.h>
 #include <mmsystem.h>
 
+#if defined(__linux__)
+#include <SDL3/SDL_events.h>
+#endif
+
 #pragma comment(lib, "winmm.lib")
 
 // RenderMgr.cpp .data (declared in globals.h).
@@ -372,10 +376,19 @@ namespace
             {
                 do
                 {
-                    if (!PumpInitMessages())
+                    bool Quit = false;
+#if defined(__linux__)
+                    // SDL also queues this event for SIGINT/SIGTERM. During
+                    // startup the regular game quit dialog is not available.
+                    Quit = SDL_HasEvent(SDL_EVENT_QUIT);
+#endif
+                    if (Quit || !PumpInitMessages())
                     {
-                        // 0x005b19e5: stop the movie and fail; MediaPlayer is not shut down.
                         StopMovie();
+#if defined(__linux__)
+                        Shutdown();
+                        FreeLibrary(MovieDll);
+#endif
                         return false;
                     }
                 } while (UpdateMovie());
@@ -384,6 +397,9 @@ namespace
         }
 
         Shutdown();
+#if defined(__linux__)
+        FreeLibrary(MovieDll);
+#endif
         return true;
     }
 }
