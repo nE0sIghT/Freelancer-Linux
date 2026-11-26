@@ -1313,8 +1313,9 @@ public:
     GoodDescList RequestedGoods;    // +0x20
 };
 
-static_assert(sizeof(GoodDescList) == 0x14, "GoodDescList sizeof 0x14");
-static_assert(sizeof(TradeResponseInfo) == 0x34, "TradeResponseInfo sizeof 0x34 (retail layout)");
+// Trade packets marshal individual fields. These assertions describe the host objects.
+static_assert(sizeof(GoodDescList) == 5 * sizeof(void*));
+static_assert(sizeof(TradeResponseInfo) == (sizeof(void*) == 4 ? 0x34 : 0x60));
 
 // ---------------------------------------------------------------------------
 // GoodInfo — retail operator_new(0xC0). Port is not layout-compatible (no VC6
@@ -1638,14 +1639,15 @@ public:
     Csys FinalFrames[64];            // +0xE2C
 };
 
-static_assert(offsetof(FlashLightSetInfo, Mode) == 0x1C, "FlashLightSetInfo Mode at +0x1C");
-static_assert(offsetof(FlashLightSetInfo, HardpointNames) == 0x20, "FlashLightSetInfo HardpointNames at +0x20");
-static_assert(offsetof(FlashLightSetInfo, SetpointNames) == 0x120, "FlashLightSetInfo SetpointNames at +0x120");
-static_assert(offsetof(FlashLightSetInfo, LightFrames) == 0x220, "FlashLightSetInfo LightFrames at +0x220");
-static_assert(offsetof(FlashLightSetInfo, NumLights) == 0xE20, "FlashLightSetInfo NumLights at +0xE20");
-static_assert(offsetof(FlashLightSetInfo, Cursor) == 0xE28, "FlashLightSetInfo Cursor at +0xE28");
-static_assert(offsetof(FlashLightSetInfo, FinalFrames) == 0xE2C, "FlashLightSetInfo FinalFrames at +0xE2C");
-static_assert(sizeof(FlashLightSetInfo) == 0x1A2C, "FlashLightSetInfo sizeof 0x1A2C");
+// INI readers populate this host record by field. Both name banks store pointers.
+static_assert(offsetof(FlashLightSetInfo, Mode) == (sizeof(void*) == 4 ? 0x1C : 0x20));
+static_assert(offsetof(FlashLightSetInfo, HardpointNames) == (sizeof(void*) == 4 ? 0x20 : 0x28));
+static_assert(offsetof(FlashLightSetInfo, SetpointNames) == (sizeof(void*) == 4 ? 0x120 : 0x228));
+static_assert(offsetof(FlashLightSetInfo, LightFrames) == (sizeof(void*) == 4 ? 0x220 : 0x428));
+static_assert(offsetof(FlashLightSetInfo, NumLights) == (sizeof(void*) == 4 ? 0xE20 : 0x1028));
+static_assert(offsetof(FlashLightSetInfo, Cursor) == (sizeof(void*) == 4 ? 0xE28 : 0x1038));
+static_assert(offsetof(FlashLightSetInfo, FinalFrames) == (sizeof(void*) == 4 ? 0xE2C : 0x1040));
+static_assert(sizeof(FlashLightSetInfo) == (sizeof(void*) == 4 ? 0x1A2C : 0x1C40));
 
 // ---------------------------------------------------------------------------
 // RoomData -- one room of a base (E:\FL\Scratch\Source\Common\RoomData.cpp). Retail
