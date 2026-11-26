@@ -892,29 +892,30 @@ public:
     void ensure_objects_in_simulation();
 };
 
-static_assert(sizeof(IVP_Core) == 0x1BC, "IVP_Core size must be 0x1BC (444 bytes)");
-static_assert(offsetof(IVP_Core, Flags) == 0x00, "IVP_Core+0x00");
-static_assert(offsetof(IVP_Core, RotInertia) == 0x14, "IVP_Core+0x14");
-static_assert(offsetof(IVP_Core, Mass) == 0x20, "IVP_Core+0x20");
-static_assert(offsetof(IVP_Core, RotSpeedDamp) == 0x24, "IVP_Core+0x24");
-static_assert(offsetof(IVP_Core, InvRotInertia) == 0x34, "IVP_Core+0x34");
-static_assert(offsetof(IVP_Core, InvMass) == 0x40, "IVP_Core+0x40");
-static_assert(offsetof(IVP_Core, SpeedDamp) == 0x44, "IVP_Core+0x44");
-static_assert(offsetof(IVP_Core, Objects) == 0x50, "IVP_Core+0x50");
-static_assert(offsetof(IVP_Core, ObjectHashMap) == 0x5C, "IVP_Core+0x5C");
-static_assert(offsetof(IVP_Core, MovementState) == 0x60, "IVP_Core+0x60");
-static_assert(offsetof(IVP_Core, RotSpeed) == 0x94, "IVP_Core+0x94");
-static_assert(offsetof(IVP_Core, Speed) == 0xA4, "IVP_Core+0xA4");
-static_assert(offsetof(IVP_Core, PosWorldFCore) == 0xB4, "IVP_Core+0xB4");
-static_assert(offsetof(IVP_Core, DeltaWorldFCore) == 0xC4, "IVP_Core+0xC4");
-static_assert(offsetof(IVP_Core, QWorldFCore) == 0xD4, "IVP_Core+0xD4");
-static_assert(offsetof(IVP_Core, QWorldFCoreNext) == 0xE4, "IVP_Core+0xE4");
-static_assert(offsetof(IVP_Core, MWorldFCore) == 0xF4, "IVP_Core+0xF4");
-static_assert(offsetof(IVP_Core, Margin) == 0x144, "IVP_Core+0x144");
-static_assert(offsetof(IVP_Core, BoundingRadius) == 0x14C, "IVP_Core+0x14C");
-static_assert(offsetof(IVP_Core, Controllers) == 0x150, "IVP_Core+0x150");
-static_assert(offsetof(IVP_Core, OwningSimUnit) == 0x15C, "IVP_Core+0x15C");
-static_assert(offsetof(IVP_Core, Unconfirmed_0x1B8) == 0x1B8, "IVP_Core+0x1B8");
+// The core is host state. Object and controller lists keep native pointer slots.
+static_assert(sizeof(IVP_Core) == (sizeof(void*) == 4 ? 0x1BC : 0x1F8));
+static_assert(offsetof(IVP_Core, Flags) == 0x00);
+static_assert(offsetof(IVP_Core, RotInertia) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(offsetof(IVP_Core, Mass) == (sizeof(void*) == 4 ? 0x20 : 0x2C));
+static_assert(offsetof(IVP_Core, RotSpeedDamp) == (sizeof(void*) == 4 ? 0x24 : 0x30));
+static_assert(offsetof(IVP_Core, InvRotInertia) == (sizeof(void*) == 4 ? 0x34 : 0x40));
+static_assert(offsetof(IVP_Core, InvMass) == (sizeof(void*) == 4 ? 0x40 : 0x4C));
+static_assert(offsetof(IVP_Core, SpeedDamp) == (sizeof(void*) == 4 ? 0x44 : 0x50));
+static_assert(offsetof(IVP_Core, Objects) == (sizeof(void*) == 4 ? 0x50 : 0x60));
+static_assert(offsetof(IVP_Core, ObjectHashMap) == (sizeof(void*) == 4 ? 0x5C : 0x78));
+static_assert(offsetof(IVP_Core, MovementState) == (sizeof(void*) == 4 ? 0x60 : 0x80));
+static_assert(offsetof(IVP_Core, RotSpeed) == (sizeof(void*) == 4 ? 0x94 : 0xB4));
+static_assert(offsetof(IVP_Core, Speed) == (sizeof(void*) == 4 ? 0xA4 : 0xC4));
+static_assert(offsetof(IVP_Core, PosWorldFCore) == (sizeof(void*) == 4 ? 0xB4 : 0xD4));
+static_assert(offsetof(IVP_Core, DeltaWorldFCore) == (sizeof(void*) == 4 ? 0xC4 : 0xE4));
+static_assert(offsetof(IVP_Core, QWorldFCore) == (sizeof(void*) == 4 ? 0xD4 : 0xF4));
+static_assert(offsetof(IVP_Core, QWorldFCoreNext) == (sizeof(void*) == 4 ? 0xE4 : 0x104));
+static_assert(offsetof(IVP_Core, MWorldFCore) == (sizeof(void*) == 4 ? 0xF4 : 0x114));
+static_assert(offsetof(IVP_Core, Margin) == (sizeof(void*) == 4 ? 0x144 : 0x164));
+static_assert(offsetof(IVP_Core, BoundingRadius) == (sizeof(void*) == 4 ? 0x14C : 0x16C));
+static_assert(offsetof(IVP_Core, Controllers) == (sizeof(void*) == 4 ? 0x150 : 0x170));
+static_assert(offsetof(IVP_Core, OwningSimUnit) == (sizeof(void*) == 4 ? 0x15C : 0x188));
+static_assert(offsetof(IVP_Core, Unconfirmed_0x1B8) == (sizeof(void*) == 4 ? 0x1B8 : 0x1F0));
 
 // FUN_063557c0: IVP_Core::get_master_core() equivalent, defined in
 // ivp_core.cpp (decomp-tracker Common.dll item 3227). Declared here (rather
