@@ -105,14 +105,14 @@ public:
     // slot 3, LAB_0634f9c0 (RET 8): get_mindist()->hull_manager_is_reset(DeltaTime, CenterDeltaTime).
     void hull_manager_is_reset(float DeltaTime, float CenterDeltaTime) override;
 };
-static_assert(offsetof(IVP_Synapse_Real, HullPoolSlot) == 0x04, "IVP_Synapse_Real+0x04 -- 06350050 :063500b4");
-static_assert(offsetof(IVP_Synapse_Real, next) == 0x08, "IVP_Synapse_Real+0x08 -- 0634fec0 :0634ff06");
-static_assert(offsetof(IVP_Synapse_Real, prev) == 0x0C, "IVP_Synapse_Real+0x0c");
-static_assert(offsetof(IVP_Synapse_Real, l_obj) == 0x10, "IVP_Synapse_Real+0x10 -- 0634e070 :0634e07e");
-static_assert(offsetof(IVP_Synapse_Real, edge) == 0x14, "IVP_Synapse_Real+0x14 -- 0634e090");
-static_assert(offsetof(IVP_Synapse_Real, mindist_offset) == 0x18, "IVP_Synapse_Real+0x18 -- 0634e070 :0634e07a");
-static_assert(offsetof(IVP_Synapse_Real, status) == 0x1A, "IVP_Synapse_Real+0x1a -- 0634e090");
-static_assert(sizeof(IVP_Synapse_Real) == 0x1C, "IVP_Synapse_Real stride -- mindist holds two at +0x18/+0x34");
+static_assert(offsetof(IVP_Synapse_Real, HullPoolSlot) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(IVP_Synapse_Real, next) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(IVP_Synapse_Real, prev) == (sizeof(void*) == 4 ? 0x0C : 0x18));
+static_assert(offsetof(IVP_Synapse_Real, l_obj) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(IVP_Synapse_Real, edge) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(IVP_Synapse_Real, mindist_offset) == (sizeof(void*) == 4 ? 0x18 : 0x30));
+static_assert(offsetof(IVP_Synapse_Real, status) == (sizeof(void*) == 4 ? 0x1A : 0x32));
+static_assert(sizeof(IVP_Synapse_Real) == (sizeof(void*) == 4 ? 0x1C : 0x38));
 
 // D110 pass (2026-09-09): resolved the D104/D107 class-identity question for
 // the IVP mindist candidate-winner-selection / impact-dispatch cluster

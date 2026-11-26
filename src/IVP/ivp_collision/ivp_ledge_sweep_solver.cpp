@@ -3330,39 +3330,6 @@ void IVP_Sweep_Estimator_Context::EstimateBallVsLedgeEdgeContact(
 
 namespace
 {
-    // The 0x1c-byte "side slot" IVP_Ledge_Mindist embeds twice, at +0x18 and
-    // +0x34. It is not declared in ivp_mindist.h -- that header spells the two
-    // copies out as flat fields (ObjectA/FeatureA/ShapeTypeA at +0x28/+0x2c/
-    // +0x32 and ObjectB/FeatureB/ShapeTypeB at +0x44/+0x48/+0x4e) -- but
-    // LAB_0635fef0 indexes them as an array and there is no honest way to
-    // transcribe that without the stride.
-    //
-    // The stride is retail's own: `EDX = i*8 - i` (i.e. i*7) then
-    // `[Mindist + EDX*4 + 0x28]`, which is `Mindist + 0x28 + i*0x1c`. Subtract
-    // the 0x10 that lands on Object and the slot base is +0x18 + i*0x1c. Both
-    // fixed spellings fall out: i == 0 gives +0x28/+0x2c/+0x32, i == 1 gives
-    // +0x44/+0x48/+0x4e. The flat names in ivp_mindist.h and this stride are
-    // the same bytes; this struct is a view, not a second declaration.
-    struct FIVP_Sweep_Mindist_Side
-    {
-        int32_t Field_0x00;              // +0x00 -- SynapseLinkDelta word + pad
-        int32_t Field_0x04;              // +0x04 -- SidePool handle
-        int32_t Field_0x08;              // +0x08 -- unread here
-        int32_t Field_0x0c;              // +0x0c -- unread here
-        IVP_Real_Object *Object;         // +0x10
-        IVP_Compact_Edge *Feature;       // +0x14 -- tagged pointer
-        int16_t Field_0x18;              // +0x18 -- unread here
-        int16_t ShapeType;               // +0x1a
-    };
-    static_assert(sizeof(FIVP_Sweep_Mindist_Side) == 0x1c,
-                  "mindist side slot must be retail's 0x1c-byte stride");
-
-    FIVP_Sweep_Mindist_Side *SweepMindistSide(IVP_Ledge_Mindist *Mindist, uint32_t Index)
-    {
-        return reinterpret_cast<FIVP_Sweep_Mindist_Side *>(
-            reinterpret_cast<char *>(Mindist) + 0x18 + Index * 0x1c);
-    }
-
     // Retail's own "this cannot happen" store, `MOV dword ptr [0x00000000],0x0`.
     // Reproduced as a null dereference so it stays exactly as loud as retail
     // made it -- this is an assert, not an error path, and quietly returning
@@ -3508,31 +3475,18 @@ void IVP_SweepEstimate_BallVsBall(IVP_Sweep_Estimator_Context *Ctx)
 // Both sides are ledges, so both sides need a side record, and which of the
 // mindist's two embedded slots is "A" is chosen at run time by StateFlags.
 //
-// THE SIDE SELECTION, decoded from the arithmetic rather than assumed:
-//     EAX = Mindist->StateFlags;  i = (EAX >> 8) & 3;
-//     EAX ^= 0x100;               j = (EAX >> 8) & 3;
-// The XOR flips BIT 8 ONLY, so j is always i with bit 0 toggled -- the two are
-// a pair, never two independent selections. Item 3117's own trace reached the
-// same conclusion from the same instructions. The `& 3` is the compiler masking
-// a two-bit field of which only one bit is ever meaningful, and it is kept here
-// (rather than simplified to `& 1`) because it is what retail computes: the
-// stride arithmetic below is written out literally so that a StateFlags value
-// with bit 9 set would go the same place in this port as in retail, instead of
-// being quietly folded onto slot 0 or 1.
+// get_sorted_synapse applies the ordering encoded in StateFlags.
 // ============================================================================
 void IVP_SweepEstimate_LedgeVsLedge(IVP_Sweep_Estimator_Context *Ctx)
 {
     // :0635fef3-:0635ff35.
     IVP_Ledge_Mindist *const Mindist = static_cast<IVP_Ledge_Mindist *>(Ctx->Mindist);
 
-    const uint32_t TagA = (Mindist->StateFlags >> 8) & 3;
-    const uint32_t TagB = ((Mindist->StateFlags ^ 0x100) >> 8) & 3;
+    const IVP_Synapse_Real* const SlotA = Mindist->get_sorted_synapse(0);
+    const IVP_Synapse_Real* const SlotB = Mindist->get_sorted_synapse(1);
 
-    FIVP_Sweep_Mindist_Side *const SlotA = SweepMindistSide(Mindist, TagA);
-    FIVP_Sweep_Mindist_Side *const SlotB = SweepMindistSide(Mindist, TagB);
-
-    IVP_Real_Object *const ObjectA = SlotA->Object;
-    IVP_Compact_Edge *const FeatureA = SlotA->Feature;
+    IVP_Real_Object *const ObjectA = SlotA->l_obj;
+    IVP_Compact_Edge *const FeatureA = SlotA->edge;
 
     // :0635ff3c-:0635ff6b. Side A's record: ledge from the tagged edge, points
     // from the ledge, source from the object.
@@ -3548,8 +3502,8 @@ void IVP_SweepEstimate_LedgeVsLedge(IVP_Sweep_Estimator_Context *Ctx)
     // :0635ff6f-:0635ffa4. Side B's record, the same four fields. Note retail
     // reads SlotB's feature back out of its own frame spill at :0635ff6f rather
     // than from the mindist again; same value.
-    IVP_Real_Object *const ObjectB = SlotB->Object;
-    IVP_Compact_Edge *const FeatureB = SlotB->Feature;
+    IVP_Real_Object *const ObjectB = SlotB->l_obj;
+    IVP_Compact_Edge *const FeatureB = SlotB->edge;
     IVP_Compact_Ledge *const LedgeB = FeatureB->GetCompactLedge();
 
     FIVP_Sweep_Ledge_Side SideB;
@@ -3562,16 +3516,16 @@ void IVP_SweepEstimate_LedgeVsLedge(IVP_Sweep_Estimator_Context *Ctx)
     // :0635ffa8.
     Ctx->OutCode = 0;
 
-    // :0635ffaf-:06360060. Two nested switches, on SlotA->ShapeType and then
-    // SlotB->ShapeType. Every combination retail does not handle is its own
+    // :0635ffaf-:06360060. Two nested switches, on SlotA->status and then
+    // SlotB->status. Every combination retail does not handle is its own
     // null-store trap, and there are three of them: shape tag 1 on side A
     // accepts only tag 1 on side B, and tag 2 or 3 on side A is rejected
     // outright. That asymmetry is the mindist's own normalization showing
     // through -- the lower-dimensional feature is always put on side A.
-    switch (SlotA->ShapeType)
+    switch (SlotA->status)
     {
     case 0:
-        switch (SlotB->ShapeType)
+        switch (SlotB->status)
         {
         case 0:
             // :0636004c-:06360060.
@@ -3592,7 +3546,7 @@ void IVP_SweepEstimate_LedgeVsLedge(IVP_Sweep_Estimator_Context *Ctx)
         }
         break;
     case 1:
-        if (SlotB->ShapeType == 1)
+        if (SlotB->status == 1)
         {
             // :0635ffe0-:0635fff4.
             Ctx->EstimateLedgeEdgeVsLedgeEdgeContact(FeatureA, FeatureB, &SideA, &SideB);
