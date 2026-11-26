@@ -1962,6 +1962,14 @@ bool __cdecl PlayerData_SerializeToFile(PlayerSlot& Player, char const* FileName
     //
     // Close() is retail's FUN_06d4eb00 and does the whole sequence.
     // -----------------------------------------------------------------------
+#if defined(__linux__)
+    const bool Published = Writer.CloseChecked();
+    if (WriteFailed || !Published) {
+        FDUMP(0x100002, "%s(%d) : *** WARNING: Failed to publish %s\n",
+              "E:\\FL\\Scratch\\Source\\Server\\PlayerDB.cpp", 0xc6d, WritePath);
+        return false;
+    }
+#else
     Writer.Close();
 
     if (WriteFailed) {
@@ -1973,6 +1981,7 @@ bool __cdecl PlayerData_SerializeToFile(PlayerSlot& Player, char const* FileName
         // at .text:06d4e92a -- so neither does the port.
         return false;
     }
+#endif
 
     // -----------------------------------------------------------------------
     // .text:06d4e15f .. .text:06d4e189 -- THE MULTIPLAYER SWAP, and the only

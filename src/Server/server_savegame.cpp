@@ -1281,7 +1281,12 @@ bool __cdecl PlayerData_CreateNewCharacter(PlayerData& Slot, SCreateCharacterInf
 
             // .text:06d4bf69 .. .text:06d4bfea -- the writer's encode-and-rewrite,
             // on every path that opened the output.
+#if defined(__linux__)
+            if (bResult) bResult = Writer.CloseChecked();
+            else Writer.CloseFile();
+#else
             Writer.Close();
+#endif
 
             // .text:06d4bfee .. .text:06d4c0b5 -- ~INI_Reader, close the template.
             if (Template.File != nullptr) {

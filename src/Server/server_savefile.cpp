@@ -13,6 +13,11 @@
 
 #include <windows.h>
 #include <cstring>
+#if defined(__linux__)
+#include <io.h>
+#include <unistd.h>
+#include <vector>
+#endif
 
 // ---------------------------------------------------------------------------
 // .rdata:DAT_06d6b30c, bytes `46 4c 53 31` read out of EXE\Server.dll. The
@@ -136,7 +141,11 @@ bool SaveGame_Writer::Open(char const* InPath) {
     // saves show: every character file this machine's retail client wrote is
     // LF-only, while EXE\newplayer.fl, which was encoded offline by a tool, has
     // CRLF throughout.
-    File = fopen(InPath, "w+t");                             // .text:06d4cf80, stored at .text:06d4cf8b
+#if defined(__linux__)
+    File = tmpfile();
+#else
+    File = fopen(InPath, "w+t");
+#endif
     return File != nullptr;                                 // .text:06d4cf89 TEST / .text:06d4cf90 JNZ
 }
 
@@ -152,6 +161,9 @@ bool SaveGame_Writer::HadWriteError() const {
 }
 
 void SaveGame_Writer::Close() {
+#if defined(__linux__)
+    (void)CloseChecked();
+#else
     // Retail FUN_06d4eb00 (.text:06d4eb00 .. .text:06d4ebdd), thiscall on the
     // writer; ESI = this+4 is the SaveGame part (.text:06d4eb09 `LEA ESI,[EBP+4]`).
     if (File == nullptr)
@@ -178,7 +190,41 @@ void SaveGame_Writer::Close() {
     // .text:06d4eba6 hands it straight to fprintf) and the fwrite at
     // .text:06d4ebc5 is unconditional.
     RewriteEncoded();
+#endif
 }
+
+#if defined(__linux__)
+bool SaveGame_Writer::CloseChecked() {
+    if (!File) return false;
+    bool ok = !ferror(File) && fflush(File) == 0 && fseek(File, 0, SEEK_END) == 0;
+    const long size = ok ? ftell(File) : -1;
+    ok = ok && size >= 0 && fseek(File, 0, SEEK_SET) == 0;
+    if (ok) {
+        Contents.resize(static_cast<std::size_t>(size));
+        ok = size == 0 || fread(&Contents[0], 1, size, File) == static_cast<std::size_t>(size);
+    }
+    if (fclose(File) != 0) ok = false;
+    File = nullptr;
+    if (!ok) return false;
+    Encode();
+    const std::string target = fl_port_io_resolve(Path.c_str(), true);
+    std::string name = target + ".tmp.XXXXXX";
+    std::vector<char> temp(name.begin(), name.end());
+    temp.push_back('\0');
+    const int fd = mkstemp(temp.data());
+    if (fd < 0) return false;
+    FILE* output = fdopen(fd, "wb");
+    if (!output) { close(fd); unlink(temp.data()); return false; }
+    ok = fwrite(Server_FLS1Magic, 1, 4, output) == 4 &&
+         fwrite(Contents.data(), 1, Contents.size(), output) == Contents.size() &&
+         fflush(output) == 0 && fsync(fd) == 0;
+    if (fclose(output) != 0) ok = false;
+    if (ok) ok = rename(temp.data(), target.c_str()) == 0;
+    if (!ok) unlink(temp.data());
+    fl_port::clear_path_resolve_cache();
+    return ok;
+}
+#endif
 
 void SaveGame_Writer::ReadBackAndEncode() {
     // Retail FUN_06d53b90 (.text:06d53b90 .. .text:06d53d48). Ported 2026-09-24

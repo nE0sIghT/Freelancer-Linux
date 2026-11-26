@@ -184,6 +184,10 @@ public:
     // rewrite the same path as "FLS1" + ciphertext. Idempotent: a second call
     // with no open file does nothing (.text:06d4eb0c `JZ LAB_06d4ebdb`).
     void Close();
+#if defined(__linux__)
+    // Finalize a native save and report whether publication succeeded.
+    bool CloseChecked();
+#endif
 
     // Retail FUN_06d53b90 (thiscall on the writer, plain RET; callers
     // PlayerDB::create_restart_file .text:06d53981 and .text:06d53a29). The
