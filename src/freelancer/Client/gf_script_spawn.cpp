@@ -765,6 +765,8 @@ FCharacterObject* FGfScript::ResolveCharacter(FThornEntitySnap const* Snap, char
         CharacterFrame.Pos.z = Snap->Pos[2];
         memcpy(&CharacterFrame.Orient.E[0][0], Snap->Orient, sizeof(CharacterFrame.Orient.E));
         Character = CreateCharacterObject(Props, nullptr, -1, Room, 1, CharacterFrame);
+        if (Character == nullptr)
+            return nullptr;
         Sequence->AddCharacter(Character, Actor);
     }
     Character->TakeOverForScript(Field_0x55);

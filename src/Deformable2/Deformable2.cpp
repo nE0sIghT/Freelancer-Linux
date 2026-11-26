@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <new>
 #include <vector>
 
@@ -4980,60 +4981,76 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
 {
     Instance->UserAt18 = (IChannelSink*)Arg3;
     Instance->UserAt1C = Arg4;
-    Instance->PartCount = Parts[0];
-    int* Block = (int*)new unsigned char[(size_t)Instance->PartCount * sizeof(FDeformPart) + 4];
-    *Block = Instance->PartCount;
-    FDeformPart* Array = (FDeformPart*)(Block + 1);
-    int Index = 0;
-    while (Index < Instance->PartCount)
+    const int PartCount = Parts[0];
+    FDeformPartDesc* Descs = *(FDeformPartDesc**)(Parts + 1);
+    struct PartSource
     {
-        ConstructPart(&Array[Index]);
-        Index += 1;
+        std::unique_ptr<IFileSystem, void (*)(IFileSystem*)> Archive;
+        std::unique_ptr<FSkeleton, decltype(&ReleaseSkeleton)> Skeleton;
+        std::string Stem;
+    };
+    std::vector<PartSource> Sources;
+    Sources.reserve(PartCount);
+
+    // Resolve every source before creating any live part. This also leaves
+    // the caller's LOD descriptors untouched if any source fails.
+    for (int Index = 0; Index < PartCount; ++Index)
+    {
+        const FDeformPartDesc& Entry = Descs[Index];
+        const char* Path = Entry.Path;
+        IComponentFactory* Factory = nullptr;
+        if (Path == nullptr && Entry.Lods != nullptr && Entry.LodCount > 0)
+        {
+            Factory = Entry.Lods[0].FileSystem;
+            Path = Entry.Lods[0].Name;
+        }
+        if (Path == nullptr || Path[0] == '\0')
+            return false;
+
+        FFileSystemDesc RootDesc;
+        FillFileDesc(&RootDesc, Path);
+        IFileSystem* RootFs = nullptr;
+        auto* const Descriptor = reinterpret_cast<AGGDESC*>(&RootDesc);
+        auto** const Out = reinterpret_cast<void**>(&RootFs);
+        const GENRESULT Created = Factory != nullptr
+            ? Factory->CreateInstance(Descriptor, Out)
+            : DACOM_Acquire()->CreateInstance(Descriptor, Out);
+        PartSource Source{
+            {RootFs, [](IFileSystem* Fs) { Fs->Release(); }},
+            {nullptr, ReleaseSkeleton},
+            DeformPartStem(Path)
+        };
+        if (Created < 0 || RootFs == nullptr)
+        {
+            LogDeformError(0xB0, Path);
+            return false;
+        }
+        Source.Skeleton.reset(ConstructSkeleton());
+        const std::string SkelName = "skel_" + Source.Stem;
+        if (!LoadSkeleton(Source.Skeleton.get(), SkelName.c_str(), RootFs))
+        {
+            LogDeformError(0xB0, Path);
+            return false;
+        }
+        Sources.push_back(std::move(Source));
     }
+
+    int* Block = (int*)new unsigned char[(size_t)PartCount * sizeof(FDeformPart) + 4];
+    *Block = PartCount;
+    FDeformPart* Array = (FDeformPart*)(Block + 1);
+    for (int Index = 0; Index < PartCount; ++Index)
+        ConstructPart(&Array[Index]);
+    Instance->PartCount = PartCount;
     Instance->PartArray = Array;
 
-    FDeformPartDesc* Descs = *(FDeformPartDesc**)(Parts + 1);
     int PartIndex = 0;
     while (PartIndex < Instance->PartCount)
     {
         FDeformPartDesc* Entry = &Descs[PartIndex];
-        const char* Path = Entry->Path;
-        IComponentFactory* Factory = nullptr;
-        if (Path == nullptr)
-        {
-            Factory = Entry->Lods[0].FileSystem;
-            Path = Entry->Lods[0].Name;
-        }
-        FFileSystemDesc RootDesc;
-        FillFileDesc(&RootDesc, Path);
-        IFileSystem* RootFs = nullptr;
-        GENRESULT Created = 0;
-        if (Factory != nullptr)
-            Created = Factory->CreateInstance((AGGDESC*)(&RootDesc),
-                                              (void**)(&RootFs));
-        else
-            Created = DACOM_Acquire()->CreateInstance((AGGDESC*)(&RootDesc),
-                                                      (void**)(&RootFs));
-        if (Created < 0)
-        {
-            if (RootFs != nullptr)
-            {
-                RootFs->Release();
-                RootFs = nullptr;
-            }
-            PartIndex += 1;
-            continue;
-        }
-
-        const std::string PartStem = DeformPartStem(Path);
-        const std::string SkelName = "skel_" + PartStem;
-        FSkeleton* Skel = ConstructSkeleton();
-        if (!LoadSkeleton(Skel, SkelName.c_str(), RootFs))
-        {
-            FDUMP(0x100002, "%s(%d) : WARNING:General:%s", G_FdumpFileDeformableObject, 0xB0,
-                  "couldnt load skeleton");
-        }
-        else
+        const PartSource& Source = Sources[PartIndex];
+        IFileSystem* const RootFs = Source.Archive.get();
+        FSkeleton* const Skel = Source.Skeleton.get();
+        const std::string& PartStem = Source.Stem;
         {
             FLodHolder* Holder = new FLodHolder;
             Holder->Skeleton = nullptr;
@@ -5143,13 +5160,6 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
                     }
                 }
             }
-        }
-        // 065f3961..3985 / 065f3c29..3c44: the skeleton reference taken by the ctor, then RootFs.
-        ReleaseSkeleton(Skel);
-        if (RootFs != nullptr)
-        {
-            RootFs->Release();
-            RootFs = nullptr;
         }
         PartIndex += 1;
     }

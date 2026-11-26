@@ -141,8 +141,8 @@ namespace
         RefreshLoadingProgress();
 
         // 0x00443ce9..0x00443d04: IDeformable slot 3 into Set +0x00.
-        DALib::Deform->Create(&Set->Instance, reinterpret_cast<int*>(&Table), nullptr, nullptr,
-                              nullptr);
+        const GENRESULT Created = DALib::Deform->Create(
+            &Set->Instance, reinterpret_cast<int*>(&Table), nullptr, nullptr, nullptr);
         RefreshLoadingProgress();
 
         // 0x00443d09..0x00443d2d: the references released (FUN_0041b030).
@@ -154,6 +154,9 @@ namespace
             Archetype::ReleaseMaterialEntrySlot(&Materials[Index]);
         }
         RefreshLoadingProgress();
+
+        if (Created != GR_OK)
+            return;
 
         // 0x00443d31..0x00443e25: per bodypart, the LOD count the part came back with and each
         // LOD's switch distance (DetailSwitchTable::get_switch_distance(fraction * 100.0)); the
@@ -478,6 +481,8 @@ void FCharacterObject::Load(FCharacterDesc const& Desc)
         if (G_SharedCharacterLod.Instance == nullptr)
             BuildCharacterDeformable(&G_SharedCharacterLod, BodyParts);
         Lod.Instance = G_SharedCharacterLod.Instance;
+        if (Lod.Instance == nullptr)
+            return;
         for (Index = 0; Index < 4; ++Index)
         {
             Lod.Counts[Index] = G_SharedCharacterLod.Counts[Index];
@@ -487,6 +492,9 @@ void FCharacterObject::Load(FCharacterDesc const& Desc)
                 Lod.Switch[Index][Lod16] = G_SharedCharacterLod.Switch[Index][Lod16];
         }
     }
+
+    if (Lod.Instance == nullptr)
+        return;
 
     // 0x004444c3..0x00444527: with a root bone, the pose (IDeformable slots 19 / 20) and the
     // height (slot 3, with the position's y).
@@ -1317,6 +1325,11 @@ FCharacterObject* CreateCharacterObject(CharacterProperties const& Props, CharPl
     // 0x00435c1e..0x00435c55: operator new(0x3b0) + FUN_00443ed0(Owner, &Desc); a failed
     // allocation gives null. 0x00435c66: the description's destructor (FUN_00443b10).
     FCharacterObject* const Character = new (std::nothrow) FCharacterObject(Owner, Desc);
+    if (Character != nullptr && Character->Lod.Instance == nullptr)
+    {
+        delete Character;
+        return nullptr;
+    }
     return Character;
 }
 
