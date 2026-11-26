@@ -296,6 +296,10 @@ namespace
         HMODULE MovieDll = LoadLibraryA("movie.dll");
         if (MovieDll == nullptr)
         {
+            FDUMP(0x100002,
+                  "%s(%d) : *** WARNING: startup movies unavailable: "
+                  "failed to load movie.dll (error %u)\n",
+                  kMainCppPath, 0x24e, GetLastError());
             return true;
         }
 
@@ -337,6 +341,10 @@ namespace
         if (SetApproach == nullptr || Startup == nullptr || PlayMovie == nullptr ||
             UpdateMovie == nullptr || StopMovie == nullptr || Shutdown == nullptr)
         {
+            FDUMP(0x100002,
+                  "%s(%d) : *** WARNING: startup movies unavailable: "
+                  "movie.dll exports are incomplete (error %u)\n",
+                  kMainCppPath, 0x24f, GetLastError());
             FreeLibrary(MovieDll);
             return true;
         }
@@ -353,7 +361,13 @@ namespace
             // FUN_00402180: _vsnprintf into a 0x2000-byte buffer, "%s\%s" (data path, movie).
             char Path[0x2000];
             _snprintf(Path, 0x2000, "%s\\%s", g_display.data_path.Text, Movie.Text);
-            PlayMovie(g_client.window, g_display.fullscreen != 0, Path);
+            if (PlayMovie(g_client.window, g_display.fullscreen != 0, Path) < 0)
+            {
+                FDUMP(0x100002,
+                      "%s(%d) : *** WARNING: failed to play startup movie '%s'\n",
+                      kMainCppPath, 0x250, Path);
+                continue;
+            }
             if (UpdateMovie())
             {
                 do
