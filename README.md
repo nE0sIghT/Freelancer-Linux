@@ -154,8 +154,10 @@ packages unstripped: `readelf -S` should show `.debug_info` and `.debug_line`,
 and `readelf -n` should show a build ID.
 
 The builder verifies all seven source revisions, archives committed files into
-a fresh directory and builds ELF32 D3D8/D3D9 libraries without downloads or
-changes to the checkout. Logs, exit codes and source/library hashes are written
+a fresh directory and builds native D3D8/D3D9 libraries without downloads or
+changes to the checkout. It defaults to ELF32 for i686. Use `--arch amd64`
+with the x86-64 SDL3 development package and a separate work directory for
+ELF64. Logs, exit codes and source/library hashes are written
 to the build directory. Dependencies retain their upstream license files.
 The builder applies two local, licensed patches for factory COM ownership and
 shared native C++ runtime linkage. See [patch notes](linux/patches/dxvk/README.txt).
@@ -169,7 +171,10 @@ ctest --preset linux-core -R 'native-(dxvk-device|rp8-frame)' --output-on-failur
 ```
 
 This opt-in GPU test checks state blocks, GPU clear/readback, Present and Reset.
-The same setting builds the real `libRP8.so` with strict symbol resolution and
+The amd64 device boundary can be checked before the full amd64 client is ready.
+Configure with `--preset linux-core-x64` and point `FL_DXVK_D3D8_LIBRARY` at
+the amd64 build, then build and run only `native-dxvk-device`.
+On i686 this setting also builds `libRP8.so` with strict symbol resolution and
 checks its DACOM factory, interface facets and object lifetime. The bounded
 D3DX adapter handles DDS/BMP/TGA/PPM and PNG/JPEG through SDL3_image.
 PNG/JPEG tests check independent pixel fixtures, source alpha-channel identity,

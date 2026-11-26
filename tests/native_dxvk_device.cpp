@@ -1,4 +1,4 @@
-// Real native i686 D3D8 device boundary: SDL window, Vulkan frame and Reset.
+// Native D3D8 device boundary: SDL window, Vulkan frame and Reset.
 // Pass the source-built DXVK D3D8 library path; no retail game data is needed.
 #include <windows.h>
 #include "render/d3d8_min.h"
@@ -150,7 +150,6 @@ static LRESULT CALLBACK procedure(HWND window,UINT message,WPARAM w,LPARAM l) {
     return DefWindowProcA(window,message,w,l);
 }
 int main(int argc,char** argv) {
-    static_assert(sizeof(void*)==4,"real i686 fixture");
     static_assert(std::is_same<decltype(&Direct3DCreate8),FnDirect3DCreate8>::value,"native factory ABI");
     if (argc!=2) return 2;
     auto* library=dlopen(argv[1],RTLD_NOW|RTLD_LOCAL);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the pinned native i686 D3D8 dependency from an existing Git checkout.
+"""Build the pinned native D3D8 dependency from an existing Git checkout.
 
 Only committed source is archived; the input checkout is never modified.
 No network access or Git maintenance is performed by this script.
@@ -34,6 +34,7 @@ def main():
     parser.add_argument("--work-dir", required=True, type=Path,
                         help="new, empty build destination; never reuses source")
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--arch", choices=("i686", "amd64"), default="i686")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -52,8 +53,14 @@ def main():
         env[f"GIT_CONFIG_VALUE_{count}"] = value
         count += 1
     env["GIT_CONFIG_COUNT"] = str(count)
-    env["PKG_CONFIG_LIBDIR"] = "/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig"
-    # A host pkg-config override must not select amd64 SDL by accident.
+    if args.arch == "i686":
+        triplet, cpu_family, cpu, bits = "i386-linux-gnu", "x86", "i686", 32
+        elf_class, machine = 1, 3
+    else:
+        triplet, cpu_family, cpu, bits = "x86_64-linux-gnu", "x86_64", "x86_64", 64
+        elf_class, machine = 2, 62
+    env["PKG_CONFIG_LIBDIR"] = f"/usr/lib/{triplet}/pkgconfig:/usr/share/pkgconfig"
+    # Resolve SDL development packages for the selected target.
     env.pop("PKG_CONFIG_PATH", None)
     for relative, expected in PINS.items():
         actual = subprocess.check_output(
@@ -65,7 +72,7 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     extracted = work / "source"
     extracted.mkdir()
-    manifest = {"pins": [], "commands": [], "architecture": "i686",
+    manifest = {"pins": [], "commands": [], "architecture": args.arch,
                 "debug_symbols": True, "frame_pointers": True}
 
     def run(command, log):
@@ -102,26 +109,26 @@ def main():
     (extracted / "FREELANCER-PATCHES.txt").write_text(
         (patches / "README.txt").read_text())
 
-    cross = work / "i686.ini"
-    cross.write_text("""[binaries]
+    cross = work / f"{args.arch}.ini"
+    cross.write_text(f"""[binaries]
 c = 'gcc'
 cpp = 'g++'
 pkg-config = 'pkg-config'
 
 [host_machine]
 system = 'linux'
-cpu_family = 'x86'
-cpu = 'i686'
+cpu_family = '{cpu_family}'
+cpu = '{cpu}'
 endian = 'little'
 
 [properties]
 needs_exe_wrapper = false
 
 [built-in options]
-c_args = ['-m32', '-g', '-fno-omit-frame-pointer']
-cpp_args = ['-m32', '-g', '-fno-omit-frame-pointer']
-c_link_args = ['-m32']
-cpp_link_args = ['-m32']
+c_args = ['-m{bits}', '-g', '-fno-omit-frame-pointer']
+cpp_args = ['-m{bits}', '-g', '-fno-omit-frame-pointer']
+c_link_args = ['-m{bits}']
+cpp_link_args = ['-m{bits}']
 """)
     run(["gcc", "--version"], "compiler.log")
     run(["meson", "--version"], "meson.log")
@@ -139,11 +146,12 @@ cpp_link_args = ['-m32']
     for name in ("d3d8", "d3d9"):
         library = (work / "install" / "lib" / f"libdxvk_{name}.so").resolve(strict=True)
         data = library.read_bytes()
-        if data[:5] != b"\x7fELF\x01" or data[18:20] != b"\x03\x00":
-            raise RuntimeError(f"not an i386 ELF32 dependency: {library}")
+        if (data[:6] != b"\x7fELF" + bytes((elf_class, 1)) or
+                int.from_bytes(data[18:20], "little") != machine):
+            raise RuntimeError(f"not an {args.arch} ELF{bits} dependency: {library}")
         manifest["libraries"][str(library)] = hashlib.sha256(data).hexdigest()
     (work / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"Native i686 DXVK installed in {work / 'install'}")
+    print(f"Native {args.arch} DXVK installed in {work / 'install'}")
 
 
 if __name__ == "__main__":

@@ -1,10 +1,6 @@
-// d3d8_boundary_probe.cpp -- compile/run probe of the D3D8 header boundary:
-// our render/d3d8_min.h (unchanged) against the pinned upstream (MinGW-w64 via
-// dxvk-native vendored) d3d8.h/d3d8types.h/d3d8caps.h plus the original macro
-// glue. All layout asserts live in d3d8_min.h and stay active here.
+// Check the DXVK Native SDK layout and packing in the engine headers.
 #include "linux_port/win32_dx_macros.h"
-#include <windows.h> // full facade before the LP64 HWND stand-in below
-static_assert(sizeof(void*) == 4, "engine header bring-up targets actual i686");
+#include <windows.h>
 #include "render/d3d8_min.h"
 #include "d3dx8tex.h"
 #include <cstdio>
@@ -18,6 +14,10 @@ static_assert(D3DCREATE_FPU_PRESERVE == 0x02, "SDK FPU preservation flag");
 static_assert(sizeof(D3DCREATE_HARDWARE_VERTEXPROCESSING) == 4, "SDK flag remains a dword");
 static_assert(static_cast<DWORD>(D3DERR_INVALIDCALL) == 0x8876086cu, "SDK HRESULT bits");
 static_assert(D3DERR_INVALIDCALL < 0, "SDK failure HRESULT is signed");
+static_assert(sizeof(HWND) == sizeof(void*), "native window handle keeps pointer width");
+static_assert(sizeof(D3DPRESENT_PARAMETERS::Flags) == 4, "presentation flags remain a dword");
+static_assert(offsetof(D3DPRESENT_PARAMETERS, FullScreen_PresentationInterval) ==
+              (sizeof(void*) == 4 ? 0x30 : 0x34), "last presentation field");
 struct alignas(8) AlignedEight { char bytes[8]; };
 #include <pshpack4.h>
 struct FirstPacked { char prefix; AlignedEight value; };

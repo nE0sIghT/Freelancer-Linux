@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #if defined(__linux__)
 #include "linux_port/win32_dx_macros.h"
 #endif
@@ -71,7 +73,15 @@ static_assert(sizeof(D3DRENDERSTATETYPE) == 4, "D3DRENDERSTATETYPE is one dword"
 #endif
 
 
-static_assert(sizeof(D3DPRESENT_PARAMETERS) == 0x34, "D3DPRESENT_PARAMETERS");
+// DXVK consumes the native SDK record. Only the window handle widens.
+static_assert(offsetof(D3DPRESENT_PARAMETERS, hDeviceWindow) == 0x18, "D3D8 window handle");
+#if INTPTR_MAX == INT32_MAX
+static_assert(sizeof(D3DPRESENT_PARAMETERS) == 0x34, "i686 D3D8 presentation parameters");
+static_assert(offsetof(D3DPRESENT_PARAMETERS, Windowed) == 0x1C, "i686 D3D8 windowed flag");
+#else
+static_assert(sizeof(D3DPRESENT_PARAMETERS) == 0x38, "amd64 D3D8 presentation parameters");
+static_assert(offsetof(D3DPRESENT_PARAMETERS, Windowed) == 0x20, "amd64 D3D8 windowed flag");
+#endif
 static_assert(sizeof(D3DCAPS8) == 0xD4, "D3DCAPS8 DX8");
 static_assert(offsetof(D3DCAPS8, DevCaps) == 0x1C, "DevCaps");
 static_assert(offsetof(D3DCAPS8, RasterCaps) == 0x24, "RasterCaps");
