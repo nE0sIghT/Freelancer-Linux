@@ -747,6 +747,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
                          DataError.c_str());
             return 2;
         }
+        // Platform consumers such as the process-local font configuration need
+        // the resolved DATA path even when it came from freelancer.ini.
+        if (!fl_port::prepare_client_data_override(DataPath.c_str(), DataError))
+        {
+            std::fprintf(stderr, "freelancer: %s\n", DataError.c_str());
+            return 2;
+        }
         g_display.data_path.Length = CopyBoundedString(g_display.data_path.Text,
             sizeof(g_display.data_path.Text), DataPath.c_str());
         for (unsigned Index = 0; Index < CommandLine.Count; ++Index)
