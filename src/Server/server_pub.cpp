@@ -1996,8 +1996,18 @@ bool __cdecl PlayerData_SerializeToFile(PlayerSlot& Player, char const* FileName
     // between those operations can leave no character file at SavePath.
     // -----------------------------------------------------------------------
     if (!SinglePlayer()) {
+#if defined(__linux__)
+        if (!Server_CopySaveAtomically(TempPath, SavePath)) {
+            _unlink(TempPath);
+            return false;
+        }
+        _unlink(TempPath);
+        // Mission autosave must copy the published file, not the removed temp.
+        safe_strcpy(GServerLastSavePath, 0x104, SavePath);
+#else
         _unlink(SavePath);
         rename(TempPath, SavePath);
+#endif
     }
 
     // -----------------------------------------------------------------------
