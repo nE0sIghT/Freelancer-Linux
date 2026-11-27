@@ -34,19 +34,19 @@ void FMaterialBatcher::InitializeScratch(unsigned long Size)
     PendingFrameValue = 0;
 }
 
-void* FMaterialBatcher::AllocateScratch(unsigned long Size)
+void* FMaterialBatcher::AllocateScratch(std::size_t Size, std::size_t Alignment)
 {
-    // FUN_06eca620: integer pointer arithmetic and wrapping DWORD cursor.
-    const uintptr_t Address = (uintptr_t)ScratchBuffer + FrameValue;
-    FrameValue += Size;
-    return (void*)Address;
+    // The byte arena can hold an odd number of indices before a native descriptor.
+    const std::size_t Offset = (FrameValue + Alignment - 1) & ~(Alignment - 1);
+    FrameValue = Offset + Size;
+    return ScratchBuffer + Offset;
 }
 
 unsigned short* FMaterialBatcher::CloneIndices(const unsigned short* Source, unsigned long Count)
 {
     // FUN_06eca3d0: wrap the byte count in a DWORD, then copy every byte.
     const unsigned long Bytes = Count * 2;
-    unsigned short* Dest = (unsigned short*)AllocateScratch(Bytes);
+    auto* Dest = static_cast<unsigned short*>(AllocateScratch(Bytes, alignof(unsigned short)));
     // REP MOVS with zero count performs no memory access.
     if (Bytes != 0)
         std::memcpy(Dest, Source, Bytes);
@@ -63,7 +63,7 @@ void FMaterialBatcher::CloneVertexStream(const FRpVertexStream& Source, FRpVerte
     if (Source.Base != nullptr)
     {
         const unsigned long Bytes = Source.Count * Source.Stride;
-        unsigned char* Copy = (unsigned char*)AllocateScratch(Bytes);
+        auto* Copy = static_cast<unsigned char*>(AllocateScratch(Bytes, alignof(float)));
         Dest.Base = Copy;
         std::memcpy(Copy, Source.Base, Bytes);
     }
@@ -72,7 +72,7 @@ void FMaterialBatcher::CloneVertexStream(const FRpVertexStream& Source, FRpVerte
     if (Source.IndexArray != nullptr)
     {
         const unsigned long Bytes = IndexCount * sizeof(FRpVertexIndex);
-        FRpVertexIndex* Copy = (FRpVertexIndex*)AllocateScratch(Bytes);
+        auto* Copy = static_cast<FRpVertexIndex*>(AllocateScratch(Bytes, alignof(FRpVertexIndex)));
         Dest.IndexArray = Copy;
         std::memcpy(Copy, Source.IndexArray, Bytes);
     }
@@ -96,7 +96,7 @@ void FMaterialBatcher::CopyVertexSource(const FRpVertexSrcDesc& Source, FRpVerte
 FRpVertexSrcDesc* FMaterialBatcher::CloneVertexSource(const FRpVertexSrcDesc& Source)
 {
     // Descriptor and arrays share the scratch arena lifetime; only raw array bytes are copied.
-    void* Storage = AllocateScratch(sizeof(FRpVertexSrcDesc));
+    void* Storage = AllocateScratch(sizeof(FRpVertexSrcDesc), alignof(FRpVertexSrcDesc));
     FRpVertexSrcDesc* Dest = new (Storage) FRpVertexSrcDesc();
     CopyVertexSource(Source, *Dest);
     return Dest;
@@ -576,7 +576,8 @@ void FMaterialBatcher::FlushOne(FBatchBin* Bin, unsigned char Clear)
 
 void FMaterialBatcher::ProcessQueuedBin(FBatchBin* Bin)
 {
-    FBatchDispatch* Dispatch = (FBatchDispatch*)AllocateScratch(Bin->RecordCount * sizeof(FBatchDispatch));
+    auto* Dispatch = static_cast<FBatchDispatch*>(
+        AllocateScratch(Bin->RecordCount * sizeof(FBatchDispatch), alignof(FBatchDispatch)));
     BuildBatchDispatch(Bin, Dispatch);
     const bool bSortTriangles = Bin->SortKind == 4 || Bin->SortKind == 5;
     if (Bin->SortKind == 2 || Bin->SortKind == 4)
@@ -597,7 +598,8 @@ void FMaterialBatcher::ProcessQueuedBin(FBatchBin* Bin)
             const FRpVertexSrcDesc& Source = *Record.Context.SourceVertices;
             const float* Positions = (const float*)Source.Position.Base;
             const FRpVertexIndex* Remap = Source.Position.IndexArray;
-            FBatchTriangle* Triangles = (FBatchTriangle*)AllocateScratch(TriangleCount * sizeof(FBatchTriangle));
+            auto* Triangles = static_cast<FBatchTriangle*>(
+                AllocateScratch(TriangleCount * sizeof(FBatchTriangle), alignof(FBatchTriangle)));
             const unsigned short* Indices = Record.Context.Indices + Record.Zero;
             for (unsigned long TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
             {
@@ -620,7 +622,8 @@ void FMaterialBatcher::ProcessQueuedBin(FBatchBin* Bin)
                 std::qsort(Triangles, TriangleCount, sizeof(FBatchTriangle), CompareBatchTriangleDescending);
             if ((Record.InternalFlags & 1) == 0)
             {
-                Record.Context.Indices = (unsigned short*)AllocateScratch(TriangleCount * 6);
+                Record.Context.Indices = static_cast<unsigned short*>(
+                    AllocateScratch(TriangleCount * 3 * sizeof(unsigned short), alignof(unsigned short)));
                 Record.Zero = 0;
             }
             unsigned short* Destination = Record.Context.Indices + Record.Zero;

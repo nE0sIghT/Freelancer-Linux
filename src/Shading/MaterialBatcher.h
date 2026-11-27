@@ -123,8 +123,8 @@ public:
     IMaterialBatcherEvents* CachedInterface; // retail this+0x74, slots 14/15 (AddRef/Release-managed)
     void* Field78;                 // retail this+0x78, slots 16/17 (plain)
     void* Field7C;                 // retail this+0x7C, slots 18/19 (plain)
-    unsigned long FrameValue;      // retail this+0x88
-    unsigned long PendingFrameValue; // retail this+0x8C
+    std::size_t FrameValue;        // Byte cursor including alignment padding.
+    std::size_t PendingFrameValue; // Saved cursor for frame rewind.
     FMaterialBatcherController Controller; // retail nondelegating unknown @ +0x94
     IDAComponent* ControllingUnknown; // retail +90, distinct from initialized Outer+50
 
@@ -132,7 +132,7 @@ public:
     GENRESULT StartupFromOuter();
     void ResetScratch();
     void InitializeScratch(unsigned long Size);
-    void* AllocateScratch(unsigned long Size);
+    void* AllocateScratch(std::size_t Size, std::size_t Alignment);
     unsigned short* CloneIndices(const unsigned short* Source, unsigned long Count);
     void CloneVertexStream(const FRpVertexStream& Source, FRpVertexStream& Dest, unsigned long IndexCount);
     void CopyVertexSource(const FRpVertexSrcDesc& Source, FRpVertexSrcDesc& Dest);
