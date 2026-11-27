@@ -1,18 +1,14 @@
 # Freelancer: HD Edition — compatibility plan
 
-Status: research and plan (2026-10-15); only what is listed in the section
-"What the port has" is implemented. Goal: the port runs Freelancer: HD Edition data and behaves like
-an HD installation **without loading plugin DLLs and without byte patches** — every HD change is
-rewritten as plain C++ in the module that owns the retail function, behind a compile-time switch, so
-the vanilla build stays retail-exact. That is why `jflp.dll` and `HudShift.dll` are not added to
-`bin/DACOM.INI`: they patch hardcoded addresses and crash the client.
+Status: native Linux integration in progress (2026-11-27), primary target i686.
+The port implements selected HD behaviors in the owning native modules and
+installs optional assets through the launcher. Windows plugin DLLs and binary
+patches are not loaded. Actual implemented scope and open player acceptance
+are recorded below and in `/workspace/PLAN.md`.
 
-The HD v0.7.1 installation was studied together with the plugin sources (FLHDE/flplusplus, FLSharp,
-adoxa, jflp v1.27). The installed plugins are **older** than the public sources: FLSharp 0.8.0
-(the sources are 0.9.2), flplusplus without touchpad/confine_cursor/vsync/max_fps/direct_ips. The
-behaviour of the installed versions is what gets ported. The patch address tables and the plugin
-ini files are in the git history of this file (commits before the cut-down); when working on an item
-they must be re-checked against the listing.
+The older HD v0.7.1 inventory remains a reference: bundled plugin versions can
+be older than public sources. Each adaptation uses its own pinned source commit;
+a data repository pin does not establish a plugin implementation or its license.
 
 ## Native Linux implementation checkpoint (2026-11-27)
 
@@ -41,7 +37,7 @@ The root tree at this pin contains no general license file. Retain upstream
 credits and check the particular component's permission/license before importing
 its code or offering additional asset packs. The README's reuse permission for
 its specifically listed related packs must not be generalized to every bundled
-component. No external plugin code was copied for this checkpoint.
+component. Native FLSharp behavior adaptations and their retained MIT notice are listed below.
 
 ## Full HD scope retained (2026-11-27)
 
@@ -54,10 +50,10 @@ permission or evidence that a feature has been implemented in this port.
 The pinned [ReShade preset](https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/EXE/ReShadePreset.ini)
 contains settings and sorting entries for Colourfulness, FakeHDR, MagicBloom,
 Tonemap, CAS and Deband. Its `Techniques=` entry is empty: these entries do not
-prove any effect is enabled by default. Native i686 postprocessing remains
-open: establish individual shader provenance/licenses and choose an integration
-that preserves the intended effects, order, HUD/movie treatment and reset
-behavior. FakeHDR is an effect name, not proof of HDR display output.
+prove any effect is enabled by default upstream. The native launcher explicitly
+enables its adapted six-effect profile on request. Game appearance, HUD/movie
+treatment and frame cost still require player acceptance. FakeHDR is an effect
+name, not proof of HDR display output.
 
 The upstream README explicitly permits reuse of five related packs: HD Base
 Interiors and Planetscapes; HD Character Models; HD Icons and HUD Backgrounds;
@@ -76,27 +72,28 @@ status and acceptance criterion. Existing native fixes must be recognized
 before porting overlapping patches. Gameplay changes need an explicit option
 or decision rather than silently becoming compatibility fixes.
 
-## Native ReShade runtime candidate
+## Native postprocessing runtime
 
-A candidate for the existing RP8 → native DXVK path is the Vulkan layer
+The i686 AppImage bundles the Vulkan layer
 [vkBasalt at 4f97f09ffe91900e6ca136cc26cf7966f8f6970d](https://github.com/DadSchoorse/vkBasalt/tree/4f97f09ffe91900e6ca136cc26cf7966f8f6970d).
-Its [pinned README](https://github.com/DadSchoorse/vkBasalt/blob/4f97f09ffe91900e6ca136cc26cf7966f8f6970d/README.md)
-documents native 32-bit builds, DXVK use and ReShade FX support. It also records
-limits: multiple techniques are unsupported, depth capture is experimental,
-and its keyboard toggle uses X11 rather than pure Wayland. This makes it a
-candidate, not proof that the HD preset works in our i686 AppImage.
+The launcher offers Off, CAS, and an adapted HD shader preset. HD shader sources
+and their original notices download on demand into the user's graphics cache;
+shader assets are not bundled in Git or AppImage. The layer and embedded compiler
+notices are bundled alongside its exact source archive.
 
-The next implementation gate is a reproducible i686 build and a real native
-DXVK present/capture check, then all six pinned HD effects with their preset
-parameters. Verify multi-pass targets, MagicBloom's persistent adaptation
-history, resize/reset, uniform controls and effects on HUD/movies. A successful
-CAS-only run must not be presented as complete HD postprocessing support.
+The adapted profile activates Colourfulness, FakeHDR, MagicBloom, Tonemap,
+built-in AMD CAS and Deband, in that order. Native CAS replaces the unsupported
+upstream CAS shader, Deband specifies 8-bit color, and MagicBloom omits the
+zero-intensity dirt texture while retaining its adaptation passes. The separate
+Off/CAS choices do not require downloading the HD shaders.
 
-The layer's [license](https://github.com/DadSchoorse/vkBasalt/blob/4f97f09ffe91900e6ca136cc26cf7966f8f6970d/LICENSE)
-is zlib; the embedded compiler and individual shader notices still need their
-own redistribution records. No vkBasalt code, shader files or layer binary
-have been included in the project or AppImage at this checkpoint. A launcher
-postprocessing switch remains absent until its runtime is functional.
+A real native D3D8/DXVK present check confirmed effect output, and the adapted
+six-effect profile started and survived resize without shader compiler errors.
+This establishes integration, not visual parity or gameplay acceptance. Full
+appearance, bloom adaptation behavior, HUD/movie treatment and frame cost remain
+open for player review. Depth effects and multiple techniques are not promised;
+Wayland does not gain vkBasalt's X11 hotkey handling. These limits do not prevent
+the launcher from selecting a profile before game startup.
 
 ## Native AF interface contract
 
@@ -121,21 +118,21 @@ Linux PerfOptions registry, stored as a fraction of 16 in
 row remain readable. The interface itself performs no file I/O. This is new
 native code, not a reconstructed retail interface or an imported HD plugin.
 
-## Optional DATA pack installer backend
+## Optional pack installer
 
-`linux/tools/install_hd_pack.py` supplies installation/removal with pinned
-Git-blob identities, download-before-replace, original-file backups and receipts
-under the user's game installation. A pack can apply shared visual assets to
-both the base DATA and installed localized DATA variants. Resource-string
-containers need a separate conversion step and are not handled as executable
-modules by this DATA-only backend.
+`linux/tools/install_hd_pack.py` implements pinned downloads, original-file
+backups, receipts and restoration. The launcher catalog includes all five
+explicitly reusable packs, HQ Music and HD Movies. Shared visual/music assets
+also update installed language DATA trees; the English text revision overlays
+only root native `.flres` resources, preserving other languages and non-text
+entries. Movies retain localized intro audio through native remuxing and keep
+the New Disc publisher bumper.
 
-Five synthetic functional fixtures cover install/restore, download failure,
-rollback after a replacement failure, recovery of an interrupted transaction,
-and restoring overlapping packs in reverse order. This proves the backend operations on small synthetic files,
-not HD pack compatibility or game image quality. The native GTK pack-selection UI is implemented and its two-job install/remove
-path passes against synthetic assets through this backend. The real catalog
-remains pending; no HD assets were added to this repository.
+Installation, cancellation/error recovery and restoration use the same backend.
+Real-resource checks cover native text conversion and movie remux/install/remove;
+full game content and image/audio quality remain player acceptance. Assets are
+downloaded on request rather than bundled with the client. Per-pack source pins
+and attribution/license text are kept in `hd_packs.json` and installed receipts.
 
 ## What HD changes
 
@@ -145,7 +142,7 @@ remains pending; no HD assets were added to this repository.
 | Resource DLLs | changed texts; new `Controls.dll` (`.rsrc` only) in `[Resources]`, IDS `0x7xxxx` | data |
 | Static byte patches | ready-made patched exe/DLLs (Freelancer.exe, Common, Server, rendcomp, rp8, DALib, ebueula) | rewrite as C++ in the corresponding functions |
 | Plugin DLLs | `jflp.dll` and 17 plugins in `dacom.ini [Libraries]`, `callsign.dll` in `[Initial SP DLLs]` | rewrite as C++ |
-| External wrappers and postprocessing | Windows compatibility wrappers; ReShade preset and shaders | Native DXVK replaces the wrapper role; postprocessing requires a separate native implementation/integration. Not implemented. |
+| External wrappers and postprocessing | Windows compatibility wrappers; ReShade preset and shaders | Native DXVK replaces the wrapper role; optional native vkBasalt postprocessing is integrated as described above. |
 | Server-side | `FLHook.dll` and plugins | multiplayer, after the beta |
 
 ## Change groups
@@ -266,7 +263,7 @@ retail addresses are references, not a runtime dependency.
 | Formation list hotkey uses live behavior state | `78f5b1f2490e31600b810f00cb0e8209460a823d` | `HudTarget::OnEvent` case `0x59` opens the formation list directly; reconcile with native followers/leader handling before changing. |
 | Third-person switch/tradelane stutter | `607fb19004774d5afa5d632d5ecda8c1e2c01577` | `ThirdPersonCameraAttach` / `ThirdPersonCameraSolve`; pending adaptation. |
 | Third-person camera motion depends on FPS | `03056fdc711b88102c3ddf43fde40d55c9457333` | Adapted: solver scales angular growth/interpolation limits by `60 * dt`; camera configuration and reset path preserved. i686 compilation checked; visual behavior awaits player verification. |
-| Long pilot names | `d662526c610222bbc5641482eac64424f0a25204` | Native `GetShipPilotName` already copies to dynamic `FHudWideText`; trace underlying reputation name generation before declaring the retail 24-character defect present. |
+| Long pilot names | `d662526c610222bbc5641482eac64424f0a25204` | Vibe stores a 23-character display name. Information/comms/cargo-demand windows now use the full caption builder with short-name fallback; i686 build checked, visual acceptance pending. |
 
 Source repository: https://github.com/BC46/FLSharp . Adapted code retains the
 MIT notice in `third_party/flsharp/LICENSE`. This is a first batch, not the full
