@@ -446,19 +446,32 @@ public:
                                          // confirmed via Common.dll.c 40405-40505.
 };
 
-static_assert(sizeof(CObject) == 0x9c, "CObject sizeof 0x9c");
-static_assert(offsetof(CObject, ObjectClass) == 0x4c, "CObject+0x4c Class");
-static_assert(offsetof(CObject, PhysicsSystemId) == 0x50, "CObject+0x50 PhySys system id");
-static_assert(offsetof(CObject, BodyPtr) == 0x54, "CObject+0x54 IVP body");
-static_assert(offsetof(CObject, SurfaceManager) == 0x5c, "CObject+0x5c surface manager");
-static_assert(offsetof(CObject, GolemController) == 0x60, "CObject+0x60 golem force controller");
-static_assert(offsetof(CObject, PartMap) == 0x64, "CObject+0x64 part map vector");
-static_assert(offsetof(CObject, PhysicsControlMode) == 0x74, "CObject+0x74 physics control mode");
-static_assert(offsetof(CObject, Phantoms) == 0x78, "CObject+0x78 phantom list");
-static_assert(offsetof(CObject, CollisionStateMgr) == 0x84, "CObject+0x84 collision state manager");
-static_assert(offsetof(CObject, Archetype) == 0x88, "CObject+0x88 archetype");
-static_assert(offsetof(CObject, Advisors) == 0x8c, "CObject+0x8c advisor list");
-static_assert(offsetof(CObject, RefCount) == 0x98, "CObject+0x98 refcount");
+static_assert(sizeof(CObject) == (sizeof(void*) == 4 ? 0x9c : 0xe8),
+              "CObject size layout");
+static_assert(offsetof(CObject, ObjectClass) == (sizeof(void*) == 4 ? 0x4c : 0x58),
+              "CObject ObjectClass layout");
+static_assert(offsetof(CObject, PhysicsSystemId) == (sizeof(void*) == 4 ? 0x50 : 0x5c),
+              "CObject PhysicsSystemId layout");
+static_assert(offsetof(CObject, BodyPtr) == (sizeof(void*) == 4 ? 0x54 : 0x60),
+              "CObject BodyPtr layout");
+static_assert(offsetof(CObject, SurfaceManager) == (sizeof(void*) == 4 ? 0x5c : 0x70),
+              "CObject SurfaceManager layout");
+static_assert(offsetof(CObject, GolemController) == (sizeof(void*) == 4 ? 0x60 : 0x78),
+              "CObject GolemController layout");
+static_assert(offsetof(CObject, PartMap) == (sizeof(void*) == 4 ? 0x64 : 0x80),
+              "CObject PartMap layout");
+static_assert(offsetof(CObject, PhysicsControlMode) == (sizeof(void*) == 4 ? 0x74 : 0x98),
+              "CObject PhysicsControlMode layout");
+static_assert(offsetof(CObject, Phantoms) == (sizeof(void*) == 4 ? 0x78 : 0xa0),
+              "CObject Phantoms layout");
+static_assert(offsetof(CObject, CollisionStateMgr) == (sizeof(void*) == 4 ? 0x84 : 0xb8),
+              "CObject CollisionStateMgr layout");
+static_assert(offsetof(CObject, Archetype) == (sizeof(void*) == 4 ? 0x88 : 0xc0),
+              "CObject Archetype layout");
+static_assert(offsetof(CObject, Advisors) == (sizeof(void*) == 4 ? 0x8c : 0xc8),
+              "CObject Advisors layout");
+static_assert(offsetof(CObject, RefCount) == (sizeof(void*) == 4 ? 0x98 : 0xe0),
+              "CObject RefCount layout");
 
 // Listing operator_new(0x9c) Alloc(0x2001). CPhysAttachment::Connect gun mesh CObject.
 class COMMON_API CEquipmentObj : public CObject
@@ -474,7 +487,8 @@ public:
     CEquipmentObj& operator=(CEquipmentObj const&) = delete;
 };
 
-static_assert(sizeof(CEquipmentObj) == 0x9c, "CEquipmentObj sizeof 0x9c");
+static_assert(sizeof(CEquipmentObj) == (sizeof(void*) == 4 ? 0x9c : 0xe8),
+              "CEquipmentObj size layout");
 
 struct COMMON_API CSimple : public CObject
 {
@@ -499,10 +513,14 @@ public:
         Vector AngularVelocity{0.0f, 0.0f, 0.0f}; // +0x4c init_physics
     };
 
-    static_assert(offsetof(CreateParms, Pos) == 0x10, "CSimple::CreateParms+0x10 pos");
-    static_assert(offsetof(CreateParms, Orient) == 0x1c, "CSimple::CreateParms+0x1c matrix");
-    static_assert(offsetof(CreateParms, Velocity) == 0x40, "CSimple::CreateParms+0x40 vel");
-    static_assert(sizeof(CreateParms) == 0x58, "CSimple::CreateParms through +0x4c Vector");
+    static_assert(offsetof(CreateParms, Pos) == (sizeof(void*) == 4 ? 0x10 : 0x18),
+                  "CSimple::CreateParms Pos layout");
+    static_assert(offsetof(CreateParms, Orient) == (sizeof(void*) == 4 ? 0x1c : 0x24),
+                  "CSimple::CreateParms Orient layout");
+    static_assert(offsetof(CreateParms, Velocity) == (sizeof(void*) == 4 ? 0x40 : 0x48),
+                  "CSimple::CreateParms Velocity layout");
+    static_assert(sizeof(CreateParms) == (sizeof(void*) == 4 ? 0x58 : 0x60),
+                  "CSimple::CreateParms size layout");
 
     // Default argument: CSimple::`default constructor closure' (.text:06281440) pushes 0x3.
     explicit CSimple(Class ObjectClass = ClassSimple);
@@ -619,16 +637,26 @@ public:
     unsigned TypeBits;          // +0xe0  arch ObjectType after open
 };
 
-static_assert(sizeof(CSimple) == 0xe4, "CSimple sizeof 0xe4");
-static_assert(offsetof(CSimple, SelfWatchable) == 0x9c, "CSimple+0x9c self-watchable");
-static_assert(offsetof(CSimple, ObjectDb) == 0xac, "CSimple+0xac IObjDB");
-static_assert(offsetof(CSimple, Id) == 0xb0, "CSimple+0xb0 id");
-static_assert(offsetof(CSimple, OwnerPlayer) == 0xb4, "CSimple+0xb4 owner");
-static_assert(offsetof(CSimple, HitPts) == 0xb8, "CSimple+0xb8 hit_pts");
-static_assert(offsetof(CSimple, AttachedDamageObjs) == 0xbc, "CSimple+0xbc attached damage-object set");
-static_assert(offsetof(CSimple, CachedCenterOfMass) == 0xd0, "CSimple+0xd0 cached center of mass");
-static_assert(offsetof(CSimple, CachedRadius) == 0xdc, "CSimple+0xdc cached radius");
-static_assert(offsetof(CSimple, TypeBits) == 0xe0, "CSimple+0xe0 type bits");
+static_assert(sizeof(CSimple) == (sizeof(void*) == 4 ? 0xe4 : 0x150),
+              "CSimple size layout");
+static_assert(offsetof(CSimple, SelfWatchable) == (sizeof(void*) == 4 ? 0x9c : 0xe8),
+              "CSimple SelfWatchable layout");
+static_assert(offsetof(CSimple, ObjectDb) == (sizeof(void*) == 4 ? 0xac : 0x108),
+              "CSimple ObjectDb layout");
+static_assert(offsetof(CSimple, Id) == (sizeof(void*) == 4 ? 0xb0 : 0x110),
+              "CSimple Id layout");
+static_assert(offsetof(CSimple, OwnerPlayer) == (sizeof(void*) == 4 ? 0xb4 : 0x114),
+              "CSimple OwnerPlayer layout");
+static_assert(offsetof(CSimple, HitPts) == (sizeof(void*) == 4 ? 0xb8 : 0x118),
+              "CSimple HitPts layout");
+static_assert(offsetof(CSimple, AttachedDamageObjs) == (sizeof(void*) == 4 ? 0xbc : 0x120),
+              "CSimple AttachedDamageObjs layout");
+static_assert(offsetof(CSimple, CachedCenterOfMass) == (sizeof(void*) == 4 ? 0xd0 : 0x138),
+              "CSimple CachedCenterOfMass layout");
+static_assert(offsetof(CSimple, CachedRadius) == (sizeof(void*) == 4 ? 0xdc : 0x144),
+              "CSimple CachedRadius layout");
+static_assert(offsetof(CSimple, TypeBits) == (sizeof(void*) == 4 ? 0xe0 : 0x148),
+              "CSimple TypeBits layout");
 
 // Listing Heap DAT_063fc3e0 size 0x104 / DAT_063fc3f0 size 0x120.
 // CProjectile 0xf0: CSimple + owner +0xe4 / lifetime +0xe8 / owner_safe +0xec.
@@ -641,8 +669,10 @@ public:
         unsigned OwnerId = 0; // +0x5c → this+0xe4
     };
 
-    static_assert(offsetof(CreateParms, OwnerId) == 0x5c, "CProjectile::CreateParms+0x5c owner");
-    static_assert(sizeof(CreateParms) == 0x60, "CProjectile::CreateParms sizeof 0x60");
+    static_assert(offsetof(CreateParms, OwnerId) == (sizeof(void*) == 4 ? 0x5c : 0x64),
+                  "CProjectile::CreateParms OwnerId layout");
+    static_assert(sizeof(CreateParms) == (sizeof(void*) == 4 ? 0x60 : 0x68),
+                  "CProjectile::CreateParms size layout");
 
     explicit CProjectile(Class ObjectClass);
     virtual ~CProjectile();
@@ -668,10 +698,14 @@ public:
     float OwnerSafeTime;     // +0xec  arch Projectile+0x74
 };
 
-static_assert(sizeof(CProjectile) == 0xf0, "CProjectile sizeof 0xf0");
-static_assert(offsetof(CProjectile, OwnerId) == 0xe4, "CProjectile+0xe4 owner");
-static_assert(offsetof(CProjectile, Lifetime) == 0xe8, "CProjectile+0xe8 lifetime");
-static_assert(offsetof(CProjectile, OwnerSafeTime) == 0xec, "CProjectile+0xec owner_safe");
+static_assert(sizeof(CProjectile) == (sizeof(void*) == 4 ? 0xf0 : 0x158),
+              "CProjectile size layout");
+static_assert(offsetof(CProjectile, OwnerId) == (sizeof(void*) == 4 ? 0xe4 : 0x14c),
+              "CProjectile OwnerId layout");
+static_assert(offsetof(CProjectile, Lifetime) == (sizeof(void*) == 4 ? 0xe8 : 0x150),
+              "CProjectile Lifetime layout");
+static_assert(offsetof(CProjectile, OwnerSafeTime) == (sizeof(void*) == 4 ? 0xec : 0x154),
+              "CProjectile OwnerSafeTime layout");
 
 // CMunition: the interposing layer between CProjectile and the guided/beam weapons.
 // Retail exports exactly five CMunition symbols and nothing else:
@@ -717,7 +751,8 @@ public:
     Archetype::Munition const* munitionarch() const;
 };
 
-static_assert(sizeof(CMunition) == 0xf0, "CMunition sizeof 0xf0 (adds no field to CProjectile)");
+static_assert(sizeof(CMunition) == (sizeof(void*) == 4 ? 0xf0 : 0x158),
+              "CMunition size layout");
 
 // Listing Alloc(0xa7) Heap 0x104. CMunition vtable then CGuided fields.
 struct COMMON_API CGuided : public CMunition
@@ -734,9 +769,12 @@ public:
         unsigned short SubTarget = 0;       // +0x64 (+0x66: padding; the ctor 062865e0 leaves it)
     };
 
-    static_assert(offsetof(CreateParms, Target) == 0x60, "CGuided::CreateParms+0x60 target");
-    static_assert(offsetof(CreateParms, SubTarget) == 0x64, "CGuided::CreateParms+0x64 sub");
-    static_assert(sizeof(CreateParms) == 0x68, "CGuided::CreateParms sizeof 0x68");
+    static_assert(offsetof(CreateParms, Target) == (sizeof(void*) == 4 ? 0x60 : 0x68),
+                  "CGuided::CreateParms Target layout");
+    static_assert(offsetof(CreateParms, SubTarget) == (sizeof(void*) == 4 ? 0x64 : 0x70),
+                  "CGuided::CreateParms SubTarget layout");
+    static_assert(sizeof(CreateParms) == (sizeof(void*) == 4 ? 0x68 : 0x78),
+                  "CGuided::CreateParms size layout");
 
     // Default argument: CGuided::`default constructor closure' (.text:06286820) pushes 0xa7.
     explicit CGuided(Class ObjectClass = ClassGuided);
@@ -773,11 +811,16 @@ public:
     float SeekerElapsed;                      // +0x100
 };
 
-static_assert(sizeof(CGuided) == 0x104, "CGuided sizeof 0x104");
-static_assert(offsetof(CGuided, TargetWatch) == 0xf0, "CGuided+0xf0 watcher");
-static_assert(offsetof(CGuided, SubTarget) == 0xf8, "CGuided+0xf8 sub_target");
-static_assert(offsetof(CGuided, MotorArch) == 0xfc, "CGuided+0xfc motor");
-static_assert(offsetof(CGuided, SeekerElapsed) == 0x100, "CGuided+0x100 elapsed");
+static_assert(sizeof(CGuided) == (sizeof(void*) == 4 ? 0x104 : 0x180),
+              "CGuided size layout");
+static_assert(offsetof(CGuided, TargetWatch) == (sizeof(void*) == 4 ? 0xf0 : 0x158),
+              "CGuided TargetWatch layout");
+static_assert(offsetof(CGuided, SubTarget) == (sizeof(void*) == 4 ? 0xf8 : 0x168),
+              "CGuided SubTarget layout");
+static_assert(offsetof(CGuided, MotorArch) == (sizeof(void*) == 4 ? 0xfc : 0x170),
+              "CGuided MotorArch layout");
+static_assert(offsetof(CGuided, SeekerElapsed) == (sizeof(void*) == 4 ? 0x100 : 0x178),
+              "CGuided SeekerElapsed layout");
 
 // Listing Alloc(0x67) Heap 0x120. CMunition then colgroup / vel / trail.
 // CBeam::CBeam(CBeam const&) at 0x06286b?? stamps CSimple's vptr, copies +0xe4/+0xe8/+0xec,
@@ -817,12 +860,18 @@ public:
     unsigned char bMoved;    // +0x11c (+0x11d..+0x11f: alignment)
 };
 
-static_assert(sizeof(CBeam) == 0x120, "CBeam sizeof 0x120");
-static_assert(offsetof(CBeam, CollisionGroup) == 0xf0, "CBeam+0xf0 colgroup");
-static_assert(offsetof(CBeam, Velocity) == 0xf8, "CBeam+0xf8 velocity");
-static_assert(offsetof(CBeam, OriginPos) == 0x104, "CBeam+0x104 origin");
-static_assert(offsetof(CBeam, LastPos) == 0x110, "CBeam+0x110 last pos");
-static_assert(offsetof(CBeam, bMoved) == 0x11c, "CBeam+0x11c moved");
+static_assert(sizeof(CBeam) == (sizeof(void*) == 4 ? 0x120 : 0x188),
+              "CBeam size layout");
+static_assert(offsetof(CBeam, CollisionGroup) == (sizeof(void*) == 4 ? 0xf0 : 0x158),
+              "CBeam CollisionGroup layout");
+static_assert(offsetof(CBeam, Velocity) == (sizeof(void*) == 4 ? 0xf8 : 0x160),
+              "CBeam Velocity layout");
+static_assert(offsetof(CBeam, OriginPos) == (sizeof(void*) == 4 ? 0x104 : 0x16c),
+              "CBeam OriginPos layout");
+static_assert(offsetof(CBeam, LastPos) == (sizeof(void*) == 4 ? 0x110 : 0x178),
+              "CBeam LastPos layout");
+static_assert(offsetof(CBeam, bMoved) == (sizeof(void*) == 4 ? 0x11c : 0x184),
+              "CBeam bMoved layout");
 
 // CMine: projectile subclass for space mines. Heap size 0xf0 (same as CProjectile).
 // Derives from CProjectile directly, NOT from CMunition: CMine's RTTI base array at
@@ -852,7 +901,8 @@ protected:
     virtual void expire_safe_time();
 };
 
-static_assert(sizeof(CMine) == 0xf0, "CMine sizeof 0xf0 (inherits CProjectile)");
+static_assert(sizeof(CMine) == (sizeof(void*) == 4 ? 0xf0 : 0x158),
+              "CMine size layout");
 
 // CCounterMeasure: projectile subclass for countermeasures (chaff/flares).
 // Like CMine, derives from CProjectile directly: RTTI base array 0x063a8124 (COL 0x063a8154,
@@ -884,7 +934,8 @@ protected:
     virtual void expire_safe_time();
 };
 
-static_assert(sizeof(CCounterMeasure) == 0xf0, "CCounterMeasure sizeof 0xf0");
+static_assert(sizeof(CCounterMeasure) == (sizeof(void*) == 4 ? 0xf0 : 0x158),
+              "CCounterMeasure size layout");
 
 // CLoot: cargo container dropped by destroyed ships/solars.
 // CLoot::init 0x4c460 / CLoot::CLoot 0x4c400 / CLoot::update 0x4c680.
@@ -905,14 +956,22 @@ public:
         bool bTemporary;     // +0x71 → this+0xfd (+0x72/+0x73: alignment)
     };
 
-    static_assert(offsetof(CreateParms, OwnerId) == 0x5c, "CLoot::CreateParms+0x5c owner");
-    static_assert(offsetof(CreateParms, NameId) == 0x60, "CLoot::CreateParms+0x60 name id");
-    static_assert(offsetof(CreateParms, ContentsArch) == 0x64, "CLoot::CreateParms+0x64 contents arch ptr");
-    static_assert(offsetof(CreateParms, Units) == 0x68, "CLoot::CreateParms+0x68 units");
-    static_assert(offsetof(CreateParms, ContentsHitPts) == 0x6c, "CLoot::CreateParms+0x6c hp");
-    static_assert(offsetof(CreateParms, bCanAiTractor) == 0x70, "CLoot::CreateParms+0x70 can_ai_tractor");
-    static_assert(offsetof(CreateParms, bTemporary) == 0x71, "CLoot::CreateParms+0x71 temp flag");
-    static_assert(sizeof(CreateParms) == 0x74, "CLoot::CreateParms sizeof 0x74");
+    static_assert(offsetof(CreateParms, OwnerId) == (sizeof(void*) == 4 ? 0x5c : 0x64),
+                  "CLoot::CreateParms OwnerId layout");
+    static_assert(offsetof(CreateParms, NameId) == (sizeof(void*) == 4 ? 0x60 : 0x68),
+                  "CLoot::CreateParms NameId layout");
+    static_assert(offsetof(CreateParms, ContentsArch) == (sizeof(void*) == 4 ? 0x64 : 0x70),
+                  "CLoot::CreateParms ContentsArch layout");
+    static_assert(offsetof(CreateParms, Units) == (sizeof(void*) == 4 ? 0x68 : 0x78),
+                  "CLoot::CreateParms Units layout");
+    static_assert(offsetof(CreateParms, ContentsHitPts) == (sizeof(void*) == 4 ? 0x6c : 0x7c),
+                  "CLoot::CreateParms ContentsHitPts layout");
+    static_assert(offsetof(CreateParms, bCanAiTractor) == (sizeof(void*) == 4 ? 0x70 : 0x80),
+                  "CLoot::CreateParms bCanAiTractor layout");
+    static_assert(offsetof(CreateParms, bTemporary) == (sizeof(void*) == 4 ? 0x71 : 0x81),
+                  "CLoot::CreateParms bTemporary layout");
+    static_assert(sizeof(CreateParms) == (sizeof(void*) == 4 ? 0x74 : 0x88),
+                  "CLoot::CreateParms size layout");
 
     // Default argument: CLoot::`default constructor closure' (.text:0629d7f0) pushes 0x803.
     explicit CLoot(Class ObjectClass = ClassLoot);
@@ -956,16 +1015,26 @@ public:
     unsigned Reserved100;         // +0x100  zeroed/copied by retail ctor/copy-ctor; not read anywhere in this module
 };
 
-static_assert(sizeof(CLoot) == 0x104, "CLoot sizeof 0x104 (retail operator_new(0x104) before CLoot::CLoot)");
-static_assert(offsetof(CLoot, OwnerId) == 0xe4, "CLoot+0xe4 owner");
-static_assert(offsetof(CLoot, NameId) == 0xe8, "CLoot+0xe8 name id");
-static_assert(offsetof(CLoot, ContentsArch) == 0xec, "CLoot+0xec contents arch ptr");
-static_assert(offsetof(CLoot, Units) == 0xf0, "CLoot+0xf0 units");
-static_assert(offsetof(CLoot, ContentsHitPts) == 0xf4, "CLoot+0xf4 hp");
-static_assert(offsetof(CLoot, OwnerSafeTime) == 0xf8, "CLoot+0xf8 owner safe time");
-static_assert(offsetof(CLoot, bCanAiTractor) == 0xfc, "CLoot+0xfc can_ai_tractor");
-static_assert(offsetof(CLoot, bTemporary) == 0xfd, "CLoot+0xfd temp flag");
-static_assert(offsetof(CLoot, Reserved100) == 0x100, "CLoot+0x100 reserved");
+static_assert(sizeof(CLoot) == (sizeof(void*) == 4 ? 0x104 : 0x178),
+              "CLoot size layout");
+static_assert(offsetof(CLoot, OwnerId) == (sizeof(void*) == 4 ? 0xe4 : 0x14c),
+              "CLoot OwnerId layout");
+static_assert(offsetof(CLoot, NameId) == (sizeof(void*) == 4 ? 0xe8 : 0x150),
+              "CLoot NameId layout");
+static_assert(offsetof(CLoot, ContentsArch) == (sizeof(void*) == 4 ? 0xec : 0x158),
+              "CLoot ContentsArch layout");
+static_assert(offsetof(CLoot, Units) == (sizeof(void*) == 4 ? 0xf0 : 0x160),
+              "CLoot Units layout");
+static_assert(offsetof(CLoot, ContentsHitPts) == (sizeof(void*) == 4 ? 0xf4 : 0x164),
+              "CLoot ContentsHitPts layout");
+static_assert(offsetof(CLoot, OwnerSafeTime) == (sizeof(void*) == 4 ? 0xf8 : 0x168),
+              "CLoot OwnerSafeTime layout");
+static_assert(offsetof(CLoot, bCanAiTractor) == (sizeof(void*) == 4 ? 0xfc : 0x16c),
+              "CLoot bCanAiTractor layout");
+static_assert(offsetof(CLoot, bTemporary) == (sizeof(void*) == 4 ? 0xfd : 0x16d),
+              "CLoot bTemporary layout");
+static_assert(offsetof(CLoot, Reserved100) == (sizeof(void*) == 4 ? 0x100 : 0x170),
+              "CLoot Reserved100 layout");
 
 // CmnAsteroid::CAsteroidField is a distinct, non-CObject subsystem (common_casteroid.h).
 // CAsteroid only ever stores a back-pointer to it, so a forward declaration is enough here.
@@ -1009,12 +1078,18 @@ public:
         CmnAsteroid::CAsteroidField const* OwnerField; // +0x68 -> this+0xf8 (get_owner_field)
     };
 
-    static_assert(offsetof(CreateParms, AsteroidId) == 0x5c, "CAsteroid::CreateParms+0x5c id");
-    static_assert(offsetof(CreateParms, CubeId) == 0x60, "CAsteroid::CreateParms+0x60 cube id");
-    static_assert(offsetof(CreateParms, bMine) == 0x64, "CAsteroid::CreateParms+0x64 mine");
-    static_assert(offsetof(CreateParms, bInstantKill) == 0x65, "CAsteroid::CreateParms+0x65");
-    static_assert(offsetof(CreateParms, OwnerField) == 0x68, "CAsteroid::CreateParms+0x68 field");
-    static_assert(sizeof(CreateParms) == 0x6c, "CAsteroid::CreateParms sizeof 0x6c");
+    static_assert(offsetof(CreateParms, AsteroidId) == (sizeof(void*) == 4 ? 0x5c : 0x68),
+                  "CAsteroid::CreateParms AsteroidId layout");
+    static_assert(offsetof(CreateParms, CubeId) == (sizeof(void*) == 4 ? 0x60 : 0x70),
+                  "CAsteroid::CreateParms CubeId layout");
+    static_assert(offsetof(CreateParms, bMine) == (sizeof(void*) == 4 ? 0x64 : 0x74),
+                  "CAsteroid::CreateParms bMine layout");
+    static_assert(offsetof(CreateParms, bInstantKill) == (sizeof(void*) == 4 ? 0x65 : 0x75),
+                  "CAsteroid::CreateParms bInstantKill layout");
+    static_assert(offsetof(CreateParms, OwnerField) == (sizeof(void*) == 4 ? 0x68 : 0x78),
+                  "CAsteroid::CreateParms OwnerField layout");
+    static_assert(sizeof(CreateParms) == (sizeof(void*) == 4 ? 0x6c : 0x80),
+                  "CAsteroid::CreateParms size layout");
 
     CAsteroid();
     CAsteroid(CAsteroid const& Other);
@@ -1065,13 +1140,20 @@ public:
     CmnAsteroid::CAsteroidField const* OwnerField;  // +0xf8
 };
 
-static_assert(sizeof(CAsteroid) == 0xfc, "CAsteroid sizeof 0xfc (operator_new(0xfc), Alloc case 0x1003)");
-static_assert(offsetof(CAsteroid, AsteroidId) == 0xe8, "CAsteroid+0xe8 id");
-static_assert(offsetof(CAsteroid, CubeId) == 0xec, "CAsteroid+0xec cube id");
-static_assert(offsetof(CAsteroid, bMine) == 0xf0, "CAsteroid+0xf0 mine");
-static_assert(offsetof(CAsteroid, bInstantKill) == 0xf1, "CAsteroid+0xf1 instant_kill");
-static_assert(offsetof(CAsteroid, CollisionGroupId) == 0xf4, "CAsteroid+0xf4 collision group");
-static_assert(offsetof(CAsteroid, OwnerField) == 0xf8, "CAsteroid+0xf8 owner field");
+static_assert(sizeof(CAsteroid) == (sizeof(void*) == 4 ? 0xfc : 0x170),
+              "CAsteroid size layout");
+static_assert(offsetof(CAsteroid, AsteroidId) == (sizeof(void*) == 4 ? 0xe8 : 0x150),
+              "CAsteroid AsteroidId layout");
+static_assert(offsetof(CAsteroid, CubeId) == (sizeof(void*) == 4 ? 0xec : 0x158),
+              "CAsteroid CubeId layout");
+static_assert(offsetof(CAsteroid, bMine) == (sizeof(void*) == 4 ? 0xf0 : 0x15c),
+              "CAsteroid bMine layout");
+static_assert(offsetof(CAsteroid, bInstantKill) == (sizeof(void*) == 4 ? 0xf1 : 0x15d),
+              "CAsteroid bInstantKill layout");
+static_assert(offsetof(CAsteroid, CollisionGroupId) == (sizeof(void*) == 4 ? 0xf4 : 0x160),
+              "CAsteroid CollisionGroupId layout");
+static_assert(offsetof(CAsteroid, OwnerField) == (sizeof(void*) == 4 ? 0xf8 : 0x168),
+              "CAsteroid OwnerField layout");
 
 // CDynamicAsteroid: animated/scripted asteroid-like scenery (ObjectClass 0x4001). Despite
 // the name, this is a direct CObject subclass -- see the block comment on CAsteroid above
@@ -1118,7 +1200,8 @@ public:
     virtual int update(float Dt, unsigned Flags);
 };
 
-static_assert(sizeof(CDynamicAsteroid) == 0x9c, "CDynamicAsteroid sizeof 0x9c (== sizeof(CObject), no added fields)");
+static_assert(sizeof(CDynamicAsteroid) == (sizeof(void*) == 4 ? 0x9c : 0xe8),
+              "CDynamicAsteroid size layout");
 
 // CDeadReckonedVector: network dead reckoning for position interpolation.
 //
@@ -1406,13 +1489,20 @@ public:
     mutable Vector BoundCenter;                 // +0x28 .. +0x33
 };
 
-static_assert(sizeof(CArchGroup) == 0x34, "CArchGroup sizeof 0x34");
-static_assert(offsetof(CArchGroup, Arch) == 0x04, "CArchGroup+0x04 CollisionGroup*");
-static_assert(offsetof(CArchGroup, HitPts) == 0x0c, "CArchGroup+0x0c hit_pts");
-static_assert(offsetof(CArchGroup, State) == 0x14, "CArchGroup+0x14 state");
-static_assert(offsetof(CArchGroup, bBoundsValid) == 0x20, "CArchGroup+0x20 bounds-cache valid flag");
-static_assert(offsetof(CArchGroup, BoundRadius) == 0x24, "CArchGroup+0x24 cached bound radius");
-static_assert(offsetof(CArchGroup, BoundCenter) == 0x28, "CArchGroup+0x28 cached bound center");
+static_assert(sizeof(CArchGroup) == (sizeof(void*) == 4 ? 0x34 : 0x48),
+              "CArchGroup size layout");
+static_assert(offsetof(CArchGroup, Arch) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "CArchGroup Arch layout");
+static_assert(offsetof(CArchGroup, HitPts) == (sizeof(void*) == 4 ? 0x0c : 0x14),
+              "CArchGroup HitPts layout");
+static_assert(offsetof(CArchGroup, State) == (sizeof(void*) == 4 ? 0x14 : 0x1c),
+              "CArchGroup State layout");
+static_assert(offsetof(CArchGroup, bBoundsValid) == (sizeof(void*) == 4 ? 0x20 : 0x30),
+              "CArchGroup bBoundsValid layout");
+static_assert(offsetof(CArchGroup, BoundRadius) == (sizeof(void*) == 4 ? 0x24 : 0x34),
+              "CArchGroup BoundRadius layout");
+static_assert(offsetof(CArchGroup, BoundCenter) == (sizeof(void*) == 4 ? 0x28 : 0x38),
+              "CArchGroup BoundCenter layout");
 
 // Stateful cursor for CArchGroupManager::Traverse(): an "at start" flag (+0x00) plus the
 // current position (+0x04, retail a VC6 _Tree node pointer advanced by _Tree::_Inc
@@ -1517,10 +1607,14 @@ public:
     unsigned Count;                                     // +0x14 the map's size
 };
 
-static_assert(sizeof(CArchGroupManager) == 0x18, "CArchGroupManager sizeof 0x18");
-static_assert(offsetof(CArchGroupManager, Groups) == 0x08, "CArchGroupManager+0x08 map");
-static_assert(offsetof(CArchGroupManager, bTreeMulti) == 0x10, "CArchGroupManager+0x10 _Multi");
-static_assert(offsetof(CArchGroupManager, Count) == 0x14, "CArchGroupManager+0x14 size");
+static_assert(sizeof(CArchGroupManager) == (sizeof(void*) == 4 ? 0x18 : 0x28),
+              "CArchGroupManager size layout");
+static_assert(offsetof(CArchGroupManager, Groups) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "CArchGroupManager Groups layout");
+static_assert(offsetof(CArchGroupManager, bTreeMulti) == (sizeof(void*) == 4 ? 0x10 : 0x1c),
+              "CArchGroupManager bTreeMulti layout");
+static_assert(offsetof(CArchGroupManager, Count) == (sizeof(void*) == 4 ? 0x14 : 0x20),
+              "CArchGroupManager Count layout");
 
 // Return type of CEqObj::activate (Common.dll.c 78735-78751, ?activate@CEqObj@@UAE?AW4...).
 // Retail never names these values; the names are ours. The numbers come from the success path
@@ -1580,12 +1674,18 @@ public:
         // base's +0xac list and +0x9c vector (FUN_06d0a080 is the base part alone).
     };
 
-    static_assert(offsetof(CreateParms, DockingCount) == 0x5c, "CEqObj::CreateParms+0x5c");
-    static_assert(offsetof(CreateParms, VibeId) == 0x60, "CEqObj::CreateParms+0x60");
-    static_assert(offsetof(CreateParms, SpaceCostume) == 0x64, "CEqObj::CreateParms+0x64 costume");
-    static_assert(offsetof(CreateParms, VoiceId) == 0x98, "CEqObj::CreateParms+0x98 voice");
-    static_assert(offsetof(CreateParms, Equipment) == 0x9c, "CEqObj::CreateParms+0x9c EquipDescVector");
-    static_assert(offsetof(CreateParms, ArchGroupDescs) == 0xac, "CEqObj::CreateParms+0xac CollisionGroupDesc");
+    static_assert(offsetof(CreateParms, DockingCount) == (sizeof(void*) == 4 ? 0x5c : 0x64),
+                  "CEqObj::CreateParms DockingCount layout");
+    static_assert(offsetof(CreateParms, VibeId) == (sizeof(void*) == 4 ? 0x60 : 0x68),
+                  "CEqObj::CreateParms VibeId layout");
+    static_assert(offsetof(CreateParms, SpaceCostume) == (sizeof(void*) == 4 ? 0x64 : 0x6c),
+                  "CEqObj::CreateParms SpaceCostume layout");
+    static_assert(offsetof(CreateParms, VoiceId) == (sizeof(void*) == 4 ? 0x98 : 0xa0),
+                  "CEqObj::CreateParms VoiceId layout");
+    static_assert(offsetof(CreateParms, Equipment) == (sizeof(void*) == 4 ? 0x9c : 0xa8),
+                  "CEqObj::CreateParms Equipment layout");
+    static_assert(offsetof(CreateParms, ArchGroupDescs) == (sizeof(void*) == 4 ? 0xac : 0xc8),
+                  "CEqObj::CreateParms ArchGroupDescs layout");
 
 protected:
     // Retail: ??0CEqObj@@IAE@W4Class@CObject@@@Z (I = protected).
@@ -1865,23 +1965,40 @@ public:
     int BehaviorIndex;            // +0x1a0  -1; the behaviour index set by the behaviour manager (062d35a9), read when no manager is attached  // formerly Field1a0
 };
 
-static_assert(sizeof(CEqObj) == 0x1a4, "CEqObj sizeof 0x1a4: CShip's Controller starts there");
-static_assert(offsetof(CEqObj, EquipManager) == 0xe4, "CEqObj+0xe4 CEquipManager");
-static_assert(offsetof(CEqObj, VibeId) == 0x104, "CEqObj+0x104 vibe");
-static_assert(offsetof(CEqObj, SpaceCostume) == 0x108, "CEqObj+0x108 space costume");
-static_assert(offsetof(CEqObj, VoiceId) == 0x13c, "CEqObj+0x13c voice id");
-static_assert(offsetof(CEqObj, CloakPercent) == 0x140, "CEqObj+0x140 cloak percent");
-static_assert(offsetof(CEqObj, ArchGroups) == 0x144, "CEqObj+0x144 CArchGroupManager");
-static_assert(offsetof(CEqObj, bWeaponsOffline) == 0x15c, "CEqObj+0x15c IsDisabled gate");
-static_assert(offsetof(CEqObj, DockingBaseId) == 0x160, "CEqObj+0x160");
-static_assert(offsetof(CEqObj, bExplosionDmgCached) == 0x16c, "CEqObj+0x16c explosion dmg cache flag");
-static_assert(offsetof(CEqObj, ExplosionDmgRadius) == 0x170, "CEqObj+0x170 explosion dmg radius");
-static_assert(offsetof(CEqObj, ExplosionDmgCenter) == 0x174, "CEqObj+0x174 explosion dmg center");
-static_assert(offsetof(CEqObj, ControlExclusion) == 0x190, "CEqObj+0x190 control exclusion flags");
-static_assert(offsetof(CEqObj, BehaviorMgr) == 0x194, "CEqObj+0x194 BehaviorMgr");
-static_assert(offsetof(CEqObj, Power) == 0x198, "CEqObj+0x198 power");
-static_assert(offsetof(CEqObj, MaxPower) == 0x19c, "CEqObj+0x19c max power");
-static_assert(offsetof(CEqObj, BehaviorIndex) == 0x1a0, "CEqObj+0x1a0 behaviour index");
+static_assert(sizeof(CEqObj) == (sizeof(void*) == 4 ? 0x1a4 : 0x250),
+              "CEqObj size layout");
+static_assert(offsetof(CEqObj, EquipManager) == (sizeof(void*) == 4 ? 0xe4 : 0x150),
+              "CEqObj EquipManager layout");
+static_assert(offsetof(CEqObj, VibeId) == (sizeof(void*) == 4 ? 0x104 : 0x180),
+              "CEqObj VibeId layout");
+static_assert(offsetof(CEqObj, SpaceCostume) == (sizeof(void*) == 4 ? 0x108 : 0x184),
+              "CEqObj SpaceCostume layout");
+static_assert(offsetof(CEqObj, VoiceId) == (sizeof(void*) == 4 ? 0x13c : 0x1b8),
+              "CEqObj VoiceId layout");
+static_assert(offsetof(CEqObj, CloakPercent) == (sizeof(void*) == 4 ? 0x140 : 0x1bc),
+              "CEqObj CloakPercent layout");
+static_assert(offsetof(CEqObj, ArchGroups) == (sizeof(void*) == 4 ? 0x144 : 0x1c0),
+              "CEqObj ArchGroups layout");
+static_assert(offsetof(CEqObj, bWeaponsOffline) == (sizeof(void*) == 4 ? 0x15c : 0x1e8),
+              "CEqObj bWeaponsOffline layout");
+static_assert(offsetof(CEqObj, DockingBaseId) == (sizeof(void*) == 4 ? 0x160 : 0x1ec),
+              "CEqObj DockingBaseId layout");
+static_assert(offsetof(CEqObj, bExplosionDmgCached) == (sizeof(void*) == 4 ? 0x16c : 0x200),
+              "CEqObj bExplosionDmgCached layout");
+static_assert(offsetof(CEqObj, ExplosionDmgRadius) == (sizeof(void*) == 4 ? 0x170 : 0x204),
+              "CEqObj ExplosionDmgRadius layout");
+static_assert(offsetof(CEqObj, ExplosionDmgCenter) == (sizeof(void*) == 4 ? 0x174 : 0x208),
+              "CEqObj ExplosionDmgCenter layout");
+static_assert(offsetof(CEqObj, ControlExclusion) == (sizeof(void*) == 4 ? 0x190 : 0x230),
+              "CEqObj ControlExclusion layout");
+static_assert(offsetof(CEqObj, BehaviorMgr) == (sizeof(void*) == 4 ? 0x194 : 0x238),
+              "CEqObj BehaviorMgr layout");
+static_assert(offsetof(CEqObj, Power) == (sizeof(void*) == 4 ? 0x198 : 0x240),
+              "CEqObj Power layout");
+static_assert(offsetof(CEqObj, MaxPower) == (sizeof(void*) == 4 ? 0x19c : 0x244),
+              "CEqObj MaxPower layout");
+static_assert(offsetof(CEqObj, BehaviorIndex) == (sizeof(void*) == 4 ? 0x1a0 : 0x248),
+              "CEqObj BehaviorIndex layout");
 
 // CShip::get_gun_stats return structure. From disasm at 0x514f0/0x514b0/0x51290.
 // Retail builds this by traversing EquipTypeGun equips and, per gun, reading its
@@ -2341,34 +2458,62 @@ public:
     mutable ShipGunStats GunStats;    // +0x2c8
 };
 
-static_assert(offsetof(CShip, GroupId) == 0x1b4, "CShip GroupId +0x1b4");
-static_assert(offsetof(CShip, FormationLeader) == 0x1b8, "CShip+0x1b8 formation leader");
-static_assert(offsetof(CShip, FormationOffset) == 0x1c0, "CShip+0x1c0 formation offset");
-static_assert(offsetof(CShip, FormationSpeed) == 0x1cc, "CShip+0x1cc formation speed");
-static_assert(offsetof(CShip, FormationFollowers) == 0x1d0, "CShip+0x1d0 formation followers");
-static_assert(offsetof(CShip, FollowLeader) == 0x1e0, "CShip+0x1e0 follow leader");
-static_assert(offsetof(CShip, FollowFollowers) == 0x1f4, "CShip+0x1f4 follow followers");
-static_assert(offsetof(CShip, Targeters) == 0x204, "CShip+0x204 targeters");
-static_assert(offsetof(CShip, bJumpedOut) == 0x214, "CShip+0x214 jumped-out flag");
-static_assert(offsetof(CShip, AtmosphereSolar) == 0x218, "CShip+0x218 atmosphere solar");
-static_assert(offsetof(CShip, GroupNameId) == 0x21c, "CShip+0x21c");
-static_assert(offsetof(CShip, Target) == 0x220, "CShip+0x220 target");
-static_assert(offsetof(CShip, SubTargetIndex) == 0x228, "CShip+0x228 sub target");
-static_assert(offsetof(CShip, BayAnim) == 0x22c, "CShip+0x22c anim");
-static_assert(offsetof(CShip, Steering) == 0x230, "CShip+0x230 Steering");
-static_assert(offsetof(CShip, NudgeEngine) == 0x258, "CShip+0x258 NudgeEngine");
-static_assert(offsetof(CShip, StrafeEngine) == 0x280, "CShip+0x280 StrafeEngine");
-static_assert(offsetof(CShip, Throttle) == 0x29c, "CShip+0x29c Throttle");
-static_assert(offsetof(CShip, ThrustPower) == 0x2a0, "CShip+0x2a0");
-static_assert(offsetof(CShip, MaxThrustPower) == 0x2a4, "CShip+0x2a4");
-static_assert(offsetof(CShip, Actions) == 0x2b0, "CShip+0x2b0 Actions");
-static_assert(offsetof(CShip, TradelaneSpeed) == 0x2b8, "CShip+0x2b8 TradelaneSpeed");
-static_assert(offsetof(CShip, bUsingTradelane) == 0x2bc, "CShip+0x2bc");
-static_assert(offsetof(CShip, bIsPlayer) == 0x2bd, "CShip+0x2bd player flag");
-static_assert(offsetof(CShip, AngularDragFactor) == 0x2c0, "CShip+0x2c0 angular drag factor");
-static_assert(offsetof(CShip, GunStatsDirty) == 0x2c4, "CShip+0x2c4 GunStatsDirty");
-static_assert(offsetof(CShip, GunStats) == 0x2c8, "CShip+0x2c8 GunStats");
-static_assert(sizeof(CShip) == 0x2dc, "CShip sizeof 0x2dc");
+static_assert(offsetof(CShip, GroupId) == (sizeof(void*) == 4 ? 0x1b4 : 0x26c),
+              "CShip GroupId  GroupId layout");
+static_assert(offsetof(CShip, FormationLeader) == (sizeof(void*) == 4 ? 0x1b8 : 0x270),
+              "CShip FormationLeader layout");
+static_assert(offsetof(CShip, FormationOffset) == (sizeof(void*) == 4 ? 0x1c0 : 0x280),
+              "CShip FormationOffset layout");
+static_assert(offsetof(CShip, FormationSpeed) == (sizeof(void*) == 4 ? 0x1cc : 0x28c),
+              "CShip FormationSpeed layout");
+static_assert(offsetof(CShip, FormationFollowers) == (sizeof(void*) == 4 ? 0x1d0 : 0x290),
+              "CShip FormationFollowers layout");
+static_assert(offsetof(CShip, FollowLeader) == (sizeof(void*) == 4 ? 0x1e0 : 0x2a8),
+              "CShip FollowLeader layout");
+static_assert(offsetof(CShip, FollowFollowers) == (sizeof(void*) == 4 ? 0x1f4 : 0x2c8),
+              "CShip FollowFollowers layout");
+static_assert(offsetof(CShip, Targeters) == (sizeof(void*) == 4 ? 0x204 : 0x2e0),
+              "CShip Targeters layout");
+static_assert(offsetof(CShip, bJumpedOut) == (sizeof(void*) == 4 ? 0x214 : 0x2f8),
+              "CShip bJumpedOut layout");
+static_assert(offsetof(CShip, AtmosphereSolar) == (sizeof(void*) == 4 ? 0x218 : 0x300),
+              "CShip AtmosphereSolar layout");
+static_assert(offsetof(CShip, GroupNameId) == (sizeof(void*) == 4 ? 0x21c : 0x308),
+              "CShip GroupNameId layout");
+static_assert(offsetof(CShip, Target) == (sizeof(void*) == 4 ? 0x220 : 0x310),
+              "CShip Target layout");
+static_assert(offsetof(CShip, SubTargetIndex) == (sizeof(void*) == 4 ? 0x228 : 0x320),
+              "CShip SubTargetIndex layout");
+static_assert(offsetof(CShip, BayAnim) == (sizeof(void*) == 4 ? 0x22c : 0x324),
+              "CShip BayAnim layout");
+static_assert(offsetof(CShip, Steering) == (sizeof(void*) == 4 ? 0x230 : 0x328),
+              "CShip Steering layout");
+static_assert(offsetof(CShip, NudgeEngine) == (sizeof(void*) == 4 ? 0x258 : 0x360),
+              "CShip NudgeEngine layout");
+static_assert(offsetof(CShip, StrafeEngine) == (sizeof(void*) == 4 ? 0x280 : 0x398),
+              "CShip StrafeEngine layout");
+static_assert(offsetof(CShip, Throttle) == (sizeof(void*) == 4 ? 0x29c : 0x3c8),
+              "CShip Throttle layout");
+static_assert(offsetof(CShip, ThrustPower) == (sizeof(void*) == 4 ? 0x2a0 : 0x3cc),
+              "CShip ThrustPower layout");
+static_assert(offsetof(CShip, MaxThrustPower) == (sizeof(void*) == 4 ? 0x2a4 : 0x3d0),
+              "CShip MaxThrustPower layout");
+static_assert(offsetof(CShip, Actions) == (sizeof(void*) == 4 ? 0x2b0 : 0x3e0),
+              "CShip Actions layout");
+static_assert(offsetof(CShip, TradelaneSpeed) == (sizeof(void*) == 4 ? 0x2b8 : 0x3f0),
+              "CShip TradelaneSpeed layout");
+static_assert(offsetof(CShip, bUsingTradelane) == (sizeof(void*) == 4 ? 0x2bc : 0x3f4),
+              "CShip bUsingTradelane layout");
+static_assert(offsetof(CShip, bIsPlayer) == (sizeof(void*) == 4 ? 0x2bd : 0x3f5),
+              "CShip bIsPlayer layout");
+static_assert(offsetof(CShip, AngularDragFactor) == (sizeof(void*) == 4 ? 0x2c0 : 0x3f8),
+              "CShip AngularDragFactor layout");
+static_assert(offsetof(CShip, GunStatsDirty) == (sizeof(void*) == 4 ? 0x2c4 : 0x3fc),
+              "CShip GunStatsDirty layout");
+static_assert(offsetof(CShip, GunStats) == (sizeof(void*) == 4 ? 0x2c8 : 0x400),
+              "CShip GunStats layout");
+static_assert(sizeof(CShip) == (sizeof(void*) == 4 ? 0x2dc : 0x418),
+              "CShip size layout");
 
 struct COMMON_API CSolar : public CEqObj
 {
@@ -2537,23 +2682,40 @@ protected:
     void init_continual_anim(char const* AnimName);
 };
 
-static_assert(offsetof(CSolar, Nickname) == 0x1a4, "CSolar+0x1a4 Nickname");
-static_assert(offsetof(CSolar, bDestructible) == 0x1a8, "CSolar+0x1a8 bDestructible");
-static_assert(offsetof(CSolar, bDynamic) == 0x1a9, "CSolar+0x1a9 bDynamic");
-static_assert(offsetof(CSolar, AtmosphereRange) == 0x1ac, "CSolar+0x1ac AtmosphereRange");
-static_assert(offsetof(CSolar, Loadout) == 0x1b0, "CSolar+0x1b0 Loadout");
-static_assert(offsetof(CSolar, DestSystem) == 0x1b4, "CSolar+0x1b4 DestSystem");
-static_assert(offsetof(CSolar, DestGate) == 0x1b8, "CSolar+0x1b8 DestGate");
-static_assert(offsetof(CSolar, GateAnim) == 0x1c0, "CSolar+0x1c0 GateAnim");
-static_assert(offsetof(CSolar, GateAnimState) == 0x1c4, "CSolar+0x1c4 GateAnimState");
-static_assert(offsetof(CSolar, GateAnimTimer) == 0x1c8, "CSolar+0x1c8 GateAnimTimer");
-static_assert(offsetof(CSolar, ContinualAnims) == 0x1cc, "CSolar+0x1cc ContinualAnims list");
-static_assert(offsetof(CSolar, PrevRing) == 0x1d8, "CSolar+0x1d8 PrevRing");
-static_assert(offsetof(CSolar, NextRing) == 0x1dc, "CSolar+0x1dc NextRing");
-static_assert(offsetof(CSolar, TradelaneSpaceNameId) == 0x1e0, "CSolar+0x1e0 TradelaneSpaceNameId");
-static_assert(offsetof(CSolar, VisitValue) == 0x1e4, "CSolar+0x1e4 VisitValue");
-static_assert(offsetof(CSolar, ParentNickname) == 0x1e8, "CSolar+0x1e8 ParentNickname");
-static_assert(sizeof(CSolar) == 0x1ec, "CSolar sizeof 0x1ec (CObject::Alloc takes it from Heap 063fc3c0)");
+static_assert(offsetof(CSolar, Nickname) == (sizeof(void*) == 4 ? 0x1a4 : 0x24c),
+              "CSolar Nickname layout");
+static_assert(offsetof(CSolar, bDestructible) == (sizeof(void*) == 4 ? 0x1a8 : 0x250),
+              "CSolar bDestructible layout");
+static_assert(offsetof(CSolar, bDynamic) == (sizeof(void*) == 4 ? 0x1a9 : 0x251),
+              "CSolar bDynamic layout");
+static_assert(offsetof(CSolar, AtmosphereRange) == (sizeof(void*) == 4 ? 0x1ac : 0x254),
+              "CSolar AtmosphereRange layout");
+static_assert(offsetof(CSolar, Loadout) == (sizeof(void*) == 4 ? 0x1b0 : 0x258),
+              "CSolar Loadout layout");
+static_assert(offsetof(CSolar, DestSystem) == (sizeof(void*) == 4 ? 0x1b4 : 0x25c),
+              "CSolar DestSystem layout");
+static_assert(offsetof(CSolar, DestGate) == (sizeof(void*) == 4 ? 0x1b8 : 0x260),
+              "CSolar DestGate layout");
+static_assert(offsetof(CSolar, GateAnim) == (sizeof(void*) == 4 ? 0x1c0 : 0x268),
+              "CSolar GateAnim layout");
+static_assert(offsetof(CSolar, GateAnimState) == (sizeof(void*) == 4 ? 0x1c4 : 0x26c),
+              "CSolar GateAnimState layout");
+static_assert(offsetof(CSolar, GateAnimTimer) == (sizeof(void*) == 4 ? 0x1c8 : 0x270),
+              "CSolar GateAnimTimer layout");
+static_assert(offsetof(CSolar, ContinualAnims) == (sizeof(void*) == 4 ? 0x1cc : 0x278),
+              "CSolar ContinualAnims layout");
+static_assert(offsetof(CSolar, PrevRing) == (sizeof(void*) == 4 ? 0x1d8 : 0x290),
+              "CSolar PrevRing layout");
+static_assert(offsetof(CSolar, NextRing) == (sizeof(void*) == 4 ? 0x1dc : 0x294),
+              "CSolar NextRing layout");
+static_assert(offsetof(CSolar, TradelaneSpaceNameId) == (sizeof(void*) == 4 ? 0x1e0 : 0x298),
+              "CSolar TradelaneSpaceNameId layout");
+static_assert(offsetof(CSolar, VisitValue) == (sizeof(void*) == 4 ? 0x1e4 : 0x29c),
+              "CSolar VisitValue layout");
+static_assert(offsetof(CSolar, ParentNickname) == (sizeof(void*) == 4 ? 0x1e8 : 0x2a0),
+              "CSolar ParentNickname layout");
+static_assert(sizeof(CSolar) == (sizeof(void*) == 4 ? 0x1ec : 0x2a8),
+              "CSolar size layout");
 
 // Common.dll.txt:0630e660, ?GetRoot@@YAPAUCObject@@PBU1@@Z. Walks the engine parent chain
 // from the object's own instance up to the top, then hands back the CObject registered
