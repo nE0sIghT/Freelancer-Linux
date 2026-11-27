@@ -68,20 +68,17 @@ static void check_part_load_recovery(IDeformable* deform)
     }
     parts[0].Path = missingPath.c_str();
     parts[1].Path = bodyPath.c_str();
-    struct PartTable {
-        int count;
-        FDeformPartDesc* parts;
-    } table{2, parts};
+    FDeformPartTable table{2, parts};
 
     void* instance = nullptr;
-    require(deform->Create(&instance, reinterpret_cast<int*>(&table), nullptr, nullptr, nullptr) ==
+    require(deform->Create(&instance, &table, nullptr, nullptr, nullptr) ==
                 GR_GENERIC && instance == nullptr,
             "missing part rejects the entire body");
     require(parts[0].LodCount == 1, "failed load preserves the part descriptor");
 
-    table.count = 1;
+    table.Count = 1;
     parts[0].Path = bodyPath.c_str();
-    require(deform->Create(&instance, reinterpret_cast<int*>(&table), nullptr, nullptr, nullptr) ==
+    require(deform->Create(&instance, &table, nullptr, nullptr, nullptr) ==
                 GR_GENERIC && instance == nullptr,
             "a body without a readable skeleton is rejected");
     require(parts[0].LodCount == 1, "empty skeleton preserves the part descriptor");
@@ -92,7 +89,7 @@ static void check_part_load_recovery(IDeformable* deform)
     parts[0].Path = noFractionsPath.c_str();
     parts[0].LodCount = 1;
     instance = nullptr;
-    require(deform->Create(&instance, reinterpret_cast<int*>(&table), nullptr, nullptr, nullptr) ==
+    require(deform->Create(&instance, &table, nullptr, nullptr, nullptr) ==
                 GR_GENERIC && instance == nullptr,
             "a part with missing fractions is rejected");
     std::filesystem::remove_all(root);

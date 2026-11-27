@@ -117,14 +117,7 @@ namespace
         }
 
         // 0x00443c7f..0x00443c95: the table header {Count, Entries}.
-        struct FDeformPartTable
-        {
-            int Count;
-            FDeformPartDesc* Entries;
-        };
-        FDeformPartTable Table;
-        Table.Count = Count;
-        Table.Entries = Entries;
+        const FDeformPartTable Table{Count, Entries};
         RefreshLoadingProgress();
 
         // 0x00443c97..0x00443ce5: a material-library reference per bodypart mesh
@@ -142,7 +135,7 @@ namespace
 
         // 0x00443ce9..0x00443d04: IDeformable slot 3 into Set +0x00.
         const GENRESULT Created = DALib::Deform->Create(
-            &Set->Instance, reinterpret_cast<int*>(&Table), nullptr, nullptr, nullptr);
+            &Set->Instance, &Table, nullptr, nullptr, nullptr);
         RefreshLoadingProgress();
 
         // 0x00443d09..0x00443d2d: the references released (FUN_0041b030).

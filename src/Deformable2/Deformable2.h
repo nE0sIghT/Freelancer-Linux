@@ -256,11 +256,11 @@ struct FDeformable : IDeformable, IEngineComponent
     FDeformable();  // FUN_065f1810
     ~FDeformable(); // FUN_065f18d0
 
-    GENRESULT DACOM_API Create(void** OutInstance, int* Parts, void* Arg3, void* Arg4,
+    GENRESULT DACOM_API Create(void** OutInstance, FDeformPartTable const* Parts, void* Arg3, void* Arg4,
                                 void* Arg5) override;
     GENRESULT DACOM_API CreateUnused(void* A, void* B, void* C, void* D, void* E, void* F,
                                        void* G) override;
-    GENRESULT DACOM_API CreateAlias(void** OutInstance, int* Parts, void* Arg3, void* Arg4,
+    GENRESULT DACOM_API CreateAlias(void** OutInstance, FDeformPartTable const* Parts, void* Arg3, void* Arg4,
                                       void* Arg5) override;
     GENRESULT DACOM_API Destroy(void* Instance) override;
     GENRESULT DACOM_API Play(void* Instance, int* Out, void* Name, void* Extra, void* ArgC,
@@ -524,7 +524,7 @@ struct FDeformPart
 {
     FLodHolder* Lod;             // +0x00
     FDeformMesh* Current;        // +0x04
-    FDeformMesh** Meshes;        // +0x08 counted body (FUN_065f67f0)
+    FDeformMesh** Meshes;        // +0x08 LOD mesh slots
     int MeshCount;               // +0x0C
     int LodIndex;                // +0x10
     FDeformVbDesc Vb;            // +0x14
@@ -548,7 +548,7 @@ struct FDeformInstance : IChannelSink
 {
     //                       // +0x00 PTR_FUN_06601308 (3 slots), the compiler's table now
     int PartCount;           // +0x04
-    FDeformPart* PartArray;  // +0x08 counted array body (header at -4)
+    FDeformPart* PartArray;  // +0x08 part slots
     FIkListNode* ListHead;          // +0x0C
     FIkListNode* ListTail;          // +0x10
     int ListCount;           // +0x14

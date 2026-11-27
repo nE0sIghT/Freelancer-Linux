@@ -407,8 +407,7 @@ struct FDeformAimDesc
 };
 
 // The part table IDeformable::Create / CreateAlias read (Deformable2 FUN_065f36c0):
-// Parts[0] = entry count, Parts[1] = FDeformPartDesc* (stride 0x18). Read and written by
-// 065f3749..065f3bf3.
+// Each part entry and its LOD slots can be updated as the model is loaded.
 struct FDeformLodDesc
 {
     // 065f3773..3779: used only when the entry's Path is null -- the part file is then
@@ -429,14 +428,23 @@ struct FDeformPartDesc
                             //       mesh+0x70 = 1 (065f3b3a SETC)
 };
 
+struct FDeformPartTable
+{
+    int Count;
+    FDeformPartDesc* Entries;
+};
+
+static_assert(sizeof(FDeformPartTable) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(FDeformPartTable, Entries) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+
 // IDeformable — 39 slots (docs/re/deformable2.md). Facet at object+0.
 struct IDeformable : IDAComponent
 {
-    virtual GENRESULT DACOM_API Create(void** OutInstance, int* Parts, void* Arg3, void* Arg4,
+    virtual GENRESULT DACOM_API Create(void** OutInstance, FDeformPartTable const* Parts, void* Arg3, void* Arg4,
                                        void* Arg5) = 0;                                  // 3
     virtual GENRESULT DACOM_API CreateUnused(void* A, void* B, void* C, void* D, void* E,
                                               void* F, void* G) = 0;                     // 4 always -1
-    virtual GENRESULT DACOM_API CreateAlias(void** OutInstance, int* Parts, void* Arg3, void* Arg4,
+    virtual GENRESULT DACOM_API CreateAlias(void** OutInstance, FDeformPartTable const* Parts, void* Arg3, void* Arg4,
                                             void* Arg5) = 0;                             // 5
     virtual GENRESULT DACOM_API Destroy(void* Instance) = 0;                              // 6
     virtual GENRESULT DACOM_API Play(void* Instance, int* Out, void* Name, void* Extra, void* ArgC,

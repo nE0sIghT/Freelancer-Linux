@@ -53,6 +53,10 @@ From cheap to expensive; do not jump straight to the last steps.
 - `IChannel` slots 3, 4 and 16 share `FAnimBindOut`. Its sink, context and
   instance fields carry native pointers. Channel and mixer share the same
   descriptor type, with the original slot order and argument count.
+- `IDeformable::Create` and `CreateAlias` (slots 3 and 5) share
+  `FDeformPartTable`. The client owns the table, its entries and their LOD
+  descriptors. Deformable2 borrows them for the call and writes the loaded
+  LOD counts and fractions back through the entries.
 - `ITextureLibrary2::FindTextureByCrc` takes an `FTextureCrcQuery` from
   `render/shading.h`. The CRC follows the native name pointer. A successful
   lookup retains the texture record when the caller supplies an output slot.

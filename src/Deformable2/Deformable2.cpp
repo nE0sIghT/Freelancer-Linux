@@ -1067,12 +1067,10 @@ void FDeformPart::Reset() // formerly DestroyPart
 
     // 065f6791: FUN_065f17e0 on +0 with no null test.
     ReleaseLodHolder(Lod);
-    // 065f6798..67d2: the counted mesh array, last to first; each live entry through
-    // FUN_065f28f0 and zeroed, then the block (header at -4).
+    // 065f6798..67d2: release the LOD meshes last to first.
     if (Meshes != nullptr)
     {
-        int* Header = (int*)Meshes - 1;
-        int Index = *Header - 1;
+        int Index = MeshCount - 1;
         while (Index >= 0)
         {
             if (Meshes[Index] != nullptr)
@@ -1082,7 +1080,9 @@ void FDeformPart::Reset() // formerly DestroyPart
             }
             Index -= 1;
         }
-        delete[] (unsigned char*)Header;
+        delete[] Meshes;
+        Meshes = nullptr;
+        MeshCount = 0;
     }
     // 065f67d6..67e1: +0 is released a second time when still set, then zeroed. The holder
     // carries two references for the part -- FUN_065f36c0 creates it at 1 and FUN_065f67f0
@@ -4583,20 +4583,11 @@ unsigned char FDeformPart::BindMeshes(FLodHolder* Holder, FDeformMesh** InMeshes
     }
 
     MeshCount = Count;
-    int* Block = (int*)new unsigned char[(size_t)Count * 4 + 4];
-    *Block = Count;
-    FDeformMesh** Array = (FDeformMesh**)(Block + 1);
-    int Index = 0;
-    while (Index < Count)
-    {
-        Array[Index] = nullptr;
-        Index += 1;
-    }
-    Meshes = Array;
+    Meshes = new FDeformMesh*[Count];
 
     int MaxVertexCapacity = 0;
     int MaxIndexCount = 0;
-    Index = 0;
+    int Index = 0;
     while (Index < MeshCount)
     {
         Meshes[Index] = InMeshes[Index];
@@ -4970,12 +4961,12 @@ static unsigned char WalkInstanceHardpoints(FDeformInstance* Instance, void* Use
 }
 
 // FUN_065f36c0 (thiscall on the instance, RET 0x10: Parts, Arg2, Arg3), 065f36c0..3e61, AL = 1.
-static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Arg3, void* Arg4)
+static bool ConnectInstanceParts(FDeformInstance* Instance, FDeformPartTable const* Parts, void* Arg3, void* Arg4)
 {
     Instance->UserAt18 = (IChannelSink*)Arg3;
     Instance->UserAt1C = Arg4;
-    const int PartCount = Parts[0];
-    FDeformPartDesc* Descs = *(FDeformPartDesc**)(Parts + 1);
+    const int PartCount = Parts->Count;
+    FDeformPartDesc* const Descs = Parts->Entries;
     struct PartSource
     {
         std::unique_ptr<IFileSystem, void (*)(IFileSystem*)> Archive;
@@ -5028,7 +5019,7 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
         }
         // A MultiLevel part needs at least one distance before a holder can
         // be attached. Reject incomplete sources before constructing parts.
-        if (Entry.LodCount <= 0)
+        if (Entry.LodCount <= 0 || Entry.Lods == nullptr)
             return false;
         if (RootFs->OpenNode("MultiLevel") != 0)
         {
@@ -5049,13 +5040,10 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
         Sources.push_back(std::move(Source));
     }
 
-    int* Block = (int*)new unsigned char[(size_t)PartCount * sizeof(FDeformPart) + 4];
-    *Block = PartCount;
-    FDeformPart* Array = (FDeformPart*)(Block + 1);
-    for (int Index = 0; Index < PartCount; ++Index)
-        ConstructPart(&Array[Index]);
+    Instance->PartArray = new FDeformPart[PartCount];
     Instance->PartCount = PartCount;
-    Instance->PartArray = Array;
+    for (int Index = 0; Index < PartCount; ++Index)
+        ConstructPart(&Instance->PartArray[Index]);
 
     int PartIndex = 0;
     while (PartIndex < Instance->PartCount)
@@ -5241,17 +5229,16 @@ static void TeardownInstance(FDeformInstance* Instance)
 
     if (Instance->PartArray != nullptr)
     {
-        void* Root = Instance->PartArray[0].Lod->BoneSlots[0].Instance;
-        if (Root != G_InvalidEngineHandle)
-            G_Engine->DestroyInstance(Root);
-        int* Header = (int*)Instance->PartArray - 1;
-        int Index = *Header;
-        while (Index > 0)
+        const FLodHolder* const RootLod = Instance->PartArray[0].Lod;
+        if (RootLod != nullptr && RootLod->BindCursor > 0)
         {
-            Index -= 1;
-            Instance->PartArray[Index].Reset();
+            void* const Root = RootLod->BoneSlots[0].Instance;
+            if (Root != G_InvalidEngineHandle)
+                G_Engine->DestroyInstance(Root);
         }
-        delete[] (unsigned char*)Header;
+        for (int Index = Instance->PartCount; Index > 0; --Index)
+            Instance->PartArray[Index - 1].Reset();
+        delete[] Instance->PartArray;
         Instance->PartArray = nullptr;
     }
     Instance->PartCount = 0;
@@ -5386,10 +5373,10 @@ static GENRESULT DACOM_API StubRet28(void* /*This*/, void* /*A*/, void* /*B*/, v
 }
 
 static GENRESULT DACOM_API DeformableCreate(FDeformable* /*This*/, void** OutInstance,
-                                            int* Parts, void* Arg3, void* Arg4, void* /*Arg5*/)
+                                            FDeformPartTable const* Parts, void* Arg3, void* Arg4, void* /*Arg5*/)
 {
     // Reject an empty parts table before constructing an instance.
-    if (Parts[0] <= 0)
+    if (Parts == nullptr || Parts->Count <= 0 || Parts->Entries == nullptr)
         return GR_INVALID_PARMS;
 
     // `new FDeformInstance` sets the vtable FUN_065f3650 stores first (PTR_FUN_06601308 --
@@ -5409,7 +5396,7 @@ static GENRESULT DACOM_API DeformableCreate(FDeformable* /*This*/, void** OutIns
 }
 
 static GENRESULT DACOM_API DeformableCreateAlias(FDeformable* This, void** OutInstance,
-                                                 int* Parts, void* Arg3, void* Arg4, void* Arg5)
+                                                 FDeformPartTable const* Parts, void* Arg3, void* Arg4, void* Arg5)
 {
     // LAB_065f1860: JMP [vtable+0x0C]
     return DeformableCreate(This, OutInstance, Parts, Arg3, Arg4, Arg5);
@@ -5652,7 +5639,7 @@ FDeformable::~FDeformable()
     ReleaseComponentCaches();
 }
 
-GENRESULT DACOM_API FDeformable::Create(void** OutInstance, int* Parts, void* Arg3, void* Arg4,
+GENRESULT DACOM_API FDeformable::Create(void** OutInstance, FDeformPartTable const* Parts, void* Arg3, void* Arg4,
                                                void* Arg5)
 {
     return DeformableCreate(this, OutInstance, Parts, Arg3, Arg4, Arg5);
@@ -5664,7 +5651,7 @@ GENRESULT DACOM_API FDeformable::CreateUnused(void* A, void* B, void* C, void* D
     return StubRet20(this, A, B, C, D, E, F, G);
 }
 
-GENRESULT DACOM_API FDeformable::CreateAlias(void** OutInstance, int* Parts, void* Arg3,
+GENRESULT DACOM_API FDeformable::CreateAlias(void** OutInstance, FDeformPartTable const* Parts, void* Arg3,
                                                    void* Arg4, void* Arg5)
 {
     return DeformableCreateAlias(this, OutInstance, Parts, Arg3, Arg4, Arg5);

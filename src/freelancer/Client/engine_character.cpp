@@ -19,19 +19,19 @@
 #include <stdint.h>
 #include <string.h>
 
-static_assert(sizeof(FEngineCharacterPartPath) == 0x94, "EngineCharacter part path is 0x94");
-static_assert(sizeof(FDeformPartDesc) == 0x18, "EngineCharacter part entry is 0x18");
-static_assert(sizeof(FDeformLodDesc) == 0xc, "EngineCharacter part source is 0xc");
-static_assert(offsetof(FEngineCharacterBodyDesc, Entry) == 0x68, "BodyDesc entries at +0x68");
-static_assert(offsetof(FEngineCharacterBodyDesc, Part) == 0x128, "BodyDesc paths at +0x128");
-static_assert(sizeof(FEngineCharacterBodyDesc) == 0x5c8, "BodyDesc is 0x5c8");
-static_assert(sizeof(FEngineCharacterBody) == 0x298, "EngineCharacter body is 0x298");
-static_assert(offsetof(FEngineCharacterBody, AnimNames) == 0x44, "body anim names at +0x44");
-static_assert(offsetof(FEngineCharacterBody, AnimIds) == 0x254, "body anim ids at +0x254");
-static_assert(offsetof(FEngineCharacterBody, RootTransform) == 0x268, "body transform at +0x268");
-static_assert(offsetof(FEngineCharacterAccessoryLink, AccessoryHardpoint) == 0x84, "link +0x84");
-static_assert(offsetof(FEngineCharacterAccessoryLink, CharacterHardpoint) == 0xc8, "link +0xc8");
-static_assert(offsetof(FEngineCharacterAccessoryLink, MaterialPaths) == 0x10c, "link +0x10c");
+static_assert(sizeof(FEngineCharacterPartPath) == (sizeof(void*) == 4 ? 0x94 : 0xa8));
+static_assert(sizeof(FDeformPartDesc) == (sizeof(void*) == 4 ? 0x18 : 0x30));
+static_assert(sizeof(FDeformLodDesc) == (sizeof(void*) == 4 ? 0xc : 0x18));
+static_assert(offsetof(FEngineCharacterBodyDesc, Entry) == (sizeof(void*) == 4 ? 0x68 : 0x70));
+static_assert(offsetof(FEngineCharacterBodyDesc, Part) == (sizeof(void*) == 4 ? 0x128 : 0x1f0));
+static_assert(sizeof(FEngineCharacterBodyDesc) == (sizeof(void*) == 4 ? 0x5c8 : 0x730));
+static_assert(sizeof(FEngineCharacterBody) == (sizeof(void*) == 4 ? 0x298 : 0x2e0));
+static_assert(offsetof(FEngineCharacterBody, AnimNames) == (sizeof(void*) == 4 ? 0x44 : 0x88));
+static_assert(offsetof(FEngineCharacterBody, AnimIds) == (sizeof(void*) == 4 ? 0x254 : 0x298));
+static_assert(offsetof(FEngineCharacterBody, RootTransform) == (sizeof(void*) == 4 ? 0x268 : 0x2ac));
+static_assert(offsetof(FEngineCharacterAccessoryLink, AccessoryHardpoint) == 0x84);
+static_assert(offsetof(FEngineCharacterAccessoryLink, CharacterHardpoint) == 0xc8);
+static_assert(offsetof(FEngineCharacterAccessoryLink, MaterialPaths) == (sizeof(void*) == 4 ? 0x10c : 0x110));
 
 namespace
 {
@@ -227,8 +227,8 @@ void* FEngineCharacterBodyDesc::CreateDeformable()
     }
 
     // 0x004ca405..0x004ca41b: IDeformable slot 5 with this desc.
-    if (DALib::Deform->CreateAlias(&Instance, reinterpret_cast<int*>(this), nullptr, nullptr,
-                                   nullptr) != 0)
+    const FDeformPartTable Parts{Count, Entries};
+    if (DALib::Deform->CreateAlias(&Instance, &Parts, nullptr, nullptr, nullptr) != GR_OK)
     {
         FDUMP(0x100002,
               "%s(%d) : *** WARNING: BodyDesc - failed to create deformable with %d parts\n",
