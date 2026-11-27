@@ -53,6 +53,13 @@ From cheap to expensive; do not jump straight to the last steps.
 - `IChannel` slots 3, 4 and 16 share `FAnimBindOut`. Its sink, context and
   instance fields carry native pointers. Channel and mixer share the same
   descriptor type, with the original slot order and argument count.
+- `IChannel::Play` (slot 7) borrows `FAnimPlayHeader` for the call. The
+  header keeps its scalar playback parameters at 32 bits and the optional
+  pose at native pointer width. Script playback and channel loop restarts
+  use the same header internally.
+- `IDeformable::StartAim` (slot 11) borrows `FDeformAimDesc` for the call.
+  The descriptor's target coordinates remain borrowed until the aim event
+  ends.
 - `IDeformable::Create` and `CreateAlias` (slots 3 and 5) share
   `FDeformPartTable`. The client owns the table, its entries and their LOD
   descriptors. Deformable2 borrows them for the call and writes the loaded

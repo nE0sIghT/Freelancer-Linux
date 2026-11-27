@@ -314,6 +314,21 @@ struct FAnimBindOut
 
 static_assert(sizeof(FAnimBindOut) == 4 * sizeof(void*));
 
+// Parameters shared by direct channel playback and script playback.
+struct FAnimPlayHeader
+{
+    float StartTime;
+    std::uint32_t LoopFlags;
+    float Weight;
+    float BlendDuration;
+    float Scale;
+    float PositionScale;
+    const float* Pose;
+};
+
+static_assert(offsetof(FAnimPlayHeader, Pose) == 0x18);
+static_assert(sizeof(FAnimPlayHeader) == (sizeof(void*) == 4 ? 0x1c : 0x20));
+
 struct IChannel : IDAComponent
 {
     virtual unsigned long DACOM_API CreateTyped(void* Owner, unsigned long Type, const FAnimBindOut* BindA,
@@ -322,7 +337,7 @@ struct IChannel : IDAComponent
                                                      void* BindB) = 0;                  // 4
     virtual unsigned long DACOM_API Destroy(unsigned long Key) = 0;                    // 5
     virtual unsigned long DACOM_API GetObject(unsigned long Key, void** Out) = 0;       // 6
-    virtual unsigned long DACOM_API Play(unsigned long Key, float* Time) = 0;          // 7
+    virtual unsigned long DACOM_API Play(unsigned long Key, const FAnimPlayHeader* Header) = 0;          // 7
     virtual unsigned long DACOM_API StopGraph(unsigned long Key) = 0;                  // 8
     virtual float DACOM_API GetDuration(unsigned long Key) = 0;                         // 9
     virtual unsigned long DACOM_API Blend(unsigned long Key, float Duration) = 0;        // 10
@@ -455,7 +470,9 @@ struct IDeformable : IDAComponent
                                           void* ArgG, void* ArgH, void* Script) = 0;    // 8
     virtual GENRESULT DACOM_API DestroyAll(void* Instance) = 0;                          // 9
     virtual GENRESULT DACOM_API DestroyHandle(void* Instance, int Handle) = 0;         // 10
-    virtual GENRESULT DACOM_API StartAim(void* Instance, void** Out, unsigned char* AimDesc,
+    // amd64: the aim descriptor travels typed (FDeformAimDesc), matching the producer
+    // (FThornDeformable::StartIk); Arg3 is AsOpaqueDword(TransitionDuration).
+    virtual GENRESULT DACOM_API StartAim(void* Instance, void** Out, const FDeformAimDesc* AimDesc,
                                           void* Arg3) = 0;                              // 11
     virtual GENRESULT DACOM_API StopAim(void* Instance, void* Node) = 0;                // 12
     virtual GENRESULT DACOM_API Unused13(void* A) = 0;                                  // 13

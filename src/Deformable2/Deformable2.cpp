@@ -2773,9 +2773,9 @@ void MathTransformVec3(float* Dest, const float* A, const float* B)
 }
 
 // An IK joint id (JointIds[i], StartJoint) is an IEngine instance handle.
-static void* IkJointInstance(int JointId)
+static void* IkJointInstance(long JointId)
 {
-    return (void*)((ptrdiff_t)JointId);
+    return (void*)((intptr_t)JointId);
 }
 
 static void IkCopy3(float* Dest, const float* Src)
@@ -2974,29 +2974,23 @@ static void IkQuatLog(float* Out3, const float* QuatA, const float* QuatB)
 
 // The root-bone read retail inlines (065f41e4, 065f5017, 065f507c, ...): +8 (PartArray) null
 // -> -1, else [[[+8]]+4]+4 -- PartArray is the only test.
-static int FirstBoneInstance(FDeformInstance* Instance)
+static void* FirstBoneInstance(FDeformInstance* Instance)
 {
     if (Instance->PartArray == nullptr)
-        return -1;
-    return (int)(
-        (ptrdiff_t)(Instance->PartArray[0].Lod->BoneSlots[0].Instance));
+        return G_InvalidEngineHandle;
+    return Instance->PartArray[0].Lod->BoneSlots[0].Instance;
 }
 
 // FUN_065f5950, thiscall (the instance in ECX, never read) RET 0x4 (Node), 065f5950..a5:
 static void StopAimNode(FIkListNode* Node)
 {
-    if (Node == (FIkListNode*)((ptrdiff_t)-1))
+    if (Node == (FIkListNode*)((intptr_t)-1))
         return;
     Node->Event->Flags34 = (unsigned char)(Node->Event->Flags34 | 1);
     if (G_Animation == nullptr)
         return;
-    int Cursor = Node->Event->EndJoint;
-    while (Cursor != Node->Event->StartJoint)
-    {
-        G_Animation->HasAnyHandle((unsigned long)Cursor);
-        Cursor = (int)((ptrdiff_t)(
-            G_Engine->GetInstanceParent((void*)((ptrdiff_t)Cursor))));
-    }
+    for (int Index = 0; Index < Node->Event->JointCount; ++Index)
+        G_Animation->HasAnyHandle(static_cast<unsigned long>(Node->Event->JointIds[Index]));
 }
 
 // DAT_066013a8 (PE bytes 00 00 00 36): the float 0x36000000 = 2^-19, written out exactly
@@ -3357,15 +3351,16 @@ static bool SetIkJointCount(FIkEvent* Event, unsigned int JointCount)
     return true;
 }
 
-static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, int MatchId, FIkApplyGate* Gate,
-                             float Time);
+static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, unsigned long MatchId,
+                             const FAnimBindOut* Gate, float Time);
 
 // LAB_065fb540, the IK event's only table slot (06601340): EngBase's FUN_0661b420 calls it on
-// the channel owner with (sampled value, channel key, bind descriptor, time).
+// the channel owner with (sampled value, channel key, bind descriptor, time). The key is a
+// FTypedChannel pointer and the bind descriptor is &FTypedChannel::Binding (FAnimBindOut).
 int DACOM_API FIkEvent::Apply(float* Sampled, unsigned long ChannelKey, void* BindDesc, float Time)
 {
-    return IkApply(this, Sampled, (int)ChannelKey,
-                   (FIkApplyGate*)BindDesc, Time);
+    return IkApply(this, Sampled, ChannelKey,
+                   (const FAnimBindOut*)BindDesc, Time);
 }
 
 // FUN_065fbf40 (thiscall, RET 0), 065fbf40..bfb5: vtable = 06601340 (the compiler's own reset
@@ -3374,18 +3369,17 @@ FIkEvent::~FIkEvent()
     int Index = 0;
     while (Index < JointCount)
     {
-        G_Channel->Destroy(
-            (unsigned long)((ptrdiff_t)Channels[Index]));
+        G_Channel->Destroy(Channels[Index]);
         Index += 1;
     }
     JointCount = 0;
-    delete[] (unsigned char*)JointIds;
+    delete[] JointIds;
     JointIds = nullptr;
-    delete[] (unsigned char*)Channels;
+    delete[] Channels;
     Channels = nullptr;
-    delete[] (unsigned char*)Quats;
+    delete[] Quats;
     Quats = nullptr;
-    delete[] (unsigned char*)BindMats;
+    delete[] BindMats;
     BindMats = nullptr;
     delete[] LockBytes;
     LockBytes = nullptr;
@@ -3432,7 +3426,7 @@ static void DestroyNodePayload(FIkListNode* Node)
         return;
     }
     G_Animation->DestroyScript(Node->Event);
-    Node->Event = (FIkEvent*)((ptrdiff_t)-1);
+    Node->Event = (FIkEvent*)((intptr_t)-1);
 }
 
 // ... followed by the inlined unlink (prev/next fix-ups, +0x14 decrement) and operator delete.
@@ -3486,8 +3480,7 @@ static void SweepExpiredList(FDeformInstance* Instance)
         {
             FIkEvent* Event = Node->Event;
             if ((Event->Flags34 & 1) != 0 &&
-                (unsigned char)(G_Channel->InMixer((unsigned long)(
-                    (ptrdiff_t)Event->Channels[0]))) == 0)
+                (unsigned char)(G_Channel->InMixer(Event->Channels[0])) == 0)
                 bDrop = true;
         }
         else if (G_Animation->FilterObjects(Node->Event) != 0)
@@ -3727,7 +3720,7 @@ static int PlayInstanceAnimChain(FDeformInstance* Instance, void* Name, void* Ex
     const unsigned long Play = (unsigned long)PlayHandle;
     const float Time = FloatFromOpaqueDword(ArgC);
 
-    void* const Stop = (void*)((ptrdiff_t)(FirstBoneInstance(Instance)));
+    void* const Stop = FirstBoneInstance(Instance);
 
     // EngBase FAnimBindOut {Kind, Extra, Typed, Instance}; +0x10 of the frame is outside it.
     unsigned long Query[4];
@@ -3853,8 +3846,8 @@ struct FIkDlsFrame
     int CounterFloor;        // [0xa8] / [0x9c]
     float Alpha;             // [0x20] / [0x28]
     float Accum;             // [0x1c] / [0x24]
-    float TargetPos[3];      // [0x68] / [0x5c]  TargetA, copied when bPos
-    float TargetMat[9];      // [0x2d0] / [0x2c4] TargetB, copied when bOri
+    float TargetPos[3];      // [0x68] / [0x5c]  Event->TargetPos, copied when bPos
+    float TargetMat[9];      // [0x2d0] / [0x2c4] Event->TargetOrient, copied when bOri
     float TargetQ[4];        // [0x124] / [0x118]
     float Held3[3];          // [0xac] / [0xac]
     FIkDlsJacobian Block;    // [0x2f4] / [0x2e8]
@@ -4055,9 +4048,9 @@ static void IkSolveDls(FIkEvent* Event)
 
     Frame.EndIndex = Event->JointCount;
     if (Frame.bPos)
-        IkCopy3(Frame.TargetPos, (const float*)Event->TargetA);
+        IkCopy3(Frame.TargetPos, Event->TargetPos);
     if (Frame.bOri)
-        IkCopy9(Frame.TargetMat, (const float*)Event->TargetB);
+        IkCopy9(Frame.TargetMat, Event->TargetOrient);
     bool bNeed = false;
     if (Frame.bPos)
     {
@@ -4147,9 +4140,9 @@ static void IkSolveDlsAlt(FIkEvent* Event)
 
     Frame.EndIndex = Event->JointCount;
     if (Frame.bPos)
-        IkCopy3(Frame.TargetPos, (const float*)Event->TargetA);
+        IkCopy3(Frame.TargetPos, Event->TargetPos);
     if (Frame.bOri)
-        IkCopy9(Frame.TargetMat, (const float*)Event->TargetB);
+        IkCopy9(Frame.TargetMat, Event->TargetOrient);
     bool bNeed = false;
     if (Frame.bPos)
     {
@@ -4203,9 +4196,9 @@ static void IkSolveDlsAlt(FIkEvent* Event)
 }
 
 // The single-joint body LAB_065fb540 inlines (065fb5f3..b879; Bone = the IEngine +0xC4 result
-static void IkSolveSingleJoint(FIkEvent* Event, FIkApplyGate* Gate, const float* Bone)
+static void IkSolveSingleJoint(FIkEvent* Event, const FAnimBindOut* Gate, const float* Bone)
 {
-    void* const Joint = (void*)((ptrdiff_t)Gate->JointAt0C);
+    void* const Joint = Gate->Instance; // non-const pointee even through a const descriptor
     const float* ParentRot = G_Engine->GetInstanceOrientation(G_Engine->GetInstanceParent(Joint));
     float Local[9];
     IkCopy9(Local, ParentRot);
@@ -4223,14 +4216,14 @@ static void IkSolveSingleJoint(FIkEvent* Event, FIkApplyGate* Gate, const float*
         Trans[8] = Local[8];
         AcquireMathEngine()->MulMatrix(*(FMatrix*)Local,
                                        *(const FMatrix*)Trans,
-                                       *(const FMatrix*)Event->TargetB);
+                                       *(const FMatrix*)Event->TargetOrient);
     }
     else
     {
         const float* Pos = G_Engine->GetInstancePosition(Joint);
         float P[3];
         IkCopy3(P, Pos);
-        const float* Target = (const float*)Event->TargetA;
+        const float* Target = Event->TargetPos;
         float Diff[3];
         const float* Src = Target;
         if ((Event->Flags28 & 1) != 0)
@@ -4279,18 +4272,18 @@ static void IkSolveSingleJoint(FIkEvent* Event, FIkApplyGate* Gate, const float*
 }
 
 // LAB_065fb540 (IK event vtable slot 0, thiscall RET 0x10: OutQuat, MatchId, Gate, Time),
-static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, int MatchId, FIkApplyGate* Gate,
-                             float Time)
+static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, unsigned long MatchId,
+                             const FAnimBindOut* Gate, float Time)
 {
     (void)Time;
     if ((Event->Flags34 & 1) != 0)
     {
         for (int Index = 0; Index < Event->JointCount; ++Index)
         {
-            if ((int)Event->Channels[Index] == MatchId)
+            if (Event->Channels[Index] == MatchId)
             {
                 G_Engine->GetJointParams(
-                    (void*)((ptrdiff_t)Event->JointIds[Index]), 0,
+                    IkJointInstance(Event->JointIds[Index]), 0,
                     OutQuat);
                 return 1;
             }
@@ -4300,10 +4293,10 @@ static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, int MatchId, FIkAp
 
     const int OldTick = Event->Tick3C;
     Event->Tick3C = OldTick + 1;
-    if (OldTick == 0 && Gate->SkipFlag == 0)
+    if (OldTick == 0 && Gate->Kind == 0)
     {
         const float* Bone = (const float*)(G_Engine->GetInstanceRelative(
-            (void*)((ptrdiff_t)Gate->JointAt0C)));
+            Gate->Instance));
         if (Event->JointCount == 1)
             IkSolveSingleJoint(Event, Gate, Bone);
         else if ((Event->Flags34 & 2) != 0)
@@ -4317,7 +4310,7 @@ static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, int MatchId, FIkAp
 
     for (int Index = 0; Index < Event->JointCount; ++Index)
     {
-        if ((int)Event->Channels[Index] == MatchId)
+        if (Event->Channels[Index] == MatchId)
         {
             IkCopy4(OutQuat, Event->Quats + Index * 4);
             return 0;
@@ -4327,19 +4320,17 @@ static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, int MatchId, FIkAp
 }
 
 // FUN_065f5400, thiscall (Instance) RET 0x8 (Desc, PlayExtra), 065f5400..065f5943; called
-static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char* Desc,
+static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDesc* Aim,
                                   void* PlayExtra)
 {
-    int BindB = -1;
-    if (Instance->PartArray != nullptr)
-        BindB = (int)((ptrdiff_t)(Instance->PartArray[0].Lod->BoneSlots[0].Instance));
-
-    std::vector<int> Chain;
+    void* const BindB = FirstBoneInstance(Instance);
+    auto* const Invalid = reinterpret_cast<FIkListNode*>(static_cast<intptr_t>(-1));
+    std::vector<long> Chain;
     unsigned char bSphereAxis = 0;
-    int Cursor = *(const int*)(Desc + 8);
-    if (Cursor != *(const int*)(Desc + 4))
+    long Cursor = Aim->EndPart;
+    if (Cursor != Aim->RootPart)
     {
-        int Parent = 0;
+        long Parent = 0;
         do
         {
             if (G_Animation != nullptr)
@@ -4348,22 +4339,17 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
                 G_Animation->HasHandle((unsigned long)Cursor, &bBlocked);
                 if (bBlocked != 0)
                 {
-                    int WalkBack = *(const int*)(Desc + 8);
-                    while (WalkBack != Cursor)
-                    {
-                        G_Animation->HasAnyHandle((unsigned long)WalkBack);
-                        WalkBack = (int)((ptrdiff_t)(
-                            G_Engine->GetInstanceParent((void*)((ptrdiff_t)WalkBack))));
-                    }
+                    for (long Registered : Chain)
+                        G_Animation->HasAnyHandle(static_cast<unsigned long>(Registered));
                     FDUMP(0x100002, "%s(%d) : WARNING:General:%s", G_FdumpFileDeformableObject, 0x44D,
                           G_StartAimBlocked);
-                    return (FIkListNode*)((ptrdiff_t)-1);
+                    return (FIkListNode*)((intptr_t)-1);
                 }
                 G_Animation->RegisterHandle((unsigned long)Cursor);
             }
             Chain.push_back(Cursor);
-            void* const CursorInstance = (void*)((ptrdiff_t)Cursor);
-            Parent = (int)((ptrdiff_t)(G_Engine->GetInstanceParent(CursorInstance)));
+            void* const CursorInstance = (void*)((intptr_t)Cursor);
+            Parent = (long)(intptr_t)(G_Engine->GetInstanceParent(CursorInstance));
             const FEngineJointWord* Relative = G_Engine->GetInstanceRelative(CursorInstance);
             if (Relative[0] == 4)
             {
@@ -4377,70 +4363,64 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
                     bSphereAxis = 0;
             }
             Cursor = Parent;
-        } while (Parent != *(const int*)(Desc + 4));
+        } while (Parent != Aim->RootPart);
     }
-    const int Count = (int)(Chain.size());
-    std::vector<int> JointIds(Chain.size());
-    for (int Index = 0; Index < Count; ++Index)
-        JointIds[Index] = Chain[Count - 1 - Index];
+    const int Count = static_cast<int>(Chain.size());
+    if (Count == 0)
+        return Invalid;
 
     FIkListNode* Node = new FIkListNode;
     std::memset(Node, 0, sizeof(FIkListNode));
     Node->Active = 0;
-    Node->Event = (FIkEvent*)((ptrdiff_t)-1);
+    Node->Event = (FIkEvent*)((intptr_t)-1);
     LinkListNode(Instance, Node);
     Node->Active = 1;
 
     // 065f55c6..0601: operator new 0x44 (not cleared), then the inlined constructor -- +0x24,
     // +0x34 &= ~1, +0x20, the table 06601340 (installed by `new FIkEvent`), +0x3C = 0.
-    FIkEvent* Event = new FIkEvent;
-    Event->TargetB = *(void* const*)(Desc + 0x14);
-    Event->Flags34 = (unsigned char)(Event->Flags34 & 0xFE);
-    Event->TargetA = *(void* const*)(Desc + 0x10);
+    FIkEvent* Event = new FIkEvent{};
+    Event->TargetOrient = Aim->TargetOrient;
+    Event->TargetPos = Aim->TargetPos;
     Event->Tick3C = 0;
     Node->Event = Event;
     Event->Owner = Node;
 
-    const size_t Count4 = (size_t)Count * 4;
-    Event->JointIds = (int*)new unsigned char[Count4];
-    if (Count > 0)
-        std::memcpy(Event->JointIds, &JointIds[0], Count4);
-    Event->Channels = (void**)new unsigned char[Count4];
-    Event->Quats = (float*)new unsigned char[(size_t)Count * 0x10];
-    Event->Flags28 = *(const unsigned long*)(Desc + 0x0C);
-    Event->StartJoint = *(const int*)(Desc + 4);
-    Event->EndJoint = *(const int*)(Desc + 8);
-    Event->BindMats = (float*)new unsigned char[(size_t)Count * 0x24];
-    Event->LockBytes = new unsigned char[(size_t)Count];
-    std::memset(Event->LockBytes, 0, (size_t)Count);
-    Event->Damp38 = *(const float*)(Desc + 0x18);
-    Event->Extra30 = *(const int*)(Desc + 0x1C);
+    Event->JointIds = new long[Count];
+    for (int Index = 0; Index < Count; ++Index)
+        Event->JointIds[Index] = Chain[Count - 1 - Index];
+    Event->Channels = new unsigned long[Count];
+    Event->Quats = new float[Count * 4];
+    Event->Flags28 = Aim->Flags;
+    Event->StartJoint = Aim->RootPart;
+    Event->EndJoint = Aim->EndPart;
+    Event->BindMats = new float[Count * 9];
+    Event->LockBytes = new unsigned char[Count]{};
+    Event->Damp38 = Aim->Damping;
+    Event->Extra30 = Aim->Field1C;
 
-    if (!SetIkJointCount(Event, (unsigned int)Count))
+    if (!SetIkJointCount(Event, static_cast<unsigned>(Count)))
     {
-        StopAimNode(Node);
-        return (FIkListNode*)((ptrdiff_t)-1);
+        if (G_Animation != nullptr)
+            for (long Registered : Chain)
+                G_Animation->HasAnyHandle(static_cast<unsigned long>(Registered));
+        UnlinkListNode(Instance, Node);
+        delete Event;
+        delete Node;
+        return Invalid;
     }
 
-    unsigned long PlayBlob[7];
-    PlayBlob[0] = 0;
-    PlayBlob[1] = (*(const unsigned long*)(Desc + 0x0C) >> 1) & 0x80u;
-    const float One = 1.0f;
-    std::memcpy(&PlayBlob[2], &One, sizeof(One));
-    PlayBlob[3] = (unsigned long)((ptrdiff_t)PlayExtra);
-    std::memcpy(&PlayBlob[4], &One, sizeof(One));
-    std::memcpy(&PlayBlob[5], &One, sizeof(One));
-    PlayBlob[6] = 0;
+    const FAnimPlayHeader Playback{0.0f, static_cast<std::uint32_t>((Aim->Flags >> 1) & 0x80u),
+        1.0f, FloatFromOpaqueDword(PlayExtra), 1.0f, 1.0f, nullptr};
     FAnimBindOut CreateBinding{};
     for (int Index = 0; Index < Count; ++Index)
     {
-        const int JointId = JointIds[Index];
-        void* const JointInstance = (void*)((ptrdiff_t)JointId);
+        const long JointId = Event->JointIds[Index];
+        void* const JointInstance = IkJointInstance(JointId);
         CreateBinding.Instance = static_cast<FEngineInstance*>(JointInstance);
         const unsigned long Key = G_Channel->CreateTyped(
-            (IChannelOwner*)Event, 4, &CreateBinding, (void*)((ptrdiff_t)BindB));
-        Event->Channels[Index] = (void*)((ptrdiff_t)Key);
-        G_Channel->Play(Key, (float*)PlayBlob);
+            (IChannelOwner*)Event, 4, &CreateBinding, BindB);
+        Event->Channels[Index] = Key;
+        G_Channel->Play(Key, &Playback);
 
         const float* Relative = (const float*)(G_Engine->GetInstanceRelative(JointInstance));
         // 065f57ad..57e1: FLD hi, FADD lo, FMUL double 0.5 (DAT_06601338), FSTP float.
@@ -4463,8 +4443,9 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
         IkMathQuatToMatrix(LiveMat, JointQuat);
         std::memcpy(Event->BindMats + Index * 9, LiveMat, sizeof(LiveMat));
 
-        const int LockCount = *(const int*)(Desc + 0x1C);
-        const int* LockIds = (const int*)(Desc + 0x20);
+        // Optional joint handles follow the fixed descriptor when Field1C is nonzero.
+        const int LockCount = Aim->Field1C;
+        const auto* const LockIds = reinterpret_cast<const long*>(Aim + 1);
         for (int Lock = 0; Lock < LockCount; ++Lock)
         {
             if (LockIds[Lock] == JointId)
@@ -5213,7 +5194,7 @@ static void TeardownInstance(FDeformInstance* Instance)
         else
         {
             G_Animation->DestroyScript(Node->Event);
-            Node->Event = (FIkEvent*)((ptrdiff_t)-1);
+            Node->Event = (FIkEvent*)((intptr_t)-1);
         }
         Node = Node->Next;
     }
@@ -5468,7 +5449,7 @@ static void DrawInstanceParts(FDeformInstance* Instance, void* /*Unused*/, ICame
 
     if (*OutLod < 3)
         return;
-    void* const Bone = (void*)((ptrdiff_t)(FirstBoneInstance(Instance)));
+    void* const Bone = FirstBoneInstance(Instance);
     // Submit the root instance and merge its renderer rank into the LOD result.
     const int Rank = G_Renderer->RenderInstance(
         Camera, Bone, 1.0f, Flags | 0x108ul, nullptr, RenderArg);
@@ -5713,8 +5694,9 @@ GENRESULT DACOM_API FDeformable::DestroyHandle(void* Instance, int Handle) // fo
     return GR_OK;
 }
 
-GENRESULT DACOM_API FDeformable::StartAim(void* Instance, void** Out, unsigned char* AimDesc,
-                                                 void* Arg3) // formerly DeformableSlot11
+GENRESULT DACOM_API FDeformable::StartAim(void* Instance, void** Out,
+                                          const FDeformAimDesc* AimDesc,
+                                          void* Arg3) // formerly DeformableSlot11
 {
     FDeformInstance* DeformInstance = (FDeformInstance*)Instance;
     // LAB_065f1fe0 RET 0x14 -> FUN_065f5400 start_aim. Only DeformInstance is tested (065f1fe4); a
@@ -5723,7 +5705,7 @@ GENRESULT DACOM_API FDeformable::StartAim(void* Instance, void** Out, unsigned c
 
     FIkListNode* Node = AllocAimEvent(DeformInstance, AimDesc, Arg3);
     *Out = Node;
-    if (Node == (FIkListNode*)((ptrdiff_t)-1))
+    if (Node == (FIkListNode*)((intptr_t)-1))
         return GR_GENERIC;
     return GR_OK;
 }
@@ -5869,9 +5851,7 @@ GENRESULT DACOM_API FDeformable::SetPosePos(void* Instance, float* Pos3) // form
     }
     if (bHit == 0)
         Vec[1] = DeformInstance->Offset24 + DeformInstance->Offset20;
-    G_Engine->SetInstancePosition((void*)((ptrdiff_t)(
-                                      FirstBoneInstance(DeformInstance))),
-                                  Vec);
+    G_Engine->SetInstancePosition(FirstBoneInstance(DeformInstance), Vec);
     return GR_OK;
 }
 
@@ -5890,8 +5870,7 @@ GENRESULT DACOM_API FDeformable::SetPoseOri(void* Instance, void* Ori) // former
                 (float*)Ori);
         Node = Node->Next;
     }
-    G_Engine->SetInstanceOrientation(
-        (void*)((ptrdiff_t)(FirstBoneInstance(DeformInstance))), Ori);
+    G_Engine->SetInstanceOrientation(FirstBoneInstance(DeformInstance), Ori);
     return GR_OK;
 }
 

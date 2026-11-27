@@ -431,7 +431,7 @@ struct FTypedChannel
     explicit FTypedChannel(struct FChannelArchetypeObject* NewArchetype);    // FUN_0661acf0
 
     virtual unsigned long Interpolate(float* Out, const float* Left, const float* Right, double Alpha);
-    virtual unsigned long BindHeader(unsigned long* Header);
+    virtual unsigned long BindHeader(const FAnimPlayHeader& Header);
     virtual unsigned long Apply(const float* Left, const float* Right, double Alpha);
     virtual unsigned long InterpolatePose(float* Out, const float* Left, const float* Right, double Alpha);
     virtual unsigned long SetTime(float Time);
@@ -522,7 +522,7 @@ struct FPosQuatTypedChannel : FTypedChannel
     explicit FPosQuatTypedChannel(struct FChannelArchetypeObject* NewArchetype);
 
     unsigned long Interpolate(float* Out, const float* Left, const float* Right, double Alpha) override;
-    unsigned long BindHeader(unsigned long* Header) override;
+    unsigned long BindHeader(const FAnimPlayHeader& Header) override;
     unsigned long Apply(const float* Left, const float* Right, double Alpha) override;
     unsigned long InterpolatePose(float* Out, const float* Left, const float* Right, double Alpha) override;
     unsigned long GetType() override;
@@ -683,7 +683,7 @@ struct FAnimationChannelFacet : IChannel
     unsigned long DACOM_API CreateFromObject(void* Object, const FAnimBindOut* BindA, void* BindB) override;
     unsigned long DACOM_API Destroy(unsigned long Key) override;
     unsigned long DACOM_API GetObject(unsigned long Key, void** Out) override;
-    unsigned long DACOM_API Play(unsigned long Key, float* Time) override;
+    unsigned long DACOM_API Play(unsigned long Key, const FAnimPlayHeader* Header) override;
     unsigned long DACOM_API StopGraph(unsigned long Key) override;
     float DACOM_API GetDuration(unsigned long Key) override;
     unsigned long DACOM_API Blend(unsigned long Key, float Duration) override;

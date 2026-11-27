@@ -610,8 +610,8 @@ static void BindPlaybackTracks(FAnimPlayback* Playback, FEngineInstance* Root, v
 static void PlaybackStopTyped(FAnimPlayback* Playback);
 static void PlaybackApplyTyped(FAnimPlayback* Playback);
 static unsigned long PlaybackEvalTyped(FAnimPlayback* Playback, unsigned long Flags, float Start,
-                                      float Speed, unsigned long P3, unsigned long P4,
-                                      unsigned long P5, unsigned long P6);
+                                      float Speed, float BlendDuration, float Scale,
+                                      float PositionScale, const float* Pose);
 static unsigned long PlaybackEvalStoredTyped(FAnimPlayback* Playback);
 static FTypedChannel* PlaybackFindTypedByHeader(FAnimPlayback* Playback, const FAnimBindOut* Header);
 static void PlaybackSetTypedTime(FAnimPlayback* Playback, float Time);
@@ -625,7 +625,7 @@ static unsigned long DACOM_API AnimationEvalPlayback(FAnimationObject* This, uns
                                                     void* UnusedD);
 static unsigned long DACOM_API AnimationEvalStored(FAnimationObject* This, unsigned long PlaybackId);
 static unsigned long DACOM_API AnimationStopPlayback(FAnimationObject* This, unsigned long PlaybackId);
-static unsigned long DACOM_API ChannelPlay(void* ChannelThis, unsigned long Key, float* Time);
+static unsigned long DACOM_API ChannelPlay(void* ChannelThis, unsigned long Key, const FAnimPlayHeader* Header);
 static unsigned char DACOM_API RootDataEval(void* RootThis, unsigned long PlaybackId,
                                            void* TouchArg, unsigned long Flags, float Time,
                                            float Scale, void* Arg6, void* Arg7, float Arg8);
@@ -1271,14 +1271,13 @@ static unsigned long TypedKindFromType(unsigned long Type)
 
 static unsigned long DACOM_API TypedSetTime(FTypedChannel* This, float Time);
 
-static unsigned long DACOM_API TypedBind(FTypedChannel* This, unsigned long* Header)
+static unsigned long DACOM_API TypedBind(FTypedChannel* This, const FAnimPlayHeader& Header)
 {
-    const float* HeaderF = (const float*)Header;
-    This->LoopFlags = Header[1];
-    This->Weight = HeaderF[2];
-    This->Scale = HeaderF[4];
-    This->Field_0x30 = HeaderF[5];
-    This->SetTime(HeaderF[0]);
+    This->LoopFlags = Header.LoopFlags;
+    This->Weight = Header.Weight;
+    This->Scale = Header.Scale;
+    This->Field_0x30 = Header.PositionScale;
+    This->SetTime(Header.StartTime);
     This->PlayFlags &= ~3UL;
     return This->PlayFlags;
 }
@@ -1303,7 +1302,7 @@ static void TypedStoreIdentityMatrix(float* Matrix)
     Matrix[8] = 1.0f;
 }
 
-static unsigned long DACOM_API TypedBindType6(FPosQuatTypedChannel* This, unsigned long* Header)
+static unsigned long DACOM_API TypedBindType6(FPosQuatTypedChannel* This, const FAnimPlayHeader& Header)
 {
     TypedBind(This, Header);
     if (This->Binding.Kind != 1)
@@ -1314,16 +1313,15 @@ static unsigned long DACOM_API TypedBindType6(FPosQuatTypedChannel* This, unsign
         This->Delta[2] = 0.0f;
         return 0;
     }
-    const float* HeaderF = (const float*)Header;
-    const float* Block = (const float*)((size_t)(Header[6]));
+    const float* Block = Header.Pose;
     FEngineInstance* Instance = This->Binding.Instance;
-    if (HeaderF[0] == 0.0f || (Header[1] & 0x40) != 0)
+    if (Header.StartTime == 0.0f || (Header.LoopFlags & 0x40) != 0)
     {
         if (Block != nullptr)
         {
             std::memcpy(This->Matrix, Block, sizeof(This->Matrix));
             TypedCopyVec3(This->Delta, Block + 9);
-            unsigned long Bits = 0;
+            std::uint32_t Bits = 0;
             std::memcpy(&Bits, &Block[9], sizeof(Bits));
             return Bits;
         }
@@ -1653,33 +1651,29 @@ static unsigned long DACOM_API TypedZeroVec3(FTypedChannel* This, float* Out, fl
 }
 
 // FUN_0661af70 thiscall RET 4 (Header): header[0] is the start time.
-static unsigned long DACOM_API TypedTimePlayable(FTypedChannel* This, float* Time)
+static unsigned long DACOM_API TypedTimePlayable(FTypedChannel* This, float Time)
 {
-    unsigned long Bits = 0;
-    std::memcpy(&Bits, Time, sizeof(Bits));
-    if (Bits == 0xBF800000)
-        return 1;
-    if (*Time == 0.0f)
-        return 1;
-    if (Bits == 0xC0000000)
+    std::uint32_t Bits;
+    std::memcpy(&Bits, &Time, sizeof(Bits));
+    if (Bits == 0xBF800000 || Time == 0.0f || Bits == 0xC0000000)
         return 1;
     float Duration = 0.0f;
     This->Archetype->GetDuration(&Duration);                     // 0661af94..9f vtbl+0x10
-    if (!(*Time <= Duration))
+    if (!(Time <= Duration))
         return 0;
-    if (!(*Time >= 0.0f))
+    if (!(Time >= 0.0f))
         return 0;
     return 1;
 }
 
 // FUN_0661ad90 thiscall RET 4: FUN_0661af70; if AL != 0, virtual slot 1 (Bind) with the same
 // header (0661ada5..aa). Returns the check's AL.
-static unsigned long DACOM_API TypedTryBindIfTimeValid(FTypedChannel* This, float* Header)
+static unsigned long DACOM_API TypedTryBindIfTimeValid(FTypedChannel* This, const FAnimPlayHeader& Header)
 {
-    const unsigned long Ok = TypedTimePlayable(This, Header);
+    const unsigned long Ok = TypedTimePlayable(This, Header.StartTime);
     if (Ok != 0)
     {
-        This->BindHeader((unsigned long*)Header);
+        This->BindHeader(Header);
     }
     return Ok;
 }
@@ -1884,7 +1878,6 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
         const float Frac = (float)(std::fabs(Remaining) -
                                               (double)Wraps * Duration);
         const unsigned long Loop = This->LoopFlags;              // 0661b59d
-        unsigned long Header[7];                                 // frame +0x1C
         if ((Loop & 2) != 0)                                     // 0661b5a0..ad
         {
             // Frame +0x50: a 3x3 orientation (0..8), the applied position (9..11) and the
@@ -1922,15 +1915,9 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
             float StartTime = 0.0f;
             if (This->Weight < 0.0f)
                 StartTime = Duration;
-            std::memcpy(&Header[0], &StartTime, sizeof(float));
-            Header[1] = Loop;
-            std::memcpy(&Header[2], &This->Weight, sizeof(float));
-            Header[3] = 0;
-            std::memcpy(&Header[4], &This->Scale, sizeof(float));
-            std::memcpy(&Header[5], &This->Field_0x30, sizeof(float));
-            Header[6] = This->Binding.Kind == 1
-                            ? (unsigned long)((size_t)(&Frame[0]))
-                            : 0;
+            const FAnimPlayHeader Header{StartTime, static_cast<std::uint32_t>(Loop),
+                This->Weight, 0.0f, This->Scale, This->Field_0x30,
+                This->Binding.Kind == 1 ? Frame : nullptr};
             This->BindHeader(Header);
             // FLD Duration (frame +0x10); FCOMP 0.0f; TEST AH,0x44; JNP -- skipped only when the
             // clip has zero length. Then Weight >= 0 (or unordered) -> Frac, else Duration - Frac.
@@ -1951,13 +1938,8 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
             float StartTime = Frac;                              // FCOMP 0.0f; TEST AH,5; JP
             if (NewWeight < 0.0f)
                 StartTime = (float)((double)Duration - Frac);
-            std::memcpy(&Header[0], &StartTime, sizeof(float));
-            Header[1] = Loop;
-            std::memcpy(&Header[2], &NewWeight, sizeof(float));
-            Header[3] = 0;
-            std::memcpy(&Header[4], &This->Scale, sizeof(float));
-            std::memcpy(&Header[5], &This->Field_0x30, sizeof(float));
-            Header[6] = 0;
+            const FAnimPlayHeader Header{StartTime, static_cast<std::uint32_t>(Loop),
+                NewWeight, 0.0f, This->Scale, This->Field_0x30, nullptr};
             This->BindHeader(Header);
         }
         else                                                     // 0661b77d..b4
@@ -2472,7 +2454,7 @@ static unsigned long DACOM_API SetChannelOverlayOrientation(FPosQuatTypedChannel
 // The 15 slots below follow retail's __thiscall table order (PTR_LAB_066294ac,
 // PTR_LAB_0662912c/168/a4 and PTR_LAB_066290f0). Member dispatch puts this in ECX.
 unsigned long FTypedChannel::Interpolate(float* Out, const float* Left, const float* Right, double Alpha) { return NoOpTypedChannelInterpolate(this, Out, Left, Right, Alpha); }
-unsigned long FTypedChannel::BindHeader(unsigned long* Header) { return TypedBind(this, Header); }
+unsigned long FTypedChannel::BindHeader(const FAnimPlayHeader& Header) { return TypedBind(this, Header); }
 unsigned long FTypedChannel::Apply(const float* Left, const float* Right, double Alpha) { return NoOpTypedChannelApply(this, Left, Right, Alpha); }
 unsigned long FTypedChannel::InterpolatePose(float* Out, const float* Left, const float* Right, double Alpha) { return NoOpTypedChannelInterpolate(this, Out, Left, Right, Alpha); }
 unsigned long FTypedChannel::SetTime(float Time) { return TypedSetTime(this, Time); }
@@ -2513,7 +2495,7 @@ unsigned long FQuatTypedChannel::CopySampled(float* Out) { return TypedCopySampl
 float* FQuatTypedChannel::GetSampled() { return Sampled; } // LAB_066121a0
 
 unsigned long FPosQuatTypedChannel::Interpolate(float* Out, const float* Left, const float* Right, double Alpha) { return TypedLerpPosQuatScaled(this, Out, Left, Right, Alpha); }
-unsigned long FPosQuatTypedChannel::BindHeader(unsigned long* Header) { return TypedBindType6(this, Header); }
+unsigned long FPosQuatTypedChannel::BindHeader(const FAnimPlayHeader& Header) { return TypedBindType6(this, Header); }
 unsigned long FPosQuatTypedChannel::Apply(const float* Left, const float* Right, double Alpha) { return ApplyPositionQuaternionSample(this, Left, Right, Alpha); }
 unsigned long FPosQuatTypedChannel::InterpolatePose(float* Out, const float* Left, const float* Right, double Alpha) { return TypedLerpPosQuat(this, Out, Left, Right, Alpha); }
 unsigned long FPosQuatTypedChannel::GetType() { return TypedGetType6(this); }
@@ -4485,7 +4467,7 @@ static void PlaybackApplyTyped(FAnimPlayback* Playback)
 }
 
 // Rebind every channel with one play header (FUN_0661ad90 each; 066127af..d0 / 066128b7..d8).
-static unsigned long PlaybackBindAll(FAnimPlayback* Playback, float* Header, unsigned long Result)
+static unsigned long PlaybackBindAll(FAnimPlayback* Playback, const FAnimPlayHeader& Header, unsigned long Result)
 {
     unsigned long Index = 0;
     while (Index < Playback->Typed.size())
@@ -4522,42 +4504,29 @@ static unsigned long PlaybackDurationsDiffer(FAnimPlayback* Playback)
 
 // FUN_066126e0 thiscall RET 0x1C (Flags, Start, Speed, P3, P4, P5, P6): build the seven-dword
 static unsigned long PlaybackEvalTyped(FAnimPlayback* Playback, unsigned long Flags, float Start,
-                                      float Speed, unsigned long P3, unsigned long P4,
-                                      unsigned long P5, unsigned long P6)
+                                      float Speed, float BlendDuration, float Scale,
+                                      float PositionScale, const float* Pose)
 {
     // SETZ DL on (Flags & 1); LEA EDX,[EDX*2-1]: +1 when the bit is clear, -1 when set.
     // FLD Speed; FABS; FILD sign; FMULP; FSTP dword.
     const long Sign = (Flags & 1) == 0 ? 1 : -1;
     const float Rate = (float)(std::fabs((double)Speed) *
                                           (double)Sign);
-    unsigned long Header[7];
-    std::memcpy(&Header[0], &Start, sizeof(float));
-    Header[1] = Flags & 0xFE;
-    std::memcpy(&Header[2], &Rate, sizeof(float));
-    Header[3] = P3;
-    Header[4] = P4;
-    Header[5] = P5;
-    Header[6] = P6;
+    const FAnimPlayHeader Header{Start, static_cast<std::uint32_t>(Flags & 0xFE),
+        Rate, BlendDuration, Scale, PositionScale, Pose};
     unsigned long Result = 0;
     if ((Flags & 1) != 0 && Playback->Typed.size() != 0)      // 0661273d..57
         Result = PlaybackDurationsDiffer(Playback);
-    return PlaybackBindAll(Playback, (float*)Header, Result);
+    return PlaybackBindAll(Playback, Header, Result);
 }
 
 // FUN_066127e0 thiscall RET 0: rebind every channel from the longest one's own state:
 static unsigned long PlaybackEvalStoredTyped(FAnimPlayback* Playback)
 {
     FTypedChannel* Longest = Playback->LongestTyped;
-    const float Start = -2.0f;
-    unsigned long Header[7];
-    std::memcpy(&Header[0], &Start, sizeof(float));
-    Header[1] = Longest->LoopFlags & 0xFE;
-    std::memcpy(&Header[2], &Longest->Weight, sizeof(float));
-    Header[3] = 0;
-    std::memcpy(&Header[4], &Longest->Scale, sizeof(float));
-    std::memcpy(&Header[5], &Longest->Field_0x30, sizeof(float));
-    Header[6] = 0;
-    return PlaybackBindAll(Playback, (float*)Header, 0);
+    const FAnimPlayHeader Header{-2.0f, static_cast<std::uint32_t>(Longest->LoopFlags & 0xFE),
+        Longest->Weight, 0.0f, Longest->Scale, Longest->Field_0x30, nullptr};
+    return PlaybackBindAll(Playback, Header, 0);
 }
 
 // FUN_06612940 thiscall RET 4: the channel whose bind descriptor (typed +8) matches Header:
@@ -4766,14 +4735,11 @@ static unsigned long DACOM_API AnimationEvalPlayback(FAnimationObject* This, uns
     FAnimPlayback* Playback = nullptr;
     if (FindPlaybackRecord(This, PlaybackId, &Playback) == 0)          // 06614bc5..cc
         return 0xFFFFFFFF;
-    const unsigned long Result = PlaybackEvalTyped(
-        Playback, Flags, Time, Scale, (unsigned long)((size_t)A),
-        (unsigned long)((size_t)B),
-        (unsigned long)((size_t)C),
-        (unsigned long)((size_t)D));
-    if (Result == 0xFFFFFFFF)                                    // 06614bfc..03
-        return Result;
     const float BlendDuration = FloatFromOpaqueDword(A);
+    const unsigned long Result = PlaybackEvalTyped(Playback, Flags, Time, Scale, BlendDuration,
+        FloatFromOpaqueDword(B), FloatFromOpaqueDword(C), static_cast<const float*>(D));
+    if (Result == 0xFFFFFFFF)
+        return Result;
     unsigned long Index = 0;
     while (Index < Playback->Typed.size())
     {
@@ -4906,23 +4872,20 @@ static unsigned long DACOM_API AnimationMixerWalkAll(FAnimationObject* This, flo
 }
 
 // LAB_06616430 / IChannel+0x1C RET 0xC (Key, Header): rebind the channel with the caller's
-static unsigned long DACOM_API ChannelPlay(void* ChannelThis, unsigned long Key, float* Time)
+static unsigned long DACOM_API ChannelPlay(void* ChannelThis, unsigned long Key, const FAnimPlayHeader* Header)
 {
-    if (Key == 0xFFFFFFFF || Time == nullptr)                    // 06616439..49
+    if (Key == 0xFFFFFFFF || Header == nullptr)                    // 06616439..49
         return 0;
     FAnimationObject* Animation = AnimationFromNested(ChannelThis, 8);
     FTypedChannel* Typed = FindTypedChannel(Animation, Key);
     if (Typed == nullptr)
         return 0;
-    const unsigned long Bound = TypedTryBindIfTimeValid(Typed, Time);
+    const unsigned long Bound = TypedTryBindIfTimeValid(Typed, *Header);
     Typed->PlayState = (unsigned char)(
         ((Typed->PlayState ^ (unsigned char)Bound) & 1) ^ Typed->PlayState);
     const unsigned char bPlaying = Typed->PlayState & 1;
     if (bPlaying != 0)
-    {
-        const unsigned long* Header = (const unsigned long*)Time;
-        MixerBlendAttach(Animation, Typed, Time[3], Header[1]);
-    }
+        MixerBlendAttach(Animation, Typed, Header->BlendDuration, Header->LoopFlags);
     return bPlaying;
 }
 
@@ -4936,11 +4899,8 @@ static unsigned char DACOM_API RootDataEval(void* RootThis, unsigned long Playba
     FAnimPlayback* Playback = nullptr;
     if (FindPlaybackRecord(This, PlaybackId, &Playback) == 0)
         return 0;
-    unsigned long Arg8Bits = 0;
-    std::memcpy(&Arg8Bits, &Arg8, sizeof(Arg8Bits));
-    const unsigned long Eval = PlaybackEvalTyped(
-        Playback, Flags, Time, Scale, (unsigned long)((size_t)Arg6),
-        (unsigned long)((size_t)Arg7), Arg8Bits, 0);
+    const unsigned long Eval = PlaybackEvalTyped(Playback, Flags, Time, Scale,
+        FloatFromOpaqueDword(Arg6), FloatFromOpaqueDword(Arg7), Arg8, nullptr);
     if (Eval == 0xFFFFFFFF)
         return 0;
     // 0x06614b85: the first argument is the address of a caller-frame local, the second is
@@ -7290,9 +7250,9 @@ unsigned long DACOM_API FAnimationChannelFacet::GetObject(unsigned long Key, voi
 {
     return ChannelGetObject(this, Key, Out);                                 // LAB_06615d80
 }
-unsigned long DACOM_API FAnimationChannelFacet::Play(unsigned long Key, float* Time)
+unsigned long DACOM_API FAnimationChannelFacet::Play(unsigned long Key, const FAnimPlayHeader* Header)
 {
-    return ChannelPlay(this, Key, Time);
+    return ChannelPlay(this, Key, Header);
 }
 unsigned long DACOM_API FAnimationChannelFacet::StopGraph(unsigned long Key)
 {

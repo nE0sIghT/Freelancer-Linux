@@ -271,7 +271,7 @@ struct FDeformable : IDeformable, IEngineComponent
                                   void* Script) override;
     GENRESULT DACOM_API DestroyAll(void* Instance) override;
     GENRESULT DACOM_API DestroyHandle(void* Instance, int Handle) override;
-    GENRESULT DACOM_API StartAim(void* Instance, void** Out, unsigned char* AimDesc,
+    GENRESULT DACOM_API StartAim(void* Instance, void** Out, const FDeformAimDesc* AimDesc,
                                   void* Arg3) override;
     GENRESULT DACOM_API StopAim(void* Instance, void* Node) override;
     GENRESULT DACOM_API Unused13(void* A) override;
@@ -465,15 +465,16 @@ struct FIkEvent : IChannelOwner
     int DACOM_API Apply(float* Sampled, unsigned long ChannelKey, void* BindDesc,
                         float Time) override;
 
+    // Engine handles and borrowed target coordinates from FDeformAimDesc.
     FIkListNode* Owner;      // +0x04
-    int* JointIds;           // +0x08
+    long* JointIds;          // +0x08 engine instance handles
     float* BindMats;         // +0x0C count * 0x24
-    int StartJoint;          // +0x10
-    int EndJoint;            // +0x14
-    void** Channels;         // +0x18
+    long StartJoint;         // +0x10 desc RootPart (engine instance handle)
+    long EndJoint;           // +0x14 desc EndPart (engine instance handle)
+    unsigned long* Channels; // +0x18 keys returned by IChannel::CreateTyped
     float* Quats;            // +0x1C count * 0x10
-    void* TargetA;           // +0x20 desc+0x10
-    void* TargetB;           // +0x24 desc+0x14
+    float* TargetPos;        // +0x20 desc+0x10 three borrowed floats
+    float* TargetOrient;     // +0x24 desc+0x14 nine borrowed floats
     unsigned long Flags28;   // +0x28 desc+0x0C
     unsigned char* LockBytes;// +0x2C
     int Extra30;             // +0x30 desc+0x1C
@@ -484,22 +485,18 @@ struct FIkEvent : IChannelOwner
     int JointCount;          // +0x40 FUN_065fb030
 };
 
-static_assert(sizeof(FIkEvent) == (sizeof(void*) == 4 ? 0x44 : 0x70), "IK event must be 0x44");
+static_assert(sizeof(FIkEvent) == (sizeof(void*) == 4 ? 0x44 : 0x78), "IK event must be 0x44");
 static_assert(offsetof(FIkEvent, JointIds) == (sizeof(void*) == 4 ? 0x08 : 0x10), "IK joints +8");
-static_assert(offsetof(FIkEvent, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x48), "IK flags +28");
-static_assert(offsetof(FIkEvent, Flags34) == (sizeof(void*) == 4 ? 0x34 : 0x5c), "IK flags34 +34");
-static_assert(offsetof(FIkEvent, Damp38) == (sizeof(void*) == 4 ? 0x38 : 0x60), "IK damp +38");
-static_assert(offsetof(FIkEvent, JointCount) == (sizeof(void*) == 4 ? 0x40 : 0x68), "IK joint count +40");
+static_assert(offsetof(FIkEvent, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x50), "IK flags +28");
+static_assert(offsetof(FIkEvent, Flags34) == (sizeof(void*) == 4 ? 0x34 : 0x64), "IK flags34 +34");
+static_assert(offsetof(FIkEvent, Damp38) == (sizeof(void*) == 4 ? 0x38 : 0x68), "IK damp +38");
+static_assert(offsetof(FIkEvent, JointCount) == (sizeof(void*) == 4 ? 0x40 : 0x70), "IK joint count +40");
 
-// LAB_065fb540 arg4: +0 skip DLS; +0xC joint for +0xC4/+0xD4.
-struct FIkApplyGate
-{
-    int SkipFlag;
-    unsigned char Pad04[8];
-    int JointAt0C;
-};
-
-static_assert(offsetof(FIkApplyGate, JointAt0C) == 0x0C, "IK apply gate +C");
+// LAB_065fb540 arg4 was modeled as { +0 skip DLS; +0xC joint } — that is EngBase's
+// FAnimBindOut read at retail 4-byte offsets (+0 Kind, +0xC Instance). The engine passes
+// &FTypedChannel::Binding, so the Apply path now takes the real typed FAnimBindOut*.
+static_assert(offsetof(FAnimBindOut, Instance) == (sizeof(void*) == 4 ? 0x0C : 0x18),
+              "bind-out joint instance mirrors the retail apply gate");
 
 // Material-context VB listing followed by its allocation capacity.
 struct FDeformVbDesc

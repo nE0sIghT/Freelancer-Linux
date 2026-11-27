@@ -377,7 +377,7 @@ GENRESULT DACOM_API FThornDeformable::StartIk(void* DescArg, float* Position, fl
         AimDesc.Flags |= 0x100;
 
     GENRESULT const Result = DALib::Deform->StartAim(
-        Character->Lod.Instance, &Aim.Handle, reinterpret_cast<unsigned char*>(&AimDesc),
+        Character->Lod.Instance, &Aim.Handle, &AimDesc,
         AsOpaqueDword(Desc->TransitionDuration));
     Character->AddAimHandle(Aim.Handle);
     if (Result == 0)
