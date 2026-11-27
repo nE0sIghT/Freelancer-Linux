@@ -1,5 +1,7 @@
 // Native desktop launcher. Runs before the game and shares no engine state.
 #include <gtk/gtk.h>
+#include <SDL3/SDL.h>
+#include "display_modes.h"
 #include <unistd.h>
 #include <signal.h>
 #include <cerrno>
@@ -50,6 +52,40 @@ std::string saved_anisotropy(Launcher& app) {
         g_clear_error(&error);
     }
     g_key_file_free(profile);
+    return result;
+}
+// Fullscreen geometries offered by the primary display. Runs before any GTK
+// display is opened: SDL queries and releases the video subsystem here so the
+// two libraries never share display-handling state (locale/decoration paths).
+std::vector<display_modes::Mode> primaryFullscreenModes() {
+    std::vector<display_modes::Mode> result;
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        SDL_Quit();
+        return result;
+    }
+    SDL_DisplayID primaryValue = SDL_GetPrimaryDisplay();
+    SDL_DisplayID* displays = nullptr;
+    int displayCount = 0;
+    bool displaysOwned = false;
+    if (primaryValue) {
+        displays = &primaryValue;
+        displayCount = 1;
+    } else {
+        displays = SDL_GetDisplays(&displayCount);
+        displaysOwned = true;
+    }
+    if (displays) {
+        for (int i = 0; i < displayCount; ++i) {
+            int count = 0;
+            SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(displays[i], &count);
+            for (int m = 0; m < count && modes; ++m)
+                result.push_back({modes[m]->w, modes[m]->h});
+            SDL_free(modes);
+        }
+        if (displaysOwned)
+            SDL_free(displays);
+    }
+    SDL_Quit();
     return result;
 }
 GtkWidget* row(GtkWidget* box, const char* title, GtkWidget* control) {
@@ -352,6 +388,9 @@ int main(int argc, char** argv) {
     app.configPath = std::string(g_get_user_config_dir()) + "/freelancer/launcher.ini";
     g_key_file_load_from_file(app.config, app.configPath.c_str(), G_KEY_FILE_KEEP_COMMENTS, nullptr);
     if (bypass) return play_saved(app);
+    // SDL video state is queried and released before any GTK display is
+    // opened so the two libraries never share display-handling state.
+    const auto fullscreenModes = primaryFullscreenModes();
     if (!gtk_init_check(nullptr, nullptr)) {
         std::fputs("freelancer launcher: cannot open the display; use --no-launcher\n", stderr);
         return 2;
@@ -386,9 +425,16 @@ int main(int argc, char** argv) {
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(app.fullscreen), app.get("fullscreen", "true") == "true");
     row(box, "Window mode", app.fullscreen);
     app.resolution = gtk_combo_box_text_new();
-    for (const char* mode : {"current", "1024x768", "1280x720", "1920x1080", "2560x1080", "2560x1440", "3440x1440", "3840x2160", "5120x1440"})
-        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.resolution), mode, std::strcmp(mode, "current") ? mode : "Current game setting");
-    if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.resolution), app.get("resolution", "current").c_str()))
+    const std::string savedResolution = app.get("resolution", "current");
+    const auto entries = display_modes::mergeLists(fullscreenModes,
+                                                   display_modes::defaultWindowedModes(),
+                                                   savedResolution);
+    gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.resolution), "current", "Current game setting");
+    for (const auto& mode : entries) {
+        const std::string id = display_modes::format(mode);
+        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.resolution), id.c_str(), id.c_str());
+    }
+    if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.resolution), savedResolution.c_str()))
         gtk_combo_box_set_active(GTK_COMBO_BOX(app.resolution), 0);
     row(box, "Resolution", app.resolution);
     app.multisample = gtk_combo_box_text_new();
