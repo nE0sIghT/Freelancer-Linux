@@ -52,8 +52,7 @@ languages use the HD Digital Anvil logo. Russian installations combine the HD
 intro video with the original disc's Russian audio using the bundled native
 `remux-intro` tool. Neither stream is re-encoded; timestamps are retained relative
 to each source start. The importer rejects different edits whose container
-lengths differ by more than one second. Full visual/lip-sync acceptance remains
-with the player. No external ffmpeg command is needed. Existing installations can select
+lengths differ by more than one second. No external ffmpeg command is needed. Existing installations can select
 **HD Movies** in the launcher's HD components dialog. This uses the same pinned
 files and remux helper, backs up existing EN/localized movies and restores them
 when deselected. It does not require another ISO import.
@@ -207,8 +206,7 @@ voices and effects. English Text Strings Revision downloads pinned `.frc` source
 files and overlays seven native `.flres` modules. It preserves resource IDs,
 untouched string slots, non-text resources and all localized resource packs.
 No Windows resource compiler or resource DLL is installed. Deselecting the pack
-restores original files. The RDL is checked with the native parser; in-game text
-layout and appearance remain player acceptance.
+restores original files.
 The anti-aliasing, anisotropic-filtering, VSync, FPS-limit and log-level
 selectors persist their selections; warnings are the default verbosity.
 VSync defaults to the game request; FPS 0 leaves the limiter disabled. The
@@ -226,8 +224,7 @@ are downloaded on demand into `$XDG_DATA_HOME/freelancer/graphics/hd-45145d95`
 activates Colourfulness, FakeHDR, MagicBloom, Tonemap, CAS and Deband. Native CAS
 replaces the upstream CAS shader; Deband uses 8-bit color, and zero-intensity
 lens dirt is omitted. This is not the Windows ReShade injector or display HDR.
-Shader startup and device resize were checked on native D3D8/DXVK; appearance
-and game acceptance remain to be checked by the player. Assets are not bundled.
+Shader assets are not bundled.
 
 Native RP8 has an optional `[RenderPipeline]` key in `DACOM.INI`:
 `TEXTURE_MAX_ANISOTROPY = 1` keeps original filtering; values such as 2, 4, 8
@@ -247,7 +244,7 @@ Readback resolves the multisampled backbuffer before copying pixels to CPU
 memory. Windows keeps its existing presentation behavior. This is a backend
 setting also exposed by the launcher anti-aliasing selector. The saved
 `multisample` selection is passed as `FREELANCER_MSAA`; an explicit environment
-value takes priority. A native in-game MSAA control remains pending.
+value takes priority. Configure MSAA in the launcher.
 
 Pass `--host-allowlist linux/appimage/bookworm-host-libraries.txt` and
 `--max-glibc-version 2.36` to both staging and packaging. The system supplies

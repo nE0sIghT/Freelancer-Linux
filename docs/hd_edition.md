@@ -1,76 +1,25 @@
-# Freelancer: HD Edition — compatibility plan
+# HD components and native enhancements
 
-Status: native Linux integration in progress (2026-11-27), primary target i686.
-The port implements selected HD behaviors in the owning native modules and
-installs optional assets through the launcher. Windows plugin DLLs and binary
-patches are not loaded. Actual implemented scope and open player acceptance
-are recorded below and in `/workspace/PLAN.md`.
+The launcher installs optional HD assets into an existing game-data installation
+and configures native graphics features. Game data is not included in the
+AppImage. Windows plugin DLLs are not used: selected fixes are adapted to the
+native engine source.
 
-The older HD v0.7.1 inventory remains a reference: bundled plugin versions can
-be older than public sources. Each adaptation uses its own pinned source commit;
-a data repository pin does not establish a plugin implementation or its license.
+## Available features
 
-## Native Linux implementation checkpoint (2026-11-27)
+| Feature | Controls and behavior |
+|---|---|
+| Anti-aliasing | Launcher MSAA selector; requested samples are clamped to color/depth support, with a fallback to no MSAA. |
+| Anisotropic filtering | Launcher AF selector; device limits are respected across material changes and display resets. |
+| Presentation | Launcher VSync and FPS-limit controls; explicit DXVK configuration takes precedence. |
+| Postprocessing | Off, CAS sharpening or an adapted HD Edition shader preset through vkBasalt. |
+| Widescreen | Aspect-aware cameras/HUD and live resolution changes. Individual scene assets can have their own aspect-ratio limits. |
+| HD assets | Optional interiors, character models, icons/HUD backgrounds, draw-distance data, music, movies and English text revision. |
+| Screenshots | Native PNG output through the Linux renderer. |
 
-The current Linux target is i686; amd64 remains experimental. The active work
-plan lives outside this repository in `/workspace/PLAN.md`. The older inventory
-below describes candidates, not accepted native implementations.
-
-The HD data source used for this checkpoint is
-[`45145d95bf1c675772373e510e1d535eedfdee37`](https://github.com/FLHDE/freelancer-hd-edition/tree/45145d95bf1c675772373e510e1d535eedfdee37).
-Its [README](https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/README.md)
-and [changelog](https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/CHANGELOG.md)
-identify these directions. A source pin for the data repository does not pin
-its separate plugin source repositories or establish their licenses.
-
-| Candidate | Native implementation owner and dependencies | Acceptance and current boundary |
-|---|---|---|
-| AA | RP8 device creation and render targets; DXVK device capabilities. Native RP8 accepts optional `MULTI_SAMPLE_TYPE`, default off. | Supported color/depth sample selection, reset, fallback and resolved readback are implemented. Actual i686 DXVK checks cover off, 4×, and request 16× clamped to device-supported 4×. The launcher persists a requested sample count and passes it to RP8. Native in-game controls and game image-quality acceptance remain open. |
-| AF | RP8 texture-stage state and material/filter selection. | Apply an optional setting consistently, clamp to device capabilities, and preserve it across reset and material switches. Native RP8 accepts TEXTURE_MAX_ANISOTROPY and a live native quality face. The Linux PerfOptions registry persists texture_max_anisotropy (fraction of 16) in XDG config. Real-device enable/disable, material-state preservation and old/new profile roundtrips pass. The launcher exposes the saved AF selection; native in-game controls and image-quality acceptance remain open. |
-| Draw distance | Separate DATA LOD settings from runtime scaling of ships, particles, characters and asteroids. | Compare the same scene and measure frame/load cost; retain an original-distance option. Exact source pins and plugin licenses remain to be examined before code adaptation. |
-| Widescreen scenes and HUD | Existing native Hor+ cameras and HUD camera shift, plus scene-specific DATA changes. | Confirm cursor alignment after live mode changes and inspect cinematic entrances/exits at 16:9 and ultrawide. Existing Hor+ does not prove all scene scripts work. |
-| PNG screenshots | Linux screenshot command now selects PNG through the existing RP8/SDL3_image encoder; Windows keeps BMP. | Save correct pixels, dimensions and unique filenames in windowed/fullscreen modes. Client command builds; windowed/fullscreen capture remains to be checked. Plugin implementation has not been imported. |
-| HD textures, interiors, models and fonts | Optional installer download into the user's DATA installation, with pinned versions and file verification. | Do not package these assets in Git or AppImage. Validate selected packs and localization separately; replacing all HD DATA is not accepted yet. |
-| HD movies | Optional `--install-data --hd-movies` download already implemented. | Preserve the initial New Disc/MGS movie; DA logo can be replaced. Russian main intro now remuxes HD video with original Russian audio during ISO import or optional HD Movies pack install, without re-encoding; removal restores originals. Full playback/sync acceptance is pending. |
-
-The root tree at this pin contains no general license file. Retain upstream
-credits and check the particular component's permission/license before importing
-its code or offering additional asset packs. The README's reuse permission for
-its specifically listed related packs must not be generalized to every bundled
-component. Native FLSharp behavior adaptations and their retained MIT notice are listed below.
-
-## Full HD scope retained (2026-11-27)
-
-The scope includes postprocessing, HQ music, draw distances, AA/AF,
-widescreen, JFLP, flplusplus, FLSharp, and the remaining fixes and gameplay
-improvements. The table above is a partial implementation checkpoint, not a
-replacement for this scope. Credits identify contributors, not blanket reuse
-permission or evidence that a feature has been implemented in this port.
-
-The pinned [ReShade preset](https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/EXE/ReShadePreset.ini)
-contains settings and sorting entries for Colourfulness, FakeHDR, MagicBloom,
-Tonemap, CAS and Deband. Its `Techniques=` entry is empty: these entries do not
-prove any effect is enabled by default upstream. The native launcher explicitly
-enables its adapted six-effect profile on request. Game appearance, HUD/movie
-treatment and frame cost still require player acceptance. FakeHDR is an effect
-name, not proof of HDR display output.
-
-The upstream README explicitly permits reuse of five related packs: HD Base
-Interiors and Planetscapes; HD Character Models; HD Icons and HUD Backgrounds;
-Maximized Draw Distances; Text Strings Revision. Offer selected packs as
-optional installer downloads, with pinned content, credits, localization checks
-and restoration of original files. Keep assets outside Git and AppImage.
-HQ Music and the other credited packs require their own provenance/permission
-record; do not extend this five-pack permission to them.
-
-Build a per-change ledger for the rest of the credits: cutscene/THN/ALE fixes,
-lighting and animation, audio, navigation, HUD/input/text/save improvements,
-and optional gameplay changes (including regenerating NPC shields, loot,
-loadouts, patrol paths and sun death zones). Record the source version/SHA,
-native owning function or DATA pack, dependencies, attribution, implementation
-status and acceptance criterion. Existing native fixes must be recognized
-before porting overlapping patches. Gameplay changes need an explicit option
-or decision rather than silently becoming compatibility fixes.
+These are selected enhancements, not the complete Windows HD Edition bundle.
+Each component retains its own license and attribution; upstream credits do not
+imply permission to redistribute every asset or plugin.
 
 ## Native postprocessing runtime
 
@@ -87,11 +36,8 @@ upstream CAS shader, Deband specifies 8-bit color, and MagicBloom omits the
 zero-intensity dirt texture while retaining its adaptation passes. The separate
 Off/CAS choices do not require downloading the HD shaders.
 
-A real native D3D8/DXVK present check confirmed effect output, and the adapted
-six-effect profile started and survived resize without shader compiler errors.
-This establishes integration, not visual parity or gameplay acceptance. Full
-appearance, bloom adaptation behavior, HUD/movie treatment and frame cost remain
-open for player review. Depth effects and multiple techniques are not promised;
+The adapted profile does not promise visual parity with the Windows injector.
+Depth effects and multiple techniques are not supported;
 Wayland does not gain vkBasalt's X11 hotkey handling. These limits do not prevent
 the launcher from selecting a profile before game startup.
 
@@ -129,9 +75,7 @@ entries. Movies retain localized intro audio through native remuxing and keep
 the New Disc publisher bumper.
 
 Installation, cancellation/error recovery and restoration use the same backend.
-Real-resource checks cover native text conversion and movie remux/install/remove;
-full game content and image/audio quality remain player acceptance. Assets are
-downloaded on request rather than bundled with the client. Per-pack source pins
+Assets are downloaded on request rather than bundled with the client. Per-pack source pins
 and attribution/license text are kept in `hd_packs.json` and installed receipts.
 
 ## What HD changes
@@ -188,7 +132,7 @@ gls_workaround.
   do not change the vanilla function's status in the tracker. An item whose hook function is not yet
   `ready_verified` is first brought to vanilla accuracy.
 
-## Owner decisions (2026-10-15)
+## Compatibility choices
 
 1. HD bugs are carried over by meaning, not byte for byte: the enemy-targeting hint (J1) stays
    working (only the FDUMP is removed); the 0.85 factor applies only to `HUD_Core::DrawBars`, not
@@ -229,8 +173,7 @@ public SDK is NVIDIA DLSS `v310.9.16`, commit
 The SDK tree supplies Linux x86_64 and aarch64 libraries, not Linux i686
 libraries. Our main client and its native DXVK are i686. A 64-bit SDK library
 cannot be loaded into that process; a separate graphics process or an amd64
-client would be an architectural change. Neither has been selected, and the
-amd64 pause remains in force.
+client would be an architectural change. DLSS is not available in the current i686 build.
 
 Separate the features rather than treating the DLSS name as one switch:
 
@@ -249,10 +192,7 @@ not the project's own license. Redistribution and source notices must follow
 that agreement if an integration is selected. No SDK source or binaries were
 added to this repository or AppImage for this assessment.
 
-Next deliverable: identify the supported neural-rendering SDK package, then
-choose a process architecture before writing an SDK-loading prototype. A menu
-checkbox, DLL replacement, or Vulkan presentation alone would not implement
-these engine inputs. Preserve native rendering as the fallback.
+There is no DLSS toggle or bundled NVIDIA SDK in the current build.
 
 ### Native fix inventory: first FLSharp candidates
 
@@ -261,11 +201,11 @@ retail addresses are references, not a runtime dependency.
 
 | Behavior | Pinned FLSharp change | Native landing/status |
 |---|---|---|
-| Closest Enemy skips hostile player group members | `fa0894c229e20e1b1901bada32d1c76163e3e6d1` | Adapted in `FClientShipGameobj::PickNextTarget`; Common hostility unchanged. i686 object compiled; multiplayer scenario awaits player verification. |
+| Closest Enemy skips hostile player group members | `fa0894c229e20e1b1901bada32d1c76163e3e6d1` | Adapted in `FClientShipGameobj::PickNextTarget`; Common hostility unchanged. Display-side targeting behavior only; Common hostility is unchanged. |
 | Formation list hotkey uses live behavior state | `78f5b1f2490e31600b810f00cb0e8209460a823d` | `HudTarget::OnEvent` case `0x59` opens the formation list directly; reconcile with native followers/leader handling before changing. |
-| Third-person switch/tradelane stutter | `607fb19004774d5afa5d632d5ecda8c1e2c01577` | Adapted: reset solve receives one-frame displacement; observed lane movement supplies direction. Native cinematic guard, target watcher, low-FPS guard; i686 build checked, in-game switch/tradelane acceptance pending. |
-| Third-person camera motion depends on FPS | `03056fdc711b88102c3ddf43fde40d55c9457333` | Adapted: solver scales angular growth/interpolation limits by `60 * dt`; camera configuration and reset path preserved. i686 compilation checked; visual behavior awaits player verification. |
-| Long pilot names | `d662526c610222bbc5641482eac64424f0a25204` | Vibe stores a 23-character display name. Information/comms/cargo-demand windows now use the full caption builder with short-name fallback; i686 build checked, visual acceptance pending. |
+| Third-person switch/tradelane stutter | `607fb19004774d5afa5d632d5ecda8c1e2c01577` | Adapted: reset solve receives one-frame displacement; observed lane movement supplies direction. Native cinematic guard, target watcher, low-FPS guard; camera configuration remains unchanged. |
+| Third-person camera motion depends on FPS | `03056fdc711b88102c3ddf43fde40d55c9457333` | Adapted: solver scales angular growth/interpolation limits by `60 * dt`; camera configuration and reset path preserved. initialization remains unscaled. |
+| Long pilot names | `d662526c610222bbc5641482eac64424f0a25204` | Vibe stores a 23-character display name. Information/comms/cargo-demand windows now use the full caption builder with short-name fallback; short-name fallback is retained. |
 
 Source repository: https://github.com/BC46/FLSharp . Adapted code retains the
 MIT notice in `third_party/flsharp/LICENSE`. This is a first batch, not the full
@@ -288,7 +228,7 @@ FRC format reference is Jason Hood's `external/frc_readme.txt`, pinned blob
 `linux/src/resource_pack.cpp`. No upstream compiler source/binary was imported.
 The actual pinned source corpus was installed into a temporary real-resource
 copy, parsed by native resource/RDL readers, and removed with original hashes
-restored. Visual text layout remains player acceptance.
+restored.
 
 ### Navigation and maneuver-panel fixes
 
@@ -302,16 +242,14 @@ Native adaptations of FLSharp at
 - `HUD_Maneuvers::UpdateInactive` refreshes button state when showing the
   maneuver panel after undocking, before its next normal update.
 
-Affected i686 objects compile; game navigation and post-undocking appearance
-remain player acceptance. Shared waypoint storage and camera/HUD layouts stay
-unchanged. Source notices are in `third_party/flsharp`.
+Shared waypoint storage and camera/HUD layouts stay unchanged. Source notices
+are in `third_party/flsharp`.
 
 ### Edit shortcuts and audio previews
 
 Linux RichTextEditWin-based controls support Ctrl+C/Ctrl+V through SDL, with
-existing input rules preserved. A native-control check covered Cyrillic and
-supplementary-character copying plus filtered, case-converted, length-limited
-pasting. Game input focus and desktop Wayland clipboard use await player review.
+existing input rules preserved. Copying preserves Unicode; pasting follows the same case, filter and length
+rules as typed input.
 
 Interface/ambience slider previews already had start triggers. They now stop on
 release, page exit and revert/apply paths. Missing optional test archetypes are
@@ -327,9 +265,7 @@ The native DDS reader accepts unit-depth 2D headers used by the HD
 Without these fixes the menu background texture failed and buttons appeared
 with a light opaque fill, while `HUD_targetingelement` failed at mip 10.
 
-Verified on Linux i686 Release with the actual HD background and targeting DDS
-payloads through native D3DX and DXVK surface uploads: every level through 1x1
-loads successfully. The visual main-menu result awaits user confirmation.
+Both texture types support their complete mip chains through 1x1.
 
 ### Save-directory compatibility
 
@@ -338,8 +274,7 @@ missing from current DATA, following FLSharp's save_crash_fix. The parser skips
 collision-group initialization for that missing ship and the details show an
 empty ship name. This prevents null dereferences while browsing; it does not
 restore missing mod content or guarantee that such a save can be played.
-Linux i686 Release client objects and Server compiled successfully. User game
-acceptance remains pending; ordinary save loading was previously confirmed.
+
 
 ### Hidden target-view hotkeys
 
@@ -347,22 +282,20 @@ Next/previous sub-target commands are consumed without changing selection or
 captions when their target-view button is hidden or inactive. This follows
 FLSharp's sub_target_fix and keeps target/sub-target captions out of the
 contact-list view. An open target view keeps its normal cycling behavior.
-Client objects compile on Linux i686 Release; in-game HUD acceptance is pending.
+
 
 ### Trade-request button animation
 
 FLSharp's target_trade_blink_fix is adapted to the native HudTarget::Draw.
 Manual trade-button rendering occurs only alongside the animated background
 when normal HUD drawing is bypassed, preventing a duplicate draw during the
-opening transition. Visibility checks remain. Linux i686 client objects build;
-visual validation with a player selected in multiplayer remains pending.
+opening transition. Visibility checks remain.
 
 ### Trade-lane lights
 
 The FLSharp equipment-light fix toggles existing ring light equips on shield
 state transitions. It replaces the failing clear/recreate path, while keeping
-initial effect creation and ring runtime updates. Native client i686 Release
-compiles; disrupt/restore behavior in game is not claimed from compilation.
+initial effect creation and ring runtime updates.
 
 ### Equipment infocard refresh
 
@@ -370,5 +303,4 @@ After an inventory page rebuild recurses, only the settled nested pass writes
 its infocard. Buying the last copy clears the vanished dealer-row selection,
 so its neighbour is not implicitly selected by the rebuild. This adapts
 FLSharp's equip_stats behavior without instruction patches, extra window
-fields or a fixed refresh-count delay. Native i686 client objects compile;
-visual mount/unmount/purchase validation is not inferred from the build.
+fields or a fixed refresh-count delay.

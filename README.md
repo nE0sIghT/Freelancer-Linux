@@ -2,8 +2,7 @@
 
 A native Linux port of the reverse-engineered **Freelancer** (2003) client and
 engine. The main build targets **i686** (32-bit). The **amd64** build is
-experimental. GitHub Actions packages it as
-`Freelancer-Linux-amd64-experimental.AppImage`.
+experimental.
 
 You need your own copy of Freelancer for the game data.
 
