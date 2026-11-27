@@ -283,9 +283,10 @@ unsigned PartCacheBuildFromMesh(FPartCacheEntry* Entry, IMesh* Mesh, FTransform 
 
         void* CellB4c = nullptr;
         void* CellB48 = nullptr;
-        unsigned VertCap = 0;            // [B+0x38]
+        void* VertexCountSlot = nullptr;
         Mesh->GetFaceGroupData(0x80, reinterpret_cast<void**>(&Positions), &CellB4c, &CellB48,
-                     reinterpret_cast<void**>(&VertCap));
+                               &VertexCountSlot);
+        const auto VertCap = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(VertexCountSlot));
 
         Entry->Vertices = static_cast<FPartCacheVertex*>(
             operator new(static_cast<std::size_t>(VertCap) << 4));
@@ -326,9 +327,9 @@ unsigned PartCacheBuildFromMesh(FPartCacheEntry* Entry, IMesh* Mesh, FTransform 
         Mesh->GetFaceGroupIndices(0x100, reinterpret_cast<void**>(&WeightIndex), &CellB5c);
 
         unsigned short* RawIndices = nullptr;    // [B+0x44]
-        unsigned IndexCount = 0;                 // [B+0x30]
-        Mesh->GetFaceGroupIndices(0x80, reinterpret_cast<void**>(&RawIndices),
-                     reinterpret_cast<void**>(&IndexCount));
+        void* IndexCountSlot = nullptr;
+        Mesh->GetFaceGroupIndices(0x80, reinterpret_cast<void**>(&RawIndices), &IndexCountSlot);
+        const auto IndexCount = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(IndexCountSlot));
 
         // 0x0040638f: TEST EAX,0xfffffffe / JBE -- fewer than two indices, no pairs.
         if ((IndexCount & 0xFFFFFFFEu) != 0)
