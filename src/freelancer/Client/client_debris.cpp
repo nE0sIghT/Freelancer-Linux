@@ -393,7 +393,7 @@ void FClientDebrisGameobj::Init(FDebrisArch const* Arch)
         // 0x005303b5..0x005303ea: get_index (vt+0x1c), then -- the trail id tested again --
         // FUN_0040f080 and FUN_00503070 on DAT_00674c60 (EffectArch, this, index, &Local, no
         // companion).
-        int const Index = static_cast<int>(get_index());
+        auto const Index = get_index();
         if (!Arch->Trail.IsEmpty())
             CliCreateEffectOneShot(FindEffectArch(&Arch->Trail.Id), this, Index, &Local, nullptr);
     }

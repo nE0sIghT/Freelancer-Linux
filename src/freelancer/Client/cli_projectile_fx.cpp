@@ -1974,7 +1974,7 @@ bool FCliLauncherFx::Update(float Dt)
                 if (!SparksId.IsEmpty())
                 {
                     CliCreateEffectOneShot(FindEffectArch(&SparksId.Id), Host,
-                                           static_cast<int>(Part), &Local, Companion.Slots);
+                                           Part, &Local, Companion.Slots);
                 }
             }
         }
@@ -2248,7 +2248,7 @@ FCliLauncherFx* CliGunEquipFxConstruct(CEquip* Equip, void* Host)
         Wrapper->TurretVoice->SetLooping(1);
         long const RootIndex = Wrapper->LaunchEquip()->GetRootIndex();
         FTransform const Identity = IdentityTransform();
-        Wrapper->TurretVoice->SetPose(static_cast<int>(RootIndex),
+        Wrapper->TurretVoice->SetPose(RootIndex,
                                       reinterpret_cast<float const*>(&Identity));
     }
     return Wrapper;

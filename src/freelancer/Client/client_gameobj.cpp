@@ -700,7 +700,7 @@ void FClientGameobj::Slot1b4(unsigned SourceId, void* SoundArch, Vector const* P
         Pose.Translation.x = 0.0f;
         Pose.Translation.y = 0.0f;
         Pose.Translation.z = 0.0f;
-        int const Attach = static_cast<int>(get_index());
+        auto const Attach = get_index();
         Voice->SetPose(Attach, reinterpret_cast<float const*>(&Pose));
 
         FGameobjSound Added;
@@ -875,7 +875,7 @@ void FClientGameobj::SpawnSplashHitEffect(FEffectArch* EffectArch, Vector const*
     BuildHitEffectTransform(&EffectXform, Object, Direction, LocalPos);
     // 0x0053a46e..0x0053a47b: FUN_00503070 on DAT_00674c60 (EffectArch, this, get_index,
     // &EffectXform, CompanionOut).
-    CliCreateEffectOneShot(EffectArch, this, static_cast<int>(get_index()), &EffectXform,
+    CliCreateEffectOneShot(EffectArch, this, get_index(), &EffectXform,
                            CompanionOut);
 }
 
@@ -3168,7 +3168,7 @@ void FClientShipGameobj::update(float Dt)
         Local.Translation.X = 0.0f;
         Local.Translation.Y = 0.0f;
         Local.Translation.Z = 0.0f;
-        int const Index = static_cast<int>(get_index());
+        auto const Index = get_index();
         if (!BurnEffect.IsEmpty())
             CliCreateEffectOneShot(FindEffectArch(&BurnEffect.Id), this, Index, &Local,
                                    Field_0xf4);

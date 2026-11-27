@@ -1023,7 +1023,7 @@ unsigned char CreateEffectCompanionAlive(void* CompanionLocal)
 }
 
 unsigned char CliCreateEffectOneShot(FEffectArch* EffectArch, void* ListOwner,
-                                     int EngineIndex, FTransform const* LocalXform,
+                                     std::intptr_t EngineIndex, FTransform const* LocalXform,
                                      void* CompanionOut)
 {
     return CliCreateEffectOneShotOn(&G_CliEffectFactoryC60, EffectArch, ListOwner, EngineIndex,
@@ -1031,7 +1031,7 @@ unsigned char CliCreateEffectOneShot(FEffectArch* EffectArch, void* ListOwner,
 }
 
 unsigned char CliCreateEffectOneShotOn(FCliEffectFactory const* Factory, FEffectArch* EffectArch,
-                                       void* ListOwner, int EngineIndex,
+                                       void* ListOwner, std::intptr_t EngineIndex,
                                        FTransform const* LocalXform, void* CompanionOut)
 {
     // FUN_00503070 — listing 00503070..0050332b (thiscall on the factory).

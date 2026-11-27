@@ -622,7 +622,7 @@ void StartEffectAction::Trigger(unsigned SourceId, unsigned short SubObjId)
             if (!Effect.IsEmpty())
             {
                 CliCreateEffectOneShot(FindEffectArch(&Effect.Id), Host,
-                                       static_cast<int>(EngineIndex), &Local, Companion);
+                                       EngineIndex, &Local, Companion);
             }
         }
         else if (bFound)

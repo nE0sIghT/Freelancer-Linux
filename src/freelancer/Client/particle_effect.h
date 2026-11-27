@@ -212,7 +212,7 @@ unsigned char CreateEffectCompanionAlive(void* CompanionLocal);
 // Retail arg order after factory this: EffectArch, ListOwner, EngineIndex, Xform, CompanionOut.
 // This wrapper is FUN_00503070 on DAT_00674c60, the factory almost every caller passes.
 unsigned char CliCreateEffectOneShot(FEffectArch* EffectArch, void* ListOwner,
-                                     int EngineIndex, FTransform const* LocalXform,
+                                     std::intptr_t EngineIndex, FTransform const* LocalXform,
                                      void* CompanionOut);
 
 struct FCliEffectFactory;
@@ -220,7 +220,7 @@ struct FCliEffectFactory;
 // factory: 0x005148a6 (FUN_00514750, direct, DAT_006751cc) and 0x005140a7 (FUN_00514070 forwards
 // its own ECX: DAT_006751cc from 0x00514448 and 0x00516792, DAT_00674c60 from the others).
 unsigned char CliCreateEffectOneShotOn(FCliEffectFactory const* Factory, FEffectArch* EffectArch,
-                                       void* ListOwner, int EngineIndex,
+                                       void* ListOwner, std::intptr_t EngineIndex,
                                        FTransform const* LocalXform, void* CompanionOut);
 
 // The effect factories FUN_00503f40 / FUN_00503070 are thiscall on: .data objects holding only

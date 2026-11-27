@@ -278,7 +278,7 @@ namespace
     // FUN_00514070 (thiscall on the factory, RET 0x14) -- an empty id gives false; else
     // FUN_00503070 on the same factory with FindEffectArch(Id).
     unsigned char TlCreateEffectFromId(FCliEffectFactory const* Factory, ID_String const* Id,
-                                       void* ListOwner, int EngineIndex, FTransform const* Xform,
+                                       void* ListOwner, std::intptr_t EngineIndex, FTransform const* Xform,
                                        void* CompanionOut)
     {
         if (Id->IsEmpty())
@@ -526,7 +526,7 @@ namespace
         if (Id->IsEmpty())
             return;
         CliCreateEffectOneShotOn(&G_CliEffectFactoryC60, FindEffectArch(&Id->Id), Ship,
-                                 static_cast<int>(Index), &Xform, nullptr);
+                                 Index, &Xform, nullptr);
     }
 
     // FUN_00514750 (thiscall on the node, RET 4) -- the travel effect, once (+0x184 bit 0x20).
@@ -565,7 +565,7 @@ namespace
         TlIdentityXform(&Xform);
         long const Index = Ship->get_index();
         TlCreateEffectFromId(&G_CliEffectFactoryC60, TlCompanionId(Companion, kTlShipTravel), Ship,
-                             static_cast<int>(Index), &Xform,
+                             Index, &Xform,
                              TlShipCompanion(Ship, kTlShipFxBinder164));
     }
 
@@ -647,7 +647,7 @@ namespace
         if (Id->IsEmpty())
             return;
         CliCreateEffectOneShotOn(&G_CliEffectFactoryC60, FindEffectArch(&Id->Id), Ship,
-                                 static_cast<int>(Index), &Xform, nullptr);
+                                 Index, &Xform, nullptr);
     }
 
     // FUN_00514f20 (thiscall on the node, RET 4) -- leaving a lane early, unless the exit already
@@ -689,7 +689,7 @@ namespace
             ID_String const* const Id = TlCompanionId(Companion, kTlShipDisrupt);
             if (!Id->IsEmpty())
                 CliCreateEffectOneShotOn(&G_CliEffectFactoryC60, FindEffectArch(&Id->Id), Ship,
-                                         static_cast<int>(Index), &Xform, nullptr);
+                                         Index, &Xform, nullptr);
         }
         TlShipFlags185(Ship) = static_cast<unsigned char>(TlShipFlags185(Ship) | 5u);
     }
@@ -881,7 +881,7 @@ namespace
                 FClientGameobj* const Owner = TlWatchedGameobj(Ring);
                 long const Index = TlWatchedGameobj(Ring)->get_index();
                 TlCreateEffectFromId(&G_CliEffectFactoryC60, TlCompanionId(Companion, kTlRingActive),
-                                     Owner, static_cast<int>(Index), &Xform, &Ring->EffectSlot0);
+                                     Owner, Index, &Xform, &Ring->EffectSlot0);
             }
         }
 

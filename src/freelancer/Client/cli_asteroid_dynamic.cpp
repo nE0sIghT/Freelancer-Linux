@@ -814,7 +814,7 @@ void CliDynamicAsteroidUpdate(FCliDynamicAsteroid* This, FSpaceCamera* Cam, floa
             Frame.Translation.X = 0.0f;
             Frame.Translation.Y = 0.0f;
             Frame.Translation.Z = 0.0f;
-            int const EngineIndex = static_cast<int>(Go->get_index());
+            auto const EngineIndex = Go->get_index();
             ID_String const* const EffectId = Archetype::CliDynamicAsteroidParticleEffect(CliComp);
             if (!EffectId->IsEmpty())
             {

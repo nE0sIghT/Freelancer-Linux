@@ -186,7 +186,7 @@ void FJumpGateEffect::Update(float Dt)
         Local.Translation.X = RingFx.Position.x;
         Local.Translation.Y = RingFx.Position.y;
         Local.Translation.Z = RingFx.Position.z;
-        int const Index = static_cast<int>(Solar->get_index());
+        auto const Index = Solar->get_index();
 
         // 0x00502fc0..0x00502ffd: the descriptor ring's effect (+4 + 0xc * Ring) through
         // DAT_00674c60 (FUN_00503070) into the ring's companion, the solar as the list owner.
@@ -668,7 +668,7 @@ namespace
     // One companion moved onto the ship: FUN_004f7d20 on the particle (+8) with the ship as the
     // owner, the sound's slot 37 (+4, vt+0x94 SetPose) and FUN_005377c0 on the light (+0xc),
     // each only when present (0x00504291..0x005042c8 / 0x005043ef..0x0050442b).
-    void AttachCompanionToShip(FJumpFxCompanion& Fx, FClientShipGameobj* Ship, int Index,
+    void AttachCompanionToShip(FJumpFxCompanion& Fx, FClientShipGameobj* Ship, std::intptr_t Index,
                                FTransform const& Xform)
     {
         if (Fx.Particle != nullptr)
@@ -719,7 +719,7 @@ void FJumpShipEffect::EnterTunnel()
     // 0x00504226..0x005042c8: FxB onto the ship at its engine index, identity, no offset.
     {
         FTransform const Local = MakeLocalXform(0.0f, 0.0f, 0.0f);
-        int const Index = static_cast<int>(Ship->get_index());
+        auto const Index = Ship->get_index();
         AttachCompanionToShip(FxB, Ship, Index, Local);
     }
 
@@ -736,7 +736,7 @@ void FJumpShipEffect::EnterTunnel()
                                       &World, Velocity, &FxA) != 0)
     {
         FTransform const Local = MakeLocalXform(0.0f, 0.0f, 0.0f);
-        int const Index = static_cast<int>(Ship->get_index());
+        auto const Index = Ship->get_index();
         AttachCompanionToShip(FxA, Ship, Index, Local);
         return;
     }
@@ -766,7 +766,7 @@ void FJumpShipEffect::StartJumpIn()
                                       &World, Velocity, &FxC) != 0)
     {
         FTransform const Local = MakeLocalXform(0.0f, 0.0f, 0.0f);
-        int const Index = static_cast<int>(Ship->get_index());
+        auto const Index = Ship->get_index();
         AttachCompanionToShip(FxC, Ship, Index, Local);
     }
     else
@@ -799,7 +799,7 @@ void FJumpShipEffect::FinishJump()
     // index; the name tested a second time, then FUN_00503070 on DAT_00674c60 with the ship as
     // the list owner into FxD.
     FTransform const Local = MakeLocalXform(0.0f, 0.0f, 0.0f);
-    int const Index = static_cast<int>(Ship->get_index());
+    auto const Index = Ship->get_index();
     if (!DoneEffect.IsEmpty() &&
         CliCreateEffectOneShot(FindEffectArch(&DoneEffect.Id), Ship, Index, &Local, &FxD) != 0)
         return;

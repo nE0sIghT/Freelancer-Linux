@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "dacom.h"
 #include "sound_archetype.h"
 
@@ -139,7 +141,7 @@ void SetClientSoundListenerObject(void* CameraOrNull);
 // is a 3x3 orientation followed by the world position at +0x24.
 void SetClientSoundSourceCone(void* SourcePtr, float InnerAngle, float OuterAngle);
 void SetClientSoundSourceConeOutsideVolume(void* SourcePtr, float Volume);
-void SetClientSoundSourcePose(void* SourcePtr, int AttachHandle, float const* Transform);
+void SetClientSoundSourcePose(void* SourcePtr, std::intptr_t AttachHandle, float const* Transform);
 // The source's +0x04 category (0 sfx, 1 interface, 2/5 voice, 3 music, 4 ambient), written
 // directly by callers after FUN_00428680 (HUD_Comm 0x004cb0f6 / 0x004cb1f4 store 2).
 void SetClientSoundSourceType(void* SourcePtr, int Type);

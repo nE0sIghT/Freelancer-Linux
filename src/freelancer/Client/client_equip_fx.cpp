@@ -896,7 +896,7 @@ namespace
                 &static_cast<CECloakingDevice*>(Device)->CloakArch()->CloakOutFx);
             if (!FxId->IsEmpty())
             {
-                CliCreateEffectOneShot(FindEffectArch(&FxId->Id), Owner, static_cast<int>(Root),
+                CliCreateEffectOneShot(FindEffectArch(&FxId->Id), Owner, Root,
                                        &Identity, nullptr);
             }
             return;
@@ -1628,7 +1628,7 @@ namespace
                 SetClientSoundSourceCone(Emitter, ConeInner, ConeOuter);
                 SetClientSoundSourceConeOutsideVolume(Emitter, ConeOutsideVol);
             }
-            Emitter->SetPose(static_cast<int>(Wrapper->Host->get_index()),
+            Emitter->SetPose(Wrapper->Host->get_index(),
                              reinterpret_cast<float const*>(&PoseXform));
             Emitter->SetLooping(kEngineSoundLoop[Index]);
         }
@@ -1907,7 +1907,7 @@ namespace
                 Xform.Translation.X = HpInfo.Position.x;
                 Xform.Translation.Y = HpInfo.Position.y;
                 Xform.Translation.Z = HpInfo.Position.z;
-                CliCreateEffectOneShot(LaneFx, Host, static_cast<int>(Root), &Xform, nullptr);
+                CliCreateEffectOneShot(LaneFx, Host, Root, &Xform, nullptr);
             }
             if (FindHardpoint_PS(Root, "HpLeftLane", HpHandle, HpInfo))
             {
@@ -1915,7 +1915,7 @@ namespace
                 Xform.Translation.X = HpInfo.Position.x;
                 Xform.Translation.Y = HpInfo.Position.y;
                 Xform.Translation.Z = HpInfo.Position.z;
-                CliCreateEffectOneShot(LaneFx, Host, static_cast<int>(Root), &Xform, nullptr);
+                CliCreateEffectOneShot(LaneFx, Host, Root, &Xform, nullptr);
             }
         }
 
@@ -1932,7 +1932,7 @@ namespace
                 Xform.Translation.X = HpInfo.Position.x;
                 Xform.Translation.Y = HpInfo.Position.y;
                 Xform.Translation.Z = HpInfo.Position.z;
-                CliCreateEffectOneShot(ShieldFx, Host, static_cast<int>(Root), &Xform, nullptr);
+                CliCreateEffectOneShot(ShieldFx, Host, Root, &Xform, nullptr);
             }
         }
     }
@@ -2039,7 +2039,7 @@ namespace
             ID_String const* const FxId = reinterpret_cast<ID_String const*>(Comp + 0x54);
             if (!FxId->IsEmpty())
             {
-                CliCreateEffectOneShot(FindEffectArch(&FxId->Id), Owner, static_cast<int>(Index),
+                CliCreateEffectOneShot(FindEffectArch(&FxId->Id), Owner, Index,
                                        &Identity, Companion);
             }
             // 0x00532b33..0x00532b56: the player's host (FUN_0054baf0, not reaped vt+0x158)
@@ -2237,7 +2237,7 @@ namespace
                 Identity.Rotation.D[1][1] = 1.0f;
                 Identity.Rotation.D[2][2] = 1.0f;
                 long const Index = Host->get_index();
-                CliCreateEffectOneShot(OperatingEffect, Host, static_cast<int>(Index), &Identity,
+                CliCreateEffectOneShot(OperatingEffect, Host, Index, &Identity,
                                        OperatingCompanion);
             }
             break;
@@ -2345,7 +2345,7 @@ namespace
             return Wrapper;
         // 0x0052ed38..0x0052ed57: FUN_0040f080(&particles), FUN_00503070 on DAT_00674c60 with the
         // host, the hardpoint handle, the frame and &this+0x10.
-        CliCreateEffectOneShot(FindEffectArch(&Particles->Id), Host, static_cast<int>(HpHandle),
+        CliCreateEffectOneShot(FindEffectArch(&Particles->Id), Host, HpHandle,
                                &Xform, Wrapper->Companion);
         return Wrapper;
     }
@@ -2455,7 +2455,7 @@ namespace
 
         // 0x00532357..0x00532375: FUN_0040f080 on the id, then FUN_00503070 on DAT_00674c60
         // with the host, the part, the frame and &this+0x10.
-        CliCreateEffectOneShot(FindEffectArch(&View->Particles.Id), Host, static_cast<int>(Part),
+        CliCreateEffectOneShot(FindEffectArch(&View->Particles.Id), Host, Part,
                                &Local, Companion);
     }
 
@@ -2542,7 +2542,7 @@ namespace
         IdentityXform.Rotation.D[0][0] = 1.0f;
         IdentityXform.Rotation.D[1][1] = 1.0f;
         IdentityXform.Rotation.D[2][2] = 1.0f;
-        Voice->SetPose(static_cast<int>(Host->get_index()),
+        Voice->SetPose(Host->get_index(),
                        reinterpret_cast<float const*>(&IdentityXform));
         Voice->Start(SoundArch, 0);
         return Wrapper;
@@ -2975,7 +2975,7 @@ namespace
             ISoundSource* const Emitter = Wrapper->SoundEmitters[Index];
             if (Emitter != nullptr)
             {
-                Emitter->SetPose(static_cast<int>(Wrapper->Host->get_index()),
+                Emitter->SetPose(Wrapper->Host->get_index(),
                                  reinterpret_cast<float const*>(&Pose));
             }
         }
