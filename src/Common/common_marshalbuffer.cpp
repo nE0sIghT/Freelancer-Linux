@@ -289,12 +289,7 @@ char* MarshalBuffer::get_string()
     // (unsigned)this (06312b92) -- очень странно; any real object address is >= 0x4000, so
     // that returns NULL. malloc is not tested (06312ba7).
     unsigned int Len = (unsigned int)(std::uintptr_t)this;
-    if (Remaining >= 4)
-    {
-        Len = *(unsigned int*)Cursor;
-        Cursor += 4;
-        Remaining -= 4;
-    }
+    get_void(&Len, sizeof(Len));
 
     if (Len == 0xFFFFFFFF || Len >= 0x4000)
         return nullptr;
@@ -314,12 +309,7 @@ void MarshalBuffer::get_string_to_buffer(char* Buf, int MaxLen)
     // (06312c18), i.e. (unsigned)Buf -- очень странно; for a real pointer (>= 0x4000) that
     // ends in Buf[0] = 0.
     unsigned int Len = (unsigned int)(std::uintptr_t)Buf;
-    if (Remaining >= 4)
-    {
-        Len = *(unsigned int*)Cursor;
-        Cursor += 4;
-        Remaining -= 4;
-    }
+    get_void(&Len, sizeof(Len));
 
     if (Len == 0xFFFFFFFF || Len >= 0x4000)
     {
@@ -423,7 +413,8 @@ unsigned int MarshalBuffer::get_FL_ID()
     // очень странно, reproduced on purpose.
     if (Remaining >= 4)
     {
-        unsigned int Id = *(unsigned int*)Cursor;
+        unsigned int Id;
+        memcpy(&Id, Cursor, sizeof(Id));
         Cursor += 4;
         Remaining -= 4;
         return Id;

@@ -242,7 +242,7 @@ namespace
                 }
             }
         }
-        else
+        else if (!GStaticVibes.empty())
         {
             int SearchKey = Key;
             Found = (FVibeSlot*)bsearch(&SearchKey, GStaticVibes.data(), GStaticVibes.size(),
