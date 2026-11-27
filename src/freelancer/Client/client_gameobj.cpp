@@ -3225,7 +3225,7 @@ namespace
     // FUN_005462d0 (cdecl) -- DALib::Engine QI for IFLAppearance into a zeroed local (a smart
     // pointer: EH frame LAB_005c0f38); QI < 0 releases a non-null local and returns false;
     // otherwise Slot4 (+0x10) (Id, Out), true when it returned >= 0, then the release.
-    bool GetAppearanceInstanceValue(int Id, void** Out)
+    bool GetAppearanceInstanceValue(std::intptr_t Id, void** Out)
     {
         IFLAppearance* Ifl = nullptr;
         if (DALib::Engine->QueryInterface(Iids::FLAppearance, reinterpret_cast<void**>(&Ifl)) < 0)
@@ -3292,7 +3292,7 @@ unsigned* FClientShipGameobj::Slot188(unsigned* OutLod, void* Camera, unsigned C
             GetAppearanceOverrideMaterial(3u, &Extra);
             // Retail leaves this local unwritten when the QI fails; zeroed here.
             void* Value = nullptr;
-            GetAppearanceInstanceValue(static_cast<int>(get_index()), &Value);
+            GetAppearanceInstanceValue(get_index(), &Value);
             SetAppearanceInstanceValue(Field_0x108.EngineInstance, Value);
         }
 

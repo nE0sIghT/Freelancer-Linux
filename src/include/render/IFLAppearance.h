@@ -6,15 +6,18 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "dacom.h"
 #include "engine/engbase.h"
 
 // Instance values, lighting, override materials and appearance drawing.
+// Instance keys carry engine pointer bits and use -1 for an invalid key.
 struct IFLAppearance : IDAComponent
 {
-    virtual GENRESULT DACOM_API SetInstanceValue(int Id, void* Value) = 0;
-    virtual GENRESULT DACOM_API GetInstanceValue(int Id, void** Out) = 0;
-    virtual GENRESULT DACOM_API RemoveInstanceValue(int Key) = 0;
+    virtual GENRESULT DACOM_API SetInstanceValue(std::intptr_t Id, void* Value) = 0;
+    virtual GENRESULT DACOM_API GetInstanceValue(std::intptr_t Id, void** Out) = 0;
+    virtual GENRESULT DACOM_API RemoveInstanceValue(std::intptr_t Key) = 0;
     virtual GENRESULT DACOM_API SetDirectionalLight(const float* First, const float* Second) = 0;
     virtual GENRESULT DACOM_API SetDirectionalLightEnabled(unsigned char Flag) = 0;
     virtual GENRESULT DACOM_API GetOverrideMaterial(unsigned long Index, void** Out) = 0;

@@ -1281,19 +1281,12 @@ namespace
         if (Context == nullptr)
             return Default;
 
-        const int InstanceId =
-            static_cast<int>(reinterpret_cast<std::intptr_t>(
-                static_cast<FMaterialSubmitContext*>(Context)->Inst));
-        int RootId = InstanceId;
+        void* Root = static_cast<FMaterialSubmitContext*>(Context)->Inst;
         if (G_FlmEngineOuter != nullptr)
-        {
-            void* Root = ((IEngine*)(G_FlmEngineOuter))->GetInstanceRoot(
-                (void*)((intptr_t)(InstanceId)));
-            RootId = (int)((intptr_t)(Root));
-        }
+            Root = ((IEngine*)(G_FlmEngineOuter))->GetInstanceRoot(Root);
 
         void* Found = nullptr;
-        if (!FlmLookupIdValue(RootId, &Found))
+        if (!FlmLookupIdValue(reinterpret_cast<std::intptr_t>(Root), &Found))
             return Default;
 
         float Value = Default;
@@ -3541,7 +3534,7 @@ void FMaterialImpl::BindEnvMap(void* Context)
             if (G_FlmEngineOuter != nullptr)
                 Root = ((IEngine*)(G_FlmEngineOuter))->GetInstanceRoot(Root);
             void* Found = nullptr;
-            if (FlmLookupIdValue((int)((intptr_t)(Root)), &Found))
+            if (FlmLookupIdValue(reinterpret_cast<std::intptr_t>(Root), &Found))
                 Name = (const char*)(Found);
         }
     }

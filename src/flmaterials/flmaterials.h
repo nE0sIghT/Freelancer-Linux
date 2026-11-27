@@ -86,8 +86,8 @@ void FlmVisibleCounterCopy(unsigned long* Out3);
 // Borrowed engine outer component cached by FLAppearance initialization.
 extern IDAComponent* G_FlmEngineOuter;
 
-// Look up the root-instance fade value; leave Out untouched on a miss.
-bool FlmLookupIdValue(int Id, void** Out);
+// Look up the root-instance fade value. Leave Out untouched on a miss.
+bool FlmLookupIdValue(std::intptr_t Id, void** Out);
 
 // FUN_067006d0: uncached factory; the Nomad and camera callers own separate lazy caches.
 struct I3DMathEngine;

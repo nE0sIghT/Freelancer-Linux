@@ -839,7 +839,7 @@ namespace
         // FUN_00532170 inlined -- IFLAppearance from DALib::Engine, slot 5 with the index when
         // the query succeeded, released either way. The base destructor follows.
         long const Index = Host->get_index();
-        RemoveAppearanceInstanceValue(static_cast<int>(Index));
+        RemoveAppearanceInstanceValue(Index);
     }
 
     void FCliCloakEquipFx::notify(Event Code, void* /*Param*/)
@@ -874,7 +874,7 @@ namespace
             // (vtable +4) and orientation (vtable +0x10, the Transform it points into);
             // cloakin_fx (+0x94); not empty -> FUN_0040f080 and FUN_00503f40 on DAT_00674c60
             // (the frame, the velocity, no companion).
-            RemoveAppearanceInstanceValue(static_cast<int>(Host->get_index()));
+            RemoveAppearanceInstanceValue(Host->get_index());
             Vector const Velocity = Host->get_velocity();
             Matrix const& Orientation = Host->get_orientation();
             ID_String const* const FxId = reinterpret_cast<ID_String const*>(
@@ -3544,7 +3544,7 @@ void ClientEquipBaseFill(FClientEquip* Wrapper, CEquip* Equip, FClientGameobj* H
     CliEquipFxBaseFill(Wrapper, Equip, Host);
 }
 
-bool RemoveAppearanceInstanceValue(int Key)
+bool RemoveAppearanceInstanceValue(std::intptr_t Key)
 {
     // FUN_00532170 (cdecl). 0x0053218e..0x005321b2: DALib::Engine slot 0 (QueryInterface) for
     // "1.11_IFLAppearance" into a zeroed local.

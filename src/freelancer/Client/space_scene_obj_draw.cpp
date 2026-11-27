@@ -465,7 +465,7 @@ namespace
                 Ifl->Release();
             return false;
         }
-        bool const bOk = Ifl->SetInstanceValue(static_cast<int>(reinterpret_cast<intptr_t>(InstId)), ArchPath) >= 0;
+        bool const bOk = Ifl->SetInstanceValue(reinterpret_cast<std::intptr_t>(InstId), ArchPath) >= 0;
         if (Ifl != nullptr)
             Ifl->Release();
         return bOk;
@@ -2354,7 +2354,7 @@ unsigned* EquippedObjSubmitDrawRetail(FClientEquippedObj* Self, unsigned* OutLod
         Self->Field_0xe0 = 0;
         long const Inst = Self->get_index();
         if (Inst != -1)
-            RemoveAppearanceInstanceValue(static_cast<int>(Inst));
+            RemoveAppearanceInstanceValue(Inst);
     }
 
     // 0x0053384f..0x0053386f: FUN_00539980 called directly (not through the vtable) with the
