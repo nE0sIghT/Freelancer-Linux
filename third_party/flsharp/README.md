@@ -54,3 +54,8 @@ The Request to Trade button is drawn manually only while the target-panel
 scale animation bypasses normal HUD rendering, avoiding a duplicate draw.
 Adapted from `src/target_trade.cpp` at
 `607fb19004774d5afa5d632d5ecda8c1e2c01577` (BC46).
+
+Current Information substitutes localized None (IDS3022) for the empty
+fc_uk_grp display name (IDS197510), without changing faction identities.
+Adapted from `src/blank_faction.cpp` at
+`607fb19004774d5afa5d632d5ecda8c1e2c01577` (BC46).
