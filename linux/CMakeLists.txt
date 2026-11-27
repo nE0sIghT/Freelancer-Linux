@@ -304,8 +304,13 @@ if(FL_BUILD_LINUX_CORE)
     install(FILES ${fl_runtime_config} "${FL_BIN_DIR}/imeui-data.dll"
       DESTINATION bin COMPONENT appimage EXCLUDE_FROM_ALL)
     install(FILES
-      tools/install_game_data.py tools/prepare_game_resources.py tools/generate_eula_text.py
+      tools/install_game_data.py tools/install_hd_pack.py
+      tools/prepare_game_resources.py tools/generate_eula_text.py
       DESTINATION tools COMPONENT appimage EXCLUDE_FROM_ALL)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/hd_packs.json")
+      install(FILES tools/hd_packs.json tools/hd_packs.ini
+        DESTINATION tools COMPONENT appimage EXCLUDE_FROM_ALL)
+    endif()
     install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
       DESTINATION licenses/project COMPONENT appimage EXCLUDE_FROM_ALL)
     foreach(dependency dr_libs pe-bliss2 native-linux)

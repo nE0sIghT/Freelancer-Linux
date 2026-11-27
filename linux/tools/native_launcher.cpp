@@ -9,14 +9,18 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace {
 struct Launcher {
     GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *status{};
     GKeyFile* config = g_key_file_new();
     GSubprocess* installer = nullptr;
-    GtkWidget *progress{}, *playButton{}, *installButton{};
+    GtkWidget *progress{}, *playButton{}, *installButton{}, *packsButton{};
     guint pulse = 0, cancelTimeout = 0;
+    std::vector<std::vector<std::string>> jobs;
+    std::size_t jobIndex = 0;
+    std::string jobCaption;
     bool cancelled = false;
     std::string configPath, executable;
     std::vector<std::string> arguments;
@@ -46,6 +50,7 @@ gboolean pulse_progress(gpointer opaque) {
     gtk_progress_bar_pulse(GTK_PROGRESS_BAR(app.progress));
     return G_SOURCE_CONTINUE;
 }
+void run_job(Launcher& app);
 void installed(GObject* object, GAsyncResult* result, gpointer opaque) {
     auto& app = *static_cast<Launcher*>(opaque);
     gchar *output = nullptr, *diagnostic = nullptr;
@@ -53,22 +58,66 @@ void installed(GObject* object, GAsyncResult* result, gpointer opaque) {
     const bool communicated = g_subprocess_communicate_utf8_finish(G_SUBPROCESS(object), result,
                                                                   &output, &diagnostic, &error);
     const bool ok = communicated && g_subprocess_get_successful(G_SUBPROCESS(object));
+    g_clear_object(&app.installer);
+    if (ok && !app.cancelled && ++app.jobIndex < app.jobs.size()) {
+        g_free(output); g_free(diagnostic); g_clear_error(&error);
+        run_job(app);
+        return;
+    }
     if (app.pulse) g_source_remove(app.pulse);
     app.pulse = 0;
     if (app.cancelTimeout) g_source_remove(app.cancelTimeout);
     app.cancelTimeout = 0;
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(app.progress), ok ? 1.0 : 0.0);
-    const char* message = app.cancelled ? "Installation cancelled." : ok ? "Game data installed. You can now play." :
+    const char* message = app.cancelled ? "Installation cancelled." : ok ? app.jobCaption.c_str() :
         error ? error->message : diagnostic && *diagnostic ? diagnostic : "Installation failed.";
     gtk_label_set_text(GTK_LABEL(app.status), message);
     gtk_widget_set_sensitive(app.playButton, TRUE);
     gtk_widget_set_sensitive(app.installButton, TRUE);
+    if (app.packsButton) gtk_widget_set_sensitive(app.packsButton, TRUE);
     g_free(output);
     g_free(diagnostic);
     g_clear_error(&error);
     g_clear_object(&app.installer);
 }
 void installer_group(gpointer) { setpgid(0, 0); }
+void run_job(Launcher& app) {
+    auto* launcher = g_subprocess_launcher_new(static_cast<GSubprocessFlags>(
+        G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE));
+    g_subprocess_launcher_set_child_setup(launcher, installer_group, nullptr, nullptr);
+    std::vector<const gchar*> args;
+    for (const auto& argument : app.jobs[app.jobIndex]) args.push_back(argument.c_str());
+    args.push_back(nullptr);
+    GError* error = nullptr;
+    app.installer = g_subprocess_launcher_spawnv(launcher, args.data(), &error);
+    g_object_unref(launcher);
+    if (!app.installer) {
+        gtk_label_set_text(GTK_LABEL(app.status), error->message);
+        g_clear_error(&error);
+        if (app.pulse) g_source_remove(app.pulse);
+        app.pulse = 0;
+        gtk_widget_set_sensitive(app.playButton, TRUE);
+        gtk_widget_set_sensitive(app.installButton, TRUE);
+        if (app.packsButton) gtk_widget_set_sensitive(app.packsButton, TRUE);
+        return;
+    }
+    gtk_label_set_text(GTK_LABEL(app.status), "Applying selected components… Cancel stops the current operation.");
+    if (!app.pulse) app.pulse = g_timeout_add(100, pulse_progress, &app);
+    g_subprocess_communicate_utf8_async(app.installer, nullptr, nullptr, installed, &app);
+}
+void run_jobs(Launcher& app, std::vector<std::vector<std::string>> jobs,
+              const char* complete) {
+    app.jobs = std::move(jobs);
+    app.jobIndex = 0;
+    app.cancelled = false;
+    app.jobCaption = complete;
+    gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(app.progress), 0.0);
+    gtk_widget_set_sensitive(app.playButton, FALSE);
+    gtk_widget_set_sensitive(app.installButton, FALSE);
+    if (app.packsButton) gtk_widget_set_sensitive(app.packsButton, FALSE);
+    run_job(app);
+}
+
 gboolean force_cancel(gpointer opaque) {
     auto& app = *static_cast<Launcher*>(opaque);
     app.cancelTimeout = 0;
@@ -111,28 +160,71 @@ void install(GtkButton*, gpointer opaque) {
     const std::string script = (payload / "tools/install_game_data.py").string();
     const std::string importer = (payload / "bin/import-game-resources").string();
     const std::string destination = std::filesystem::path(gtk_entry_get_text(GTK_ENTRY(app.data))).parent_path().string();
-    std::vector<const gchar*> args{"python3", script.c_str(), source, "--importer", importer.c_str(),
-                                   "--destination", destination.c_str()};
+    std::vector<std::string> args{"python3", script, source ? source : "", "--importer", importer,
+                                   "--destination", destination};
     if (hd) args.push_back("--hd-movies");
-    args.push_back(nullptr);
-    auto* launcher = g_subprocess_launcher_new(static_cast<GSubprocessFlags>(
-        G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE));
-    g_subprocess_launcher_set_child_setup(launcher, installer_group, nullptr, nullptr);
-    GError* error = nullptr;
-    app.installer = g_subprocess_launcher_spawnv(launcher, args.data(), &error);
-    g_object_unref(launcher);
     g_free(source);
     gtk_widget_destroy(dialog);
-    if (!app.installer) {
+    run_jobs(app, {std::move(args)}, "Game data installed. You can now play.");
+}
+void select_packs(GtkButton*, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    const auto payload = std::filesystem::path(app.executable).parent_path().parent_path();
+    GKeyFile* index = g_key_file_new();
+    GError* error = nullptr;
+    if (!g_key_file_load_from_file(index, (payload / "tools/hd_packs.ini").c_str(),
+                                  G_KEY_FILE_NONE, &error)) {
         gtk_label_set_text(GTK_LABEL(app.status), error->message);
-        g_clear_error(&error); return;
+        g_clear_error(&error); g_key_file_free(index); return;
     }
-    app.cancelled = false;
-    gtk_label_set_text(GTK_LABEL(app.status), "Installing game data… Cancel stops the installation.");
-    gtk_widget_set_sensitive(app.playButton, FALSE);
-    gtk_widget_set_sensitive(app.installButton, FALSE);
-    app.pulse = g_timeout_add(100, pulse_progress, &app);
-    g_subprocess_communicate_utf8_async(app.installer, nullptr, nullptr, installed, &app);
+    auto game = std::filesystem::path(gtk_entry_get_text(GTK_ENTRY(app.data))).parent_path();
+    if (game.parent_path().filename() == "languages") game = game.parent_path().parent_path();
+    auto* dialog = gtk_dialog_new_with_buttons("HD components", GTK_WINDOW(app.window),
+        GTK_DIALOG_MODAL, "Cancel", GTK_RESPONSE_CANCEL, "Apply", GTK_RESPONSE_ACCEPT, nullptr);
+    gtk_window_set_default_size(GTK_WINDOW(dialog), 560, 360);
+    gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
+    auto* content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+    gtk_container_set_border_width(GTK_CONTAINER(content), 16);
+    auto* description = gtk_label_new("Checked components will be installed. Uncheck a component to restore original files.");
+    gtk_label_set_line_wrap(GTK_LABEL(description), TRUE);
+    gtk_box_pack_start(GTK_BOX(content), description, FALSE, FALSE, 8);
+    auto* scroll = gtk_scrolled_window_new(nullptr, nullptr);
+    gtk_box_pack_start(GTK_BOX(content), scroll, TRUE, TRUE, 0);
+    auto* list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_container_add(GTK_CONTAINER(scroll), list);
+    gsize count = 0;
+    gchar** groups = g_key_file_get_groups(index, &count);
+    struct Choice { std::string id; GtkWidget* toggle; bool installed; };
+    std::vector<Choice> choices;
+    for (gsize n = 0; n < count; ++n) {
+        gchar* title = g_key_file_get_string(index, groups[n], "title", nullptr);
+        if (!title) continue;
+        const guint64 bytes = g_key_file_get_uint64(index, groups[n], "total_bytes", nullptr);
+        gchar* size = g_format_size(bytes);
+        const std::string label = std::string(title) + " — " + size;
+        auto* toggle = gtk_check_button_new_with_label(label.c_str());
+        gchar* details = g_key_file_get_string(index, groups[n], "description", nullptr);
+        if (details) gtk_widget_set_tooltip_text(toggle, details);
+        const bool installed = std::filesystem::is_regular_file(game / ".freelancer-hd" / groups[n] / "receipt.json");
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(toggle), installed);
+        gtk_box_pack_start(GTK_BOX(list), toggle, FALSE, FALSE, 0);
+        choices.push_back({groups[n], toggle, installed});
+        g_free(title); g_free(size); g_free(details);
+    }
+    gtk_widget_show_all(dialog);
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        std::vector<std::vector<std::string>> jobs;
+        for (const auto& choice : choices) {
+            const bool selected = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(choice.toggle));
+            if (selected == choice.installed) continue;
+            jobs.push_back({"python3", (payload / "tools/install_hd_pack.py").string(),
+                "--game", game.string(), selected ? "--install" : "--remove", choice.id});
+        }
+        if (!jobs.empty()) run_jobs(app, std::move(jobs), "Selected HD components applied.");
+    }
+    gtk_widget_destroy(dialog);
+    g_strfreev(groups);
+    g_key_file_free(index);
 }
 void start(GtkButton*, gpointer opaque) {
     auto& app = *static_cast<Launcher*>(opaque);
@@ -298,6 +390,12 @@ int main(int argc, char** argv) {
     app.installButton = gtk_button_new_with_label("Install game data from ISO…");
     gtk_box_pack_start(GTK_BOX(box), app.installButton, FALSE, FALSE, 0);
     g_signal_connect(app.installButton, "clicked", G_CALLBACK(install), &app);
+    const auto packIndex = std::filesystem::path(app.executable).parent_path().parent_path() / "tools/hd_packs.ini";
+    if (std::filesystem::is_regular_file(packIndex)) {
+        app.packsButton = gtk_button_new_with_label("HD components…");
+        gtk_box_pack_start(GTK_BOX(box), app.packsButton, FALSE, FALSE, 0);
+        g_signal_connect(app.packsButton, "clicked", G_CALLBACK(select_packs), &app);
+    }
     auto* buttons = gtk_button_box_new(GTK_ORIENTATION_HORIZONTAL);
     gtk_button_box_set_layout(GTK_BUTTON_BOX(buttons), GTK_BUTTONBOX_END);
     auto* cancelButton = gtk_button_new_with_label("Cancel");

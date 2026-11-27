@@ -88,8 +88,9 @@ modules by this DATA-only backend.
 Five synthetic functional fixtures cover install/restore, download failure,
 rollback after a replacement failure, recovery of an interrupted transaction,
 and restoring overlapping packs in reverse order. This proves the backend operations on small synthetic files,
-not HD pack compatibility or game image quality. The real catalog and launcher
-pack-selection UI remain pending; no HD assets were added to this repository.
+not HD pack compatibility or game image quality. The native GTK pack-selection UI is implemented and its two-job install/remove
+path passes against synthetic assets through this backend. The real catalog
+remains pending; no HD assets were added to this repository.
 
 ## What HD changes
 
