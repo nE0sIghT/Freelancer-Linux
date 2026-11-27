@@ -973,7 +973,11 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     // 0x005b1a06..0x005b1a11: the loading screen DAT_0067c3b8 is registered with Common.dll,
     // gets the same picture as its Image, and runs once.
     LoadingScreenRegister();              // FUN_00579180
+#if defined(__linux__)
+    const bool LoadingImageReady = LoadingScreenSetImage(SplashPath);
+#else
     LoadingScreenSetImage(SplashPath);    // FUN_00579220
+#endif
     PumpLoadingWindowEvents();
     LoadingScreenStart();                 // FUN_00579290
     PumpLoadingWindowEvents();
@@ -982,15 +986,21 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     // two frames, then drops its BigImage. The object itself lives to the end of the function
     // (dtor FUN_00565010 at 0x005b1c07 / 0x005b1fd1).
     Image Splash;
+#if defined(__linux__)
+    // Reuse the loading screen's uploaded texture for the two startup frames.
+    Image& StartupPicture = LoadingImageReady ? *GetLoadingScreen().Screen : Splash;
+#else
+    Image& StartupPicture = Splash;
+#endif
     Win3DSetViewport(nullptr, kMainCppPath, 0x3a4);   // FUN_00422610(0, main.cpp, 0x3a4)
     Win3DSetPipelineClearColor(0.0f, 0.0f, 0.0f, 1.0f); // FUN_004214d0
-    if (Splash.Load(SplashPath))                        // FUN_00565430
+    if (StartupPicture.Load(SplashPath))               // FUN_00565430
     {
         PumpLoadingWindowEvents();
         if (BeginClientRenderFrame()) // FUN_00424f30
         {
             ClearWin3DBuffers(0x4100); // FUN_004215e0
-            Splash.Draw();             // FUN_00565a10
+            StartupPicture.Draw();    // FUN_00565a10
             EndClientRenderScene();    // FUN_00425080
             PresentClientRenderFrame(); // FUN_00425140
         }
@@ -998,7 +1008,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
         if (BeginClientRenderFrame())
         {
             ClearWin3DBuffers(0x4100);
-            Splash.Draw();
+            StartupPicture.Draw();
             EndClientRenderScene();
             PresentClientRenderFrame();
         }
