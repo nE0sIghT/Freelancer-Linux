@@ -39,53 +39,83 @@ int main(int argc, char** argv)
     require(RpcRegisterChannel2Types(&serializer) == 0, "server packet registry");
     require(RpcRegisterChannel3Types(&serializer) == 0, "actual packet registry");
 
-    const auto checkListPacket = [&serializer](unsigned channel, unsigned opcode,
+    const auto checkWirePacket = [&serializer](unsigned channel, unsigned opcode,
                                                 const unsigned char* expected, unsigned size) {
         FPacketBase* packet = nullptr;
-        require(serializer.Allocate(channel, opcode, &packet) == 0 && packet, "create list packet");
+        require(serializer.Allocate(channel, opcode, &packet) == 0 && packet, "create wire packet");
         unsigned decoded = 0;
         require(packet->Decode(expected + 2, size - 2, &decoded) == 0 && decoded == size - 2,
-                "decode list packet");
+                "decode wire packet");
         unsigned char storage[64]{};
         auto* output = storage;
         unsigned encoded = 0;
         require(packet->Encode(&output, sizeof(storage), &encoded) == 0 &&
                 encoded == size && std::memcmp(storage, expected, size) == 0,
-                "re-encode list packet with unchanged wire bytes");
+                "re-encode wire packet with unchanged wire bytes");
         packet->Release();
     };
     const unsigned char equipmentBytes[] = {
         0x24, 2, 1, 0, 2, 0, 0, 0, 0, 0, 0x20, 0x3f, 0x34, 0x12, 0, 0,
         0x78, 0x56, 1, 0, 3, 0, 'H', 'p', 0
     };
-    checkListPacket(2, 0x24, equipmentBytes, sizeof(equipmentBytes));
+    checkWirePacket(2, 0x24, equipmentBytes, sizeof(equipmentBytes));
     const unsigned char emptyEquipmentBytes[] = {0x24, 2, 0, 0};
-    checkListPacket(2, 0x24, emptyEquipmentBytes, sizeof(emptyEquipmentBytes));
+    checkWirePacket(2, 0x24, emptyEquipmentBytes, sizeof(emptyEquipmentBytes));
     const unsigned char cargoUpdate[] = {
         0x3d, 2, 0xef, 0xcd, 0xab, 0x89, 1, 1, 0, 2, 0, 0, 0, 0, 0, 0x20, 0x3f,
         0x34, 0x12, 0, 0, 0x78, 0x56, 1, 0, 3, 0, 'H', 'p', 0
     };
-    checkListPacket(2, 0x3d, cargoUpdate, sizeof(cargoUpdate));
+    checkWirePacket(2, 0x3d, cargoUpdate, sizeof(cargoUpdate));
     const unsigned char collisionGroups[] = {0x36, 3, 1, 0, 0x34, 0x12, 0, 0, 0x40, 0x3f};
-    checkListPacket(3, 0x36, collisionGroups, sizeof(collisionGroups));
+    checkWirePacket(3, 0x36, collisionGroups, sizeof(collisionGroups));
     const unsigned char missionObjectives[] = {
         0x35, 2, 44, 0, 0, 0, 2, 0, 0, 0, 5, 0, 0, 0,
         2, 0, 0, 0, 'A', 0, 2, 0, 0, 0, 'B', 0,
         1, 2, 0, 0, 0, 'C', 0, 2, 2, 0, 0, 0, 'D', 0
     };
-    checkListPacket(2, 0x35, missionObjectives, sizeof(missionObjectives));
+    checkWirePacket(2, 0x35, missionObjectives, sizeof(missionObjectives));
 
     const unsigned char damageObject[] = {
         0x05, 2, 0x78, 0x56, 0x34, 0x12, 1, 0x19, 0, 0, 0,
         0xef, 0xcd, 0xab, 0x89, 2, 0,
         1, 0, 1, 0, 0, 0, 0, 0x34, 0x12, 2, 0, 0, 0, 0x3f
     };
-    checkListPacket(2, 0x05, damageObject, sizeof(damageObject));
+    checkWirePacket(2, 0x05, damageObject, sizeof(damageObject));
 
     const unsigned char tradeResponse[] = {0x27, 3, 3, 0, 0, 0, 0x11, 0, 0x33};
     const unsigned char emptyTradeResponse[] = {0x27, 3, 0, 0, 0, 0};
-    checkListPacket(3, 0x27, tradeResponse, sizeof(tradeResponse));
-    checkListPacket(3, 0x27, emptyTradeResponse, sizeof(emptyTradeResponse));
+    checkWirePacket(3, 0x27, tradeResponse, sizeof(tradeResponse));
+    checkWirePacket(3, 0x27, emptyTradeResponse, sizeof(emptyTradeResponse));
+
+    // First exchange on a local session. The codec uses UTF-16 code units
+    // on the wire, even though SLoginInfo carries native wchar_t strings.
+    const unsigned char connectResponse[] = {1, 2, 1, 0, 0, 0};
+    const unsigned char accountMissing[] = {2, 2, 2};
+    const unsigned char loginAccepted[] = {2, 2, 3};
+    checkWirePacket(2, 1, connectResponse, sizeof(connectResponse));
+    checkWirePacket(2, 2, accountMissing, sizeof(accountMissing));
+    checkWirePacket(2, 2, loginAccepted, sizeof(loginAccepted));
+
+    SLoginInfo login{};
+    PortableUtf16::CopyHost(login.AccountName, 40, L"Pilot", 40);
+    PortableUtf16::CopyHost(login.Field_0xA0, 16, L"Q\U0001f680", 16);
+    login.CreateFlag = 1;
+    FPacketBase* loginPacket = nullptr;
+    require(serializer.Allocate(3, 1, &loginPacket) == 0 && loginPacket, "create login packet");
+    const auto* loginCodec = RpcFindServerCodec(3, 1);
+    const FRpcArg loginArgs[] = {reinterpret_cast<FRpcArg>(&login)};
+    require(loginCodec && loginCodec->Marshal(loginPacket, loginArgs, 1), "marshal login");
+    const unsigned char loginBytes[] = {
+        1, 3, 1, 5, 3, 'p', 0, 'i', 0, 'l', 0, 'o', 0, 't', 0, 'Q', 0, 0x3d, 0xd8, 0x80, 0xde
+    };
+    unsigned char loginStorage[64]{};
+    auto* loginOutput = loginStorage;
+    unsigned loginSize = 0;
+    require(loginPacket->Encode(&loginOutput, sizeof(loginStorage), &loginSize) == 0 &&
+            loginSize == sizeof(loginBytes) && std::memcmp(loginStorage, loginBytes, loginSize) == 0,
+            "login uses UTF-16LE, lowercases the account, and preserves password case");
+    loginPacket->Release();
+    checkWirePacket(3, 1, loginBytes, sizeof(loginBytes));
 
     FPacketBase* trade = nullptr;
     require(serializer.Allocate(3, 0x27, &trade) == 0 && trade, "create trade response packet");
@@ -109,9 +139,9 @@ int main(int argc, char** argv)
     };
     const unsigned char playerListClear[] = {0x52, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     const unsigned char playerListDrop[] = {0x52, 2, 2, 0, 0, 0, 0x78, 0x56, 0x34, 0x12, 0, 0};
-    checkListPacket(2, 0x52, playerListEntry, sizeof(playerListEntry));
-    checkListPacket(2, 0x52, playerListClear, sizeof(playerListClear));
-    checkListPacket(2, 0x52, playerListDrop, sizeof(playerListDrop));
+    checkWirePacket(2, 0x52, playerListEntry, sizeof(playerListEntry));
+    checkWirePacket(2, 0x52, playerListClear, sizeof(playerListClear));
+    checkWirePacket(2, 0x52, playerListDrop, sizeof(playerListDrop));
 
     FPacketBase* player = nullptr;
     require(serializer.Allocate(2, 0x52, &player) == 0 && player, "create player list packet");
