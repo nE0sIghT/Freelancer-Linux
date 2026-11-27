@@ -170,15 +170,15 @@ private:
     NnTrade& operator=(NnTrade const&) = delete;
 };
 
-static_assert(sizeof(NnTrade) == 0x440, "retail NN_Trade is 0x440 bytes (operator_new 0x004c381c)");
-static_assert(offsetof(NnTrade, TargetList) == 0x330, "NN_Trade +0x330");
-static_assert(offsetof(NnTrade, Quantity) == 0x364, "NN_Trade +0x364");
-static_assert(offsetof(NnTrade, Mode) == 0x390, "NN_Trade +0x390");
-static_assert(offsetof(NnTrade, PlayerCargoUsed) == 0x3c0, "NN_Trade +0x3c0");
-static_assert(offsetof(NnTrade, TargetCargoUsed) == 0x3e8, "NN_Trade +0x3e8");
-static_assert(offsetof(NnTrade, PlayerAcceptedText) == 0x410, "NN_Trade +0x410");
-static_assert(offsetof(NnTrade, SelectedItem) == 0x428, "NN_Trade +0x428");
-static_assert(offsetof(NnTrade, TargetShip) == 0x43c, "NN_Trade +0x43c");
+static_assert(sizeof(NnTrade) == (sizeof(void*) == 4 ? 0x440 : 0x530), "retail NN_Trade is 0x440 bytes (operator_new 0x004c381c)");
+static_assert(offsetof(NnTrade, TargetList) == (sizeof(void*) == 4 ? 0x330 : 0x370), "NN_Trade +0x330");
+static_assert(offsetof(NnTrade, Quantity) == (sizeof(void*) == 4 ? 0x364 : 0x3d4), "NN_Trade +0x364");
+static_assert(offsetof(NnTrade, Mode) == (sizeof(void*) == 4 ? 0x390 : 0x428), "NN_Trade +0x390");
+static_assert(offsetof(NnTrade, PlayerCargoUsed) == (sizeof(void*) == 4 ? 0x3c0 : 0x478), "NN_Trade +0x3c0");
+static_assert(offsetof(NnTrade, TargetCargoUsed) == (sizeof(void*) == 4 ? 0x3e8 : 0x4b0), "NN_Trade +0x3e8");
+static_assert(offsetof(NnTrade, PlayerAcceptedText) == (sizeof(void*) == 4 ? 0x410 : 0x4d8), "NN_Trade +0x410");
+static_assert(offsetof(NnTrade, SelectedItem) == (sizeof(void*) == 4 ? 0x428 : 0x508), "NN_Trade +0x428");
+static_assert(offsetof(NnTrade, TargetShip) == (sizeof(void*) == 4 ? 0x43c : 0x528), "NN_Trade +0x43c");
 
 // DAT_006724b4 -- the open trade window: set by the ctor, cleared by the dtor. Read at
 // 0x0045a15f, 0x0045cd37/0x0045cd57, 0x004e28ce/0x004e2914/0x004e497d (HUD_Target) and by the

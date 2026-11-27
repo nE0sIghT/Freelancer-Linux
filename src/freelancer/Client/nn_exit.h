@@ -71,12 +71,12 @@ private:
     void Close(int Result);
 };
 
-static_assert(sizeof(NnExit) == 0x350, "retail NN_Exit is 0x350 bytes (operator_new 00472039)");
-static_assert(offsetof(NnExit, ResultFn) == 0x330, "NN_Exit +0x330 callback");
-static_assert(offsetof(NnExit, bImmediate) == 0x338, "NN_Exit +0x338 immediate");
-static_assert(offsetof(NnExit, ExitText) == 0x33c, "NN_Exit +0x33c ExitText");
-static_assert(offsetof(NnExit, ButtonBox) == 0x340, "NN_Exit +0x340 button boxes");
-static_assert(offsetof(NnExit, ButtonText) == 0x348, "NN_Exit +0x348 button texts");
+static_assert(sizeof(NnExit) == (sizeof(void*) == 4 ? 0x350 : 0x3b0), "retail NN_Exit is 0x350 bytes (operator_new 00472039)");
+static_assert(offsetof(NnExit, ResultFn) == (sizeof(void*) == 4 ? 0x330 : 0x370), "NN_Exit +0x330 callback");
+static_assert(offsetof(NnExit, bImmediate) == (sizeof(void*) == 4 ? 0x338 : 0x380), "NN_Exit +0x338 immediate");
+static_assert(offsetof(NnExit, ExitText) == (sizeof(void*) == 4 ? 0x33c : 0x388), "NN_Exit +0x33c ExitText");
+static_assert(offsetof(NnExit, ButtonBox) == (sizeof(void*) == 4 ? 0x340 : 0x390), "NN_Exit +0x340 button boxes");
+static_assert(offsetof(NnExit, ButtonText) == (sizeof(void*) == 4 ? 0x348 : 0x3a0), "NN_Exit +0x348 button texts");
 
 // FUN_00471e80 (cdecl) -- the player's ship is gone: a mission message of kind 5 (the story star,
 // FUN_004b9c60) whose FmtStr is the bare ids 0x723. Caller: the space state's frame 0x0054b1e2,

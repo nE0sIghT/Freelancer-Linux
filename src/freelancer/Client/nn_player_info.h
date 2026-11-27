@@ -142,18 +142,18 @@ private:
 
 // Retail's offsets up to the vector; the port's std::vector is not retail's 12 bytes (no retail
 // ABI), so the fields after it and the class size are not asserted.
-static_assert(offsetof(NnPlayerInfo, CloseButton) == 0x32c, "NN_PlayerInfo +0x32c");
-static_assert(offsetof(NnPlayerInfo, PlayerStatsTitle) == 0x330, "NN_PlayerInfo +0x330");
-static_assert(offsetof(NnPlayerInfo, FactionFrames) == 0x334, "NN_PlayerInfo +0x334");
-static_assert(offsetof(NnPlayerInfo, FactionNames) == 0x34c, "NN_PlayerInfo +0x34c");
-static_assert(offsetof(NnPlayerInfo, UnfriendlyBars) == 0x364, "NN_PlayerInfo +0x364");
-static_assert(offsetof(NnPlayerInfo, FriendlyBars) == 0x37c, "NN_PlayerInfo +0x37c");
-static_assert(offsetof(NnPlayerInfo, Scroll) == 0x394, "NN_PlayerInfo +0x394");
-static_assert(offsetof(NnPlayerInfo, StatValues) == 0x398, "NN_PlayerInfo +0x398");
-static_assert(offsetof(NnPlayerInfo, StatHeadings) == 0x3cc, "NN_PlayerInfo +0x3cc");
-static_assert(offsetof(NnPlayerInfo, FactionInfoCard) == 0x400, "NN_PlayerInfo +0x400");
-static_assert(offsetof(NnPlayerInfo, CloseInfocardText) == 0x408, "NN_PlayerInfo +0x408");
-static_assert(offsetof(NnPlayerInfo, Field_0x40c) == 0x40c, "NN_PlayerInfo +0x40c");
+static_assert(offsetof(NnPlayerInfo, CloseButton) == (sizeof(void*) == 4 ? 0x32c : 0x368), "NN_PlayerInfo +0x32c");
+static_assert(offsetof(NnPlayerInfo, PlayerStatsTitle) == (sizeof(void*) == 4 ? 0x330 : 0x370), "NN_PlayerInfo +0x330");
+static_assert(offsetof(NnPlayerInfo, FactionFrames) == (sizeof(void*) == 4 ? 0x334 : 0x378), "NN_PlayerInfo +0x334");
+static_assert(offsetof(NnPlayerInfo, FactionNames) == (sizeof(void*) == 4 ? 0x34c : 0x3a8), "NN_PlayerInfo +0x34c");
+static_assert(offsetof(NnPlayerInfo, UnfriendlyBars) == (sizeof(void*) == 4 ? 0x364 : 0x3d8), "NN_PlayerInfo +0x364");
+static_assert(offsetof(NnPlayerInfo, FriendlyBars) == (sizeof(void*) == 4 ? 0x37c : 0x408), "NN_PlayerInfo +0x37c");
+static_assert(offsetof(NnPlayerInfo, Scroll) == (sizeof(void*) == 4 ? 0x394 : 0x438), "NN_PlayerInfo +0x394");
+static_assert(offsetof(NnPlayerInfo, StatValues) == (sizeof(void*) == 4 ? 0x398 : 0x440), "NN_PlayerInfo +0x398");
+static_assert(offsetof(NnPlayerInfo, StatHeadings) == (sizeof(void*) == 4 ? 0x3cc : 0x4a8), "NN_PlayerInfo +0x3cc");
+static_assert(offsetof(NnPlayerInfo, FactionInfoCard) == (sizeof(void*) == 4 ? 0x400 : 0x510), "NN_PlayerInfo +0x400");
+static_assert(offsetof(NnPlayerInfo, CloseInfocardText) == (sizeof(void*) == 4 ? 0x408 : 0x520), "NN_PlayerInfo +0x408");
+static_assert(offsetof(NnPlayerInfo, Field_0x40c) == (sizeof(void*) == 4 ? 0x40c : 0x528), "NN_PlayerInfo +0x40c");
 
 // WINFACTORY<NN_PlayerInfo> (DAT_00672180). Its one slot FUN_004a9100 is not the generic
 // WINFACTORY<T>::Create: the ctor takes the payload's low byte.

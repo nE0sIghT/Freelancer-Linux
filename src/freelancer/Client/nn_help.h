@@ -73,10 +73,10 @@ private:
     NnHelp& operator=(NnHelp const&) = delete;
 };
 
-static_assert(offsetof(NnHelp, CloseButton) == 0x32c, "NN_Help +0x32c");
-static_assert(offsetof(NnHelp, Text) == 0x330, "NN_Help +0x330");
-static_assert(offsetof(NnHelp, Title) == 0x334, "NN_Help +0x334");
-static_assert(sizeof(NnHelp) == 0x33c, "retail NN_Help is 0x33c bytes (operator_new 0x004770f8)");
+static_assert(offsetof(NnHelp, CloseButton) == (sizeof(void*) == 4 ? 0x32c : 0x368), "NN_Help +0x32c");
+static_assert(offsetof(NnHelp, Text) == (sizeof(void*) == 4 ? 0x330 : 0x370), "NN_Help +0x330");
+static_assert(offsetof(NnHelp, Title) == (sizeof(void*) == 4 ? 0x334 : 0x378), "NN_Help +0x334");
+static_assert(sizeof(NnHelp) == (sizeof(void*) == 4 ? 0x33c : 0x388), "retail NN_Help is 0x33c bytes (operator_new 0x004770f8)");
 
 // FUN_00476080 (cdecl) -- the base goods sections of an info card, appended to Card for BaseId
 // (nothing, not even the style, when no flag is set): a StyleNode 0x9ca4, then

@@ -67,11 +67,11 @@ public:
     void Close();
 };
 
-static_assert(sizeof(NnNetworkOperation) == 0x340,
+static_assert(sizeof(NnNetworkOperation) == (sizeof(void*) == 4 ? 0x340 : 0x390),
               "retail NN_NetworkOperation is 0x340 bytes (operator_new 00474688)");
-static_assert(offsetof(NnNetworkOperation, ResultFn) == 0x330, "NN_NetworkOperation +0x330");
-static_assert(offsetof(NnNetworkOperation, bCursorDrawFlag) == 0x338, "NN_NetworkOperation +0x338");
-static_assert(offsetof(NnNetworkOperation, ExitText) == 0x33c, "NN_NetworkOperation +0x33c");
+static_assert(offsetof(NnNetworkOperation, ResultFn) == (sizeof(void*) == 4 ? 0x330 : 0x370), "NN_NetworkOperation +0x330");
+static_assert(offsetof(NnNetworkOperation, bCursorDrawFlag) == (sizeof(void*) == 4 ? 0x338 : 0x380), "NN_NetworkOperation +0x338");
+static_assert(offsetof(NnNetworkOperation, ExitText) == (sizeof(void*) == 4 ? 0x33c : 0x388), "NN_NetworkOperation +0x33c");
 
 // FUN_00473ad0 (cdecl) -- unless one is registered, build an NN_NetworkOperation, centre it
 // (SetProperty 0x42 with {0,0,0}), set its text to Ids (SetProperty 0x1e) and capture the mouse.

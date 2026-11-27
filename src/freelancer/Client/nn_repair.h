@@ -55,9 +55,9 @@ struct FRepairItem
     unsigned char Pad1d[3];     //       not written
 };
 
-static_assert(sizeof(FRepairItem) == 0x20, "NN_Repair list element stride 0x20");
+static_assert(sizeof(FRepairItem) == (sizeof(void*) == 4 ? 0x20 : 0x30), "NN_Repair list element stride 0x20");
 static_assert(offsetof(FRepairItem, Cost) == 0x0c, "FRepairItem +0x0c");
-static_assert(offsetof(FRepairItem, bSelected) == 0x1c, "FRepairItem +0x1c");
+static_assert(offsetof(FRepairItem, bSelected) == (sizeof(void*) == 4 ? 0x1c : 0x28), "FRepairItem +0x1c");
 
 class NnRepair : public WinControl, public EventHandler
 {
@@ -141,11 +141,11 @@ private:
 // (negative when the current CRT's vector is smaller).
 constexpr ptrdiff_t RepairVectorDelta = static_cast<ptrdiff_t>(sizeof(std::vector<FRepairItem>)) - 0x10;
 
-static_assert(offsetof(NnRepair, Items) == 0x330, "NN_Repair +0x330");
-static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, ScrollOffset)) == 0x340 + RepairVectorDelta, "NN_Repair +0x340");
-static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, CheckBoxes)) == 0x34c + RepairVectorDelta, "NN_Repair +0x34c");
-static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, ItemDamages)) == 0x448 + RepairVectorDelta, "NN_Repair +0x448");
-static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, Scroll)) == 0x46c + RepairVectorDelta, "NN_Repair +0x46c");
-static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, Hovered)) == 0x484 + RepairVectorDelta, "NN_Repair +0x484");
-static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, HealthScale)) == 0x490 + RepairVectorDelta, "NN_Repair +0x490");
-static_assert(static_cast<ptrdiff_t>(sizeof(NnRepair)) == 0x494 + RepairVectorDelta, "retail NN_Repair is 0x494 bytes (operator_new 0x004b48ba)");
+static_assert(offsetof(NnRepair, Items) == (sizeof(void*) == 4 ? 0x330 : 0x370), "NN_Repair +0x330");
+static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, ScrollOffset)) == (sizeof(void*) == 4 ? 0x340 + RepairVectorDelta : 0x388), "NN_Repair +0x340");
+static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, CheckBoxes)) == (sizeof(void*) == 4 ? 0x34c + RepairVectorDelta : 0x3a0), "NN_Repair +0x34c");
+static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, ItemDamages)) == (sizeof(void*) == 4 ? 0x448 + RepairVectorDelta : 0x598), "NN_Repair +0x448");
+static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, Scroll)) == (sizeof(void*) == 4 ? 0x46c + RepairVectorDelta : 0x5e0), "NN_Repair +0x46c");
+static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, Hovered)) == (sizeof(void*) == 4 ? 0x484 + RepairVectorDelta : 0x610), "NN_Repair +0x484");
+static_assert(static_cast<ptrdiff_t>(offsetof(NnRepair, HealthScale)) == (sizeof(void*) == 4 ? 0x490 + RepairVectorDelta : 0x61c), "NN_Repair +0x490");
+static_assert(static_cast<ptrdiff_t>(sizeof(NnRepair)) == (sizeof(void*) == 4 ? 0x494 + RepairVectorDelta : 0x620), "retail NN_Repair is 0x494 bytes (operator_new 0x004b48ba)");
