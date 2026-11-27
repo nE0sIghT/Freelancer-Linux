@@ -11,7 +11,6 @@
 
 #include "fade_to_black.h"
 #include "player_behavior.h"
-#include "player_spawn.h"
 #include "space_camera.h"
 #include "space_letterbox.h"
 
@@ -27,21 +26,6 @@ namespace
 
     // 0x0051ebe1: the elapsed counter is seeded with a tenth of a second, not with zero.
     const float kDockingElapsedSeed = 0.1f;
-
-    // Same `- 8` as everywhere else: the watcher holds the Watchable, which is eight bytes into
-    // the IObjRW.
-    const int kWatchableOffset = 8;
-
-    // FUN_0054baf0: the player's ship as an IObjRW, or null. Retail reads the Watched pointer out
-    // of the BaseWatcher at .data 0x00679744 and subtracts eight; the port's watcher accessor
-    // hands back that same pointer.
-    void* GetPlayerShipObjRW()
-    {
-        void* const Watched = GetPlayerShipWatcher();
-        if (Watched == nullptr)
-            return nullptr;
-        return static_cast<unsigned char*>(Watched) - kWatchableOffset;
-    }
 
     // PTR_LAB_005dc2d4: the GameCamera table with 0x58 FUN_0051eaa0, 0x60 FUN_0044fd00 (the
     // shared `XOR AL,AL / RET` -- "never finished"), 0x64 LAB_0051ea50, 0x68 FUN_0051ea80 and
@@ -73,11 +57,7 @@ void DockingCameraAttach(FDockingCamera* Cam, void* Object)
 
     // 0x0051eab6: the usual watcher swap, and the usual short-circuit when it already holds
     // exactly that target.
-    Watchable const* const Target =
-        (Object != nullptr)
-            ? reinterpret_cast<Watchable const*>(static_cast<unsigned char*>(Object) +
-                                                 kWatchableOffset)
-            : nullptr;
+    Watchable const* const Target = static_cast<IObjRW*>(Object);
 
     if (Target != Cam->Watched.target())
         Cam->Watched.set(Target);
@@ -115,12 +95,12 @@ void DockingCameraUpdate(FDockingCamera* Cam, float DeltaSeconds)
 {
     // 0x0051eae6: the aim half runs only while there is a ship to aim at. The countdown half
     // below runs either way.
-    void* const Ship = GetPlayerShipObjRW();
+    auto* const Ship = static_cast<IObjRW*>(GetPlayerObjRW());
     if (Ship != nullptr)
     {
         // 0x0051eaf9: `MOV ECX,ship / CALL [EDX]` -- IObjInspect::get_position (slot 0,
         // __thiscall).
-        const Vector& ShipPosition = static_cast<IObjInspect*>(Ship)->get_position();
+        const Vector& ShipPosition = Ship->get_position();
 
         const float Ship3[3] = {ShipPosition.x, ShipPosition.y, ShipPosition.z};
 

@@ -24,10 +24,6 @@
 
 namespace
 {
-    // 0x0051eac1 and every other camera in the file use the same eight: a BaseWatcher stores a
-    // Watchable*, which is the IObjRW plus eight.
-    const int kWatchableOffset = 8;
-
     // .data:00673564. Retail keeps the clamped throttle here rather than on any object, and
     // FUN_004c7a00 both refreshes and returns it.
     float G_PlayerThrottle = 0.0f;
@@ -74,38 +70,13 @@ namespace
         return GetBehaviorManager(static_cast<IObjRW*>(GetPlayerObjRW()));
     }
 
-    // Shared preamble of FUN_004c7b90 / FUN_004c7be0: fetch the player's CEqObj directly (not
-    // through GetBehaviorManager's vtable-slot-84 path) and validate it is a ship.
-    //
-    // 0x004c7b99: `ADD EAX,0xc` then a null test -- the only way that is zero after a proven
-    // non-null pointer is EAX == -0xc, so -0xc is a distinguished "no object" sentinel some
-    // ObjRW accessors return.
-    // 0x004c7ba0: `MOV EAX,[EAX+0x4]` off the +0xc'd pointer reads [ObjRW+0x10], the CEqObj*.
-    // 0x004c7ba7: [CEqObj+0x4c] & 0x503 == 0x503 is the ship class check (CObject::ObjectClass).
-    CEqObj* GetPlayerShipEqObj()
-    {
-        void* const ObjRW = GetPlayerObjRW();
-        if (ObjRW == nullptr || ObjRW == reinterpret_cast<void*>(-0xc))
-            return nullptr;
-
-        CEqObj* const EqObj =
-            *reinterpret_cast<CEqObj**>(static_cast<unsigned char*>(ObjRW) + 0x10);
-        if (EqObj == nullptr)
-            return nullptr;
-
-        if ((static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) != 0x503u)
-            return nullptr;
-
-        return EqObj;
-    }
-
     // Shared tail of FUN_004c7b90 / FUN_004c7be0: the player's engine equipment, or null.
     // 0x004c7bbd/0x004c7c0d: `LEA ECX,[EAX+0xe4]` is CEqObj::EquipManager taken by address (an
     // embedded member, not a pointer), matching CShip::collect_force_components' own
     // `EquipManager.FindFirst(0x20000)` elsewhere in Common.
     CEEngine* GetPlayerEngineEquip()
     {
-        CEqObj* const Ship = GetPlayerShipEqObj();
+        auto* const Ship = static_cast<CShip*>(GetPlayerShipObject());
         if (Ship == nullptr)
             return nullptr;
 
@@ -116,13 +87,7 @@ namespace
 
 void* GetPlayerObjRW()
 {
-    // 0x0054baf0: read DAT_00679744, and when it is set subtract eight. A null watchable yields a
-    // null object rather than the address -8.
-    void* const Watched = GetPlayerShipWatcher();
-    if (Watched == nullptr)
-        return nullptr;
-
-    return static_cast<unsigned char*>(Watched) - kWatchableOffset;
+    return ObjRwFromWatchable(GetPlayerShipWatcher());
 }
 
 void ResetPlayerBehaviorDirection()
@@ -304,22 +269,12 @@ void OnMouseFlightRawMessage(unsigned Msg)
 
 void UpdateMouseFlightDirection()
 {
-    // 0x004c7cc5..0x004c7d0a: the ship's behavior interface, when the player is in a ship in the
-    // required object-class state (GetPlayerShipEqObj already reproduces retail's -0xc-sentinel
-    // and 0x503 class-mask checks byte for byte).
-    CEqObj* const ShipEqObj = GetPlayerShipEqObj();
+    auto* const ShipEqObj = static_cast<CShip*>(GetPlayerShipObject());
     IBehaviorManager* const ShipBehavior =
         (ShipEqObj != nullptr) ? ShipEqObj->get_behavior_interface() : nullptr;
 
-    // 0x004c7d1c: `pIVar9[0x168] == 0`. IBehaviorManager has no name for this byte yet (see
-    // common_iface.h's Opaque168 field); read it raw the same way retail's own byte-sized
-    // "IBehaviorManager*" indexing does.
-    bool bSuppressMouseFlight = false;
-    if (ShipBehavior != nullptr)
-    {
-        unsigned char const Opaque168 = reinterpret_cast<unsigned char const*>(ShipBehavior)[0x168];
-        bSuppressMouseFlight = (Opaque168 == 0);
-    }
+    // 0x004c7d1c: this behavior flag gates mouse-flight direction updates.
+    bool bSuppressMouseFlight = ShipBehavior != nullptr && ShipBehavior->Opaque168[0] == 0;
 
     // 0x004c7d33/0x004c7d47: the cinematic letterbox, or riding a tradelane, forces the reset path
     // below regardless of the byte above.

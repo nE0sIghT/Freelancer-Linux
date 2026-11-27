@@ -426,16 +426,6 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         return (float const*)&Owner->get_position();
     }
 
-    // The CObject an owner record exposes through +0x0c -> +0x04 (retail's inlined chain at
-    // 0050c767..0050c77d and 0050c7a5..0050c7ba: load +4 of the record, add 0xc, load +4).
-    CObject* SunRayOwnerObject(void* Record)
-    {
-        if (Record == nullptr)
-            return nullptr;
-        unsigned char* const Inner = static_cast<unsigned char*>(Record) + 0xc;
-        return *reinterpret_cast<CObject**>(Inner + 0x4);
-    }
-
     // FUN_0050c750 — is the ray From -> To blocked by something big enough on screen?
     // cdecl, four arguments (callers 0050dd84 / 0050e085 / 0050e2ea all ADD ESP,0x10).
     unsigned char SunRayIsOccluded(FStarSphere* Sphere, Vector const* From, Vector const* To,
@@ -446,21 +436,22 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
 
         // 0050c767..0050c794: the sun's own solar is excluded when its class carries every
         // bit of 0x303 (ClassSolar).
-        CObject* ExcludeOwn = nullptr;
+        CObject const* ExcludeOwn = nullptr;
         {
-            CObject* const Own = SunRayOwnerObject(Sphere->Owner);
+            CObject const* const Own = Sphere->Owner ? Sphere->Owner->cobject() : nullptr;
             if (Own != nullptr && (static_cast<unsigned>(Own->ObjectClass) & 0x303u) == 0x303u)
                 ExcludeOwn = Own;
         }
 
         // 0050c798..0050c7cb: from the cockpit (FUN_0054bc80) the player's ship is excluded
         // too, when its class has bit 0 set (AND 1 / CMP DL,1).
-        CObject* ExcludePlayer = nullptr;
+        CObject const* ExcludePlayer = nullptr;
         if (IsFirstPersonCameraCurrent())
         {
-            CObject* const Player = SunRayOwnerObject(GetPlayerObjRW());
-            if (Player != nullptr && (static_cast<unsigned>(Player->ObjectClass) & 1u) == 1u)
-                ExcludePlayer = Player;
+            auto* const Player = static_cast<IObjRW*>(GetPlayerObjRW());
+            CObject const* const Object = Player ? Player->cobject() : nullptr;
+            if (Object != nullptr && (static_cast<unsigned>(Object->ObjectClass) & 1u) == 1u)
+                ExcludePlayer = Object;
         }
 
         // 0050c7f0..0050c807: FindRayCollisions(FUN_00554e90(), *From, *To, DAT_006750b8, 6).

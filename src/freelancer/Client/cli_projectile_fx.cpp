@@ -845,19 +845,6 @@ namespace
     // (0x00534c4e..0x00534c67).
     I3DMathEngine* G_FireLeadMath = nullptr;
 
-    CObject* ResolvePlayerShipObject()
-    {
-        void* const PlayerRw = GetPlayerObjRW();
-        if (PlayerRw == nullptr || PlayerRw == reinterpret_cast<void*>(static_cast<intptr_t>(-0xc)))
-            return nullptr;
-        unsigned char* RwBytes = static_cast<unsigned char*>(PlayerRw);
-        CObject* Nested = *reinterpret_cast<CObject**>(RwBytes + 0x10);
-        if (Nested == nullptr ||
-            ((static_cast<unsigned>(Nested->ObjectClass) & 0x503u) != 0x503u))
-            return nullptr;
-        return Nested;
-    }
-
     FCliGunFxCompanion* GunCompanionFx(CELauncher* Launch)
     {
         if (Launch == nullptr || Launch->Arch == nullptr)
@@ -1025,7 +1012,7 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
 
     // 0x0052d04b..0x0052d088: from the cockpit camera (FUN_0054bc80), the player's ship
     // (FUN_0054baf0, +0xc, +4, class 0x503; zero otherwise) compared with the launcher's owner.
-    if (IsFirstPersonCameraCurrent() && ResolvePlayerShipObject() == Launch->Owner)
+    if (IsFirstPersonCameraCurrent() && GetPlayerShipObject() == Launch->Owner)
     {
         // 0x0052d08e..0x0052d093: no light animation name -> nothing.
         if (Companion->LightAnimLen == 0)
