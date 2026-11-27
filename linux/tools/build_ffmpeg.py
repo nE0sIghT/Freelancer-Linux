@@ -13,7 +13,6 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import tarfile
 
 
 PIN = "3a0867c2bfda4a4d4309ca1a8cbdc6175e67f587"  # n7.1.5
@@ -66,9 +65,6 @@ def main():
     with archive.open("wb") as output:
         subprocess.run(GIT + ["-C", str(source), "archive", PIN],
                        stdout=output, env=env, check=True)
-    with tarfile.open(archive) as contents:
-        contents.extractall(extracted, filter="data")
-
     install = work / "install"
     bits = "-m32" if args.architecture == "i686" else "-m64"
     ff_arch = "x86_32" if args.architecture == "i686" else "x86_64"
@@ -111,6 +107,8 @@ def main():
         (work / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
         result.check_returncode()
 
+    run(["tar", "--extract", "--file", str(archive), "--directory", str(extracted),
+         "--no-same-owner", "--no-same-permissions"], "extract.log")
     run(["gcc", "--version"], "compiler.log")
     run(configure, "configure.log", work)
     run(["make", "-C", str(work), "-j", str(args.jobs)], "build.log")

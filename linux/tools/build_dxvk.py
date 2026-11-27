@@ -11,7 +11,6 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import tarfile
 
 
 PINS = {
@@ -94,8 +93,9 @@ def main():
                                      archive.read_bytes()).hexdigest()})
         destination = extracted / relative
         destination.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(archive) as contents:
-            contents.extractall(destination, filter="data")
+        run(["tar", "--extract", "--file", str(archive),
+             "--directory", str(destination),
+             "--no-same-owner", "--no-same-permissions"], f"extract-{index}.log")
 
     patches = Path(__file__).resolve().parents[1] / "patches" / "dxvk"
     manifest["patches"] = []
