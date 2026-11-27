@@ -16,7 +16,6 @@
 
 class FontStringChild;
 
-#pragma pack(push, 4)
 // Client-side IMEFocus — listing PTR_FUN_005e2210. Retail operator_new(0x1c).
 struct ClientIMEFocus : public IMEFocus
 {
@@ -29,11 +28,8 @@ struct ClientIMEFocus : public IMEFocus
 
     FontStringChild* ConfirmText; // retail wrapper +0x18
 };
-#pragma pack(pop)
-
-static_assert(sizeof(IMEFocus) == 0x18, "IMEFocus base 0x18");
-static_assert(offsetof(ClientIMEFocus, ConfirmText) == 0x18, "Confirm at +0x18");
-static_assert(sizeof(ClientIMEFocus) == 0x1c, "client wrapper 0x1c");
+static_assert(offsetof(ClientIMEFocus, ConfirmText) == (sizeof(void*) == 4 ? 0x18 : 0x30));
+static_assert(sizeof(ClientIMEFocus) == (sizeof(void*) == 4 ? 0x1c : 0x38));
 
 IMEFocus* EnsureClientIMEFocus();
 

@@ -214,30 +214,24 @@ void ClientIMEFocus::DrawRect(int X1, int Y1, int X2, int Y2, DWORD Color)
 void ClientIMEFocus::DrawTextW(const wchar_t* Text, unsigned Color, void* Layout,
                                unsigned Count)
 {
-    // LAB_00563cf0 — Win3D underline runs (stride 0x20) + Confirm FontString paint.
-    float* const Entries = static_cast<float*>(Layout);
+    // LAB_00563cf0: draw the underline fan and paint the confirmation text.
+    if (Count == 0 || Layout == nullptr)
+        return;
+    const auto* Entries = static_cast<const FIMEToolbarVertex*>(Layout);
 
     Win3DBegin(kWin3DTriangleFan);
-    Win3DVertex3f(Entries[0], Entries[1], 0.0f);
+    Win3DVertex3f(Entries[0].X, Entries[0].Y, 0.0f);
 
-    if (Count > 1u)
+    for (unsigned Index = 1; Index < Count; ++Index)
     {
-        unsigned char* const Base = static_cast<unsigned char*>(Layout);
-        unsigned char* Esi = Base + 0x32;
-        for (unsigned Edi = 1u; Edi < Count; ++Edi)
-        {
-            // Entry+0x10 AARRGGBB dword; [ESI-2..ESI]=B,G,R → Win3DColor3ub(R,G,B).
-            Win3DColor3ub(Esi[0], Esi[-1], Esi[-2]);
+        const FIMEToolbarVertex& Current = Entries[Index];
+        Win3DColor3ub(static_cast<unsigned char>(Current.Color >> 16),
+                      static_cast<unsigned char>(Current.Color >> 8),
+                      static_cast<unsigned char>(Current.Color));
+        Win3DVertex3f(Current.X, Current.Y, 0.0f);
 
-            float* const Cur = reinterpret_cast<float*>(Esi - 0x12);
-            Win3DVertex3f(Cur[0], Cur[1], 0.0f);
-
-            unsigned NextIdx = (Edi == Count - 1u) ? 1u : (Edi + 1u);
-            float* const Next = reinterpret_cast<float*>(Base + (NextIdx << 5));
-            Win3DVertex3f(Next[0], Next[1], 0.0f);
-
-            Esi += 0x20;
-        }
+        const FIMEToolbarVertex& Next = Entries[Index == Count - 1 ? 1 : Index + 1];
+        Win3DVertex3f(Next.X, Next.Y, 0.0f);
     }
 
     Win3DEnd();
@@ -245,8 +239,8 @@ void ClientIMEFocus::DrawTextW(const wchar_t* Text, unsigned Color, void* Layout
     unsigned PrevMat = 0;
     SwapFontAtlasMaterialKey(&PrevMat, static_cast<unsigned>(G_ImeTextKey));
 
-    int PosX = static_cast<int>(Entries[0]);
-    int PosY = static_cast<int>(Entries[1]);
+    int PosX = static_cast<int>(Entries[0].X);
+    int PosY = static_cast<int>(Entries[0].Y);
     FontAtlasSetDrawColor(PackDrawColorBytes(Color));
 
     ConfirmText->SetText(Text);

@@ -23,6 +23,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <cstddef>
 
 #if defined(IMEUI_EXPORTS)
 #define IMEUI_API __declspec(dllexport)
@@ -195,8 +196,22 @@ struct _IMEUI_APPEARANCE
     BYTE Reserved35[3];
     unsigned CompositionColor;              // +0x38, resource 16 (composition font color)
 };
-static_assert(sizeof(_IMEUI_APPEARANCE) == 0x3c, "IME appearance field contract");
+static_assert(sizeof(_IMEUI_APPEARANCE) == (sizeof(void*) == 4 ? 0x3c : 0x40));
+static_assert(offsetof(_IMEUI_APPEARANCE, SymbolFont) == 0x10);
 typedef struct _IMEUI_APPEARANCE IMEUI_APPEARANCE;
+
+// The toolbar passes these fixed-size vertices through the IME draw callback.
+struct FIMEToolbarVertex
+{
+    float X;
+    float Y;
+    float Z;
+    float RHW;
+    unsigned Color;
+    unsigned Reserved[3];
+};
+static_assert(sizeof(FIMEToolbarVertex) == 0x20);
+static_assert(offsetof(FIMEToolbarVertex, Color) == 0x10);
 
 // Intrusive list node вЂ” retail operator_new(0xc) in IMEFocus ctor.
 struct FIMEBoxNode
@@ -206,7 +221,6 @@ struct FIMEBoxNode
     IMEInputBox* Box;  // +0x08
 };
 
-#pragma pack(push, 4)
 struct IMEUI_API IMEFocus
 {
 public:
@@ -261,7 +275,6 @@ public:
     bool m_bUiInitOk;                // +0x16
     bool m_bImeAvailable;            // +0x17
 };
-#pragma pack(pop)
-
-static_assert(sizeof(void*) == 4, "IMEFocus is 32-bit");
-static_assert(sizeof(IMEFocus) == 0x18, "retail IMEFocus base through +0x17");
+static_assert(sizeof(IMEFocus) == (sizeof(void*) == 4 ? 0x18 : 0x30));
+static_assert(offsetof(IMEFocus, m_ListHead) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(IMEFocus, m_pActiveInputBox) == (sizeof(void*) == 4 ? 0x10 : 0x20));
