@@ -76,6 +76,28 @@ status and acceptance criterion. Existing native fixes must be recognized
 before porting overlapping patches. Gameplay changes need an explicit option
 or decision rather than silently becoming compatibility fixes.
 
+## Native ReShade runtime candidate
+
+A candidate for the existing RP8 → native DXVK path is the Vulkan layer
+[vkBasalt at 4f97f09ffe91900e6ca136cc26cf7966f8f6970d](https://github.com/DadSchoorse/vkBasalt/tree/4f97f09ffe91900e6ca136cc26cf7966f8f6970d).
+Its [pinned README](https://github.com/DadSchoorse/vkBasalt/blob/4f97f09ffe91900e6ca136cc26cf7966f8f6970d/README.md)
+documents native 32-bit builds, DXVK use and ReShade FX support. It also records
+limits: multiple techniques are unsupported, depth capture is experimental,
+and its keyboard toggle uses X11 rather than pure Wayland. This makes it a
+candidate, not proof that the HD preset works in our i686 AppImage.
+
+The next implementation gate is a reproducible i686 build and a real native
+DXVK present/capture check, then all six pinned HD effects with their preset
+parameters. Verify multi-pass targets, MagicBloom's persistent adaptation
+history, resize/reset, uniform controls and effects on HUD/movies. A successful
+CAS-only run must not be presented as complete HD postprocessing support.
+
+The layer's [license](https://github.com/DadSchoorse/vkBasalt/blob/4f97f09ffe91900e6ca136cc26cf7966f8f6970d/LICENSE)
+is zlib; the embedded compiler and individual shader notices still need their
+own redistribution records. No vkBasalt code, shader files or layer binary
+have been included in the project or AppImage at this checkpoint. A launcher
+postprocessing switch remains absent until its runtime is functional.
+
 ## Native AF interface contract
 
 The Linux RP8 component answers `Iids::RPTextureAniso` (`RP8_IRPTextureAniso`)
