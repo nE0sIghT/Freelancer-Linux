@@ -448,7 +448,8 @@ namespace
         long Param2;                    // +0x0c  the child handle
         unsigned char JointCopy[0x5c];  // +0x10
     };
-    static_assert(sizeof(JointEnumNode) == 0x6c, "JointEnumNode sizeof 0x6c");
+    static_assert(sizeof(JointEnumNode) == (sizeof(void*) == 4 ? 0x6c : 0x80));
+    static_assert(offsetof(JointEnumNode, JointCopy) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     struct JointEnumContext
     {
@@ -482,6 +483,15 @@ COMMON_API bool __cdecl JointEnumCallback(long Param1, long Param2, struct Joint
     return true;
 }
 
+namespace
+{
+    int __cdecl CollectJointChild(void* Parent, void* Child, int, void* Context)
+    {
+        return JointEnumCallback(reinterpret_cast<long>(Parent), reinterpret_cast<long>(Child),
+                                 nullptr, Context);
+    }
+}
+
 bool __cdecl HardpointPositionA(long Instance, char const* HpName, Vector* OutPos, Matrix* OutOrient)
 {
     // Common.dll.txt 0630eda0-0630ef2a. Engine +0x4c (IsCompoundArchetype) non-zero: collect
@@ -500,10 +510,8 @@ bool __cdecl HardpointPositionA(long Instance, char const* HpName, Vector* OutPo
         Children.Head->Next = Children.Head;
         Children.Head->Prev = Children.Head;
         Children.Count = 0;
-        // Retail passes JointEnumCallback itself; its exported signature differs from the
-        // engine's callback type only in parameter and return types of the same width.
-        DALib::Engine->EnumerateArchetypeChildren(
-            (void*)Instance, (int(__cdecl*)(void*, void*, int, void*))&JointEnumCallback, &Children);
+        DALib::Engine->EnumerateArchetypeChildren(reinterpret_cast<void*>(Instance),
+                                                 CollectJointChild, &Children);
 
         for (JointEnumNode* Node = Children.Head->Next; Node != Children.Head; Node = Node->Next)
         {

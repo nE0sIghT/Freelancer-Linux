@@ -56,11 +56,10 @@ namespace
 // created engine is called directly; the 0x30-byte result is written whole by the engine.
 Transform ResolveTractorSourceXform(CEqObj const* Owner, Transform const& LocalXform)
 {
-    Transform const* OwnerXform =
-        (Transform const*)((unsigned char const*)Owner + offsetof(EngineObject, Orientation));
+    const Transform OwnerXform{Owner->Orientation, Owner->WorldPosition};
 
     Transform Result;
-    Acquire3DMathEngine()->MulTransform((FTransform&)Result, (FTransform const&)*OwnerXform,
+    Acquire3DMathEngine()->MulTransform((FTransform&)Result, (FTransform const&)OwnerXform,
                                         (FTransform const&)LocalXform);   // +0x1C
     return Result;
 }
@@ -73,7 +72,7 @@ CETractor::CETractor(CShip* OwnerObj, unsigned short EquipId, Archetype::Tractor
 {
     // Layout check for the protected Arms member (see the class comment in common_cequip.h);
     // compile-time only, emits no code.
-    static_assert(offsetof(CETractor, Arms) == 0x50, "CETractor+0x50 arm vector");
+    static_assert(offsetof(CETractor, Arms) == (sizeof(void*) == 4 ? 0x50 : 0x68));
 
     // Common.dll.c 65596-65672 (0x3e030). Identity is the default/failure-path Transform; if
     // Owner is a real ship (ObjectClass & 0x503) whose archetype names a HpTractorSource
