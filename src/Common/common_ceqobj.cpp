@@ -457,7 +457,7 @@ void CEqObj::init_docking_points(unsigned int BaseId)
         int AnimChannel = -1;
         if (Sphere.AnimName.c_str()[0] != '\0')
         {
-            AnimChannel = DALib::Anim->PlayScript(AsOpaqueDword(Arch->get_script_index()),
+            AnimChannel = DALib::Anim->PlayScript(Arch->get_script_handle(),
                                                  AsOpaqueDword(this->EngineInstanceId),
                                                  Sphere.AnimName.c_str(), nullptr, nullptr);
             if (AnimChannel == -1)

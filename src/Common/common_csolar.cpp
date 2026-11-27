@@ -130,7 +130,7 @@ void CSolar::init(CreateParms const& Parms)
         char const* const OpenAnimName = SolarArch->OpenAnim.Value;
         if (OpenAnimName[0] != '\0')
         {
-            GateAnim.Index = DALib::Anim->PlayScript(AsOpaqueDword(Archetype->get_script_index()),
+            GateAnim.Index = DALib::Anim->PlayScript(Archetype->get_script_handle(),
                                                      AsOpaqueDword(this->EngineInstanceId),
                                                      OpenAnimName, nullptr, nullptr);
             if (GateAnim.Index == -1)
@@ -188,7 +188,7 @@ void CSolar::init_continual_anim(char const* AnimName)
     // .text:062b7e0c..062b7e41: PlayScript (Anim vt+0x24) with the archetype's script index
     // (+0x44) and the engine instance (+0x4), stored into the new front element.
     FAnimScriptRef& Front = ContinualAnims.front();
-    Front.Index = DALib::Anim->PlayScript(AsOpaqueDword(Archetype->get_script_index()),
+    Front.Index = DALib::Anim->PlayScript(Archetype->get_script_handle(),
                                           AsOpaqueDword(this->EngineInstanceId), AnimName,
                                           nullptr, nullptr);
     if (Front.Index == -1)
@@ -459,7 +459,7 @@ void CSolar::configure_system_gate(char const* AnimName)
     if (AnimName[0] == '\0')
         return;
 
-    GateAnim.Index = DALib::Anim->PlayScript(AsOpaqueDword(Archetype->get_script_index()),
+    GateAnim.Index = DALib::Anim->PlayScript(Archetype->get_script_handle(),
                                              AsOpaqueDword(this->EngineInstanceId), AnimName,
                                              nullptr, nullptr);
     if (GateAnim.Index == -1)

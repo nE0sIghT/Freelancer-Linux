@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include "client_cliobj.h"
 
 struct IEngine;
@@ -65,8 +66,8 @@ struct FMeshHolder
     Archetype::FCliMaterialEntry* AuxMaterialEntry = nullptr; // +0x0c
 };
 
-static_assert(sizeof(FMeshHolder) == 0x10, "FUN_00420d40 object is 0x10");
-static_assert(offsetof(FMeshHolder, EngineInstance) == 0x4, "holder +0x4 instance");
+static_assert(sizeof(FMeshHolder) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(FMeshHolder, EngineInstance) == (sizeof(void*) == 4 ? 0x4 : 0x8));
 
 // Retail `Object3D : ObjectHandle` (RTTI .?AUObject3D@@, COL 0x005eb5e8), 0x28 bytes, vftable
 // 0x005d2efc whose one slot is the scalar deleting destructor FUN_0048dd20. The constructor is
@@ -83,13 +84,13 @@ struct FClientMeshHolder : FMeshHolder
     FClientMeshHolder(FClientMeshHolder const&) = delete;
     FClientMeshHolder& operator=(FClientMeshHolder const&) = delete;
 
-    long AnimOrArchIndex = -1;                            // +0x10
+    std::intptr_t AnimOrArchIndex = -1;                            // +0x10
     float UserFloats[5] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f}; // +0x14..+0x24 (FUN_00492250)
 };
 
-static_assert(sizeof(FClientMeshHolder) == 0x28, "retail HUD mesh holder 0x28");
-static_assert(offsetof(FClientMeshHolder, AnimOrArchIndex) == 0x10, "holder +0x10 anim");
-static_assert(offsetof(FClientMeshHolder, UserFloats) == 0x14, "holder +0x14 analyze ctx");
+static_assert(sizeof(FClientMeshHolder) == (sizeof(void*) == 4 ? 0x28 : 0x40));
+static_assert(offsetof(FClientMeshHolder, AnimOrArchIndex) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(FClientMeshHolder, UserFloats) == (sizeof(void*) == 4 ? 0x14 : 0x28));
 
 // FUN_00420d40 itself: the four stores and nothing else.
 void MeshHolderConstruct(FMeshHolder* Holder);

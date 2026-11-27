@@ -137,7 +137,7 @@ CEInternalFX::CEInternalFX(CEqObj* OwnerObj, unsigned short EquipId,
     char const* const AnimName = FxArch->UseAnimation.Value;
     if (AnimName[0] != '\0')
     {
-        Anim.Index = DALib::Anim->PlayScript(AsOpaqueDword(OwnerObj->Archetype->get_script_index()),
+        Anim.Index = DALib::Anim->PlayScript(OwnerObj->Archetype->get_script_handle(),
                                              AsOpaqueDword(OwnerObj->EngineInstanceId),
                                              AnimName, nullptr, nullptr);
         if (Anim.Index != -1)

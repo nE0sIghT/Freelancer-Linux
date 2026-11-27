@@ -2136,10 +2136,9 @@ namespace
         char const* const UseAnimation = LaunchArch->UseAnimation.Value;
         if (UseAnimation[0] != '\0')
         {
-            int const ScriptIndex = LaunchArch->AnimIndex;
             long const RootIndex = Launch->GetRootIndex();
             Wrapper->AnimJointIndex.Value = static_cast<int>(DALib::Anim->PlayScript(
-                AsOpaqueDword(ScriptIndex), AsOpaqueDword(static_cast<int>(RootIndex)),
+                LaunchArch->get_script_handle(), reinterpret_cast<void*>(RootIndex),
                 UseAnimation, nullptr, nullptr));
         }
 

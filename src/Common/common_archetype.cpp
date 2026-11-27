@@ -622,7 +622,7 @@ namespace Archetype
         return *this;
     }
 
-    bool __cdecl Load(IFileSystem* Filesys, long* EngineIndex, int* AnimIndex)
+    bool __cdecl Load(IFileSystem* Filesys, long* EngineIndex, std::intptr_t* AnimIndex)
     {
         // Retail 0x062efd80. No test of Filesys or of DALib::Engine; DALib::Anim and both out
         // pointers are tested.
@@ -630,7 +630,7 @@ namespace Archetype
         if (Anim != nullptr && AnimIndex != nullptr && *AnimIndex == -1)
         {
             // .text:062efdab..062efdb2: IAnimation2 slot 3 (+0x0c) OpenScript(Filesys).
-            *AnimIndex = (int)(ptrdiff_t)Anim->OpenScript(Filesys);
+            *AnimIndex = reinterpret_cast<std::intptr_t>(Anim->OpenScript(Filesys));
         }
 
         if (EngineIndex != nullptr)
@@ -655,7 +655,7 @@ namespace Archetype
         return true;
     }
 
-    bool __cdecl Load(char const* Path, long* EngineIndex, int* AnimIndex)
+    bool __cdecl Load(char const* Path, long* EngineIndex, std::intptr_t* AnimIndex)
     {
         // Retail 0x062efe40. No test of Path.
         if (EngineIndex != nullptr && AnimIndex == nullptr)
@@ -847,7 +847,7 @@ namespace Archetype
         // (+0x10, CloseScript) and the index reset; DALib::Anim itself is not tested.
         if (AnimIndex != -1)
         {
-            DALib::Anim->CloseScript((void*)(ptrdiff_t)AnimIndex);
+            DALib::Anim->CloseScript(get_script_handle());
             AnimIndex = -1;
         }
 

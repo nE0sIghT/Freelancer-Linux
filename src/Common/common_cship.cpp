@@ -253,7 +253,7 @@ void CShip::init(CreateParms const& Parms)
     Archetype::Ship const* const ShipArch = shiparch();
     if (ShipArch->BayDoorAnim.Value[0] != '\0')
     {
-        unsigned long const PlayId = DALib::Anim->PlayScript(AsOpaqueDword(Archetype->AnimIndex),
+        unsigned long const PlayId = DALib::Anim->PlayScript(Archetype->get_script_handle(),
                                                              AsOpaqueDword(EngineInstanceId),
                                                              ShipArch->BayDoorAnim.Value,
                                                              nullptr, nullptr);

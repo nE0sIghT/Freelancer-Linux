@@ -21,6 +21,7 @@
 #include "common_phyarch.h"
 
 #include <cstddef>
+#include <cstdint>
 
 // ?create_instance@Root@Archetype@@QBEJPAUIEngineInstance@@@Z. Defined in common_cobject.h;
 // declared here so archetypes do not have to include the object layer.
@@ -385,7 +386,7 @@ namespace Archetype
 
         bool is_loaded() const;
         long get_engine_index() const { return EngineIndex; }
-        int get_script_index() const { return AnimIndex; }
+        void* get_script_handle() const { return reinterpret_cast<void*>(AnimIndex); }
         unsigned get_id() const { return Nickname.Id; }
         void AddRef();
         int Release();
@@ -413,7 +414,7 @@ namespace Archetype
         bool bPhantomPhysics;               // +0x39
         int LoadCount;                      // +0x3C  AddRef/Release *and* load attempts
         long EngineIndex;                   // +0x40  -1 = not loaded
-        int AnimIndex;                      // +0x44  -1
+        std::intptr_t AnimIndex;            // +0x44 i686, -1 = no script
         // +0x48: the surfaces map PhyArch::LoadSurfaces fills (retail's export takes it as
         // std::map<unsigned int, PhyArch::Part>&). Native libstdc++ is larger than
         // the 0x14-byte slot: own that real map out of line while retaining offsets.
@@ -466,6 +467,8 @@ namespace Archetype
                   "Root::LoadCount host layout");
     static_assert(offsetof(Root, EngineIndex) == (sizeof(void*) == 4 ? 0x40 : 0x50),
                   "Root::EngineIndex host layout");
+    static_assert(offsetof(Root, AnimIndex) == (sizeof(void*) == 4 ? 0x44 : 0x58),
+                  "Root::AnimIndex host layout");
 
     // Archetype::ShieldLink. Listing shield_link element stride 0x1c: ID + EquipId + CacheString +
     // VC6 vector<CacheString>. Port nested GeneratorHps is MSVC vector (not 0x10 allocator+3ptr).
@@ -2052,8 +2055,8 @@ namespace Archetype
 
     // Mesh bind — Common.dll listing 0x8fd80 (IFileSystem*) / 0x8fe40 (path).
     // CRC hit → IEngine+0x44; miss → open FS + IEngine+0x30. PhyArch surfaces not here.
-    COMMON_API bool __cdecl Load(char const* Path, long* EngineIndex, int* AnimIndex);
-    COMMON_API bool __cdecl Load(IFileSystem* Filesys, long* EngineIndex, int* AnimIndex);
+    COMMON_API bool __cdecl Load(char const* Path, long* EngineIndex, std::intptr_t* AnimIndex);
+    COMMON_API bool __cdecl Load(IFileSystem* Filesys, long* EngineIndex, std::intptr_t* AnimIndex);
 
     // Table loaders (common_archetypeloader.cpp). int = ArchDB insert delta (0 = open fail /
     // nothing added).
