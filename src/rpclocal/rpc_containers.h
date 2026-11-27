@@ -135,13 +135,12 @@
 // ===========================================================================
 template <typename T>
 void RpcRetailVectorAppend(FRetailVector<T>& Vector, T Value) {
-    if ((unsigned int)(Vector.Cap - Vector.End) >= 1u) {
+    if (Vector.End != Vector.Cap) {
         *Vector.End = Value;
         ++Vector.End;
         return;
     }
-    const unsigned int Size =
-        (Vector.Begin != nullptr) ? (unsigned int)(Vector.End - Vector.Begin) : 0u;
+    const unsigned int Size = Vector.Count();
     unsigned int Growth = 1u;
     if (Vector.Begin != nullptr && Size > 1u) {
         Growth = Size;

@@ -166,7 +166,7 @@ struct FPayloadCommonFireWeapon {
     Vector TargetPos;                         // +0x04
     FRetailVector<unsigned short> Hardpoints; // +0x10  element stride 2
 };
-static_assert(sizeof(FPayloadCommonFireWeapon) == 0x20, "FIREWEAPON payload 0x20");
+static_assert(sizeof(FPayloadCommonFireWeapon) == (sizeof(void*) == 4 ? 0x20 : 0x30));
 
 // ch1 op 0x04 FLPACKET_COMMON_SETTARGET, packet size 0x2c -> payload 0x0c.
 // Sender 0x06d8bd50 (IClient+0x010), receiver caseD_4 at 0x06d838c9.
@@ -322,7 +322,7 @@ struct FPayloadCommonPopUpDialog {
     void* BufferB;          // +0x0c  flattened bytes of the 2nd FmtStr
     unsigned int Field_0x10;// +0x10  the sender's 4th argument. TODO: semantics unproven.
 };
-static_assert(sizeof(FPayloadCommonPopUpDialog) == 0x14, "POP_UP_DIALOG payload 0x14");
+static_assert(sizeof(FPayloadCommonPopUpDialog) == (sizeof(void*) == 4 ? 0x14 : 0x28));
 
 // ch1 op 0x1d FLPACKET_COMMON_TRACTOROBJECTS, packet size 0x38 -> payload 0x18.
 // Sender 0x06d8be10 (IClient+0x014), receiver caseD_1d at 0x06d8326a. Same shape as
@@ -333,7 +333,7 @@ struct FPayloadCommonTractorObjects {
     unsigned short Pad_0x06;                // +0x06
     FRetailVector<unsigned int> TargetIds;  // +0x08  element stride 4
 };
-static_assert(sizeof(FPayloadCommonTractorObjects) == 0x18, "TRACTOROBJECTS payload 0x18");
+static_assert(sizeof(FPayloadCommonTractorObjects) == (sizeof(void*) == 4 ? 0x18 : 0x28));
 
 // payload 0x0c: ch2 0x3d FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE. The first dword is
 // the equipment handle FUN_06d8fa90 hangs off packet+0x20 (see rpc_containers.h); the
@@ -419,7 +419,7 @@ struct FPayloadServerBlob {
     unsigned int Size;   // +0x00
     void* Buffer;        // +0x04  owned by the packet
 };
-static_assert(sizeof(FPayloadServerBlob) == 0x08, "ch2 blob payload 0x08");
+static_assert(sizeof(FPayloadServerBlob) == (sizeof(void*) == 4 ? 0x8 : 0x10));
 
 // payload 0x08: the same blob with the two fields the other way round. Written by
 // FUN_06d90a00 -- byte for byte the mirror of FUN_06d97b00, block at packet+0x20 and
@@ -429,7 +429,7 @@ struct FPayloadServerBlobReversed {
     void* Buffer;        // +0x00  owned by the packet
     unsigned int Size;   // +0x04
 };
-static_assert(sizeof(FPayloadServerBlobReversed) == 0x08, "ch2 reversed-blob payload 0x08");
+static_assert(sizeof(FPayloadServerBlobReversed) == (sizeof(void*) == 4 ? 0x8 : 0x10));
 
 // --- per-type shapes -----------------------------------------------------
 
@@ -541,7 +541,7 @@ struct FPayloadServerSetAddItem {
     unsigned char Pad_0x1a[2];
     char* Hardpoint;                // +0x1c  owned by the packet, nullptr when internal
 };
-static_assert(sizeof(FPayloadServerSetAddItem) == 0x20, "SETADDITEM payload 0x20");
+static_assert(sizeof(FPayloadServerSetAddItem) == (sizeof(void*) == 4 ? 0x20 : 0x28));
 
 // ch2 0x2f FLPACKET_SERVER_SETREMOVEITEM, size 0x2c -> payload 0x0c.
 // Sender 0x06d88670 (IClient+0x06c, four arguments), receiver caseD_2f at 0x06d81aa0.
@@ -1168,7 +1168,7 @@ struct FPayloadServerRequestSpaceScript {
     unsigned char Pad_0x15[3];      // +0x15
     char* Name;                     // +0x18  owned by the packet
 };
-static_assert(sizeof(FPayloadServerRequestSpaceScript) == 0x1c, "REQUESTSPACESCRIPT payload 0x1c");
+static_assert(sizeof(FPayloadServerRequestSpaceScript) == (sizeof(void*) == 4 ? 0x1c : 0x20));
 
 // The argument record (FServerRequestSpaceScriptInfo, 0x118) and kRequestSpaceScriptNameSize
 // are declared once, in src/include/rpc_iclient_args.h (included above): Server.dll builds the
@@ -1339,8 +1339,7 @@ struct FPayloadServerReplaceMissionObjective {
     unsigned int TextSize;          // +0x08  06d8ae12
     void* TextBuffer;               // +0x0c  06d8ae22
 };
-static_assert(sizeof(FPayloadServerReplaceMissionObjective) == 0x10,
-              "REPLACEMISSIONOBJECTIVE payload 0x10");
+static_assert(sizeof(FPayloadServerReplaceMissionObjective) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 // FServerReplaceMissionObjectiveInfo: declared once in src/include/rpc_iclient_args.h
 // (Server.dll builds it in pub::Player::ReplaceMissionObjective).
@@ -1356,8 +1355,7 @@ struct FPayloadServerSetMissionMessage {
     void* TextBuffer;               // +0x04  06d8afe0
     unsigned int Field_0x08;        // +0x08  06d8aff4 <- arg+0x18
 };
-static_assert(sizeof(FPayloadServerSetMissionMessage) == 0x0c,
-              "SET_MISSION_MESSAGE payload 0x0c");
+static_assert(sizeof(FPayloadServerSetMissionMessage) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
 // FServerSetMissionMessageInfo == CSetMissionMessage: declared once in
 // src/include/rpc_iclient_args.h (Server.dll builds it in DisplayMissionMessage).
@@ -1444,7 +1442,7 @@ struct FPayloadServerLoadHint {
     unsigned int Size;              // +0x04  06d90a2e `MOV dword ptr [EBX + 0x24],EBP`
     unsigned int Kind;              // +0x08  06d8a406 <- BaseHint::Kind at hint+0x04
 };
-static_assert(sizeof(FPayloadServerLoadHint) == 0x0c, "LOADHINT payload 0x0c");
+static_assert(sizeof(FPayloadServerLoadHint) == (sizeof(void*) == 4 ? 0xc : 0x10));
 
 // ===========================================================================
 // ch2 0x55 FLPACKET_SERVER_OBJECTCARGOUPDATE -- registry 0x34, payload 0x14.

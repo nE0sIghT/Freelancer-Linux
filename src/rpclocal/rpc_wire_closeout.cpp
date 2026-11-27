@@ -464,16 +464,25 @@ unsigned int RpcDecodeServerRequestSpaceScript(FPacketBase& Packet,
         return Stream.GetError();
     }
     Stream.GetDword(Wire->Field_0x00);                                    // 06d988be
-    if (!Stream.GetDword(Wire->NameSize)) {                               // 06d988ea
+    unsigned int NameSize = 0;
+    if (!Stream.GetDword(NameSize)) {                                    // 06d988ea
         return Stream.GetError();
     }
-    if (Wire->NameSize != 0) {                                            // 06d988ed
-        // 06d988ef..06d98906: the bounds check first; then 06d98911 loads packet+0x38
-        // and REP MOVS copies into it untested (06d9891f) -- exactly GetBytes.
-        if (!Stream.GetBytes(Wire->Name, Wire->NameSize)) {
+    char* Name = nullptr;
+    if (NameSize != 0) {
+        // A newly allocated packet has no name storage.
+        Name = static_cast<char*>(::operator new(NameSize, std::nothrow));
+        if (Name == nullptr) {
+            return kPacketFactoryNoMemory;
+        }
+        if (!Stream.GetBytes(Name, NameSize)) {
+            ::operator delete(Name);
             return Stream.GetError();
         }
     }
+    ::operator delete(Wire->Name);
+    Wire->Name = Name;
+    Wire->NameSize = NameSize;
     *OutLength = Stream.Length();
     RpcRecordDecodedPacket(Packet.PacketId, Stream.Length());             // 06d98961
     return 0;

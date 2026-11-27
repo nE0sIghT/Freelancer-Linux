@@ -36,7 +36,23 @@ int main(int argc, char** argv)
 
     FPacketSerializer serializer;
     require(RpcRegisterChannel1Types(&serializer) == 0, "common packet registry");
+    require(RpcRegisterChannel2Types(&serializer) == 0, "server packet registry");
     require(RpcRegisterChannel3Types(&serializer) == 0, "actual packet registry");
+
+    FPacketBase* script = nullptr;
+    require(serializer.Allocate(2, 0x32, &script) == 0 && script, "create space script packet");
+    const auto* scriptPayload = reinterpret_cast<const FPayloadServerRequestSpaceScript*>(script->Payload());
+    const unsigned char scriptBody[] = {42, 0, 0, 0, 4, 0, 0, 0, 'i', 'n', 't', 0};
+    unsigned scriptLength = 0;
+    require(script->Decode(scriptBody, sizeof(scriptBody), &scriptLength) == 0 &&
+            scriptLength == sizeof(scriptBody), "decode space script into fresh packet");
+    require(scriptPayload->Field_0x00 == 42 && scriptPayload->NameSize == 4 &&
+            std::strcmp(scriptPayload->Name, "int") == 0, "space script packet owns the name");
+    const unsigned char emptyScriptBody[] = {43, 0, 0, 0, 0, 0, 0, 0};
+    require(script->Decode(emptyScriptBody, sizeof(emptyScriptBody), &scriptLength) == 0 &&
+            scriptPayload->Name == nullptr && scriptPayload->NameSize == 0, "clear the prior space script name");
+    script->Release();
+
     FPacketBase* weaponGroup = nullptr;
     FPacketBase* decodedGroup = nullptr;
     require(serializer.Allocate(1, 0x11, &weaponGroup) == 0 && weaponGroup, "create weapon group packet");

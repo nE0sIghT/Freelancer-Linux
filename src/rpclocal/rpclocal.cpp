@@ -213,8 +213,9 @@ static bool MarshalServerStopTradelane(FPacketBase* Packet, const FRpcArg* Args,
 // ---------------------------------------------------------------------------
 static bool MarshalServerPopUpDialog(FPacketBase* Packet, const FRpcArg* Args,
                                      unsigned int ArgCount) {
-    const unsigned int Value = Args[1];
-    return RpcPayloadWrite(Packet, 0x10, Value);
+    auto* Payload = reinterpret_cast<FPayloadCommonPopUpDialog*>(Packet->Payload());
+    Payload->Field_0x10 = Args[1];
+    return true;
 }
 
 // ============================================================================
