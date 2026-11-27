@@ -118,11 +118,11 @@ private:
     WireStaticControl& operator=(WireStaticControl const&) = delete;
 };
 
-static_assert(offsetof(WireStaticControl, WireOrientation) == 0x32c, "WireStaticControl +0x32c");
-static_assert(offsetof(WireStaticControl, WireCenter) == 0x350, "WireStaticControl +0x350");
-static_assert(offsetof(WireStaticControl, WireState) == 0x35c, "WireStaticControl +0x35c");
-static_assert(offsetof(WireStaticControl, BlinkTimer) == 0x360, "WireStaticControl +0x360");
-static_assert(offsetof(WireStaticControl, ToolTipAux) == 0x364, "WireStaticControl +0x364");
+static_assert(offsetof(WireStaticControl, WireOrientation) == (sizeof(void*) == 4 ? 0x32c : 0x364));
+static_assert(offsetof(WireStaticControl, WireCenter) == (sizeof(void*) == 4 ? 0x350 : 0x388));
+static_assert(offsetof(WireStaticControl, WireState) == (sizeof(void*) == 4 ? 0x35c : 0x394));
+static_assert(offsetof(WireStaticControl, BlinkTimer) == (sizeof(void*) == 4 ? 0x360 : 0x398));
+static_assert(offsetof(WireStaticControl, ToolTipAux) == (sizeof(void*) == 4 ? 0x364 : 0x39c));
 
 class WireButtonControl : public WireStaticControl
 {

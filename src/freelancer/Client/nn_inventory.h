@@ -98,6 +98,7 @@ struct FInventoryShipModel
     unsigned ShipArchId;        // +0x18
     EquipDescList Loadout;      // +0x1c
     unsigned char bFlag28;      // +0x28
+    unsigned OwnerTag;          // Nonzero identity stored in the loadout's EquipDesc records.
 
 private:
     FInventoryShipModel(FInventoryShipModel const&) = delete;
@@ -343,7 +344,7 @@ private:
     NnInventory& operator=(NnInventory const&) = delete;
 };
 
-static_assert(offsetof(NnInventory, Mode) == 0x32c, "NN_Inventory members start at +0x32c");
+static_assert(offsetof(NnInventory, Mode) == (sizeof(void*) == 4 ? 0x32c : 0x364));
 
 // DAT_00671ce4 -- the filter mode the player's own inventory last used (SetMode / BindControls).
 extern int G_NnInventoryLastMode;

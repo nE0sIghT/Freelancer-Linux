@@ -40,7 +40,6 @@
 #include "tooltip_hover.h"          // FToolTipHoverInfo, NnToolTipFeedHover (FUN_004be370)
 #include "rich_text_win.h"
 #include "ship_view_control.h"
-#include "star_sphere.h"            // Win3DBindModelview (FUN_00422690)
 #include "ui_scroll.h"
 #include "win3d.h"
 #include "win3d_immediate.h"        // Win3DBegin / Win3DVertex3f / Win3DEnd / ... (OpenGL.cpp)
@@ -91,6 +90,13 @@ FInventoryShipModel::FInventoryShipModel()
     , Loadout()
     , bFlag28(0)
 {
+    // Owner is a 32-bit field shared by EquipDesc consumers. The inventory and
+    // dealer can coexist, and transferred items keep their original model tag.
+    static unsigned NextOwnerTag = 0;
+    if (++NextOwnerTag == 0)
+        ++NextOwnerTag;
+    OwnerTag = NextOwnerTag;
+
     // FUN_004c6140: +0x1c allocator byte (an uninitialised stack byte), +0x20 head node,
     // +0x24 = 0, then +0x00/+0x04/+0x08/+0x0c/+0x18 = 0. +0x10 and +0x14 are not written;
     // the port zeroes them with the rest.
@@ -151,7 +157,7 @@ void FInventoryShipModel::LoadShip(EquipDescList const* Source, unsigned char bF
     {
         EquipDesc& Item = *It;
         if (GoodList::find_by_archetype(Item.ArchId) != nullptr)
-            Item.set_owner(static_cast<int>(reinterpret_cast<intptr_t>(this)));
+            Item.Owner = OwnerTag;
     }
 
     // 004c6379..004c638b: the name label's slot 42 (0x1e, ids_name, 0).
@@ -462,8 +468,8 @@ namespace
 #if defined(__linux__)
     // Local sort storage only: the vector, swaps and name comparison use typed
     // records. It is never sent or accessed through the retail byte stride.
-    static_assert(offsetof(FInventorySortRecord, Name) == 0x10, "native wide name alignment");
-    static_assert(sizeof(FInventorySortRecord) == 0x110, "native inventory sort record");
+    static_assert(offsetof(FInventorySortRecord, Name) == (sizeof(void*) == 4 ? 0x10 : 0x1c));
+    static_assert(sizeof(FInventorySortRecord) == (sizeof(void*) == 4 ? 0x110 : 0x120));
 #else
     static_assert(sizeof(FInventorySortRecord) == 0x90, "FUN_004c6b80 record stride 0x90");
 #endif
@@ -719,7 +725,6 @@ int NnLoadoutResaleValue(EquipDescList const* List, FInventoryShipModel const* O
 
     // 004c6f97..004c707b
     int Total = 0;
-    unsigned const OwnerTag = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Owner));
     for (std::list<EquipDesc>::const_iterator It = List->Items.begin(); It != List->Items.end();
          ++It)
     {
@@ -728,7 +733,7 @@ int NnLoadoutResaleValue(EquipDescList const* List, FInventoryShipModel const* O
         if (Good == nullptr)
             continue;
         // 004c6fcb..004c6fd6: only the Owner's items when an owner is given (node +0x24).
-        if (Owner != nullptr && Item.Owner != OwnerTag)
+        if (Owner != nullptr && Item.Owner != Owner->OwnerTag)
             continue;
 
         // 004c6fdc..004c6ff7: held -- no Saved list, or Saved has the item's id (node +0xa).
@@ -2075,10 +2080,13 @@ void NnInventory::Slot45()
         float const RotSpeed[3] = {0.0f, 0.0f, 0.0f};
         float const Ypr[3] = {0.0f, 0.0f, 0.0f};
         float const ViewSize[3] = {0.13f, -0.147f, 0.0f};
+        unsigned ChromeColor;
+        static_assert(sizeof(ChromeColor) == sizeof(G_HudChromeColorRgba));
+        memcpy(&ChromeColor, G_HudChromeColorRgba, sizeof(ChromeColor));
         unsigned const WireColor = 0xffffffffu; // four 0xff bytes at [ESP+0x20]
         WinControl* const View = CreateShipViewControl(
             "ShipView_Control", RotSpeed, ViewPosition, Ypr, ViewSize, nullptr, false, false,
-            reinterpret_cast<unsigned const*>(G_HudChromeColorRgba), &WireColor);
+            &ChromeColor, &WireColor);
         View->Flags = static_cast<unsigned char>(View->Flags & 0xfc);
     }
 
@@ -2450,8 +2458,7 @@ intptr_t NnInventory::SetProperty(int Msg, uintptr_t A, uintptr_t B)
         FToolTipHoverInfo Info;
         ToolTipHoverInit(&Info);
         ToolTipHoverSetCaption(&Info, G_NnTextScratchB);
-        Info.IdsAlt = static_cast<int>(reinterpret_cast<intptr_t>(Control));
-        Info.Ids = 0;
+        Info.Ids = reinterpret_cast<intptr_t>(Control);
         WireStaticControl const* const Wire = static_cast<WireStaticControl const*>(ItemButton[Row]);
         Info.WorldPos[0] = Wire->WireCenter[0];
         Info.WorldPos[1] = Wire->WireCenter[1];

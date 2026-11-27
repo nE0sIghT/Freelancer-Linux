@@ -129,8 +129,7 @@ private:
     NnCommodityByBase& operator=(NnCommodityByBase const&) = delete;
 };
 
-static_assert(sizeof(NnCommodityByBase) == 0x424,
-              "retail NN_CommodityByBase is 0x424 bytes (operator_new 0x004707a8)");
-static_assert(offsetof(NnCommodityByBase, ArchId) == 0x330, "NN_CommodityByBase +0x330");
-static_assert(offsetof(NnCommodityByBase, Scroll) == 0x348, "NN_CommodityByBase +0x348");
-static_assert(offsetof(NnCommodityByBase, Rows) == 0x354, "NN_CommodityByBase +0x354");
+static_assert(sizeof(NnCommodityByBase) == (sizeof(void*) == 4 ? 0x424 : 0x550));
+static_assert(offsetof(NnCommodityByBase, ArchId) == (sizeof(void*) == 4 ? 0x330 : 0x370));
+static_assert(offsetof(NnCommodityByBase, Scroll) == (sizeof(void*) == 4 ? 0x348 : 0x3a0));
+static_assert(offsetof(NnCommodityByBase, Rows) == (sizeof(void*) == 4 ? 0x354 : 0x3b0));
