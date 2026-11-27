@@ -561,8 +561,9 @@ public:
     unsigned Count;                   // +0x28
 };
 
-static_assert(sizeof(CECargo) == 0x2c, "CECargo sizeof 0x2c");
-static_assert(offsetof(CECargo, Count) == 0x28, "CECargo+0x28 count");
+static_assert(sizeof(CECargo) == (sizeof(void*) == 4 ? 0x2c : 0x48));
+static_assert(offsetof(CECargo, CargoPod) == (sizeof(void*) == 4 ? 0x20 : 0x38));
+static_assert(offsetof(CECargo, Count) == (sizeof(void*) == 4 ? 0x28 : 0x44));
 
 class COMMON_API CEquipTraverser
 {
@@ -582,7 +583,8 @@ public:
     CEquip* Current;                  // +0x0c  last returned (port: not VC6 node*)
 };
 
-static_assert(sizeof(CEquipTraverser) == 0x10, "CEquipTraverser sizeof 0x10");
+static_assert(sizeof(CEquipTraverser) == (sizeof(void*) == 4 ? 0x10 : 0x18));
+static_assert(offsetof(CEquipTraverser, Current) == (sizeof(void*) == 4 ? 0x0c : 0x10));
 
 class COMMON_API CEquipManager
 {
@@ -664,9 +666,11 @@ public:
     int DecayingCargoCount;           // +0x1c
 };
 
-static_assert(sizeof(CEquipManager) == 0x20, "CEquipManager sizeof 0x20");
-static_assert(offsetof(CEquipManager, ExternalCount) == 0x0c, "CEquipManager+0x0c");
-static_assert(offsetof(CEquipManager, InternalCount) == 0x18, "CEquipManager+0x18");
+static_assert(sizeof(CEquipManager) == (sizeof(void*) == 4 ? 0x20 : 0x30));
+static_assert(offsetof(CEquipManager, External) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(CEquipManager, ExternalCount) == (sizeof(void*) == 4 ? 0x0c : 0x18));
+static_assert(offsetof(CEquipManager, Internal) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(offsetof(CEquipManager, InternalCount) == (sizeof(void*) == 4 ? 0x18 : 0x28));
 
 // Listing CEPower operator_new(0x20). Type 0x40000. Capacity from Power+0x70.
 // Base is CInternalEquip: ??_7CEPower@@6B@ (.rdata:0639ca64) slot 10 is
@@ -695,7 +699,7 @@ protected:
     Archetype::Power const* PowerArch() const;
 };
 
-static_assert(sizeof(CEPower) == 0x20, "CEPower sizeof 0x20");
+static_assert(sizeof(CEPower) == sizeof(CInternalEquip));
 
 // Defined ahead of CEEngine and CEThruster, which derive from it (CEEngine at +0x20,
 // CEThruster at +0x4c); CSteering/CNudgeEngine/CStrafeEngine further down derive from it too.
