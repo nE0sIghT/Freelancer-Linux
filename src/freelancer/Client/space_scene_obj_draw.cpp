@@ -115,7 +115,7 @@ namespace
     //                      size 0x10 (0x0051bfa7 ..)
     //   ZItemGameObject    vftable 0x005dc364 (COL 0x005ee00c) {LAB_0051f7a0 Draw, LAB_0051f780}
     //                      size 0x10 (0x0051f405 / 0x0051f5db)
-    // Allocation is FUN_0051ec80 (ZItemAlloc) by size; release is plain free() (FUN_0051ed20,
+    // Retail allocates by size in FUN_0051ec80; release is plain free() (FUN_0051ed20,
     // FUN_0051fbc0) -- no destructor slot, and nothing ever returns a node to either Heap.
     // The drain FUN_0051f810 calls slot 0 (vt[0], 0x0051f872). Slot 1 has no caller in the
     // draw-queue range 0x0051b000..0x0051fd00 (every vt+4 call there is on another receiver);
@@ -134,7 +134,7 @@ namespace
         float DistSq;           // +0x04  sort key
         void* Object;           // +0x08  Gameobj* / FNebulaEffect* / FCliAsteroid* / FTexturePanels*
     };
-    static_assert(sizeof(FZItem) == 0xc, "Zitem sizeof 0xc");
+    static_assert(sizeof(FZItem) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
     // ZItemNebula, vftable 0x005dc01c -- sizeof 0xc (FUN_0051ec80(0xc) at 0x0051b8b5 /
     // 0x0051b935 / 0x0051b97b), Object = the StarSys nebula.
@@ -147,7 +147,7 @@ namespace
         // LAB_00517320: return 2.
         int Slot04() override { return 2; }
     };
-    static_assert(sizeof(FZItemNebula) == 0xc, "ZItemNebula sizeof 0xc");
+    static_assert(sizeof(FZItemNebula) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
     // ZItemGameObject, vftable 0x005dc364.
     struct FZItemGameObject final : FZItem
@@ -160,7 +160,7 @@ namespace
         int Slot04() override;
         unsigned LodWord;       // +0x0c  packed LOD
     };
-    static_assert(sizeof(FZItemGameObject) == 0x10, "ZItemGameObject sizeof 0x10");
+    static_assert(sizeof(FZItemGameObject) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     // ZItemAsteroidField, vftable 0x005dc034.
     struct FZItemAsteroidField final : FZItem
@@ -171,7 +171,7 @@ namespace
         int Slot04() override { return 2; }
         unsigned LodWord;       // +0x0c  piece index
     };
-    static_assert(sizeof(FZItemAsteroidField) == 0x10, "ZItemAsteroidField sizeof 0x10");
+    static_assert(sizeof(FZItemAsteroidField) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     // ZItemPlanetRing, vftable 0x005dc06c (the object is the ring's FTexturePanels).
     struct FZItemPlanetRing final : FZItem
@@ -183,7 +183,7 @@ namespace
         int Slot04() override { return 2; }
         unsigned LodWord;       // +0x0c  piece index
     };
-    static_assert(sizeof(FZItemPlanetRing) == 0x10, "ZItemPlanetRing sizeof 0x10");
+    static_assert(sizeof(FZItemPlanetRing) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     struct FDrawBucket
     {
@@ -192,21 +192,11 @@ namespace
 
     // DAT_00675350 / DAT_00675340 -- Heap {ElementSize 0x10 / 0xc, FreeList 0, MaxFreeCount -1,
     // CurrentFreeCount 0}, set by the static initializers LAB_0051ec20 / LAB_0051ec50.
-    Heap G_DrawNodeHeap(0x10u, -1);
-    Heap G_DrawNodeHeap12(0xcu, -1);
+    Heap G_DrawNodeHeap(sizeof(FZItemGameObject), -1);
+    Heap G_DrawNebulaHeap(sizeof(FZItemNebula), -1);
     // DAT_006752f0..0x0067533f -- five 0x10-byte vectors (LAB_0051ecb0 constructs them).
     FDrawBucket G_Buckets[kDrawBucketCount];
 
-    // FUN_0051ec80 (cdecl) -- 0xc from DAT_00675340, 0x10 from DAT_00675350, anything else
-    // malloc (all three as tail jumps). Every caller passes 0xc or 0x10.
-    void* ZItemAlloc(size_t Size)
-    {
-        if (Size == 0xc)
-            return G_DrawNodeHeap12.Malloc();
-        if (Size == 0x10)
-            return G_DrawNodeHeap.Malloc();
-        return malloc(Size);
-    }
     // DAT_0067524c / DAT_00675244 / DAT_00675248 / DAT_00675230 — field enclosure.
     // 4c: 0=none, 1=partial, 2=fully inside. 44: selected field object. 48: radius². 30: best score.
     int G_FieldEnclosure = 0;
@@ -316,7 +306,7 @@ namespace
     // to bucket 2 through FUN_0051f140.
     void PushNebulaZItem(float Score, void* Nebula)
     {
-        void* const Mem = ZItemAlloc(0xc);
+        void* const Mem = G_DrawNebulaHeap.Malloc();
         FZItem* Node = nullptr;
         if (Mem != nullptr)
         {
@@ -1050,7 +1040,7 @@ namespace
     void PushTypedNode(unsigned Bucket, EDrawNodeKind Kind, void* Object, float DistSq,
                        unsigned PieceOrLod)
     {
-        void* const Mem = ZItemAlloc(0x10);
+        void* const Mem = G_DrawNodeHeap.Malloc();
         FZItem* Node = nullptr;
         if (Mem != nullptr)
         {
@@ -1466,78 +1456,42 @@ namespace
     // FUN_004f7810(Cam, Dt, TypeIndex) — walk DAT_00674ce4[Type] with death/LOD arms.
     void EffectTypeBucketWalk(FSpaceCamera* Cam, float Dt, int TypeIndex)
     {
-        // 004f781a: `MOV EAX,[TypeIndex*0xc + DAT_00674ce4]` -- no range test.
-        void* Node = G_EffectTypeBuckets[TypeIndex].Head;
+        FEffectBase* Node = G_EffectTypeBuckets[TypeIndex].Head;
         while (Node != nullptr)
         {
-            unsigned char* const N = static_cast<unsigned char*>(Node);
-            void* const Next = *reinterpret_cast<void**>(N + 4);
-            void* const Effect = *reinterpret_cast<void**>(N + 8);
-            Node = Next;
-
-            // 0x004f783b: no null test on the node's effect or on anything read through it.
-            unsigned char* const E = static_cast<unsigned char*>(Effect);
-            if ((*reinterpret_cast<unsigned char*>(E + 8) & 2u) != 0)
+            FEffectBase* const Effect = Node;
+            Node = Node->LinkNext;
+            if ((Effect->Flags08 & 2u) != 0)
             {
-                // LAB_004f7910 — already dead: unlink + release (signed DEC, slot +0x20 at <= 0).
                 EffectTypeListUnlinkAndRelease(Effect);
                 continue;
             }
 
-            // 0x004f7849..0x004f787d: EngineIndex == -1 -> translation (+0x34) += Dt * velocity
-            // (+0x4c). The x and y products stay on the FPU (exact in double); the z product is
-            // stored to a float local first (FSTP [local_4]) and then added.
-            if (*reinterpret_cast<int*>(E + 0x40) == -1)
+            if (Effect->EngineIndex == -1)
             {
-                float* const Pos = reinterpret_cast<float*>(E + 0x34);
-                float const* const Vel = reinterpret_cast<float const*>(E + 0x4c);
-                float const StepZ = Dt * Vel[2];
-                Pos[0] = static_cast<float>(static_cast<double>(Dt) * Vel[0] + Pos[0]);
-                Pos[1] = static_cast<float>(static_cast<double>(Dt) * Vel[1] + Pos[1]);
-                Pos[2] = StepZ + Pos[2];
+                FVector& Pos = Effect->LocalXform.Translation;
+                FVector const& Vel = Effect->FreeMotion;
+                const float StepZ = Dt * Vel.Z;
+                Pos.X = static_cast<float>(static_cast<double>(Dt) * Vel.X + Pos.X);
+                Pos.Y = static_cast<float>(static_cast<double>(Dt) * Vel.Y + Pos.Y);
+                Pos.Z = StepZ + Pos.Z;
             }
 
-            // 0x004f788e: slot +0x14 (update/visibility) with (Dt, Cam); BL keeps its byte.
-            typedef unsigned char(__thiscall * FSlot14)(void*, float, FSpaceCamera*);
-            typedef unsigned char(__thiscall * FSlot18)(void*, float, FSpaceCamera*);
-            typedef void(__thiscall * FSlot1c)(void*, FSpaceCamera*);
-            typedef unsigned char(__thiscall * FSlot10)(void*);
-            FEffectBase* const TypedEffect = (FEffectBase*)Effect;
-            unsigned char const UpdateOk = TypedEffect->UpdateVisibility(Dt, Cam);
-
-            // 0x004f7897: FUN_004fd560(+0x5c)->+0x14 (EXIST_OFFSCREEN), read without a null test.
-            FEffectTypeInfo const* const Info =
-                EffectTypeInfoByIndex(*reinterpret_cast<int*>(E + 0x5c));
-            if (Info->VisibilityOffscreen == 0 && UpdateOk == 0)
+            const bool Visible = Effect->UpdateVisibility(Dt, Cam) != 0;
+            auto const* const Info = EffectTypeInfoByIndex(static_cast<int>(Effect->EffectTypeId));
+            if (Info->VisibilityOffscreen == 0 && !Visible)
             {
-                // 0x004f78aa..0x004f78ce: the inlined FUN_004f7af0 link (same two tests).
                 EffectTypeListLink(Effect);
-                EffectFreezeToWorld(static_cast<FEffectBase*>(Effect));   // 0x004f78d3
-                *reinterpret_cast<unsigned char*>(E + 8) =
-                    static_cast<unsigned char>(*reinterpret_cast<unsigned char*>(E + 8) | 2u);
+                EffectFreezeToWorld(Effect);
+                Effect->Flags08 |= 2u;
             }
-            else
+            else if (Effect->TickDraw(Dt, Cam) != 0 && Visible)
             {
-                // 0x004f78e8: slot +0x18 (tick/draw) with (Dt, Cam); slot +0x1c (Cam) only when
-                // both it and the +0x14 result are non-zero.
-                // Each call re-reads the vtable from [ESI] (0x004f78e2, 0x004f78f7).
-                unsigned char const DrawOk =
-                    TypedEffect->TickDraw(Dt, Cam);
-                if (DrawOk != 0 && UpdateOk != 0)
-                {
-                    TypedEffect->BuildGeometry(Cam);
-                }
+                Effect->BuildGeometry(Cam);
             }
 
-            // 0x004f78ff: a dead effect goes straight to the unlink; a live one asks slot +0x10
-            // (AlwaysAlive/IsAlive) and is unlinked only when that returns 0. The vtable is
-            // re-read (MOV EDX,[ESI]) as retail does.
-            if ((*reinterpret_cast<unsigned char*>(E + 8) & 2u) == 0)
-            {
-                if (TypedEffect->IsAlive() != 0)
-                    continue;
-            }
-            EffectTypeListUnlinkAndRelease(Effect);   // LAB_004f7910
+            if ((Effect->Flags08 & 2u) != 0 || Effect->IsAlive() == 0)
+                EffectTypeListUnlinkAndRelease(Effect);
         }
     }
 
@@ -2212,14 +2166,11 @@ unsigned* GameobjPickLodRetail(FClientGameobj* Self, unsigned* OutLod, void* Cam
             static_cast<double>(ViewPoint.Z) * ViewPoint.Z +
             static_cast<double>(ViewPoint.X) * ViewPoint.X);
 
-        // 0x005398ca..0x0053990c: the archetype's companion (+4), or 0 without an object or an
-        // archetype; its +0x08 / +0x0c are read with no further test.
-        unsigned char const* Companion = nullptr;
-        if (Self->Object != nullptr && Self->Object->get_archetype() != nullptr)
-            Companion = reinterpret_cast<unsigned char const*>(
-                Self->Object->get_archetype()->Companion);
-        const float DistRender = *reinterpret_cast<float const*>(Companion + 0x08);
-        const float DistLod = *reinterpret_cast<float const*>(Companion + 0x0c);
+        auto const* const Arch = Self->Object != nullptr ? Self->Object->get_archetype() : nullptr;
+        float DistRender;
+        float DistLod;
+        Archetype::CliObjRenderDistances(Arch != nullptr ? Arch->Companion : nullptr,
+                                          DistRender, DistLod);
 
         // 0x0053990c..0x00539932: +0x08 > 0 (TEST AH,0x41 / JNZ skips <= and unordered):
         // DistSq strictly below its square ends the pick (TEST AH,5 / JNP); otherwise high = 1.
@@ -2429,8 +2380,7 @@ namespace
     // same body as its GetZone slot.
     unsigned char const* JumpShipEffectColor(void* JumpFx)
     {
-        return *reinterpret_cast<unsigned char const**>(static_cast<unsigned char*>(JumpFx) +
-                                                        0x20);
+        return static_cast<FJumpShipEffect*>(JumpFx)->Color;
     }
 
     // The field controller's (DAT_00675244, a nebula) slots this pass calls, retail arity.
@@ -2869,7 +2819,7 @@ void SpaceDrawQueueRelease()
     // the first pass's null / size tests -- a no-op after the first. Neither pass releases the
     // vectors' storage.
     G_DrawNodeHeap.Shrink();
-    G_DrawNodeHeap12.Shrink();
+    G_DrawNebulaHeap.Shrink();
     for (unsigned B = 0; B < kDrawBucketCount; ++B)
     {
         FDrawBucket& Buck = G_Buckets[B];

@@ -197,7 +197,7 @@ void FEffectBase::Attach(void* WatchableOwner, std::intptr_t EngineIndex, FTrans
     This->EngineIndex = EngineIndex;
     This->LocalXform = *LocalXform;
     // +0x4c/+0x50/+0x54 zeroed as three dwords (listing FUN_004f7d20).
-    std::memset(This->Pad4C, 0, sizeof(This->Pad4C));
+    This->FreeMotion = {};
 }
 
 void EffectAttach(FEffectBase* This, void* WatchableOwner, std::intptr_t EngineIndex,
@@ -230,20 +230,12 @@ namespace
         void* const Instance = reinterpret_cast<void*>(static_cast<intptr_t>(This->EngineIndex));
 
         // IEngine +0x80, then CObject vt+0x54 into a stack Vector, copied to +0x4c.
-        float* const Velocity = reinterpret_cast<float*>(This->Pad4C);
         CObject* const Object = static_cast<CObject*>(DALib::Engine->GetInstanceUserData(Instance));
+        This->FreeMotion = {};
         if (Object != nullptr)
         {
-            Vector const V = Object->get_velocity();
-            Velocity[0] = V.x;
-            Velocity[1] = V.y;
-            Velocity[2] = V.z;
-        }
-        else
-        {
-            Velocity[2] = 0.0f;   // +0x54, +0x50, +0x4c: retail's store order
-            Velocity[1] = 0.0f;
-            Velocity[0] = 0.0f;
+            const Vector Velocity = Object->get_velocity();
+            This->FreeMotion = {Velocity.x, Velocity.y, Velocity.z};
         }
 
         // The watcher and the index are tested again (the object may have been the one the

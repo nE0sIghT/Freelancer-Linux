@@ -1188,14 +1188,9 @@ unsigned char CliCreateEffectWorldOneShotOn(FCliEffectFactory const* Factory,
         GameLightSetFreeMotionOffset(Light, Pos3);
     }
 
-    // Pos3 → particle Pad4C / +0x4c (listing 0050405b..0050406f).
+    // Pos3 supplies the particle effect's free-motion vector.
     if (Particle != nullptr)
-    {
-        float* const Pad = reinterpret_cast<float*>(Particle->Pad4C);
-        Pad[0] = Pos3[0];
-        Pad[1] = Pos3[1];
-        Pad[2] = Pos3[2];
-    }
+        Particle->FreeMotion = {Pos3[0], Pos3[1], Pos3[2]};
 
     // 0x00504099..0x005040ad: the particle's own vtable slot 0 (`CALL [EDX]`, the factory's
     // class decides -- CameraParticles for DAT_00674c5c); a zero result releases it.

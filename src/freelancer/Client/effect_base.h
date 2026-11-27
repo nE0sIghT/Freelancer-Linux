@@ -47,12 +47,12 @@ struct FEffectBase
     FTransform LocalXform;         // +0x10 … +0x3F
     std::intptr_t EngineIndex;    // Engine instance, -1 when unbound
     BaseWatcher Watcher;           // +0x44 … +0x4B
-    unsigned char Pad4C[0x0C];     // +0x4C … +0x57
+    FVector FreeMotion;            // +0x4C … +0x57
     unsigned RefCount;             // +0x58  FUN_004f7a80 / FUN_004f7a90
     unsigned EffectTypeId;         // +0x5C
-    void* LinkPrev;                // +0x60
-    void* LinkNext;                // +0x64
-    void* LinkSelf;                // +0x68
+    FEffectBase* LinkPrev;                // +0x60
+    FEffectBase* LinkNext;                // +0x64
+    FEffectBase* LinkSelf;                // +0x68
 };
 static_assert(sizeof(FEffectBase) == (sizeof(void*) == 4 ? 0x6c : 0x90));
 static_assert(offsetof(FEffectBase, EngineIndex) == (sizeof(void*) == 4 ? 0x40 : 0x48));

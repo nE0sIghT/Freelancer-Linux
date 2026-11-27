@@ -160,6 +160,7 @@ namespace Archetype
     // null Params); true when all eight fields were copied.
     bool CliShipCameraParams(ICliObj const* Companion, FShipCameraParams* Params);
     char const* CliShipCockpitPath(ICliObj const* Companion);
+    void CliObjRenderDistances(ICliObj const* Companion, float& Distance, float& Lod);
 
     // FUN_0040c690 -- a TradeLane companion's (CliEQTradeLane) effect reference: the first one
     // resolves its five player-or-ship EffectArch pointers and AddRefs them. Caller: the

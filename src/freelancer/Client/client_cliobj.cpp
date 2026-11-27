@@ -4437,6 +4437,13 @@ namespace Archetype
         return Companion != nullptr ? &static_cast<FCliTradeLane const*>(Companion)->Settings : nullptr;
     }
 
+    void CliObjRenderDistances(ICliObj const* Companion, float& Distance, float& Lod)
+    {
+        auto const* const Object = static_cast<FCliObj const*>(Companion);
+        Distance = Object != nullptr ? Object->DistanceRender : -1.0f;
+        Lod = Object != nullptr ? Object->LodPick : -1.0f;
+    }
+
     char const* CliShipCockpitPath(ICliObj const* Companion)
     {
         return Companion != nullptr ? static_cast<FCliShip const*>(Companion)->CockpitIni.Value
