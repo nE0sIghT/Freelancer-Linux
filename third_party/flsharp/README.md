@@ -49,3 +49,8 @@ Valid archetypes keep the existing group-list fills and display-name path.
 Sub-target next/previous hotkeys require the corresponding target-view button
 to be active and visible before refreshing target captions. Adapted from
 `src/sub_target.cpp` at `607fb19004774d5afa5d632d5ecda8c1e2c01577` (BC46).
+
+The Request to Trade button is drawn manually only while the target-panel
+scale animation bypasses normal HUD rendering, avoiding a duplicate draw.
+Adapted from `src/target_trade.cpp` at
+`607fb19004774d5afa5d632d5ecda8c1e2c01577` (BC46).

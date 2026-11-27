@@ -1167,14 +1167,13 @@ void HudTarget::Draw()
     {
         return;
     }
-    if ((ButtonMover::IsActive() || ButtonScaler::IsActive()) && TradeButton != nullptr &&
-        (TradeButton->Flags & 2) != 0)
-    {
-        TradeButton->Draw();
-    }
     if (ButtonScaler::IsActive())
     {
         ViewPanel->Draw();
+        // FLSharp target_trade_blink_fix: draw manually only in the branch
+        // that skips the normal HUD traversal, avoiding a second button draw.
+        if (TradeButton != nullptr && (TradeButton->Flags & kWin3DVisible) != 0)
+            TradeButton->Draw();
         return;
     }
     HudTargetBase::Draw();
