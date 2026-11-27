@@ -251,6 +251,9 @@ Native adaptations of FLSharp at
   the original selected objective as fallback.
 - Base information cards keep bold formatting on category titles only, so
   the first ship, commodity or equipment entry aligns with the remaining rows.
+- Mission-created solar information cards resolve descriptions from
+  `MissionCreatedSolars.ini` by base or object nickname, without requiring
+  coordinates. Missing descriptions fall back to the solar archetype.
 
 Shared waypoint storage and camera/HUD layouts stay unchanged. Source notices
 are in `third_party/flsharp`.

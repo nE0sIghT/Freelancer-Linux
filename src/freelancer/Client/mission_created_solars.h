@@ -41,3 +41,7 @@ void LoadMissionCreatedSolars();
 // FUN_00476fe0 (cdecl) -- load, then the first record for BaseId: its position into OutPos
 // (3 floats) and its ids_info into OutIdsInfo. False (nothing written) when there is none.
 bool FindMissionCreatedSolar(unsigned BaseId, float* OutPos, int* OutIdsInfo);
+
+// FLSharp infocard lookup: base id first (0 skips it), then object nickname.
+// Coordinates are not required. A present ids_info of 0 remains a successful lookup.
+bool FindMissionCreatedSolarInfocard(unsigned BaseId, unsigned NicknameId, unsigned& OutIdsInfo);

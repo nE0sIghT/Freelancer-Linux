@@ -838,7 +838,25 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
             CEqObj const* const EqObj = static_cast<CEqObj const*>(Owner);
             int const Vibe = static_cast<int>(EqObj->VibeId); // [ESP+0x34]
             unsigned Infocard = 0;                            // [ESP+0x10]
-            Reputation::Vibe::GetInfocard(Vibe, Infocard);
+            if ((static_cast<unsigned>(Owner->ObjectClass) & CObject::ClassSolar) ==
+                CObject::ClassSolar)
+            {
+                CSolar const* const Solar = static_cast<CSolar const*>(Owner);
+                const bool Dynamic = Solar->is_dynamic();
+                const bool Mapped = Dynamic
+                    ? FindMissionCreatedSolarInfocard(Solar->is_base() ? EqObj->DockingBaseId : 0,
+                                                     Solar->Id, Infocard)
+                    : Reputation::Vibe::GetInfocard(Vibe, Infocard) == 0 && Infocard != 0;
+                if (!Mapped)
+                {
+                    Archetype::Solar const* const Arch = Solar->solararch();
+                    if (Arch != nullptr)
+                        Infocard = static_cast<unsigned>(Arch->IdsInfo != 0
+                                                            ? Arch->IdsInfo : Arch->IdsName);
+                }
+            }
+            else
+                Reputation::Vibe::GetInfocard(Vibe, Infocard);
             if (Infocard != 0)
             {
                 LoadIdsIntoRdl(Infocard, Card);

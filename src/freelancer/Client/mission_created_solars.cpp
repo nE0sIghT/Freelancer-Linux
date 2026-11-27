@@ -12,6 +12,8 @@
 #include "common_ini.h"   // INI_Reader
 #include "common_misc.h"  // GetFileSysPath
 
+#include <map>
+
 std::vector<FMissionCreatedSolar> G_MissionCreatedSolars;
 unsigned char G_bMissionCreatedSolarsLoaded = 0;
 
@@ -99,4 +101,60 @@ bool FindMissionCreatedSolar(unsigned BaseId, float* OutPos, int* OutIdsInfo)
         return true;
     }
     return false;
+}
+
+// Infocard lookup adapted from BC46/FLSharp infocards.cpp; MIT license:
+// third_party/flsharp/LICENSE. Position records above retain their own contract.
+namespace
+{
+    struct FMissionSolarInfocards
+    {
+        std::map<unsigned, unsigned> Bases;
+        std::map<unsigned, unsigned> Nicknames;
+
+        FMissionSolarInfocards()
+        {
+            char Path[0x104];
+            GetFileSysPath(Path, "Universe\\MissionCreatedSolars.ini", nullptr);
+            INI_Reader Reader;
+            if (!Reader.open(Path, false))
+                return;
+            while (Reader.read_header())
+            {
+                const bool IsBase = Reader.is_header("MissionCreatedSolar");
+                if (!IsBase && !Reader.is_header("MissionCreatedNonDockableSolar"))
+                    continue;
+                unsigned Key = 0;
+                unsigned IdsInfo = 0;
+                while (Reader.read_value())
+                {
+                    if (Reader.is_value(IsBase ? "base" : "nickname"))
+                        Key = CreateID(Reader.get_value_string());
+                    else if (Reader.is_value("ids_info"))
+                        IdsInfo = static_cast<unsigned>(Reader.get_value_int(0));
+                }
+                if (Key != 0)
+                    (IsBase ? Bases : Nicknames).emplace(Key, IdsInfo);
+            }
+        }
+    };
+}
+
+bool FindMissionCreatedSolarInfocard(unsigned BaseId, unsigned NicknameId, unsigned& OutIdsInfo)
+{
+    static const FMissionSolarInfocards Cards;
+    if (BaseId != 0)
+    {
+        const auto Base = Cards.Bases.find(BaseId);
+        if (Base != Cards.Bases.end())
+        {
+            OutIdsInfo = Base->second;
+            return true;
+        }
+    }
+    const auto Nickname = Cards.Nicknames.find(NicknameId);
+    if (Nickname == Cards.Nicknames.end())
+        return false;
+    OutIdsInfo = Nickname->second;
+    return true;
 }
