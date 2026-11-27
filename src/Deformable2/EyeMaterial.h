@@ -42,7 +42,7 @@ struct FMaterialParamValue
     void Set(int InType, unsigned long Arg);
 };
 
-static_assert(sizeof(FMaterialParamValue) == 0x14, "material parameter cell is 0x14 bytes");
+static_assert(sizeof(FMaterialParamValue) == (sizeof(void*) == 4 ? 0x14 : 0x28), "material parameter cell is 0x14 bytes");
 
 // One entry of a material's parameter table (0x4C bytes, the stride of IMaterial slots
 // 17/18/19 and kMaterialParamDescSize).
@@ -70,10 +70,10 @@ struct FMaterialParamDesc
               unsigned long InMax);
 };
 
-static_assert(sizeof(FMaterialParamDesc) == 0x4C, "material parameter descriptor is 0x4C bytes");
-static_assert(offsetof(FMaterialParamDesc, Value) == 0x10, "descriptor value cell +0x10");
-static_assert(offsetof(FMaterialParamDesc, Min) == 0x24, "descriptor min cell +0x24");
-static_assert(offsetof(FMaterialParamDesc, Max) == 0x38, "descriptor max cell +0x38");
+static_assert(sizeof(FMaterialParamDesc) == (sizeof(void*) == 4 ? 0x4C : 0x98), "material parameter descriptor is 0x4C bytes");
+static_assert(offsetof(FMaterialParamDesc, Value) == (sizeof(void*) == 4 ? 0x10 : 0x20), "descriptor value cell +0x10");
+static_assert(offsetof(FMaterialParamDesc, Min) == (sizeof(void*) == 4 ? 0x24 : 0x48), "descriptor min cell +0x24");
+static_assert(offsetof(FMaterialParamDesc, Max) == (sizeof(void*) == 4 ? 0x38 : 0x70), "descriptor max cell +0x38");
 
 // One texture row (0x2C bytes), one per type-7 parameter (FUN_065fe1b0 counts them).
 struct FMaterialTextureRow
@@ -97,12 +97,12 @@ struct FMaterialTextureRow
     FMaterialTextureRow& operator=(const FMaterialTextureRow&) = delete;
 };
 
-static_assert(sizeof(FMaterialTextureRow) == 0x2C, "texture row is 0x2C bytes");
+static_assert(sizeof(FMaterialTextureRow) == (sizeof(void*) == 4 ? 0x2C : 0x48), "texture row is 0x2C bytes");
 static_assert(offsetof(FMaterialTextureRow, Name) == 0x00, "row name +0x00");
-static_assert(offsetof(FMaterialTextureRow, WrapMode) == 0x1C, "row wrap mode +0x1C");
-static_assert(offsetof(FMaterialTextureRow, AddressU) == 0x20, "row address U +0x20");
-static_assert(offsetof(FMaterialTextureRow, AddressV) == 0x24, "row address V +0x24");
-static_assert(offsetof(FMaterialTextureRow, bSingleFrame) == 0x28, "row single-frame +0x28");
+static_assert(offsetof(FMaterialTextureRow, WrapMode) == (sizeof(void*) == 4 ? 0x1C : 0x28), "row wrap mode +0x1C");
+static_assert(offsetof(FMaterialTextureRow, AddressU) == (sizeof(void*) == 4 ? 0x20 : 0x30), "row address U +0x20");
+static_assert(offsetof(FMaterialTextureRow, AddressV) == (sizeof(void*) == 4 ? 0x24 : 0x38), "row address V +0x24");
+static_assert(offsetof(FMaterialTextureRow, bSingleFrame) == (sizeof(void*) == 4 ? 0x28 : 0x40), "row single-frame +0x28");
 
 // RGBA colours and shininess share the D3DMATERIAL8 storage layout.
 struct FMaterialColors
@@ -189,7 +189,7 @@ struct FEyeMaterialInner : IDAComponent
     unsigned long DACOM_API Release() override;
 };
 
-static_assert(sizeof(FEyeMaterialInner) == 0xC, "EyeMaterial inner unknown is 0xC bytes");
+static_assert(sizeof(FEyeMaterialInner) == (sizeof(void*) == 4 ? 0xC : 0x18), "EyeMaterial inner unknown is 0xC bytes");
 
 // Retail vtable 066014f8.
 class FEyeMaterial : public FEyeMaterialImpl
@@ -214,18 +214,18 @@ public:
     FEyeMaterialInner Inner;    // +0x6C
 };
 
-static_assert(sizeof(FEyeMaterial) == 0x78, "EyeMaterial is operator new(0x78)");
-static_assert(offsetof(FEyeMaterial, Pipeline) == 0x04, "EyeMaterial pipeline +0x04");
-static_assert(offsetof(FEyeMaterial, TextureLib) == 0x08, "EyeMaterial texture library +0x08");
-static_assert(offsetof(FEyeMaterial, VertexBufferMgr) == 0x0C, "EyeMaterial VB manager +0x0C");
-static_assert(offsetof(FEyeMaterial, Draw) == 0x10, "EyeMaterial IRPDraw +0x10");
-static_assert(offsetof(FEyeMaterial, Name) == 0x14, "EyeMaterial name +0x14");
-static_assert(offsetof(FEyeMaterial, TextureRows) == 0x18, "EyeMaterial texture rows +0x18");
-static_assert(offsetof(FEyeMaterial, TextureRowCount) == 0x1C, "EyeMaterial row count +0x1C");
-static_assert(offsetof(FEyeMaterial, Colors) == 0x20, "EyeMaterial D3DMATERIAL8 +0x20");
-static_assert(offsetof(FEyeMaterial, bTranslucent) == 0x64, "EyeMaterial translucent +0x64");
-static_assert(offsetof(FEyeMaterial, bOneBitAlpha) == 0x65, "EyeMaterial 1-bit alpha +0x65");
-static_assert(offsetof(FEyeMaterial, Controlling) == 0x68, "EyeMaterial controlling +0x68");
-static_assert(offsetof(FEyeMaterial, Inner) == 0x6C, "EyeMaterial inner +0x6C");
+static_assert(sizeof(FEyeMaterial) == (sizeof(void*) == 4 ? 0x78 : 0xa8), "EyeMaterial is operator new(0x78)");
+static_assert(offsetof(FEyeMaterial, Pipeline) == (sizeof(void*) == 4 ? 0x04 : 0x8), "EyeMaterial pipeline +0x04");
+static_assert(offsetof(FEyeMaterial, TextureLib) == (sizeof(void*) == 4 ? 0x08 : 0x10), "EyeMaterial texture library +0x08");
+static_assert(offsetof(FEyeMaterial, VertexBufferMgr) == (sizeof(void*) == 4 ? 0x0C : 0x18), "EyeMaterial VB manager +0x0C");
+static_assert(offsetof(FEyeMaterial, Draw) == (sizeof(void*) == 4 ? 0x10 : 0x20), "EyeMaterial IRPDraw +0x10");
+static_assert(offsetof(FEyeMaterial, Name) == (sizeof(void*) == 4 ? 0x14 : 0x28), "EyeMaterial name +0x14");
+static_assert(offsetof(FEyeMaterial, TextureRows) == (sizeof(void*) == 4 ? 0x18 : 0x30), "EyeMaterial texture rows +0x18");
+static_assert(offsetof(FEyeMaterial, TextureRowCount) == (sizeof(void*) == 4 ? 0x1C : 0x38), "EyeMaterial row count +0x1C");
+static_assert(offsetof(FEyeMaterial, Colors) == (sizeof(void*) == 4 ? 0x20 : 0x40), "EyeMaterial D3DMATERIAL8 +0x20");
+static_assert(offsetof(FEyeMaterial, bTranslucent) == (sizeof(void*) == 4 ? 0x64 : 0x84), "EyeMaterial translucent +0x64");
+static_assert(offsetof(FEyeMaterial, bOneBitAlpha) == (sizeof(void*) == 4 ? 0x65 : 0x85), "EyeMaterial 1-bit alpha +0x65");
+static_assert(offsetof(FEyeMaterial, Controlling) == (sizeof(void*) == 4 ? 0x68 : 0x88), "EyeMaterial controlling +0x68");
+static_assert(offsetof(FEyeMaterial, Inner) == (sizeof(void*) == 4 ? 0x6C : 0x90), "EyeMaterial inner +0x6C");
 
 bool RegisterEyeMaterialFactory();

@@ -5451,28 +5451,23 @@ static void DrawInstanceParts(FDeformInstance* Instance, void* /*Unused*/, ICame
     *OutLod = 0;
     if (Instance->PartCount <= 0)
         return;
-    static_assert(sizeof(ICamera*) == sizeof(float), "the radius shares the camera's slot");
-    float Radius = 0.0f;
-    std::memcpy(&Radius, &Camera, sizeof(Radius));
-    float Center[3];
-    Center[0] = 0.0f;
-    Center[1] = 0.0f;
-    Center[2] = 0.0f;
     int Index = 0;
     do
     {
         FDeformPart* const Part = &Instance->PartArray[Index];
-        PartBoundSphere(Part, &Radius, Center);
-        const float* const View = Camera->GetViewTransform();
-        float ViewCenter[3];
-        AcquireMathEngine()->TransformXform(*(FVector*)ViewCenter,
-                                            *(const FTransform*)View,
-                                            *(const FVector*)Center); // +0x28
-        float Probe[3];
-        Probe[0] = ViewCenter[0];
-        Probe[1] = ViewCenter[1];
-        Probe[2] = ViewCenter[2];
-        const int Rank = Camera->ClassifySphere(Probe, Radius);
+        float Radius = 0.0f;
+        float Center[3] = {};
+        // A part without bounds cannot be culled against the view frustum.
+        int Rank = 3;
+        if (PartBoundSphere(Part, &Radius, Center) != 0)
+        {
+            const float* const View = Camera->GetViewTransform();
+            float ViewCenter[3];
+            AcquireMathEngine()->TransformXform(*(FVector*)ViewCenter,
+                                                *(const FTransform*)View,
+                                                *(const FVector*)Center);
+            Rank = Camera->ClassifySphere(ViewCenter, Radius);
+        }
         if (Rank > 2)
             DrawPartLive(Part, Camera, RenderArg);
         if (Index == 0)
@@ -5525,6 +5520,8 @@ static void DrawInstanceParts(FDeformInstance* Instance, void* /*Unused*/, ICame
 // FUN_065f68c0 (thiscall on the part, RET 8: OutRadius, OutCenter), 065f68c0..6926: slot 4
 static unsigned char PartBoundSphere(FDeformPart* Part, float* OutRadius, float* OutCenter)
 {
+    if (Part->MeshCount <= 0 || Part->Meshes == nullptr || Part->Meshes[0] == nullptr)
+        return 0;
     const unsigned char bOk = Part->Meshes[0]->GetBoundSphere(OutRadius, OutCenter);
     if (bOk != 0)
     {

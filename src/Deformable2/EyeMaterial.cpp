@@ -62,7 +62,7 @@ namespace
         unsigned long HasAlpha;      // +0x48 (low byte read)
     };
 
-    static_assert(sizeof(FPixelFormatDesc) == 0x4C, "PixelFormat descriptor is 0x4C bytes");
+    static_assert(sizeof(FPixelFormatDesc) == (sizeof(void*) == 4 ? 0x4C : 0x98));
 
     // DAT_06602c30 (.data, 0x16 dwords), read verbatim from the PE bytes.
     unsigned long G_PixelFormatD3D[0x16] = {
@@ -144,9 +144,10 @@ static GENRESULT MaterialFsReadDword(IFileSystem* Fs, const char* Key, unsigned 
     const int Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
-        unsigned long Data;
-        unsigned long Got;
-        if (Fs->Read((unsigned long)(Handle), &Data, 4, &Got, 0) != 0 && Got == 4)
+        std::uint32_t Data = 0;
+        unsigned long Got = 0;
+        if (Fs->Read((unsigned long)(Handle), &Data, sizeof(Data), &Got, 0) != 0 &&
+            Got == sizeof(Data))
         {
             *Out = Data;
             bOk = true;
