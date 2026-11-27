@@ -42,4 +42,4 @@ fi
 
 # Keep the caller's working directory. Relative --data paths therefore remain
 # relative to the shell or desktop launcher that invoked the AppImage.
-exec "$bin/freelancer" "$@"
+exec "$bin/freelancer-launcher" "$@"

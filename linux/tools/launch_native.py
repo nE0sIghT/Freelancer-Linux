@@ -28,7 +28,9 @@ def main():
             index += 1
     if "FREELANCER_DATA" in os.environ:
         os.environ["FREELANCER_DATA"] = absolute_data(os.environ["FREELANCER_DATA"])
-    executable = payload / "bin" / "freelancer"
+    executable = payload / "bin" / "freelancer-launcher"
+    if not executable.is_file():
+        executable = payload / "bin" / "freelancer"
     os.environ["DXVK_WSI_DRIVER"] = "SDL3"
     os.chdir(executable.parent)
     os.execv(executable, [str(executable), *arguments])

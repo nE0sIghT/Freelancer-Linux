@@ -171,6 +171,25 @@ python3 linux/tools/bookworm_appimage_inputs.py --architecture "$arch" \
   --libdecor "$build_dir/libdecor/install" > appimage-dependencies.json
 ```
 
+The AppImage opens a GTK3 launcher before starting the game. It saves DATA,
+language, fullscreen/windowed mode and resolution in
+`$XDG_CONFIG_HOME/freelancer/launcher.ini` (default `~/.config/freelancer/`).
+Explicit `--data`, `--language` and retail display switches retain priority.
+`--no-launcher` starts with saved selections; `--help`, `--version`,
+`--check-data` and headless invocations bypass the window. The launcher is a
+separate native process and exits into the game, so it does not share the
+game's event loop. GTK3 build headers are required; its runtime libraries
+are already included in the desktop dependency closure.
+
+The launcher can import an original ISO through the existing data installer,
+including the optional HD movie download. Installation runs asynchronously;
+Cancel terminates its process group and the importer unwinds its temporary
+work directory. The base game destination must not already exist. Installing
+individual HD texture/music packs into an existing installation and exposing
+AF/MSAA controls remain work in progress; they are not represented by working
+checkboxes yet. Game acceptance of the launcher remains separate from the
+synthetic desktop checks.
+
 Native RP8 has an optional `[RenderPipeline]` key in `DACOM.INI`:
 `TEXTURE_MAX_ANISOTROPY = 1` keeps original filtering; values such as 2, 4, 8
 or 16 select the default anisotropy limit, clamped to the device capabilities.

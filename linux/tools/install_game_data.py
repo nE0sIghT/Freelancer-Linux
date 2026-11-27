@@ -8,6 +8,8 @@ import hashlib
 import os
 from pathlib import Path, PurePosixPath
 import shutil
+import signal
+import sys
 import stat
 import subprocess
 import tempfile
@@ -272,6 +274,11 @@ def main():
     parser.add_argument("--hd-movies", action="store_true",
                         help="download the optional Freelancer: HD Edition logos and English intro")
     args = parser.parse_args()
+    # Unwind TemporaryDirectory on cancellation from the native launcher.
+    def cancelled(signum, frame):
+        sys.exit(130)
+    signal.signal(signal.SIGTERM, cancelled)
+
     try:
         source = args.source if args.source is not None else choose_source()
         if source is None:

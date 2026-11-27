@@ -1,0 +1,303 @@
+// Native desktop launcher. Runs before the game and shares no engine state.
+#include <gtk/gtk.h>
+#include <unistd.h>
+#include <signal.h>
+#include <cerrno>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace {
+struct Launcher {
+    GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *status{};
+    GKeyFile* config = g_key_file_new();
+    GSubprocess* installer = nullptr;
+    GtkWidget *progress{}, *playButton{}, *installButton{};
+    guint pulse = 0, cancelTimeout = 0;
+    bool cancelled = false;
+    std::string configPath, executable;
+    std::vector<std::string> arguments;
+    bool explicitData = false, explicitLanguage = false, play = false;
+    std::string get(const char* key, const char* fallback) {
+        gchar* value = g_key_file_get_string(config, "Launcher", key, nullptr);
+        std::string result = value ? value : fallback;
+        g_free(value);
+        return result;
+    }
+    void set(const char* key, const std::string& value) {
+        g_key_file_set_string(config, "Launcher", key, value.c_str());
+    }
+};
+GtkWidget* row(GtkWidget* box, const char* title, GtkWidget* control) {
+    auto* line = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    auto* label = gtk_label_new(title);
+    gtk_widget_set_halign(label, GTK_ALIGN_START);
+    gtk_widget_set_size_request(label, 140, -1);
+    gtk_box_pack_start(GTK_BOX(line), label, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(line), control, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(box), line, FALSE, FALSE, 0);
+    return control;
+}
+gboolean pulse_progress(gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    gtk_progress_bar_pulse(GTK_PROGRESS_BAR(app.progress));
+    return G_SOURCE_CONTINUE;
+}
+void installed(GObject* object, GAsyncResult* result, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    gchar *output = nullptr, *diagnostic = nullptr;
+    GError* error = nullptr;
+    const bool communicated = g_subprocess_communicate_utf8_finish(G_SUBPROCESS(object), result,
+                                                                  &output, &diagnostic, &error);
+    const bool ok = communicated && g_subprocess_get_successful(G_SUBPROCESS(object));
+    if (app.pulse) g_source_remove(app.pulse);
+    app.pulse = 0;
+    if (app.cancelTimeout) g_source_remove(app.cancelTimeout);
+    app.cancelTimeout = 0;
+    gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(app.progress), ok ? 1.0 : 0.0);
+    const char* message = app.cancelled ? "Installation cancelled." : ok ? "Game data installed. You can now play." :
+        error ? error->message : diagnostic && *diagnostic ? diagnostic : "Installation failed.";
+    gtk_label_set_text(GTK_LABEL(app.status), message);
+    gtk_widget_set_sensitive(app.playButton, TRUE);
+    gtk_widget_set_sensitive(app.installButton, TRUE);
+    g_free(output);
+    g_free(diagnostic);
+    g_clear_error(&error);
+    g_clear_object(&app.installer);
+}
+void installer_group(gpointer) { setpgid(0, 0); }
+gboolean force_cancel(gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    app.cancelTimeout = 0;
+    if (app.installer && app.cancelled) {
+        const char* id = g_subprocess_get_identifier(app.installer);
+        if (id) kill(-static_cast<pid_t>(std::strtol(id, nullptr, 10)), SIGKILL);
+    }
+    return G_SOURCE_REMOVE;
+}
+void cancel(GtkButton*, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    if (!app.installer) { gtk_widget_destroy(app.window); return; }
+    if (app.cancelled) return;
+    app.cancelled = true;
+    const char* id = g_subprocess_get_identifier(app.installer);
+    if (id) kill(-static_cast<pid_t>(std::strtol(id, nullptr, 10)), SIGTERM);
+    gtk_label_set_text(GTK_LABEL(app.status), "Cancelling installation…");
+    app.cancelTimeout = g_timeout_add_seconds(5, force_cancel, &app);
+}
+gboolean closing(GtkWidget*, GdkEvent*, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    if (!app.installer) return FALSE;
+    cancel(nullptr, opaque);
+    return TRUE;
+}
+void install(GtkButton*, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    auto* dialog = gtk_file_chooser_dialog_new("Install from Freelancer ISO", GTK_WINDOW(app.window),
+        GTK_FILE_CHOOSER_ACTION_OPEN, "Cancel", GTK_RESPONSE_CANCEL,
+        "Install", GTK_RESPONSE_ACCEPT, nullptr);
+    auto* movies = gtk_check_button_new_with_label("Download HD logos and English intro (optional)");
+    gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(dialog), movies);
+    gtk_widget_show(movies);
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) != GTK_RESPONSE_ACCEPT) {
+        gtk_widget_destroy(dialog); return;
+    }
+    gchar* source = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+    const bool hd = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(movies));
+    const auto payload = std::filesystem::path(app.executable).parent_path().parent_path();
+    const std::string script = (payload / "tools/install_game_data.py").string();
+    const std::string importer = (payload / "bin/import-game-resources").string();
+    const std::string destination = std::filesystem::path(gtk_entry_get_text(GTK_ENTRY(app.data))).parent_path().string();
+    std::vector<const gchar*> args{"python3", script.c_str(), source, "--importer", importer.c_str(),
+                                   "--destination", destination.c_str()};
+    if (hd) args.push_back("--hd-movies");
+    args.push_back(nullptr);
+    auto* launcher = g_subprocess_launcher_new(static_cast<GSubprocessFlags>(
+        G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE));
+    g_subprocess_launcher_set_child_setup(launcher, installer_group, nullptr, nullptr);
+    GError* error = nullptr;
+    app.installer = g_subprocess_launcher_spawnv(launcher, args.data(), &error);
+    g_object_unref(launcher);
+    g_free(source);
+    gtk_widget_destroy(dialog);
+    if (!app.installer) {
+        gtk_label_set_text(GTK_LABEL(app.status), error->message);
+        g_clear_error(&error); return;
+    }
+    app.cancelled = false;
+    gtk_label_set_text(GTK_LABEL(app.status), "Installing game data… Cancel stops the installation.");
+    gtk_widget_set_sensitive(app.playButton, FALSE);
+    gtk_widget_set_sensitive(app.installButton, FALSE);
+    app.pulse = g_timeout_add(100, pulse_progress, &app);
+    g_subprocess_communicate_utf8_async(app.installer, nullptr, nullptr, installed, &app);
+}
+void start(GtkButton*, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    const char* data = gtk_entry_get_text(GTK_ENTRY(app.data));
+    if (!std::filesystem::is_directory(data)) {
+        gtk_label_set_text(GTK_LABEL(app.status), "Choose an installed DATA directory.");
+        return;
+    }
+    app.set("data", data);
+    app.set("language", gtk_combo_box_get_active(GTK_COMBO_BOX(app.language)) == 1 ? "ru" : "en");
+    app.set("fullscreen", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app.fullscreen)) ? "true" : "false");
+    const gchar* mode = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.resolution));
+    app.set("resolution", mode ? mode : "current");
+    const auto parent = std::filesystem::path(app.configPath).parent_path();
+    if (g_mkdir_with_parents(parent.c_str(), 0700) != 0) {
+        gtk_label_set_text(GTK_LABEL(app.status), "Cannot create the settings directory.");
+        return;
+    }
+    gsize length = 0;
+    gchar* text = g_key_file_to_data(app.config, &length, nullptr);
+    GError* error = nullptr;
+    const bool saved = g_file_set_contents(app.configPath.c_str(), text, length, &error);
+    g_free(text);
+    if (!saved) {
+        gtk_label_set_text(GTK_LABEL(app.status), error->message);
+        g_clear_error(&error);
+        return;
+    }
+    app.play = true;
+    gtk_widget_destroy(app.window);
+}
+void browse(GtkButton*, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    auto* dialog = gtk_file_chooser_dialog_new("Choose game DATA", GTK_WINDOW(app.window),
+        GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, "Cancel", GTK_RESPONSE_CANCEL,
+        "Select", GTK_RESPONSE_ACCEPT, nullptr);
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        gchar* path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+        gtk_entry_set_text(GTK_ENTRY(app.data), path);
+        g_free(path);
+    }
+    gtk_widget_destroy(dialog);
+}
+int execute(Launcher& app) {
+    std::vector<char*> args{app.executable.data()};
+    for (auto& arg : app.arguments) args.push_back(arg.data());
+    args.push_back(nullptr);
+    execv(app.executable.c_str(), args.data());
+    std::fprintf(stderr, "freelancer launcher: %s: %s\n", app.executable.c_str(), std::strerror(errno));
+    return 1;
+}
+int play_saved(Launcher& app) {
+    if (!app.explicitData && !app.get("data", "").empty())
+        setenv("FREELANCER_DATA", app.get("data", "").c_str(), 1);
+    if (!app.explicitLanguage) setenv("FREELANCER_LANGUAGE", app.get("language", "en").c_str(), 1);
+    bool hasWindowMode = false, hasResolution = false;
+    for (const auto& arg : app.arguments) {
+        hasWindowMode |= arg == "+F" || arg == "-F" || arg == "+W" || arg == "-W";
+        hasResolution |= arg.size() > 2 && (arg[0] == '+' || arg[0] == '-') && arg[1] == 'M';
+    }
+    if (!hasWindowMode) app.arguments.push_back(app.get("fullscreen", "true") == "true" ? "-F" : "+F");
+    if (!hasResolution && app.get("resolution", "current") != "current")
+        setenv("FREELANCER_RESOLUTION", app.get("resolution", "current").c_str(), 1);
+    g_key_file_free(app.config);
+    return execute(app);
+}
+
+}
+int main(int argc, char** argv) {
+    Launcher app;
+    app.executable = (std::filesystem::canonical("/proc/self/exe").parent_path() / "freelancer").string();
+    bool bypass = !std::getenv("DISPLAY") && !std::getenv("WAYLAND_DISPLAY");
+    bool useSaved = false;
+    std::string requestedData, requestedLanguage;
+    if (const char* value = std::getenv("FREELANCER_DATA")) requestedData = value;
+    if (const char* value = std::getenv("FREELANCER_LANGUAGE")) requestedLanguage = value;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--no-launcher") { bypass = true; useSaved = true; setenv("FREELANCER_NO_LAUNCHER", "1", 1); continue; }
+        if (arg == "--launcher") continue;
+        if (arg == "--version" || arg == "--help" || arg == "--check-data") bypass = true;
+        if (arg == "--help") {
+            std::puts("Launcher: --no-launcher uses saved selections without opening a window.\n"
+                      "          --launcher opens the launcher before starting the game.\n");
+            std::fflush(stdout);
+        }
+        app.arguments.push_back(arg);
+        if ((arg == "--data" || arg == "--language") && i + 1 < argc) {
+            (arg == "--data" ? requestedData : requestedLanguage) = argv[++i];
+            app.arguments.push_back(argv[i]);
+        } else if (arg.rfind("--data=", 0) == 0) requestedData = arg.substr(7);
+        else if (arg.rfind("--language=", 0) == 0) requestedLanguage = arg.substr(11);
+    }
+    if (bypass && !useSaved) return execute(app);
+    app.explicitData = !requestedData.empty();
+    app.explicitLanguage = !requestedLanguage.empty();
+    app.configPath = std::string(g_get_user_config_dir()) + "/freelancer/launcher.ini";
+    g_key_file_load_from_file(app.config, app.configPath.c_str(), G_KEY_FILE_KEEP_COMMENTS, nullptr);
+    if (bypass) return play_saved(app);
+    if (!gtk_init_check(nullptr, nullptr)) {
+        std::fputs("freelancer launcher: cannot open the display; use --no-launcher\n", stderr);
+        return 2;
+    }
+    app.window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_title(GTK_WINDOW(app.window), "Freelancer");
+    gtk_window_set_default_size(GTK_WINDOW(app.window), 620, 360);
+    gtk_container_set_border_width(GTK_CONTAINER(app.window), 20);
+    auto* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
+    gtk_container_add(GTK_CONTAINER(app.window), box);
+    auto* heading = gtk_label_new(nullptr);
+    gtk_label_set_markup(GTK_LABEL(heading), "<big><b>Freelancer</b></big>");
+    gtk_widget_set_halign(heading, GTK_ALIGN_START);
+    gtk_box_pack_start(GTK_BOX(box), heading, FALSE, FALSE, 0);
+    auto* pathRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    app.data = gtk_entry_new();
+    const std::string defaultData = std::string(g_get_user_data_dir()) + "/freelancer/game/DATA";
+    gtk_entry_set_text(GTK_ENTRY(app.data), app.explicitData ? requestedData.c_str() : app.get("data", defaultData.c_str()).c_str());
+    gtk_box_pack_start(GTK_BOX(pathRow), app.data, TRUE, TRUE, 0);
+    auto* choose = gtk_button_new_with_label("Browse…");
+    gtk_box_pack_start(GTK_BOX(pathRow), choose, FALSE, FALSE, 0);
+    row(box, "Game DATA", pathRow);
+    gtk_widget_set_sensitive(pathRow, !app.explicitData);
+    g_signal_connect(choose, "clicked", G_CALLBACK(browse), &app);
+    app.language = gtk_combo_box_text_new();
+    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(app.language), "English");
+    gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(app.language), "Русский");
+    gtk_combo_box_set_active(GTK_COMBO_BOX(app.language), (app.explicitLanguage ? requestedLanguage : app.get("language", "en")) == "ru" ? 1 : 0);
+    row(box, "Language", app.language);
+    gtk_widget_set_sensitive(app.language, !app.explicitLanguage);
+    app.fullscreen = gtk_check_button_new_with_label("Fullscreen");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(app.fullscreen), app.get("fullscreen", "true") == "true");
+    row(box, "Window mode", app.fullscreen);
+    app.resolution = gtk_combo_box_text_new();
+    for (const char* mode : {"current", "1024x768", "1280x720", "1920x1080", "2560x1080", "2560x1440", "3440x1440", "3840x2160", "5120x1440"})
+        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.resolution), mode, std::strcmp(mode, "current") ? mode : "Current game setting");
+    if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.resolution), app.get("resolution", "current").c_str()))
+        gtk_combo_box_set_active(GTK_COMBO_BOX(app.resolution), 0);
+    row(box, "Resolution", app.resolution);
+    app.status = gtk_label_new("Choose settings, then Play. Command-line options take priority.");
+    gtk_label_set_line_wrap(GTK_LABEL(app.status), TRUE);
+    gtk_widget_set_halign(app.status, GTK_ALIGN_START);
+    gtk_box_pack_start(GTK_BOX(box), app.status, TRUE, TRUE, 0);
+    app.progress = gtk_progress_bar_new();
+    gtk_box_pack_start(GTK_BOX(box), app.progress, FALSE, FALSE, 0);
+    app.installButton = gtk_button_new_with_label("Install game data from ISO…");
+    gtk_box_pack_start(GTK_BOX(box), app.installButton, FALSE, FALSE, 0);
+    g_signal_connect(app.installButton, "clicked", G_CALLBACK(install), &app);
+    auto* buttons = gtk_button_box_new(GTK_ORIENTATION_HORIZONTAL);
+    gtk_button_box_set_layout(GTK_BUTTON_BOX(buttons), GTK_BUTTONBOX_END);
+    auto* cancelButton = gtk_button_new_with_label("Cancel");
+    auto* play = gtk_button_new_with_label("Play");
+    gtk_container_add(GTK_CONTAINER(buttons), cancelButton);
+    gtk_container_add(GTK_CONTAINER(buttons), play);
+    gtk_widget_set_can_default(play, TRUE);
+    gtk_window_set_default(GTK_WINDOW(app.window), play);
+    gtk_entry_set_activates_default(GTK_ENTRY(app.data), TRUE);
+    gtk_box_pack_start(GTK_BOX(box), buttons, FALSE, FALSE, 0);
+    app.playButton = play;
+    g_signal_connect(cancelButton, "clicked", G_CALLBACK(cancel), &app);
+    g_signal_connect(app.window, "delete-event", G_CALLBACK(closing), &app);
+    g_signal_connect(play, "clicked", G_CALLBACK(start), &app);
+    g_signal_connect(app.window, "destroy", G_CALLBACK(gtk_main_quit), nullptr);
+    gtk_widget_show_all(app.window);
+    gtk_widget_grab_focus(app.data);
+    gtk_main();
+    if (!app.play) return 0;
+    return play_saved(app);
+}

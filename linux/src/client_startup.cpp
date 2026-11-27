@@ -171,7 +171,7 @@ DataLanguageResult select_client_data_language(std::string& resolved, bool inter
             error = "language must be en or ru";
             return DataLanguageResult::Error;
         }
-    } else if (!alreadyRussian && interactive &&
+    } else if (!alreadyRussian && interactive && !std::getenv("FREELANCER_NO_LAUNCHER") &&
                (std::getenv("WAYLAND_DISPLAY") || std::getenv("DISPLAY")) &&
                std::filesystem::is_directory(russian)) {
         const auto result = choose_language(language, error);

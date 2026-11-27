@@ -209,6 +209,27 @@ void LoadStartupConfig(DisplaySettings* Options, const FClientCommandLine* Comma
 bool ApplyDisplayCmdlineOverrides(DisplaySettings* Mode, const FClientCommandLine* CommandLine)
 {
     bool bFound = false; // [ESP+local_6]
+#if defined(__linux__)
+    // Launcher selection follows the saved mode; explicit retail CLI below wins.
+    if (const char* Resolution = getenv("FREELANCER_RESOLUTION"))
+    {
+        char* End = nullptr;
+        const long Width = strtol(Resolution, &End, 10);
+        if (End != Resolution && *End == 'x')
+        {
+            const char* HeightText = End + 1;
+            const long Height = strtol(HeightText, &End, 10);
+            if (End != HeightText && *End == '\0' && Width >= 320 && Width <= 16384 &&
+                Height >= 200 && Height <= 16384)
+            {
+                Mode->width = static_cast<int>(Width);
+                Mode->height = static_cast<int>(Height);
+                bFound = true;
+            }
+        }
+    }
+#endif
+
 
     for (unsigned Index = 0; Index < CommandLine->Count; ++Index)
     {

@@ -232,6 +232,11 @@ if(FL_BUILD_LINUX_CORE)
   target_compile_options(fl-client-objects PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(fl-client-objects PRIVATE fl-linux-platform PkgConfig::SDL3)
   add_executable(freelancer src/client_entry.cpp src/client_startup.cpp)
+  pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0)
+  add_executable(freelancer-launcher tools/native_launcher.cpp)
+  target_link_libraries(freelancer-launcher PRIVATE PkgConfig::GTK3)
+  set_target_properties(freelancer-launcher PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
+
   set(FL_SYSTEM_GAME_DATA_ROOT "" CACHE PATH "Optional runtime installation root containing DATA")
   if(FL_SYSTEM_GAME_DATA_ROOT)
     if(NOT IS_ABSOLUTE "${FL_SYSTEM_GAME_DATA_ROOT}")
@@ -284,7 +289,7 @@ if(FL_BUILD_LINUX_CORE)
   # installs project output and runtime data explicitly, including DACOM modules.
   if(TARGET RP8)
     set(fl_appimage_targets
-      freelancer import-game-resources
+      freelancer freelancer-launcher import-game-resources
       fl-linux-platform fl-native-audio fl-native-acm movie ContentAPI fl-zlib
       dacom DALib Common Server Content rpclocal
       SoundManager SoundStreamer ReadFile x86math EngBase system
