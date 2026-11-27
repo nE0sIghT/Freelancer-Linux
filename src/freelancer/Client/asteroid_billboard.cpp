@@ -320,13 +320,13 @@ void FBillboardVertexCursor::Advance(int /*Unused*/)
 
 // ------------------------------------------------------------------ FAsteroidBillboardBatch
 
-static_assert(sizeof(FBillboardVertexCursor) == 8, "cursor is {ptr, stride}");
-static_assert(sizeof(FAsteroidBillboardBatch) == 0x84, "DAT_006797d0 object is 0x84 bytes");
-static_assert(offsetof(FAsteroidBillboardBatch, Lock) == 0x14, "batch lock out +0x14");
-static_assert(offsetof(FAsteroidBillboardBatch, Saved) == 0x28, "batch saved vertices +0x28");
-static_assert(offsetof(FAsteroidBillboardBatch, Flags) == 0x58, "batch flags +0x58");
-static_assert(offsetof(FAsteroidBillboardBatch, Color) == 0x68, "batch colour +0x68");
-static_assert(offsetof(FAsteroidBillboardBatch, PosCursor) == 0x6c, "batch cursors +0x6c");
+static_assert(sizeof(FBillboardVertexCursor) == 2 * sizeof(void*));
+static_assert(sizeof(FAsteroidBillboardBatch) == (sizeof(void*) == 4 ? 0x84 : 0xb0));
+static_assert(offsetof(FAsteroidBillboardBatch, Lock) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(offsetof(FAsteroidBillboardBatch, Saved) == (sizeof(void*) == 4 ? 0x28 : 0x3c));
+static_assert(offsetof(FAsteroidBillboardBatch, Flags) == (sizeof(void*) == 4 ? 0x58 : 0x6c));
+static_assert(offsetof(FAsteroidBillboardBatch, Color) == (sizeof(void*) == 4 ? 0x68 : 0x7c));
+static_assert(offsetof(FAsteroidBillboardBatch, PosCursor) == (sizeof(void*) == 4 ? 0x6c : 0x80));
 
 // LAB_0054dad0: FUN_0054daf0(0x142), atexit(LAB_0054db50).
 FAsteroidBillboardBatch G_AsteroidBillboardBatch(0x142);
@@ -337,8 +337,11 @@ FAsteroidBillboardBatch::FAsteroidBillboardBatch(unsigned InFvf)
     , Fvf(InFvf)
     , Pipeline(nullptr)
     , VbMgr(nullptr)
+    , Lock{}
     , LockedCount(0)
+    , Saved{}
     , Flags(0)
+    , Pad59{}
     , QuadCounter(0)
     , U(0.0f)
     , V(0.0f)
@@ -350,9 +353,6 @@ FAsteroidBillboardBatch::FAsteroidBillboardBatch(unsigned InFvf)
     // FUN_0054daf0: cursors {0, 0xc} / {0, 4} / {0, 8}, +0x08 = the FVF, +0x0c / +0x10 /
     // +0x24 / +0x04 / +0x5c zero, flags bits 0..2 cleared, colour -1, UV 0, primitive
     // 0x7fffffff. Lock and Saved are not written; the static object starts zeroed.
-    memset(&Lock, 0, sizeof(Lock));
-    memset(Saved, 0, sizeof(Saved));
-    memset(Pad59, 0, sizeof(Pad59));
 }
 
 FAsteroidBillboardBatch::~FAsteroidBillboardBatch()

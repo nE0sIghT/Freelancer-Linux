@@ -30,7 +30,7 @@ struct IMaterial;
 
 // One billboard rock, 0x20 bytes: the array FUN_0054de10 allocates at block +0x0C (operator new
 // of RockCount << 5) and FUN_0054e900 / FUN_0054f9f0 walk.
-#pragma pack(push, 1)
+// The vertex members are naturally aligned at their retail offsets on both architectures.
 struct FAsteroidBillboardRock
 {
     float Pos[3];                     // +0x00 zeroed by FUN_0054de10, placed by FUN_0054e900
@@ -44,14 +44,13 @@ struct FAsteroidBillboardRock
     unsigned char Pad19[3];
     float Phase;                      // +0x1C Index / RockCount, the density-cull threshold
 };
-#pragma pack(pop)
 
 static_assert(sizeof(FAsteroidBillboardRock) == 0x20, "billboard rock stride 0x20");
 
 // Billboard subobject at FCliAsteroid+0x19C (FUN_0054dbe0 this). Size through Flag7C+pad = 0x80,
 // so Flag21C of the parent sits immediately after at +0x21C. Retail source:
 // Client\Space\SpaceTerrainRenderComp.cpp (the FDUMP path at .rdata:005e0b08).
-#pragma pack(push, 1)
+// The host layout aligns its pointers naturally and keeps the i686 retail offsets.
 struct FAsteroidBillboardBlock
 {
     float Float00;                    // +0x00 (+0x19C) ctor 2500; FUN_0054de10: the fade radius
@@ -89,27 +88,96 @@ struct FAsteroidBillboardBlock
     unsigned char Flag7C;             // +0x7C (+0x218)
     unsigned char Pad7D[3];
 };
-#pragma pack(pop)
 
-static_assert(sizeof(FAsteroidBillboardBlock) == 0x80, "Billboard block 0x80");
-static_assert(offsetof(FAsteroidBillboardBlock, Rocks) == 0x0C, "billboard Rocks +0x0C");
-static_assert(offsetof(FAsteroidBillboardBlock, Up) == 0x34, "billboard Up +0x34");
-static_assert(offsetof(FAsteroidBillboardBlock, MaxLights) == 0x48, "billboard MaxLights +0x48");
-static_assert(offsetof(FAsteroidBillboardBlock, TintedDiffuse0) == 0x4C, "billboard diffuse +0x4C");
-static_assert(offsetof(FAsteroidBillboardBlock, AmbientIntensity) == 0x70, "billboard amb +0x70");
+// i686: the retail 0x80 image, pinned to its literal offsets; LP64: the measured natural
+// shape of the widened block (verified with this exact layout; the offsets shift wherever a
+// pointer widens past a float, e.g. Up 0x34 -> 0x48, AmbientIntensity 0x70 -> 0x84).
+static_assert(sizeof(FAsteroidBillboardBlock) == (sizeof(void*) == 4 ? 0x80 : 0x98),
+              "Billboard block 0x80 on i686");
+static_assert(offsetof(FAsteroidBillboardBlock, Rocks) == (sizeof(void*) == 4 ? 0x0C : 0x10),
+              "billboard Rocks +0x0C on i686");
+static_assert(offsetof(FAsteroidBillboardBlock, Up) == (sizeof(void*) == 4 ? 0x34 : 0x48),
+              "billboard Up +0x34 on i686");
+static_assert(offsetof(FAsteroidBillboardBlock, MaxLights) == (sizeof(void*) == 4 ? 0x48 : 0x5C),
+              "billboard MaxLights +0x48 on i686");
+static_assert(offsetof(FAsteroidBillboardBlock, TintedDiffuse0) ==
+              (sizeof(void*) == 4 ? 0x4C : 0x60), "billboard diffuse +0x4C on i686");
+static_assert(offsetof(FAsteroidBillboardBlock, AmbientIntensity) ==
+              (sizeof(void*) == 4 ? 0x70 : 0x84), "billboard amb +0x70 on i686");
 
 // FUN_0051feb0 fills the vertex-source descriptor at FCliAsteroid+0x30 (0x70 bytes): the
 // published FRpVertexSrcDesc (render/IRenderPipeline.h), flags 2, five streams into the
 // merged 0x2C-byte vertices -- position +0 (0xc), normal +0xc (0xc), diffuse +0x18 (4),
 // texcoord 0 +0x1c (8), texcoord 1 +0x24 (8) -- FVF 0x252 (XYZ | NORMAL | DIFFUSE | TEX2).
-static_assert(sizeof(FRpVertexSrcDesc) == 0x70, "MeshDesc 0x70 at +0x30");
+static_assert(sizeof(FRpVertexSrcDesc) == (sizeof(void*) == 4 ? 0x70 : 0xB0),
+              "MeshDesc 0x70 at +0x30 on i686 (LP64: the widened descriptor, see IRenderPipeline.h)");
+
+// The [Band] / ExclusionBand record, 0x84 bytes: FUN_0054c580 initializes it in place,
+// FUN_0054c630 parses [Band] keys into it, FUN_0054c8b0 builds its ring/spoke particle
+// meshes, and FUN_0054c600 frees those buffers. It lives embedded in FCliAsteroid at +0xFC
+// and heap-allocated one per exclusion band (the BandBegin vector, operator new here).
+// Four retail slots carry pointers (+0x00 shape, +0x04 zone,
+// +0x3c particle buffer, +0x60 spoke buffer), so this is typed storage, not a raw byte
+// blob -- the BandF/BandU dword devices and the this+0xNN byte reads that walked it are
+// replaced by these members. The i686 layout is the retail 0x84 image byte-for-byte.
+struct FAsteroidBand
+{
+    FTexShape const* Shape;          // +0x00  [Band] shape; BandDrawPiece binds its frame 0
+    Universe::IZone const* Zone;     // +0x04  the zone the band wraps (get_zone returns const;
+                                     //        the embedded band's FCliAsteroid::Zone converts)
+    float AmbientIntensity;          // +0x08  [Band] ambient_intensity (BandParseIni)
+    float TintedDiffuse[3];          // +0x0c  color_shift * diffuse (FUN_0054d970)
+    float TintedAmbient[3];          // +0x18  color_shift * ambient (FUN_0054d970)
+    float ColorShift[3];             // +0x24  [Band] color_shift
+    float AmbientIncrease[3];        // +0x30  scaled FlagD0..D2 (FUN_0054dab0)
+    float* Particles;                // +0x3c  ParticleCount 15-float ring-particle entries;
+                                     //        operator delete; the +0x38 byte of an entry is
+                                     //        its tint-pass flag
+    float Aspect;                    // +0x40  [Band] texture_aspect (x1.15 at parse)
+    unsigned ParticleCount;          // +0x44
+    float Height;                    // +0x48  [Band] height
+    unsigned VertIncrease;           // +0x4c  [Band] vert_increase
+    unsigned CullMode;               // +0x50  [Band] cull_mode
+    float MaxAlpha;                  // +0x54  band fade fraction; BandUpdate < 0.001 drops
+    unsigned RenderParts;            // +0x58  [Band] render_parts == spoke count
+    unsigned PieceBase;              // +0x5c  first piece index owned by this band
+    unsigned char* Spokes;           // +0x60  RenderParts 0x18-byte spoke entries {start, end,
+                                     //        pos[3], axis[3], ..., fade at +0x34}; operator delete
+    float Fade[4];                   // +0x64  fade distances squared against spokes (FUN_0054d410)
+    unsigned char OffsetPercent;     // +0x74  1 = offset_percent, 0 = offset_dist
+    unsigned char Pad75[3];
+    float Offset;                    // +0x78  the parsed offset value
+    unsigned char bLightingBaked;    // +0x7c  band lighting baked once
+    unsigned char Pad7D[3];
+    unsigned LightingBakeCount;      // +0x80  per-frame count before the one bake (FUN_0054d410)
+};
+static_assert(sizeof(FAsteroidBand) == (sizeof(void*) == 4 ? 0x84 : 0x98),
+              "band blob 0x84 on i686");
+static_assert(offsetof(FAsteroidBand, Zone) == (sizeof(void*) == 4 ? 0x04 : 0x08), "band zone");
+static_assert(offsetof(FAsteroidBand, Particles) == (sizeof(void*) == 4 ? 0x3C : 0x48),
+              "band particles");
+static_assert(offsetof(FAsteroidBand, Aspect) == (sizeof(void*) == 4 ? 0x40 : 0x50),
+              "band texture_aspect");
+static_assert(offsetof(FAsteroidBand, ParticleCount) == (sizeof(void*) == 4 ? 0x44 : 0x54),
+              "band particle count");
+static_assert(offsetof(FAsteroidBand, RenderParts) == (sizeof(void*) == 4 ? 0x58 : 0x68),
+              "band render_parts");
+static_assert(offsetof(FAsteroidBand, PieceBase) == (sizeof(void*) == 4 ? 0x5C : 0x6C),
+              "band piece base");
+static_assert(offsetof(FAsteroidBand, Spokes) == (sizeof(void*) == 4 ? 0x60 : 0x70), "band spokes");
+static_assert(offsetof(FAsteroidBand, Offset) == (sizeof(void*) == 4 ? 0x78 : 0x8C), "band offset");
+static_assert(offsetof(FAsteroidBand, LightingBakeCount) ==
+              (sizeof(void*) == 4 ? 0x80 : 0x94), "band bake count");
 
 struct FCliAsteroid
 {
     unsigned char Flag00;                              // +0x00
     unsigned char Pad01[3];
     CmnAsteroid::CAsteroidField* CmnField;             // +0x04
-    unsigned char MapAt08[0x14];                       // +0x08
+    // +0x08 -- the cube-map slot; cli_asteroid_med placement-constructs
+    // FOwningSlot<FCliAsteroidCubeMap> here (a heap-map pointer on Linux, whose LP64
+    // alignment the retail byte array does not promise). 0x14 bytes hold it at both widths.
+    alignas(void*) unsigned char MapAt08[0x14];
     Universe::IZone* Zone;                             // +0x1C
     int CubeSize;                                      // +0x20
     int FillDistAt24;                                  // +0x24
@@ -139,14 +207,14 @@ struct FCliAsteroid
     alignas(FShapeDB) unsigned char ShapeDbE0[kShapeDbStorageBytes]; // +0xE0 on i686
     unsigned char FlagF8;                              // +0xF8  [Band]
     unsigned char PadF9[3];
-    unsigned char BandBlob[0x84];                      // +0xFC  FUN_0054c580 / Band
+    FAsteroidBand Band;                                // +0xFC  FUN_0054c580 / exclusion band
     unsigned char Flag180;
     unsigned char Pad181[3];
     unsigned char VecAlloc184;
     unsigned char Pad185[3];
-    unsigned char** BandBegin;                         // +0x188  ExclusionBand* vector
-    unsigned char** BandEnd;                           // +0x18C
-    unsigned char** BandCap;                           // +0x190
+    FAsteroidBand** BandBegin;                         // +0x188  ExclusionBand* vector
+    FAsteroidBand** BandEnd;                           // +0x18C
+    FAsteroidBand** BandCap;                           // +0x190
     unsigned BandVertSum;                              // +0x194
     unsigned char Flag198;                             // +0x198  [AsteroidBillboards]
     unsigned char Pad199[3];
@@ -164,35 +232,55 @@ struct FCliAsteroid
 };
 
 
-static_assert(sizeof(FCliAsteroid) == 0x238, "FCliAsteroid must match retail operator_new(0x238)");
+// i686: retail's operator_new(0x238) image pinned to its literal offsets (every member is
+// naturally aligned). The LP64 fields follow the native pointer width and alignment.
+static_assert(sizeof(FCliAsteroid) == (sizeof(void*) == 4 ? 0x238 : 0x2E8),
+              "FCliAsteroid must match retail operator_new(0x238) on i686");
 static_assert(offsetof(FCliAsteroid, CmnField) == sizeof(void*));
+static_assert(offsetof(FCliAsteroid, MapAt08) == 2 * sizeof(void*));
 static_assert(alignof(FCliAsteroid) >= alignof(FShapeDB));
 static_assert(offsetof(FCliAsteroid, ShapeDbE0) % alignof(FShapeDB) == 0);
-static_assert(offsetof(FCliAsteroid, Zone) == 0x1C, "Zone +0x1C");
-static_assert(offsetof(FCliAsteroid, CubeSize) == 0x20, "CubeSize +0x20");
-static_assert(offsetof(FCliAsteroid, FillDistAt24) == 0x24, "FillDistAt24 +0x24");
-static_assert(offsetof(FCliAsteroid, EmptyCubeFreq) == 0x28, "EmptyCubeFreq +0x28");
-static_assert(offsetof(FCliAsteroid, Flag2C) == 0x2C, "Flag2C +0x2C");
-static_assert(offsetof(FCliAsteroid, MeshDesc) == 0x30, "MeshDesc +0x30");
-static_assert(offsetof(FCliAsteroid, Material) == 0xA0, "Material +0xA0");
-static_assert(offsetof(FCliAsteroid, MeshVerts) == 0xA4, "MeshVerts +0xA4");
-static_assert(offsetof(FCliAsteroid, MeshIndices) == 0xA8, "MeshIndices +0xA8");
-static_assert(offsetof(FCliAsteroid, MeshIndexCount) == 0xAC, "MeshIndexCount +0xAC");
-static_assert(offsetof(FCliAsteroid, TintB4) == 0xB4, "TintB4 +0xB4");
-static_assert(offsetof(FCliAsteroid, ScaleCC) == 0xCC, "ScaleCC +0xCC");
-static_assert(offsetof(FCliAsteroid, FlagF8) == 0xF8, "FlagF8 +0xF8");
-static_assert(offsetof(FCliAsteroid, BandBlob) == 0xFC, "BandBlob +0xFC");
-static_assert(offsetof(FCliAsteroid, Flag180) == 0x180, "Flag180 +0x180");
-static_assert(offsetof(FCliAsteroid, BandBegin) == 0x188, "BandBegin +0x188");
-static_assert(offsetof(FCliAsteroid, Flag198) == 0x198, "Flag198 +0x198");
-static_assert(offsetof(FCliAsteroid, Billboard) == 0x19C, "Billboard +0x19C");
-static_assert(offsetof(FCliAsteroid, Billboard.StartDist) == 0x1A4, "StartDist +0x1A4");
-static_assert(offsetof(FCliAsteroid, Billboard.Count) == 0x1AC, "Count +0x1AC");
-static_assert(offsetof(FCliAsteroid, Billboard.ColorShift0) == 0x200, "ColorShift +0x200");
-static_assert(offsetof(FCliAsteroid, Flag21C) == 0x21C, "Flag21C +0x21C");
-static_assert(offsetof(FCliAsteroid, DynBegin) == 0x224, "DynBegin +0x224");
-static_assert(offsetof(FCliAsteroid, Scale230) == 0x230, "Scale230 +0x230");
-static_assert(offsetof(FCliAsteroid, Flag234) == 0x234, "Flag234 +0x234");
+static_assert(offsetof(FCliAsteroid, Zone) == (sizeof(void*) == 4 ? 0x1C : 0x28), "Zone");
+static_assert(offsetof(FCliAsteroid, CubeSize) == (sizeof(void*) == 4 ? 0x20 : 0x30), "CubeSize");
+static_assert(offsetof(FCliAsteroid, FillDistAt24) == (sizeof(void*) == 4 ? 0x24 : 0x34),
+              "FillDistAt24");
+static_assert(offsetof(FCliAsteroid, EmptyCubeFreq) == (sizeof(void*) == 4 ? 0x28 : 0x38),
+              "EmptyCubeFreq");
+static_assert(offsetof(FCliAsteroid, Flag2C) == (sizeof(void*) == 4 ? 0x2C : 0x3C), "Flag2C");
+static_assert(offsetof(FCliAsteroid, MeshDesc) == (sizeof(void*) == 4 ? 0x30 : 0x40), "MeshDesc");
+static_assert(offsetof(FCliAsteroid, Material) == (sizeof(void*) == 4 ? 0xA0 : 0xF0), "Material");
+static_assert(offsetof(FCliAsteroid, MeshVerts) == (sizeof(void*) == 4 ? 0xA4 : 0xF8), "MeshVerts");
+static_assert(offsetof(FCliAsteroid, MeshIndices) == (sizeof(void*) == 4 ? 0xA8 : 0x100),
+              "MeshIndices");
+static_assert(offsetof(FCliAsteroid, MeshIndexCount) == (sizeof(void*) == 4 ? 0xAC : 0x108),
+              "MeshIndexCount");
+static_assert(offsetof(FCliAsteroid, TintB4) == (sizeof(void*) == 4 ? 0xB4 : 0x110), "TintB4");
+static_assert(offsetof(FCliAsteroid, ScaleCC) == (sizeof(void*) == 4 ? 0xCC : 0x128), "ScaleCC");
+static_assert(offsetof(FCliAsteroid, LightingNebula) == (sizeof(void*) == 4 ? 0xD4 : 0x130),
+              "LightingNebula (retail ZeroD4)");
+static_assert(offsetof(FCliAsteroid, ExclusionMgr) == (sizeof(void*) == 4 ? 0xDC : 0x140),
+              "ExclusionMgr");
+static_assert(offsetof(FCliAsteroid, ShapeDbE0) == (sizeof(void*) == 4 ? 0xE0 : 0x148),
+              "ShapeDbE0");
+static_assert(offsetof(FCliAsteroid, FlagF8) == (sizeof(void*) == 4 ? 0xF8 : 0x160), "FlagF8");
+static_assert(offsetof(FCliAsteroid, Band) == (sizeof(void*) == 4 ? 0xFC : 0x168),
+              "embedded [Band] +0xFC on i686");
+static_assert(offsetof(FCliAsteroid, Flag180) == (sizeof(void*) == 4 ? 0x180 : 0x200), "Flag180");
+static_assert(offsetof(FCliAsteroid, BandBegin) == (sizeof(void*) == 4 ? 0x188 : 0x208),
+              "BandBegin");
+static_assert(offsetof(FCliAsteroid, Flag198) == (sizeof(void*) == 4 ? 0x198 : 0x224), "Flag198");
+static_assert(offsetof(FCliAsteroid, Billboard) == (sizeof(void*) == 4 ? 0x19C : 0x228),
+              "Billboard +0x19C on i686");
+static_assert(offsetof(FCliAsteroid, Billboard.StartDist) ==
+              (sizeof(void*) == 4 ? 0x1A4 : 0x230), "StartDist");
+static_assert(offsetof(FCliAsteroid, Billboard.Count) == (sizeof(void*) == 4 ? 0x1AC : 0x240),
+              "Count");
+static_assert(offsetof(FCliAsteroid, Billboard.ColorShift0) ==
+              (sizeof(void*) == 4 ? 0x200 : 0x2A0), "ColorShift");
+static_assert(offsetof(FCliAsteroid, Flag21C) == (sizeof(void*) == 4 ? 0x21C : 0x2C0), "Flag21C");
+static_assert(offsetof(FCliAsteroid, DynBegin) == (sizeof(void*) == 4 ? 0x224 : 0x2C8), "DynBegin");
+static_assert(offsetof(FCliAsteroid, Scale230) == (sizeof(void*) == 4 ? 0x230 : 0x2E0), "Scale230");
+static_assert(offsetof(FCliAsteroid, Flag234) == (sizeof(void*) == 4 ? 0x234 : 0x2E4), "Flag234");
 
 class FCliDynamicAsteroidGameobj; // cli_asteroid_dynamic.h
 struct IMaterial;                 // render/IMaterial.h
@@ -206,13 +294,14 @@ struct FCliDynamicAsteroidMesh
     unsigned short* Indices;   // +0x08  operator new(IndexCount * 2); IRenderableMesh slot 6
     int IndexCount;            // +0x0c  IRenderableMesh slot 5
 };
-static_assert(sizeof(FCliDynamicAsteroidMesh) == 0x10, "dynamic asteroid mesh block 0x10");
+static_assert(sizeof(FCliDynamicAsteroidMesh) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "dynamic asteroid mesh block 0x10 on i686");
 
 // Client DynamicAsteroids manager — operator_new(0xE8), ctor FUN_005256a0.
 // Distinct from Archetype::DynamicAsteroid (0x5C Root) and CDynamicAsteroid (CObject).
 // Stored in FCliAsteroid DynBegin/DynEnd vector (+0x224). Its functions live in
 // cli_asteroid_dynamic.{h,cpp}.
-#pragma pack(push, 1)
+// Naturally aligned members keep the i686 retail offsets.
 struct FCliDynamicAsteroid
 {
     Universe::IZone* Zone;                       // +0x00
@@ -247,29 +336,47 @@ struct FCliDynamicAsteroid
     float DetailScale;                           // +0xE0
     float InvDetailScale;                        // +0xE4
 };
-#pragma pack(pop)
 
-static_assert(sizeof(FCliDynamicAsteroid) == 0xE8, "FCliDynamicAsteroid must be 0xE8");
-static_assert(offsetof(FCliDynamicAsteroid, CmnField) == 0x04, "Dyn CmnField +0x04");
-static_assert(offsetof(FCliDynamicAsteroid, Arch) == 0x08, "Dyn Arch +0x08");
-static_assert(offsetof(FCliDynamicAsteroid, SlotPtrs) == 0x0C, "Dyn SlotPtrs +0x0C");
-static_assert(offsetof(FCliDynamicAsteroid, CountIni) == 0x10, "Dyn CountIni +0x10");
-static_assert(offsetof(FCliDynamicAsteroid, SlotCount) == 0x14, "Dyn SlotCount +0x14");
-static_assert(offsetof(FCliDynamicAsteroid, MaxVelocity) == 0x18, "Dyn MaxVelocity +0x18");
-static_assert(offsetof(FCliDynamicAsteroid, PlacementRadius) == 0x20, "Dyn PlacementRadius +0x20");
-static_assert(offsetof(FCliDynamicAsteroid, CameraPos) == 0x28, "Dyn CameraPos +0x28");
-static_assert(offsetof(FCliDynamicAsteroid, bSpawnAllowed) == 0x34, "Dyn +0x34");
-static_assert(offsetof(FCliDynamicAsteroid, bAnyVisible) == 0x35, "Dyn +0x35");
-static_assert(offsetof(FCliDynamicAsteroid, MeshDesc) == 0x38, "Dyn MeshDesc +0x38");
-static_assert(offsetof(FCliDynamicAsteroid, Material) == 0xA8, "Dyn Material +0xA8");
-static_assert(offsetof(FCliDynamicAsteroid, PrimitiveType) == 0xAC, "Dyn PrimitiveType +0xAC");
-static_assert(offsetof(FCliDynamicAsteroid, Mesh) == 0xB0, "Dyn Mesh +0xB0");
-static_assert(offsetof(FCliDynamicAsteroid, MeshVertTotal) == 0xB4, "Dyn +0xB4");
-static_assert(offsetof(FCliDynamicAsteroid, MeshIndexTotal) == 0xB8, "Dyn +0xB8");
-static_assert(offsetof(FCliDynamicAsteroid, TintedDiffuse0) == 0xBC, "Dyn TintedDiffuse +0xBC");
-static_assert(offsetof(FCliDynamicAsteroid, ColorShift0) == 0xD4, "Dyn ColorShift +0xD4");
-static_assert(offsetof(FCliDynamicAsteroid, DetailScale) == 0xE0, "Dyn DetailScale +0xE0");
-static_assert(offsetof(FCliDynamicAsteroid, InvDetailScale) == 0xE4, "Dyn InvDetailScale +0xE4");
+// i686: the retail 0xE8 image at literal offsets; LP64: measured native shape.
+static_assert(sizeof(FCliDynamicAsteroid) == (sizeof(void*) == 4 ? 0xE8 : 0x148),
+              "FCliDynamicAsteroid must be 0xE8 on i686");
+static_assert(offsetof(FCliDynamicAsteroid, CmnField) == sizeof(void*), "Dyn CmnField");
+static_assert(offsetof(FCliDynamicAsteroid, Arch) == 2 * sizeof(void*), "Dyn Arch");
+static_assert(offsetof(FCliDynamicAsteroid, SlotPtrs) == 3 * sizeof(void*), "Dyn SlotPtrs");
+static_assert(offsetof(FCliDynamicAsteroid, CountIni) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "Dyn CountIni");
+static_assert(offsetof(FCliDynamicAsteroid, SlotCount) == (sizeof(void*) == 4 ? 0x14 : 0x24),
+              "Dyn SlotCount");
+static_assert(offsetof(FCliDynamicAsteroid, MaxVelocity) == (sizeof(void*) == 4 ? 0x18 : 0x28),
+              "Dyn MaxVelocity");
+static_assert(offsetof(FCliDynamicAsteroid, PlacementRadius) ==
+              (sizeof(void*) == 4 ? 0x20 : 0x30), "Dyn PlacementRadius");
+static_assert(offsetof(FCliDynamicAsteroid, CameraPos) == (sizeof(void*) == 4 ? 0x28 : 0x38),
+              "Dyn CameraPos");
+static_assert(offsetof(FCliDynamicAsteroid, bSpawnAllowed) ==
+              (sizeof(void*) == 4 ? 0x34 : 0x44), "Dyn +0x34");
+static_assert(offsetof(FCliDynamicAsteroid, bAnyVisible) == (sizeof(void*) == 4 ? 0x35 : 0x45),
+              "Dyn +0x35");
+static_assert(offsetof(FCliDynamicAsteroid, MeshDesc) == (sizeof(void*) == 4 ? 0x38 : 0x48),
+              "Dyn MeshDesc");
+static_assert(offsetof(FCliDynamicAsteroid, Material) == (sizeof(void*) == 4 ? 0xA8 : 0xF8),
+              "Dyn Material");
+static_assert(offsetof(FCliDynamicAsteroid, PrimitiveType) ==
+              (sizeof(void*) == 4 ? 0xAC : 0x100), "Dyn PrimitiveType");
+static_assert(offsetof(FCliDynamicAsteroid, Mesh) == (sizeof(void*) == 4 ? 0xB0 : 0x108),
+              "Dyn Mesh");
+static_assert(offsetof(FCliDynamicAsteroid, MeshVertTotal) ==
+              (sizeof(void*) == 4 ? 0xB4 : 0x110), "Dyn +0xB4");
+static_assert(offsetof(FCliDynamicAsteroid, MeshIndexTotal) ==
+              (sizeof(void*) == 4 ? 0xB8 : 0x114), "Dyn +0xB8");
+static_assert(offsetof(FCliDynamicAsteroid, TintedDiffuse0) ==
+              (sizeof(void*) == 4 ? 0xBC : 0x118), "Dyn TintedDiffuse");
+static_assert(offsetof(FCliDynamicAsteroid, ColorShift0) == (sizeof(void*) == 4 ? 0xD4 : 0x130),
+              "Dyn ColorShift");
+static_assert(offsetof(FCliDynamicAsteroid, DetailScale) == (sizeof(void*) == 4 ? 0xE0 : 0x13C),
+              "Dyn DetailScale");
+static_assert(offsetof(FCliDynamicAsteroid, InvDetailScale) ==
+              (sizeof(void*) == 4 ? 0xE4 : 0x140), "Dyn InvDetailScale");
 
 FCliAsteroid* CliAsteroidConstruct(FCliAsteroid* This);
 // FUN_0051ff50(file, zone) — caller: the [Asteroids] arm of the system INI load FUN_00553740.
@@ -300,7 +407,7 @@ void CliAsteroidApplyGlobalDetail(float Detail);
 void CliAsteroidLoadFieldIni(FCliAsteroid* This, char const* FieldIniRel);
 unsigned CliAsteroidRegistryCount();
 
-// FUN_00524730 — BandBlob[0x16] (+0x154) + BandVertSum (+0x194).
+// FUN_00524730 — Band.RenderParts (+0x154) + BandVertSum (+0x194).
 int CliAsteroidPieceCount(FCliAsteroid* Field);
 // FUN_00524740 / FUN_0054d920 — piece world position; returns OutXYZ (zeroed, with an FDUMP
 // warning, for a piece no band holds).

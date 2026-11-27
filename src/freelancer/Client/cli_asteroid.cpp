@@ -35,6 +35,7 @@
 #include "x86math.h"
 
 #include <list>
+#include <memory>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -113,88 +114,74 @@ namespace
         return static_cast<int>(V);
     }
 
-    // ---- Band blob dword accessors (FUN_0054c580 / 0054c630 / 0054d970 / 0054dab0) ----
-
-    float* BandF(unsigned char* Blob, int DwordIndex)
+    // ---- Band record helpers (FUN_0054c580 / 0054c630 / 0054d970 / 0054dab0) ----
+    // FUN_0054c580 (__thiscall on the band record), in listing order. It writes nothing else:
+    // +0x08 (AmbientIntensity), +0x7c (bLightingBaked), +0x80 (LightingBakeCount) and the pad
+    // bytes +0x75..+0x77 keep whatever the storage held -- BandParseIni (FUN_0054c630) sets
+    // +0x08 / +0x58 / +0x7c / +0x80 when a section is read.
+    void InitBand(FAsteroidBand* Band)
     {
-        return reinterpret_cast<float*>(Blob) + DwordIndex;
-    }
-
-    unsigned* BandU(unsigned char* Blob, int DwordIndex)
-    {
-        return reinterpret_cast<unsigned*>(Blob) + DwordIndex;
-    }
-
-    // FUN_0054c580 (__thiscall on the 0x84 blob), in listing order. It writes nothing else:
-    // +0x08, +0x7c, +0x80 and the pad bytes +0x75..+0x77 keep whatever the storage held --
-    // BandParseIni (FUN_0054c630) sets +0x08 / +0x58 / +0x7c / +0x80 when a section is read.
-    void InitBandBlob(unsigned char* Blob)
-    {
-        *BandF(Blob, 3) = 1.0f;         // +0x0c..+0x2c = 0x3f800000
-        *BandF(Blob, 4) = 1.0f;
-        *BandF(Blob, 5) = 1.0f;
-        *BandF(Blob, 6) = 1.0f;
-        *BandF(Blob, 7) = 1.0f;
-        *BandF(Blob, 8) = 1.0f;
-        *BandF(Blob, 9) = 1.0f;
-        *BandF(Blob, 10) = 1.0f;
-        *BandF(Blob, 11) = 1.0f;
-        *BandU(Blob, 0xc) = 0;          // +0x30
-        *BandU(Blob, 0xd) = 0;          // +0x34
-        *BandU(Blob, 0xe) = 0;          // +0x38
-        *BandU(Blob, 0) = 0;            // +0x00
-        *BandU(Blob, 1) = 0;            // +0x04
-        *BandU(Blob, 0xf) = 0;          // +0x3c
-        *BandU(Blob, 0x11) = 0;         // +0x44
-        *BandF(Blob, 0x12) = 1000.0f;   // +0x48 0x447a0000
-        *BandF(Blob, 0x19) = 1500.0f;   // +0x64 0x44bb8000
-        *BandF(Blob, 0x1a) = 2500.0f;   // +0x68 0x451c4000
-        *BandF(Blob, 0x1b) = 100000.0f; // +0x6c 0x47c35000
-        *BandF(Blob, 0x1c) = 130000.0f; // +0x70 0x47fde800
-        *BandU(Blob, 0x1e) = 0;         // +0x78
-        Blob[0x1d * 4] = 0;             // byte +0x74
-        *BandF(Blob, 0x10) = 1.0f;      // +0x40
-        *BandU(Blob, 0x13) = 1;         // +0x4c
-        *BandU(Blob, 0x18) = 0;         // +0x60
-        *BandU(Blob, 0x16) = 0;         // +0x58
-        *BandU(Blob, 0x14) = 0;         // +0x50
-        *BandU(Blob, 0x17) = 0;         // +0x5c
-        *BandF(Blob, 0x15) = 1.0f;      // +0x54
+        Band->TintedDiffuse[0] = 1.0f;      // +0x0c..+0x2c = 0x3f800000 (dword 3..0xb)
+        Band->TintedDiffuse[1] = 1.0f;
+        Band->TintedDiffuse[2] = 1.0f;
+        Band->TintedAmbient[0] = 1.0f;
+        Band->TintedAmbient[1] = 1.0f;
+        Band->TintedAmbient[2] = 1.0f;
+        Band->ColorShift[0] = 1.0f;
+        Band->ColorShift[1] = 1.0f;
+        Band->ColorShift[2] = 1.0f;
+        Band->AmbientIncrease[0] = 0.0f;    // +0x30 (dword 0xc)
+        Band->AmbientIncrease[1] = 0.0f;    // +0x34
+        Band->AmbientIncrease[2] = 0.0f;    // +0x38
+        Band->Shape = nullptr;              // +0x00
+        Band->Zone = nullptr;               // +0x04
+        Band->Particles = nullptr;          // +0x3c (dword 0xf)
+        Band->ParticleCount = 0;            // +0x44 (dword 0x11)
+        Band->Height = 1000.0f;             // +0x48 0x447a0000
+        Band->Fade[0] = 1500.0f;            // +0x64 0x44bb8000
+        Band->Fade[1] = 2500.0f;            // +0x68 0x451c4000
+        Band->Fade[2] = 100000.0f;          // +0x6c 0x47c35000
+        Band->Fade[3] = 130000.0f;          // +0x70 0x47fde800
+        Band->Offset = 0.0f;                // +0x78 (dword 0x1e)
+        Band->OffsetPercent = 0;            // +0x74 (byte)
+        Band->Aspect = 1.0f;                // +0x40 (dword 0x10)
+        Band->VertIncrease = 1;             // +0x4c (dword 0x13)
+        Band->Spokes = nullptr;             // +0x60 (dword 0x18)
+        Band->RenderParts = 0;              // +0x58 (dword 0x16)
+        Band->CullMode = 0;                 // +0x50 (dword 0x14)
+        Band->PieceBase = 0;                // +0x5c (dword 0x17)
+        Band->MaxAlpha = 1.0f;              // +0x54 (dword 0x15)
     }
 
     // FUN_0054d970(band, diffuse_tint, ambient_tint)
-    void BandApplyTints(unsigned char* Blob, float const* Diffuse, float const* Ambient)
+    void BandApplyTints(FAsteroidBand* Band, float const* Diffuse, float const* Ambient)
     {
-        float* Cs0 = BandF(Blob, 9);
-        float* OutD = BandF(Blob, 3);
-        float* OutA = BandF(Blob, 6);
-        OutD[0] = ClampTintUpper(Cs0[0] * Diffuse[0]);
-        OutD[1] = ClampTintUpper(Cs0[1] * Diffuse[1]);
-        OutD[2] = ClampTintUpper(Cs0[2] * Diffuse[2]);
-        OutA[0] = ClampTintUpper(Cs0[0] * Ambient[0]);
-        OutA[1] = ClampTintUpper(Cs0[1] * Ambient[1]);
-        OutA[2] = ClampTintUpper(Cs0[2] * Ambient[2]);
+        for (int C = 0; C < 3; ++C)
+        {
+            Band->TintedDiffuse[C] = ClampTintUpper(Band->ColorShift[C] * Diffuse[C]); // +0x0c..
+            Band->TintedAmbient[C] = ClampTintUpper(Band->ColorShift[C] * Ambient[C]);  // +0x18..
+        }
     }
 
     // FUN_0054dab0
-    void BandSetAmbientIncrease(unsigned char* Blob, float const* Rgb)
+    void BandSetAmbientIncrease(FAsteroidBand* Band, float const* Rgb)
     {
-        *BandF(Blob, 0xc) = Rgb[0];
-        *BandF(Blob, 0xd) = Rgb[1];
-        *BandF(Blob, 0xe) = Rgb[2];
+        Band->AmbientIncrease[0] = Rgb[0];   // +0x30 (dword 0xc)
+        Band->AmbientIncrease[1] = Rgb[1];   // +0x34
+        Band->AmbientIncrease[2] = Rgb[2];   // +0x38
     }
 
-    // FUN_0054c8b0 — ExclusionBand / [Band] ring mesh (thiscall on 0x84 blob).
-    void BandBuildExclusionRings(unsigned char* Blob);
+    // FUN_0054c8b0 — ExclusionBand / [Band] ring mesh (thiscall on the band record).
+    void BandBuildExclusionRings(FAsteroidBand* Band);
 
-    // FUN_0054c630 — [Band] / ExclusionBand value keys into 0x84 blob; `shape` is looked up in
-    // the field's own ShapeDB through FUN_00512660 (cmn\ShapeDB.h:0xf2 on a miss).
-    void BandParseIni(unsigned char* Blob, INI_Reader& Reader, FShapeDB* Shapes)
+    // FUN_0054c630 — [Band] / ExclusionBand value keys into the band record; `shape` is looked
+    // up in the field's own ShapeDB through FUN_00512660 (cmn\ShapeDB.h:0xf2 on a miss).
+    void BandParseIni(FAsteroidBand* Band, INI_Reader& Reader, FShapeDB* Shapes)
     {
-        Blob[0x7c] = 0;                 // 0x0054c63d: BYTE +0x7c (the bytes after it untouched)
-        *BandU(Blob, 0x20) = 0;         // +0x80
-        *BandF(Blob, 2) = 1.0f;         // +0x08
-        *BandU(Blob, 0x16) = 1;         // +0x58
+        Band->bLightingBaked = 0;        // 0x0054c63d: BYTE +0x7c (the bytes after it untouched)
+        Band->LightingBakeCount = 0;     // +0x80 (dword 0x20)
+        Band->AmbientIntensity = 1.0f;   // +0x08 (dword 2)
+        Band->RenderParts = 1;           // +0x58 (dword 0x16)
 
         if (!Reader.read_value())
             return;
@@ -205,78 +192,78 @@ namespace
             {
                 char const* Name = Reader.get_value_string();
                 FTexShape const* Shape = Shapes->Find(Name);
-                *reinterpret_cast<FTexShape const**>(Blob) = Shape;
+                Band->Shape = Shape;     // +0x00
             }
             else if (Reader.is_value("texture_aspect"))
             {
                 // 0x0054c6fc: FMUL qword DAT_005e0ac0 (1.15 as a double), FSTP float +0x40.
-                *BandF(Blob, 0x10) =
+                Band->Aspect =
                     static_cast<float>(static_cast<double>(Reader.get_value_float(0)) * 1.15);
             }
             else if (Reader.is_value("height"))
             {
-                *BandF(Blob, 0x12) = Reader.get_value_float(0);
+                Band->Height = Reader.get_value_float(0);   // +0x48
             }
             else if (Reader.is_value("offset_dist"))
             {
-                Blob[0x1d * 4] = 0;
-                *BandF(Blob, 0x1e) = Reader.get_value_float(0);
+                Band->OffsetPercent = 0;                    // +0x74
+                Band->Offset = Reader.get_value_float(0);   // +0x78
             }
             else if (Reader.is_value("offset_percent"))
             {
-                Blob[0x1d * 4] = 1;
-                *BandF(Blob, 0x1e) = Reader.get_value_float(0);
+                Band->OffsetPercent = 1;
+                Band->Offset = Reader.get_value_float(0);
             }
             else if (Reader.is_value("color_shift"))
             {
-                *BandF(Blob, 9) = Reader.get_value_float(0);
-                *BandF(Blob, 10) = Reader.get_value_float(1);
-                *BandF(Blob, 11) = Reader.get_value_float(2);
+                Band->ColorShift[0] = Reader.get_value_float(0);   // +0x24..
+                Band->ColorShift[1] = Reader.get_value_float(1);
+                Band->ColorShift[2] = Reader.get_value_float(2);
             }
             else if (Reader.is_value("fade"))
             {
-                *BandF(Blob, 0x19) = Reader.get_value_float(0);
-                *BandF(Blob, 0x1a) = Reader.get_value_float(1);
-                *BandF(Blob, 0x1b) = Reader.get_value_float(2);
-                *BandF(Blob, 0x1c) = Reader.get_value_float(3);
+                Band->Fade[0] = Reader.get_value_float(0);   // +0x64..
+                Band->Fade[1] = Reader.get_value_float(1);
+                Band->Fade[2] = Reader.get_value_float(2);
+                Band->Fade[3] = Reader.get_value_float(3);
             }
             else if (Reader.is_value("vert_increase"))
             {
                 int V = FloatToIntTrunc(Reader.get_value_float(0));
                 if (V < 1)
                     V = 1;
-                *BandU(Blob, 0x13) = static_cast<unsigned>(V);
+                Band->VertIncrease = static_cast<unsigned>(V);   // +0x4c
             }
             else if (Reader.is_value("render_parts"))
             {
                 int V = FloatToIntTrunc(Reader.get_value_float(0));
                 if (V < 1)
                     V = 1;
-                *BandU(Blob, 0x16) = static_cast<unsigned>(V);
+                Band->RenderParts = static_cast<unsigned>(V);    // +0x58
             }
             else if (Reader.is_value("cull_mode"))
             {
-                *BandU(Blob, 0x14) = static_cast<unsigned>(FloatToIntTrunc(Reader.get_value_float(0)));
+                Band->CullMode = static_cast<unsigned>(FloatToIntTrunc(Reader.get_value_float(0))); // +0x50
             }
             else if (Reader.is_value("ambient_intensity"))
             {
-                *BandF(Blob, 2) = Reader.get_value_float(0);
+                Band->AmbientIntensity = Reader.get_value_float(0);   // +0x08
             }
         } while (Reader.read_value());
     }
 
     // FUN_0054c600 (thiscall) -- free the ring particle (+0x3c) and spoke (+0x60) buffers of a
-    // band blob; +0x3c/+0x44 and +0x60/+0x58 = 0. No test of the blob: its callers
-    // (0x0052067a / 0x00520938 after a null test, 0x005207b0 on the embedded +0xfc band) never
+    // band record; +0x3c/+0x44 and +0x60/+0x58 = 0. No test of the record: its callers
+    // (0x0052067a / 0x00520938 after a null test, 0x005207b0 on the embedded +0xFC band) never
     // pass null. operator delete (FUN_005b7e1d) takes null.
-    void BandFreeRingMesh(unsigned char* Blob)
+    void BandFreeRingMesh(FAsteroidBand* Band)
     {
-        operator delete(*reinterpret_cast<void**>(Blob + 0x3c));
-        *reinterpret_cast<void**>(Blob + 0x3c) = nullptr;
-        *BandU(Blob, 0x11) = 0;
-        operator delete(*reinterpret_cast<void**>(Blob + 0x60));
-        *reinterpret_cast<void**>(Blob + 0x60) = nullptr;
-        *BandU(Blob, 0x16) = 0;
+        operator delete(Band->Particles);
+        Band->Particles = nullptr;   // +0x3c
+        Band->ParticleCount = 0;     // +0x44 (dword 0x11)
+        operator delete(Band->Spokes);
+        Band->Spokes = nullptr;      // +0x60
+        Band->RenderParts = 0;       // +0x58 (dword 0x16)
     }
 
     // FUN_00520850 0x00520904..0x00520978: with a non-empty exclusion band vector (+0x184),
@@ -287,20 +274,20 @@ namespace
     {
         if (This->BandBegin != nullptr && This->BandEnd - This->BandBegin > 0)
         {
-            for (unsigned char** It = This->BandBegin; It != This->BandEnd; ++It)
+            for (FAsteroidBand** It = This->BandBegin; It != This->BandEnd; ++It)
             {
-                unsigned char* const Blob = *It;
-                if (Blob != nullptr)
+                FAsteroidBand* const Band = *It;
+                if (Band != nullptr)
                 {
-                    BandFreeRingMesh(Blob);
-                    operator delete(Blob);
+                    BandFreeRingMesh(Band);
+                    delete Band;
                 }
             }
             This->BandEnd = This->BandBegin;
         }
     }
 
-    void BandVectorPush(FCliAsteroid* This, unsigned char* Blob)
+    void BandVectorPush(FCliAsteroid* This, FAsteroidBand* Band)
     {
         size_t Count = 0;
         size_t Cap = 0;
@@ -312,16 +299,16 @@ namespace
         if (Count + 1 > Cap)
         {
             size_t NewCap = Cap == 0 ? 4 : Cap * 2;
-            unsigned char** NewBuf =
-                static_cast<unsigned char**>(operator new(sizeof(unsigned char*) * NewCap));
+            FAsteroidBand** NewBuf =
+                static_cast<FAsteroidBand**>(operator new(sizeof(FAsteroidBand*) * NewCap));
             if (This->BandBegin != nullptr && Count != 0)
-                memcpy(NewBuf, This->BandBegin, Count * sizeof(unsigned char*));
+                memcpy(NewBuf, This->BandBegin, Count * sizeof(FAsteroidBand*));
             operator delete(This->BandBegin);
             This->BandBegin = NewBuf;
             This->BandEnd = NewBuf + Count;
             This->BandCap = NewBuf + NewCap;
         }
-        *This->BandEnd = Blob;
+        *This->BandEnd = Band;
         ++This->BandEnd;
     }
 
@@ -709,7 +696,7 @@ namespace
 #endif
 
         // 0x00520278: FUN_0054c580 on +0xfc.
-        InitBandBlob(This->BandBlob);
+        InitBand(&This->Band);
 
         // 0x0052027d..0x00520293: the band vector at +0x184 (allocator byte, begin/end/cap = 0).
         This->BandBegin = nullptr;
@@ -968,14 +955,14 @@ void CliAsteroidLoadFieldIni(FCliAsteroid* This, char const* FieldIniRel)
                 // 0x00520e52..0x00520ee1: +0xf8 = 1, FUN_0054c630 / FUN_0054d970 /
                 // FUN_0054dab0 on the field's own band (+0xfc).
                 This->FlagF8 = 1;
-                BandParseIni(This->BandBlob, Reader, ShapeDBAt(This->ShapeDbE0));
+                BandParseIni(&This->Band, Reader, ShapeDBAt(This->ShapeDbE0));
                 float Diffuse[3] = {This->TintB4, This->TintB8, This->TintBC};
                 float Ambient[3] = {This->TintC0, This->TintC4, This->TintC8};
-                BandApplyTints(This->BandBlob, Diffuse, Ambient);
+                BandApplyTints(&This->Band, Diffuse, Ambient);
                 float Inc[3];
                 ScaleRgb255(Inc, static_cast<float>(This->FlagD0),
                             static_cast<float>(This->FlagD1), static_cast<float>(This->FlagD2));
-                BandSetAmbientIncrease(This->BandBlob, Inc);
+                BandSetAmbientIncrease(&This->Band, Inc);
             }
             else if (Reader.is_header("ExclusionBand"))
             {
@@ -983,16 +970,15 @@ void CliAsteroidLoadFieldIni(FCliAsteroid* This, char const* FieldIniRel)
                 INI_Reader::State ExState;
                 Reader.get_state(ExState);
 
-                // 0x00520f11..0x00520f56: operator new(0x84) + FUN_0054c580 (only on a
-                // non-null block), pushed onto the +0x184 vector (FUN_00537260).
-                unsigned char* Blob = static_cast<unsigned char*>(operator new(0x84));
-                if (Blob != nullptr)
-                    InitBandBlob(Blob);
-                BandVectorPush(This, Blob);
+                // 0x00520f11..0x00520f56: construct the exclusion band and append it.
+                std::unique_ptr<FAsteroidBand> NewBand(new FAsteroidBand);
+                InitBand(NewBand.get());
+                BandVectorPush(This, NewBand.get());
+                NewBand.release();
 
                 // 0x00520f5b..0x00520f75: the vector's last element (no test) gets
                 // FUN_0054c630.
-                unsigned char* const Last = This->BandEnd[-1];
+                FAsteroidBand* const Last = This->BandEnd[-1];
                 BandParseIni(Last, Reader, ShapeDBAt(This->ShapeDbE0));
 
                 // 0x00520f7a..0x0052100f: the section again; every "zone" resolved with
@@ -1015,7 +1001,7 @@ void CliAsteroidLoadFieldIni(FCliAsteroid* This, char const* FieldIniRel)
                     }
                     else
                     {
-                        *reinterpret_cast<Universe::IZone const**>(Last + 4) = Z;
+                        Last->Zone = Z;   // +0x04
                     }
                 }
             }
@@ -1142,9 +1128,9 @@ void CliAsteroidLoadFieldIni(FCliAsteroid* This, char const* FieldIniRel)
     int BandSpokeCursor = 0;
     if (This->FlagF8 != 0)
     {
-        *reinterpret_cast<Universe::IZone**>(This->BandBlob + 4) = This->Zone;
-        BandBuildExclusionRings(This->BandBlob);
-        BandSpokeCursor = static_cast<int>(*BandU(This->BandBlob, 0x16));
+        This->Band.Zone = This->Zone;   // +0x04
+        BandBuildExclusionRings(&This->Band);
+        BandSpokeCursor = static_cast<int>(This->Band.RenderParts);   // +0x58
     }
     // 0x005213bf..0x00521497: +0x194 = 0; with exclusion bands, +0x180 = 1 and every band gets
     // the tints, the ambient increase and its rings, its spoke base (+0x5c) and adds its spoke
@@ -1153,19 +1139,19 @@ void CliAsteroidLoadFieldIni(FCliAsteroid* This, char const* FieldIniRel)
     if (This->BandBegin != nullptr && This->BandEnd != This->BandBegin)
     {
         This->Flag180 = 1;
-        for (unsigned char** It = This->BandBegin; It != This->BandEnd; ++It)
+        for (FAsteroidBand** It = This->BandBegin; It != This->BandEnd; ++It)
         {
-            unsigned char* const Blob = *It;
+            FAsteroidBand* const Band = *It;
             float Diffuse[3] = {This->TintB4, This->TintB8, This->TintBC};
             float Ambient[3] = {This->TintC0, This->TintC4, This->TintC8};
-            BandApplyTints(Blob, Diffuse, Ambient);
+            BandApplyTints(Band, Diffuse, Ambient);
             float Inc[3];
             ScaleRgb255(Inc, static_cast<float>(This->FlagD0), static_cast<float>(This->FlagD1),
                         static_cast<float>(This->FlagD2));
-            BandSetAmbientIncrease(Blob, Inc);
-            BandBuildExclusionRings(Blob);
-            *BandU(Blob, 0x17) = static_cast<unsigned>(BandSpokeCursor);
-            int const SpokeN = static_cast<int>(*BandU(Blob, 0x16));
+            BandSetAmbientIncrease(Band, Inc);
+            BandBuildExclusionRings(Band);
+            Band->PieceBase = static_cast<unsigned>(BandSpokeCursor);   // +0x5c
+            int const SpokeN = static_cast<int>(Band->RenderParts);     // +0x58
             BandSpokeCursor += SpokeN;
             This->BandVertSum += static_cast<unsigned>(SpokeN);
         }
@@ -1315,13 +1301,13 @@ void CliAsteroidDestruct(FCliAsteroid* This)
     ShapeDBAt(This->ShapeDbE0)->Clear();
     // 0x00520656..0x00520695: every non-null exclusion band gets FUN_0054c600 and operator
     // delete; 0x00520697..0x005206c8: the band vector erased (FUN_00527820 / FUN_0051a5a0).
-    for (unsigned char** It = This->BandBegin; It != This->BandEnd; ++It)
+    for (FAsteroidBand** It = This->BandBegin; It != This->BandEnd; ++It)
     {
-        unsigned char* const Blob = *It;
-        if (Blob != nullptr)
+        FAsteroidBand* const Band = *It;
+        if (Band != nullptr)
         {
-            BandFreeRingMesh(Blob);
-            operator delete(Blob);
+            BandFreeRingMesh(Band);
+            delete Band;
         }
     }
     This->BandEnd = This->BandBegin;
@@ -1355,7 +1341,7 @@ void CliAsteroidDestruct(FCliAsteroid* This)
     This->BandEnd = nullptr;
     This->BandCap = nullptr;
     // 0x005207b0: FUN_0054c600 on the field's own band (+0xfc).
-    BandFreeRingMesh(This->BandBlob);
+    BandFreeRingMesh(&This->Band);
     // 0x005207b5..0x005207f3: the ShapeDB's destructor (erase all, head and storage freed).
     ShapeDBDestructAt(This->ShapeDbE0);
     // 0x005207f6..0x00520834: the cube map's destructor (FUN_00527310 and the head freed).
@@ -1410,8 +1396,7 @@ void CliAsteroidApplyGlobalDetail(float Detail)
 int CliAsteroidPieceCount(FCliAsteroid* Field)
 {
     // FUN_00524730: *(this+0x194) + *(this+0x154), no null test.
-    int const Primary =
-        static_cast<int>(*reinterpret_cast<unsigned*>(Field->BandBlob + 0x58)); // dword 0x16
+    int const Primary = static_cast<int>(Field->Band.RenderParts);   // +0x154 (band +0x58)
     return Primary + static_cast<int>(Field->BandVertSum);
 }
 
@@ -1420,12 +1405,12 @@ namespace
     // FUN_0054d920 (thiscall on the band, RET 8: out, piece) — piece XYZ from the band's spoke
     // table (+0x60, stride 0x18, XYZ at +8). Index - base (+0x5c), a negative result (JNS)
     // clamped to 0; nothing is tested for null. Returns the out pointer.
-    float* BandGetPiecePos(unsigned char* Blob, int PieceIndex, float* OutXYZ)
+    float* BandGetPiecePos(FAsteroidBand* Band, int PieceIndex, float* OutXYZ)
     {
-        int Rel = PieceIndex - static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x5c));
+        int Rel = PieceIndex - static_cast<int>(Band->PieceBase);   // +0x5c
         if (Rel < 0)
             Rel = 0;
-        unsigned char* const Table = *reinterpret_cast<unsigned char**>(Blob + 0x60);
+        unsigned char* const Table = Band->Spokes;   // +0x60
         float const* const Entry = reinterpret_cast<float const*>(Table + Rel * 0x18 + 8);
         OutXYZ[0] = Entry[0];
         OutXYZ[1] = Entry[1];
@@ -1435,12 +1420,12 @@ namespace
 
     // FUN_0054d950 (thiscall on the band, RET 4) — the radius float at spoke entry +0x14, same
     // index clamp, no null test.
-    float BandGetPieceRadius(unsigned char* Blob, int PieceIndex)
+    float BandGetPieceRadius(FAsteroidBand* Band, int PieceIndex)
     {
-        int Rel = PieceIndex - static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x5c));
+        int Rel = PieceIndex - static_cast<int>(Band->PieceBase);   // +0x5c
         if (Rel < 0)
             Rel = 0;
-        unsigned char* const Table = *reinterpret_cast<unsigned char**>(Blob + 0x60);
+        unsigned char* const Table = Band->Spokes;   // +0x60
         return *reinterpret_cast<float const*>(Table + Rel * 0x18 + 0x14);
     }
 } // namespace
@@ -1459,12 +1444,12 @@ namespace
     }
 
     // FUN_0054cfb0 — bake per-particle lit RGB into +0x1c / +0x28 from nearby lights.
-    void BandBakeLighting(unsigned char* Blob)
+    void BandBakeLighting(FAsteroidBand* Band)
     {
-        if (Blob == nullptr)
+        if (Band == nullptr)
             return;
 
-        Universe::IZone* Zone = *reinterpret_cast<Universe::IZone**>(Blob + 4);
+        Universe::IZone const* Zone = Band->Zone;   // +0x04
         if (Zone == nullptr)
             return;
 
@@ -1476,19 +1461,16 @@ namespace
             return;
 
         unsigned char const* AmbientBytes = StarSysAmbientColor(); // FUN_00555470
-        float const AmbScale = *reinterpret_cast<float*>(Blob + 0x08);
+        float const AmbScale = Band->AmbientIntensity;             // +0x08
         float AmbR =
-            (static_cast<float>(AmbientBytes[0]) * 0.003921569f +
-             *reinterpret_cast<float*>(Blob + 0x30)) *
-            *reinterpret_cast<float*>(Blob + 0x18);
+            (static_cast<float>(AmbientBytes[0]) * 0.003921569f + Band->AmbientIncrease[0]) *
+            Band->TintedAmbient[0];
         float AmbG =
-            (static_cast<float>(AmbientBytes[1]) * 0.003921569f +
-             *reinterpret_cast<float*>(Blob + 0x34)) *
-            *reinterpret_cast<float*>(Blob + 0x1c);
+            (static_cast<float>(AmbientBytes[1]) * 0.003921569f + Band->AmbientIncrease[1]) *
+            Band->TintedAmbient[1];
         float AmbB =
-            (static_cast<float>(AmbientBytes[2]) * 0.003921569f +
-             *reinterpret_cast<float*>(Blob + 0x38)) *
-            *reinterpret_cast<float*>(Blob + 0x20);
+            (static_cast<float>(AmbientBytes[2]) * 0.003921569f + Band->AmbientIncrease[2]) *
+            Band->TintedAmbient[2];
 
         float LightPack[4 * 6] = {};
         int DirCount = 0;
@@ -1520,17 +1502,17 @@ namespace
         AmbG = AmbWork[1] * AmbScale;
         AmbB = AmbWork[2] * AmbScale;
 
-        int const PointCount = static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x44));
-        float* Particles = *reinterpret_cast<float**>(Blob + 0x3c);
+        int const PointCount = static_cast<int>(Band->ParticleCount);   // +0x44
+        float* Particles = Band->Particles;                             // +0x3c
         if (Particles == nullptr || PointCount <= 0)
         {
-            Blob[0x7c] = 1;
+            Band->bLightingBaked = 1;   // +0x7c
             return;
         }
 
-        float const DiffR = *reinterpret_cast<float*>(Blob + 0x0c);
-        float const DiffG = *reinterpret_cast<float*>(Blob + 0x10);
-        float const DiffB = *reinterpret_cast<float*>(Blob + 0x14);
+        float const DiffR = Band->TintedDiffuse[0];   // +0x0c
+        float const DiffG = Band->TintedDiffuse[1];   // +0x10
+        float const DiffB = Band->TintedDiffuse[2];   // +0x14
 
         for (int P = 0; P < PointCount; ++P)
         {
@@ -1572,7 +1554,7 @@ namespace
             Dst[11] = SideB[1];
             Dst[12] = SideB[2];
         }
-        Blob[0x7c] = 1;
+        Band->bLightingBaked = 1;   // +0x7c
     }
 
     // FUN_0054c420 (thiscall on one 0x3c-byte spoke, RET 0x14: camera position and the band's
@@ -1648,29 +1630,29 @@ namespace
     // update from FUN_00522070: the lighting baked on the second call (+0x80 counts up while
     // +0x7c is clear), then, unless the fraction (+0x54) is below 0.001 (DAT_005c75f8, TEST
     // AH,5 / JNP), every spoke's fade against the squares of the four distances +0x64..+0x70.
-    void BandUpdate(unsigned char* Blob, Vector const* CamPos)
+    void BandUpdate(FAsteroidBand* Band, Vector const* CamPos)
     {
-        if (Blob[0x7c] == 0)
+        if (Band->bLightingBaked == 0)   // +0x7c
         {
-            int* const Calls = reinterpret_cast<int*>(Blob + 0x80);
-            *Calls = *Calls + 1;
-            if (*Calls > 1) // JLE skips
-                BandBakeLighting(Blob);
+            ++Band->LightingBakeCount;   // +0x80
+            if (Band->LightingBakeCount > 1) // JLE skips
+                BandBakeLighting(Band);
         }
 
-        if (*BandF(Blob, 0x54 / 4) < 0.001)
+        if (Band->MaxAlpha < 0.001f)     // +0x54
             return;
 
-        float const A = *BandF(Blob, 0x64 / 4);
-        float const B = *BandF(Blob, 0x68 / 4);
-        float const C = *BandF(Blob, 0x6c / 4);
-        float const D = *BandF(Blob, 0x70 / 4);
+        float const A = Band->Fade[0];   // +0x64
+        float const B = Band->Fade[1];   // +0x68
+        float const C = Band->Fade[2];   // +0x6c
+        float const D = Band->Fade[3];   // +0x70
         float const ASq = A * A;
         float const BSq = B * B;
         float const CSq = C * C;
         float const DSq = D * D;
-        int const SpokeCount = *reinterpret_cast<int*>(Blob + 0x44);
-        unsigned char* const Spokes = *reinterpret_cast<unsigned char**>(Blob + 0x3c);
+        int const SpokeCount = static_cast<int>(Band->ParticleCount);   // +0x44
+        unsigned char* const Spokes =
+            reinterpret_cast<unsigned char*>(Band->Particles);          // +0x3c
         for (int Index = 0; Index < SpokeCount; ++Index)
             BandUpdateSpokeFade(Spokes + Index * 0x3c, CamPos, ASq, BSq, CSq, DSq);
     }
@@ -1678,35 +1660,35 @@ namespace
     // FUN_0054d4e0 (thiscall on the band, RET 8) — Win3D triangle-pair quads for one spoke
     // piece index. Retail's first stack argument (the camera position FUN_00522850 passes) is
     // never read, so the port drops it. Nothing is tested for null.
-    void BandDrawPiece(unsigned char* Blob, int PieceIndex)
+    void BandDrawPiece(FAsteroidBand* Band, int PieceIndex)
     {
         // 0x0054d4ea..0x0054d4f5: bake the lighting once (+0x7c).
-        if (Blob[0x7c] == 0)
-            BandBakeLighting(Blob);
+        if (Band->bLightingBaked == 0)
+            BandBakeLighting(Band);
 
         // 0x0054d4fa..0x0054d511: Rel = piece - base (+0x5c); >= count (+0x58) or < 0 -> 0.
-        int Rel = PieceIndex - static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x5c));
-        int const RenderParts = static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x58));
+        int Rel = PieceIndex - static_cast<int>(Band->PieceBase);
+        int const RenderParts = static_cast<int>(Band->RenderParts);
         if (Rel >= RenderParts || Rel < 0)
             Rel = 0;
 
         // 0x0054d513..0x0054d521: FCOMP 0.01f (DAT_005c99c8), TEST AH,5 / JNP -- strictly below
         // leaves; >= and unordered go on.
-        float const MaxAlpha = *reinterpret_cast<float*>(Blob + 0x54);
+        float const MaxAlpha = Band->MaxAlpha;   // +0x54
         if (MaxAlpha < 0.01f)
             return;
 
         // 0x0054d527..0x0054d538: 1.0f / float(+0x4c), stored float.
-        int const VertInc = static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x4c));
+        int const VertInc = static_cast<int>(Band->VertIncrease);   // +0x4c
         float const InvVertInc = static_cast<float>(1.0 / static_cast<double>(VertInc));
-        int const PointCount = static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x44));
-        int const CullMode = static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x50));
-        float* Particles = *reinterpret_cast<float**>(Blob + 0x3c);
-        unsigned char* Spokes = *reinterpret_cast<unsigned char**>(Blob + 0x60);
+        int const PointCount = static_cast<int>(Band->ParticleCount);   // +0x44
+        int const CullMode = static_cast<int>(Band->CullMode);          // +0x50
+        float* Particles = Band->Particles;                             // +0x3c
+        unsigned char* Spokes = Band->Spokes;                           // +0x60
 
         // 0x0054d53c..0x0054d54a: a shape at +0 binds FUN_00425640(shape, 0) -- whatever that
         // returns, null included.
-        FTexShape const* Shape = *reinterpret_cast<FTexShape const**>(Blob);
+        FTexShape const* Shape = Band->Shape;   // +0x00
         if (Shape != nullptr)
             Win3DBindTexture(TexShapeGetGpuHandle(Shape, 0));
 
@@ -1950,16 +1932,16 @@ void CliAsteroidUpdate(FCliAsteroid* This, FSpaceCamera* Cam, float Dt)
 
     // 0x005223ee..0x00522403: the field's own band (+0xfc) when [Band] was read (+0xf8).
     if (This->FlagF8 != 0)
-        BandUpdate(This->BandBlob, &CamPos);
+        BandUpdate(&This->Band, &CamPos);
 
     // 0x00522408..0x0052245a: with exclusion bands (+0x180): near_field_fraction(camera,
     // 1000.0f) once, then per band +0x54 = that fraction and FUN_0054d410.
     if (This->Flag180 == 0)
         return;
     float const Fraction = This->CmnField->near_field_fraction(CamPos, 1000.0f);
-    for (unsigned char** It = This->BandBegin; It != This->BandEnd; ++It)
+    for (FAsteroidBand** It = This->BandBegin; It != This->BandEnd; ++It)
     {
-        *BandF(*It, 0x15) = Fraction;
+        (*It)->MaxAlpha = Fraction;   // +0x54
         BandUpdate(*It, &CamPos);
     }
 }
@@ -1968,19 +1950,19 @@ float* CliAsteroidGetPiecePos(FCliAsteroid* Field, int PieceIndex, float* OutXYZ
 {
     // FUN_00524740 (thiscall, RET 8: out, piece; returns out). 0x00524740..0x00524767: a
     // piece in [0, band count +0x154) comes from the field's own band (+0xfc, FUN_0054d920).
-    int const Primary = static_cast<int>(*reinterpret_cast<unsigned*>(Field->BandBlob + 0x58));
+    int const Primary = static_cast<int>(Field->Band.RenderParts);   // +0x154 (band +0x58)
     if (PieceIndex < Primary && PieceIndex >= 0)
-        return BandGetPiecePos(Field->BandBlob, PieceIndex, OutXYZ);
+        return BandGetPiecePos(&Field->Band, PieceIndex, OutXYZ);
 
     // 0x0052476a..0x00524795: otherwise the exclusion-band vector [+0x188, +0x18c) -- the first
     // band with base (+0x5c) <= piece < base + count (+0x58); entries are read unchecked.
-    for (unsigned char** It = Field->BandBegin; It != Field->BandEnd; ++It)
+    for (FAsteroidBand** It = Field->BandBegin; It != Field->BandEnd; ++It)
     {
-        unsigned char* const Blob = *It;
-        int const Base = static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x5c));
+        FAsteroidBand* const Band = *It;
+        int const Base = static_cast<int>(Band->PieceBase);   // +0x5c
         if (PieceIndex >= Base &&
-            PieceIndex < Base + static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x58)))
-            return BandGetPiecePos(Blob, PieceIndex, OutXYZ);
+            PieceIndex < Base + static_cast<int>(Band->RenderParts))   // +0x58
+            return BandGetPiecePos(Band, PieceIndex, OutXYZ);
     }
 
     // 0x00524797..0x005247d5: no band holds it -- warn (CliAsteroid.cpp line 0x699) and zero
@@ -1998,18 +1980,18 @@ float CliAsteroidGetPieceRadius(FCliAsteroid* Field, int PieceIndex)
 {
     // FUN_005247f0 (thiscall, RET 4). 0x005247f0..0x0052480e: own band (+0xfc) tail-jumps
     // into FUN_0054d950.
-    int const Primary = static_cast<int>(*reinterpret_cast<unsigned*>(Field->BandBlob + 0x58));
+    int const Primary = static_cast<int>(Field->Band.RenderParts);   // +0x154 (band +0x58)
     if (PieceIndex < Primary && PieceIndex >= 0)
-        return BandGetPieceRadius(Field->BandBlob, PieceIndex);
+        return BandGetPieceRadius(&Field->Band, PieceIndex);
 
     // 0x00524813..0x00524838 / 0x0052486f: the exclusion-band vector, read unchecked.
-    for (unsigned char** It = Field->BandBegin; It != Field->BandEnd; ++It)
+    for (FAsteroidBand** It = Field->BandBegin; It != Field->BandEnd; ++It)
     {
-        unsigned char* const Blob = *It;
-        int const Base = static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x5c));
+        FAsteroidBand* const Band = *It;
+        int const Base = static_cast<int>(Band->PieceBase);   // +0x5c
         if (PieceIndex >= Base &&
-            PieceIndex < Base + static_cast<int>(*reinterpret_cast<unsigned*>(Blob + 0x58)))
-            return BandGetPieceRadius(Blob, PieceIndex);
+            PieceIndex < Base + static_cast<int>(Band->RenderParts))   // +0x58
+            return BandGetPieceRadius(Band, PieceIndex);
     }
 
     // 0x00524840..0x0052486c: warn (line 0x6ad) and return 1.0f (DAT_005c75dc).
@@ -2079,24 +2061,23 @@ void CliAsteroidDrawFarPiece(FCliAsteroid* Field, FSpaceCamera* Cam, int PieceIn
         // (+0x158); otherwise the first exclusion band (vector +0x188..+0x18c, read unchecked)
         // with base <= piece < base + count. No band -- nothing drawn.
         int const PrimaryCount =
-            static_cast<int>(*reinterpret_cast<unsigned*>(Field->BandBlob + 0x58));
+            static_cast<int>(Field->Band.RenderParts);   // +0x154 (band +0x58)
         int const PrimaryBase =
-            static_cast<int>(*reinterpret_cast<unsigned*>(Field->BandBlob + 0x5c));
+            static_cast<int>(Field->Band.PieceBase);     // +0x158 (band +0x5c)
         if (PieceIndex < PrimaryCount + PrimaryBase)
         {
-            BandDrawPiece(Field->BandBlob, PieceIndex);
+            BandDrawPiece(&Field->Band, PieceIndex);
         }
         else
         {
-            for (unsigned char** It = Field->BandBegin; It != Field->BandEnd; ++It)
+            for (FAsteroidBand** It = Field->BandBegin; It != Field->BandEnd; ++It)
             {
-                unsigned char* const ExBlob = *It;
-                int const ExBase =
-                    static_cast<int>(*reinterpret_cast<unsigned*>(ExBlob + 0x5c));
+                FAsteroidBand* const ExBand = *It;
+                int const ExBase = static_cast<int>(ExBand->PieceBase);   // +0x5c
                 if (PieceIndex >= ExBase &&
-                    PieceIndex < ExBase + static_cast<int>(*reinterpret_cast<unsigned*>(ExBlob + 0x58)))
+                    PieceIndex < ExBase + static_cast<int>(ExBand->RenderParts))   // +0x58
                 {
-                    BandDrawPiece(ExBlob, PieceIndex);
+                    BandDrawPiece(ExBand, PieceIndex);
                     break;
                 }
             }
@@ -3281,23 +3262,23 @@ namespace
         return U == 0;
     }
 
-    // FUN_0054c8b0 — thiscall on Band/ExclusionBand 0x84 blob.
+    // FUN_0054c8b0 — thiscall on Band/ExclusionBand record.
     // Builds an elliptical particle ring around IZone (+4): count from zone size × π /
     // (texture_aspect × height), positions via cos/sin in zone XZ, TransformMatrix by
     // zone orientation + Pos, per-particle XZ normals, then render_parts spokes (+0x60).
-    void BandBuildExclusionRings(unsigned char* Blob)
+    void BandBuildExclusionRings(FAsteroidBand* Band)
     {
-        if (Blob == nullptr)
+        if (Band == nullptr)
             return;
 
-        void* OldParticles = *reinterpret_cast<void**>(Blob + 0x3c);
+        void* OldParticles = Band->Particles;   // +0x3c
         if (OldParticles != nullptr)
             operator delete(OldParticles);
 
-        Blob[0x7c] = 0;
-        *BandU(Blob, 0x20) = 0;
+        Band->bLightingBaked = 0;      // +0x7c
+        Band->LightingBakeCount = 0;   // +0x80 (dword 0x20)
 
-        Universe::IZone* Zone = *reinterpret_cast<Universe::IZone**>(Blob + 4);
+        Universe::IZone const* Zone = Band->Zone;   // +0x04
         if (Zone == nullptr)
             return;
 
@@ -3308,15 +3289,15 @@ namespace
         if (SizeZ < 0.1f)
             SizeZ = SizeX;
 
-        float const Aspect = *BandF(Blob, 0x10); // +0x40 texture_aspect
-        float Height = *BandF(Blob, 0x12);       // +0x48 height
-        int VertInc = static_cast<int>(*BandU(Blob, 0x13)); // +0x4c vert_increase
+        float const Aspect = Band->Aspect;              // +0x40 texture_aspect
+        float Height = Band->Height;                    // +0x48 height
+        int VertInc = static_cast<int>(Band->VertIncrease);   // +0x4c vert_increase
 
         // count = ftol(((sx+sz)*π) / (aspect*height) + 0.5) * vert_increase
         float const CountF =
             ((SizeX + SizeZ) * 3.14159274f) / (Aspect * Height) + 0.5f;
         int PointCount = FloatToIntTrunc(CountF) * VertInc;
-        *BandU(Blob, 0x11) = static_cast<unsigned>(PointCount); // +0x44
+        Band->ParticleCount = static_cast<unsigned>(PointCount);   // +0x44
 
         float* Particles = nullptr;
         if (PointCount > 0)
@@ -3336,15 +3317,15 @@ namespace
                 }
             }
         }
-        *reinterpret_cast<float**>(Blob + 0x3c) = Particles;
+        Band->Particles = Particles;   // +0x3c
 
         // Fade distances × height, then height *= 0.5.
-        *BandF(Blob, 0x19) = *BandF(Blob, 0x19) * Height;
-        *BandF(Blob, 0x1a) = *BandF(Blob, 0x1a) * Height;
-        *BandF(Blob, 0x1b) = *BandF(Blob, 0x1b) * Height;
-        *BandF(Blob, 0x1c) = *BandF(Blob, 0x1c) * Height;
+        Band->Fade[0] = Band->Fade[0] * Height;   // +0x64
+        Band->Fade[1] = Band->Fade[1] * Height;   // +0x68
+        Band->Fade[2] = Band->Fade[2] * Height;   // +0x6c
+        Band->Fade[3] = Band->Fade[3] * Height;   // +0x70
         Height = Height * 0.5f;
-        *BandF(Blob, 0x12) = Height;
+        Band->Height = Height;   // +0x48
 
         // Second GetSize + GetOrientation (+0x14) + GetPosition (+0x10).
         SizeX = Zone->Size.x;
@@ -3364,11 +3345,11 @@ namespace
         float const PosY = Zone->Pos.y;
         float const PosZ = Zone->Pos.z;
 
-        float const Offset = *BandF(Blob, 0x1e); // +0x78
+        float const Offset = Band->Offset;   // +0x78
         float RadiusX = 0.0f;
         float RadiusY = 0.0f;
         float RadiusZ = 0.0f;
-        if (Blob[0x74] == 0)
+        if (Band->OffsetPercent == 0)   // +0x74
         {
             // offset_dist: radii = size - offset
             RadiusX = SizeX - Offset;
@@ -3413,8 +3394,8 @@ namespace
 
         // Per-particle normals from neighbour tangents (0054cb81..0054cd43).
         // Retail multiplies several terms by DAT_005c7474 (0.0); kept verbatim.
-        PointCount = static_cast<int>(*BandU(Blob, 0x11));
-        unsigned char* Base = *reinterpret_cast<unsigned char**>(Blob + 0x3c);
+        PointCount = static_cast<int>(Band->ParticleCount);   // +0x44
+        unsigned char* Base = reinterpret_cast<unsigned char*>(Band->Particles);   // +0x3c
         if (Base != nullptr && PointCount > 0)
         {
             float* NrmAt = reinterpret_cast<float*>(Base + 8);
@@ -3468,23 +3449,24 @@ namespace
         }
 
         // Clamp render_parts to pointCount/2 when larger (0054cd43).
-        int RenderParts = static_cast<int>(*BandU(Blob, 0x16)); // +0x58
+        int RenderParts = static_cast<int>(Band->RenderParts);   // +0x58
         float const HalfCount = static_cast<float>(PointCount) * 0.5f;
         if (static_cast<float>(RenderParts) > HalfCount)
         {
             RenderParts = FloatToIntTrunc(HalfCount);
-            *BandU(Blob, 0x16) = static_cast<unsigned>(RenderParts);
+            Band->RenderParts = static_cast<unsigned>(RenderParts);   // +0x58
         }
 
-        void* Spokes = operator new(static_cast<size_t>(RenderParts) * 0x18);
-        *reinterpret_cast<void**>(Blob + 0x60) = Spokes;
+        unsigned char* Spokes =
+            static_cast<unsigned char*>(operator new(static_cast<size_t>(RenderParts) * 0x18));
+        Band->Spokes = Spokes;   // +0x60
 
         if (Spokes != nullptr && RenderParts > 0 && PointCount > 0)
         {
             float const Step = static_cast<float>(PointCount) / static_cast<float>(RenderParts);
             float Acc = 0.0f;
             int StartIdx = 0;
-            unsigned char* SpokeBytes = static_cast<unsigned char*>(Spokes);
+            unsigned char* SpokeBytes = Spokes;
             for (int I = 0; I < RenderParts; ++I)
             {
                 Acc += Step;
@@ -3498,8 +3480,8 @@ namespace
 
         if (Spokes != nullptr && RenderParts > 0)
         {
-            unsigned char* SpokeBytes = static_cast<unsigned char*>(Spokes);
-            float* PartBase = *reinterpret_cast<float**>(Blob + 0x3c);
+            unsigned char* SpokeBytes = Spokes;
+            float* PartBase = Band->Particles;   // +0x3c
             for (int I = 0; I < RenderParts; ++I)
             {
                 int I0 = *reinterpret_cast<int*>(SpokeBytes);

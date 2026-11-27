@@ -101,9 +101,10 @@ namespace
 
 FCliDynamicAsteroidGameobj::FCliDynamicAsteroidGameobj(FCliDynamicAsteroid* Owner)
     : FClientGameobj(EClientGameobjKind::DynamicAsteroid)
+    , Manager(Owner)
 {
     // 0x00526693..0x005266d4 after FUN_005392d0(9). Alpha (+0xb0) is not written.
-    SetOwner(Owner);
+    bWatchListed = 0;
     Companion[0] = nullptr;
     Companion[1] = nullptr;
     Companion[2] = nullptr;
@@ -183,7 +184,7 @@ void FCliDynamicAsteroidGameobj::Slot194(void const* A, void const* B, FClientGa
     // (DAT_00673378), and there must be an owner manager (+0xa8).
     if (static_cast<CProjectile const*>(OtherObj)->OwnerId != GetPlayerCharacterId())
         return;
-    FCliDynamicAsteroid* const Owner = GetOwner();
+    FCliDynamicAsteroid* const Owner = Manager;
     if (Owner == nullptr)
         return;
 
@@ -322,19 +323,6 @@ void FCliDynamicAsteroidGameobj::Place(Vector const* Pos, float MaxVelocity,
     // 0x00525451..0x0052546d: the particle (+0xc0) starts at intensity 0 (vt+0xc).
     if (Companion[2] != nullptr)
         ParticleSetIntensity(static_cast<FParticleEffect*>(Companion[2]), 0.0f);
-}
-
-FCliDynamicAsteroid* FCliDynamicAsteroidGameobj::GetOwner() const
-{
-    FCliDynamicAsteroid* Owner = nullptr;
-    std::memcpy(&Owner, &bWatchListed, sizeof(Owner));
-    return Owner;
-}
-
-void FCliDynamicAsteroidGameobj::SetOwner(FCliDynamicAsteroid* Owner)
-{
-    static_assert(sizeof(FCliDynamicAsteroid*) == 4, "the +0xa8 owner is one dword");
-    std::memcpy(&bWatchListed, &Owner, sizeof(Owner));
 }
 
 // ===========================================================================

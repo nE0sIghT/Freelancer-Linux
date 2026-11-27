@@ -58,11 +58,6 @@ public:
     // Caller: FUN_00525c80 (0x00525fe7).
     void Place(Vector const* Pos, float MaxVelocity, float MaxAngularVelocity);
 
-    // +0xa8 -- the owning manager. Retail stores the dword over GameObject's bWatchListed byte
-    // and its three pad bytes (0x00526693); the port keeps that storage.
-    FCliDynamicAsteroid* GetOwner() const;
-    void SetOwner(FCliDynamicAsteroid* Owner);
-
     // ---- data ---------------------------------------------------------------------------
     unsigned char bActive;   // +0xac  FUN_00525c80 sets it when placed; slot 108 clears it
     unsigned char bPlaced;   // +0xad  inside the placement sphere since the last placement
@@ -70,13 +65,15 @@ public:
     float Alpha;             // +0xb0  FUN_00525c80's fade, the draw's material alpha
     ID_String Nickname;      // +0xb4  slot 90: the archetype's nickname
     void* Companion[4];      // +0xb8  effect companion {arch, ISoundSource*, particle, light}
+    // Retail overlays the owner on a base-class flag and its padding.
+    FCliDynamicAsteroid* Manager;
 };
-static_assert(offsetof(FCliDynamicAsteroidGameobj, bActive) == 0xac, "DynamicAsteroid +0xac");
-static_assert(offsetof(FCliDynamicAsteroidGameobj, Alpha) == 0xb0, "DynamicAsteroid +0xb0");
-static_assert(offsetof(FCliDynamicAsteroidGameobj, Nickname) == 0xb4, "DynamicAsteroid +0xb4");
-static_assert(offsetof(FCliDynamicAsteroidGameobj, Companion) == 0xb8, "DynamicAsteroid +0xb8");
-static_assert(sizeof(FCliDynamicAsteroidGameobj) == 0xc8,
-              "DynamicAsteroid sizeof 0xc8 (operator new(0xc8))");
+static_assert(offsetof(FCliDynamicAsteroidGameobj, bActive) == (sizeof(void*) == 4 ? 0xac : 0x128));
+static_assert(offsetof(FCliDynamicAsteroidGameobj, Alpha) == (sizeof(void*) == 4 ? 0xb0 : 0x12c));
+static_assert(offsetof(FCliDynamicAsteroidGameobj, Nickname) == (sizeof(void*) == 4 ? 0xb4 : 0x130));
+static_assert(offsetof(FCliDynamicAsteroidGameobj, Companion) == (sizeof(void*) == 4 ? 0xb8 : 0x138));
+static_assert(offsetof(FCliDynamicAsteroidGameobj, Manager) == (sizeof(void*) == 4 ? 0xc8 : 0x158));
+static_assert(sizeof(FCliDynamicAsteroidGameobj) == (sizeof(void*) == 4 ? 0xcc : 0x160));
 
 // FUN_005256a0 (thiscall, RET 4) -- the manager constructor over raw operator new(0xe8)
 // memory: only the fields it names are written. Caller: FUN_00520850 (0x005210bf).
