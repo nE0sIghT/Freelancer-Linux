@@ -229,8 +229,6 @@ unsigned int RpcEncodeWireDword(FPacketBase& Packet, unsigned char** BufferHolde
 // 0x06db03f0 -- Decode.
 unsigned int RpcDecodeWireDword(FPacketBase& Packet, const unsigned char* Buffer,
                                 unsigned int Size, unsigned int* OutLength) {
-    FPayloadServerDword* Wire = reinterpret_cast<FPayloadServerDword*>(Packet.Payload());
-
     FRpcMarshalStream Stream(Packet, const_cast<unsigned char*>(Buffer), Size);
     if (Stream.Failed()) {
         return Stream.GetError();                                      // 06db0429
@@ -241,7 +239,8 @@ unsigned int RpcDecodeWireDword(FPacketBase& Packet, const unsigned char* Buffer
     if (!Stream.GetDword(Scratch)) {
         return Stream.GetError();
     }
-    Wire->Field_0x00 = Scratch;                                        // 06db0456
+    // Float packets share this decoder and require the same raw bits.
+    std::memcpy(Packet.Payload(), &Scratch, sizeof(Scratch));                                        // 06db0456
     if (Stream.Failed()) {
         return Stream.GetError();                                      // 06db0470
     }

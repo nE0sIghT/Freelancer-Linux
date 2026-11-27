@@ -102,11 +102,13 @@ void RpcPacketStoreField(FPacketBase* Packet, unsigned int Offset, unsigned int 
         case 1:
             *Bytes = (unsigned char)(Value & 0xffu);
             break;
-        case 2:
-            *reinterpret_cast<unsigned short*>(Bytes) = (unsigned short)(Value & 0xffffu);
+        case 2: {
+            const unsigned short Word = static_cast<unsigned short>(Value);
+            std::memcpy(Bytes, &Word, sizeof(Word));
             break;
+        }
         case 4:
-            *reinterpret_cast<unsigned int*>(Bytes) = Value;
+            std::memcpy(Bytes, &Value, sizeof(Value));
             break;
         default:
             break;
