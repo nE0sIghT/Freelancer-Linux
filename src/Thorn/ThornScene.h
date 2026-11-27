@@ -385,7 +385,7 @@ public:
     // Modern owner-side equivalent of FUN_06f484e0.  Type 12 has one
     // descriptor word beyond the common eleven-word event record; keep that
     // payload typed instead of reproducing the retail subclass layout.
-    void ApplySubSceneDesc(const void* Desc, float StartTimeValue);
+    void ApplySubSceneDesc(const void* Desc);
 
     // Modern owner-side equivalent of retail FUN_06f477e0: type-8 (attach)
     // carries six extra descriptor words (TargetType, PointAt xyz,

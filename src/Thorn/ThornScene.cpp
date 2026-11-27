@@ -2262,9 +2262,10 @@ void FThornEvent::ApplyFloorHeightDesc(const void* DescIn)
     TargetType = 0;
     if (ReadEventWord(DescIn, 0) == kThornTypeFloorHeightAnim)
     {
-        std::memcpy(&FloorTarget, static_cast<const unsigned char*>(DescIn) + 44, sizeof(FloorTarget));
-        SetFloorTargetPart(reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 12))));
-        TargetType = ReadEventWord(DescIn, 13);
+        const auto& Incoming = *static_cast<const FThornFloorEventDesc*>(DescIn);
+        std::memcpy(&FloorTarget, &Incoming.FloorHeight, sizeof(FloorTarget));
+        SetFloorTargetPart(Incoming.TargetPart);
+        TargetType = Incoming.TargetType;
     }
     // 49677..49696 mirrors common timing/endpoints after the payload work.
     FinalizeDesc();
@@ -2466,9 +2467,7 @@ FThornEvent::FThornEvent(int Type, const void* Desc)
     }
     else if (Type == kThornTypeStartSubScene)
     {
-        float StartTimeValue = 0.0f;
-        std::memcpy(&StartTimeValue, static_cast<const unsigned char*>(Desc) + 44, sizeof(StartTimeValue));
-        Event->ApplySubSceneDesc(Desc, StartTimeValue);
+        Event->ApplySubSceneDesc(Desc);
         // Own constructor publishes the independent ID after the setter.
         Event->Desc.UniqueId = Event->UniqueId;
     }
@@ -2733,7 +2732,7 @@ void FThornEvent::ApplyUserEventDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeUserEvent;
     UserEventDesc.ExternalPayloadWord = ReadEventWord(DescIn, 0) == kThornTypeUserEvent
-        ? static_cast<unsigned int>(ReadEventWord(DescIn, 11)) : 0u;
+        ? static_cast<const FThornUserEventDesc*>(DescIn)->ExternalPayloadWord : 0u;
     FinalizeDesc();
 }
 
@@ -2751,13 +2750,12 @@ void FThornEvent::ApplySubtitleDesc(const void* DescIn)
     FinalizeDesc();
 }
 
-void FThornEvent::ApplySubSceneDesc(const void* DescIn, float StartTimeValue)
+void FThornEvent::ApplySubSceneDesc(const void* DescIn)
 {
-    (void)StartTimeValue;
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeStartSubScene;
     if (ReadEventWord(DescIn, 0) == kThornTypeStartSubScene)
-        std::memcpy(&SubSceneStartTime, static_cast<const unsigned char*>(DescIn) + 44, sizeof(SubSceneStartTime));
+        std::memcpy(&SubSceneStartTime, &static_cast<const FThornSubSceneEventDesc*>(DescIn)->StartTime, sizeof(SubSceneStartTime));
     else
         SubSceneStartTime = 0.0f;
     FinalizeDesc();
@@ -2787,13 +2785,12 @@ void FThornEvent::ApplyConnectDesc(const void* DescIn)
     const bool bMatchingType = ReadEventWord(DescIn, 0) == kThornTypeConnectHardpoints;
     if (bMatchingType)
     {
-        const char* HardpointName =
-            reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 11)));
+        const auto& Incoming = *static_cast<const FThornConnectEventDesc*>(DescIn);
+        const char* HardpointName = Incoming.Hardpoint;
         if (HardpointName != nullptr)
             SetConnectHardpoint(HardpointName);
         // 48237 reads the second argument after the first string operation.
-        const char* ParentHardpointName =
-            reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 12)));
+        const char* ParentHardpointName = Incoming.ParentHardpoint;
         if (ParentHardpointName != nullptr)
             SetConnectParentHardpoint(ParentHardpointName);
     }
@@ -2808,11 +2805,12 @@ void FThornEvent::ApplyAttachDesc(const void* DescIn)
     TargetPart = nullptr;
     if (ReadEventWord(DescIn, 0) == kThornTypeAttachEntity)
     {
-        std::memcpy(PathOffset, static_cast<const unsigned char*>(DescIn) + 44, sizeof(PathOffset));
-        TargetType = ReadEventWord(DescIn, 14);
-        LookAtUpAxis = ReadEventWord(DescIn, 15);
-        LookAtFrontAxis = ReadEventWord(DescIn, 16);
-        const char* TargetPartName = reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 17)));
+        const auto& Incoming = *static_cast<const FThornAttachEventDesc*>(DescIn);
+        std::memcpy(PathOffset, Incoming.Offset, sizeof(PathOffset));
+        TargetType = Incoming.TargetType;
+        LookAtUpAxis = Incoming.UpAxis;
+        LookAtFrontAxis = Incoming.FrontAxis;
+        const char* TargetPartName = Incoming.TargetPart;
         if (TargetPartName != nullptr)
         {
             AttachTargetPartStorage.Assign(TargetPartName);
@@ -2842,12 +2840,13 @@ void FThornEvent::ApplyPathAnimDesc(const void* DescIn)
         // DescIn[11..16] are raw IEEE-754 float bit patterns, not integers to
         // convert -- memcpy preserves the bits (same convention as the other
         // float payloads carried past dword 11 in this descriptor format).
-        std::memcpy(&StartPercent, static_cast<const unsigned char*>(DescIn) + 44, sizeof(StartPercent));
-        std::memcpy(&StopPercent, static_cast<const unsigned char*>(DescIn) + 48, sizeof(StopPercent));
-        std::memcpy(&PercentDelta, static_cast<const unsigned char*>(DescIn) + 52, sizeof(PercentDelta));
-        std::memcpy(PathOffset, static_cast<const unsigned char*>(DescIn) + 56, sizeof(PathOffset));
-        LookAtUpAxis = ReadEventWord(DescIn, 17);
-        LookAtFrontAxis = ReadEventWord(DescIn, 18);
+        const auto& Incoming = *static_cast<const FThornPathEventDesc*>(DescIn);
+        std::memcpy(&StartPercent, &Incoming.StartPercent, sizeof(StartPercent));
+        std::memcpy(&StopPercent, &Incoming.StopPercent, sizeof(StopPercent));
+        std::memcpy(&PercentDelta, &Incoming.PercentDelta, sizeof(PercentDelta));
+        std::memcpy(PathOffset, Incoming.Offset, sizeof(PathOffset));
+        LookAtUpAxis = Incoming.LookAtUpAxis;
+        LookAtFrontAxis = Incoming.LookAtFrontAxis;
     }
     else
     {
@@ -2870,11 +2869,12 @@ void FThornEvent::ApplyLightEventDesc(const void* DescIn)
     Desc.Type = kThornTypeLightPropAnim;
     if (ReadEventWord(DescIn, 0) == kThornTypeLightPropAnim)
     {
-        LightMask = ReadEventWord(DescIn, 11);
+        const auto& Incoming = *static_cast<const FThornLightEventDesc*>(DescIn);
+        LightMask = Incoming.Mask;
         // 456ac forward REP MOVSD: preserve each DWORD, including any alias
         // with the destination rather than imposing memcpy's non-overlap rule.
         unsigned char* Destination = reinterpret_cast<unsigned char*>(&LightTarget);
-        const unsigned char* Source = reinterpret_cast<const unsigned char*>(static_cast<const unsigned char*>(DescIn) + 48);
+        const unsigned char* Source = reinterpret_cast<const unsigned char*>(&Incoming.Target);
         for (int Index = 0; Index < 0x24; ++Index)
         {
             unsigned int Word;
@@ -2901,21 +2901,22 @@ void FThornEvent::ApplyMotionDesc(const void* DescIn)
     if (ReadEventWord(DescIn, 0) == kThornTypeStartMotion)
     {
         // 43b36..43b63 stores every scalar before either string operation.
-        std::memcpy(&Heading, static_cast<const unsigned char*>(DescIn) + 68, sizeof(Heading));
-        Field_0x40 = static_cast<unsigned char>(ReadEventWord(DescIn, 16));
-        std::memcpy(&MotionStartTime, static_cast<const unsigned char*>(DescIn) + 44, sizeof(MotionStartTime));
-        std::memcpy(&TimeScale, static_cast<const unsigned char*>(DescIn) + 52, sizeof(TimeScale));
-        Field_0x50 = ReadEventWord(DescIn, 20);
-        std::memcpy(&TransTime, static_cast<const unsigned char*>(DescIn) + 48, sizeof(TransTime));
-        std::memcpy(&TransScale, static_cast<const unsigned char*>(DescIn) + 76, sizeof(TransScale));
-        std::memcpy(&Weight, static_cast<const unsigned char*>(DescIn) + 56, sizeof(Weight));
-        const char* AnimationName = reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 15)));
+        const auto& Incoming = *static_cast<const FThornMotionEventDesc*>(DescIn);
+        std::memcpy(&Heading, &Incoming.Heading, sizeof(Heading));
+        Field_0x40 = Incoming.Field40;
+        std::memcpy(&MotionStartTime, &Incoming.StartTime, sizeof(MotionStartTime));
+        std::memcpy(&TimeScale, &Incoming.TimeScale, sizeof(TimeScale));
+        Field_0x50 = Incoming.Field50;
+        std::memcpy(&TransTime, &Incoming.TransTime, sizeof(TransTime));
+        std::memcpy(&TransScale, &Incoming.TransScale, sizeof(TransScale));
+        std::memcpy(&Weight, &Incoming.Weight, sizeof(Weight));
+        const char* AnimationName = Incoming.Animation;
         if (AnimationName != nullptr)
         {
             MotionAnimationStorage.Assign(AnimationName);
             Animation = MotionAnimationStorage.GetPublishedData();
         }
-        const char* BoneName = reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 18)));
+        const char* BoneName = Incoming.LockedBone;
         if (BoneName != nullptr)
         {
             MotionLockedBoneStorage.Assign(BoneName);
@@ -2966,19 +2967,20 @@ void FThornEvent::ApplySpatialPropAnimDesc(const void* DescIn)
         FinalizeDesc();
         return;
     }
-    SpatialMask = ReadEventWord(DescIn, 11);
+    const auto& Incoming = *static_cast<const FThornSpatialEventDesc*>(DescIn);
+    SpatialMask = Incoming.Mask;
     const bool bQuaternionOrientation = (Desc.Flags & kThornFlagQuatOrient) != 0;
     // 46665 copies twelve words forwards; retain the store boundaries if the
     // incoming descriptor aliases the owner's orientation/position storage.
     for (int Index = 0; Index < 9; ++Index)
-        std::memcpy(TargetOrient + Index, static_cast<const unsigned char*>(DescIn) + 48 + Index * 4, 4);
+        std::memcpy(TargetOrient + Index, Incoming.Orient + Index, 4);
     for (int Index = 0; Index < 3; ++Index)
-        std::memcpy(TargetPos + Index, static_cast<const unsigned char*>(DescIn) + 84 + Index * 4, 4);
+        std::memcpy(TargetPos + Index, Incoming.Position + Index, 4);
     if (bQuaternionOrientation)
     {
         for (int Index = 0; Index < 4; ++Index)
             std::memcpy(reinterpret_cast<unsigned char*>(&TargetQuat) + Index * 4,
-                        static_cast<const unsigned char*>(DescIn) + 96 + Index * 4, 4);
+                        Incoming.Quaternion + Index, 4);
     }
     else
     {
@@ -2987,9 +2989,9 @@ void FThornEvent::ApplySpatialPropAnimDesc(const void* DescIn)
         if (G_SceneEventMathEngine == nullptr)
             G_SceneEventMathEngine = ThornAcquire3DMathEngine();
         SpatialMatrixToQuaternion(G_SceneEventMathEngine, TargetQuat,
-            static_cast<const unsigned char*>(DescIn) + 48);
+            Incoming.Orient);
     }
-    const char* TargetPartName = reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 30)));
+    const char* TargetPartName = Incoming.TargetPart;
     // 46636 already cleared exposure before the math callback. Null input
     // skips assignment entirely; do not clear a callback's later publication.
     if (TargetPartName != nullptr)
@@ -2998,9 +3000,9 @@ void FThornEvent::ApplySpatialPropAnimDesc(const void* DescIn)
         TargetPart = SpatialTargetPartStorage.GetPublishedData();
     }
     // Read these only after the string call, matching 46773..46788.
-    TargetType = ReadEventWord(DescIn, 31);
-    std::memcpy(&AxisRotAngle, static_cast<const unsigned char*>(DescIn) + 112, sizeof(AxisRotAngle));
-    AxisRotAxis = ReadEventWord(DescIn, 29);
+    TargetType = Incoming.TargetType;
+    std::memcpy(&AxisRotAngle, &Incoming.AxisRotAngle, sizeof(AxisRotAngle));
+    AxisRotAxis = Incoming.AxisRotAxis;
     FinalizeDesc();
 }
 
@@ -3009,7 +3011,8 @@ void FThornEvent::ApplyStartSoundDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeStartSound;
     // 449e1 rereads the input after common callbacks and the forced store.
-    SoundStartTime = ReadEventWord(DescIn, 0) == kThornTypeStartSound ? ReadEventWord(DescIn, 11) : 0;
+    SoundStartTime = ReadEventWord(DescIn, 0) == kThornTypeStartSound
+        ? static_cast<const FThornSoundEventDesc*>(DescIn)->SoundStartTime : 0;
     FinalizeDesc();
 }
 
@@ -3028,9 +3031,10 @@ void FThornEvent::ApplyCameraPropAnimDesc(const void* DescIn)
     // 46091 reads the current input type after the common curve callbacks.
     if (ReadEventWord(DescIn, 0) == kThornTypeCameraPropAnim)
     {
-        CamMask = ReadEventWord(DescIn, 11);
+        const auto& Incoming = *static_cast<const FThornCameraEventDesc*>(DescIn);
+        CamMask = Incoming.Mask;
         for (int Index = 0; Index < 4; ++Index)
-            std::memcpy(CamTarget + Index, static_cast<const unsigned char*>(DescIn) + 48 + Index * 4, 4);
+            std::memcpy(CamTarget + Index, Incoming.Target + Index, 4);
     }
     else
         CamMask = 0; // 460c0 retains the four target words on mismatch.
@@ -3071,10 +3075,11 @@ void FThornEvent::ApplyPsysPropAnimDesc(const void* DescIn)
     // 48951 rereads the input after common callbacks and the forced store.
     if (ReadEventWord(DescIn, 0) == kThornTypePsysPropAnim)
     {
-        PsysMask = ReadEventWord(DescIn, 11);
+        const auto& Incoming = *static_cast<const FThornPsysPropEventDesc*>(DescIn);
+        PsysMask = Incoming.Mask;
         // 48961/48964 reads a DWORD before its store, including self input.
         unsigned int TargetBits;
-        std::memcpy(&TargetBits, static_cast<const unsigned char*>(DescIn) + 48, sizeof(TargetBits));
+        std::memcpy(&TargetBits, &Incoming.Sparam, sizeof(TargetBits));
         std::memcpy(&SparamTarget, &TargetBits, sizeof(TargetBits));
     }
     else
@@ -3110,12 +3115,13 @@ void FThornEvent::ApplyFogPropAnimDesc(const void* DescIn)
     // 48cf1 reads the input type only after common curve callbacks return.
     if (ReadEventWord(DescIn, 0) == kThornTypeFogPropAnim)
     {
-        FogMask = ReadEventWord(DescIn, 11);
+        const auto& Incoming = *static_cast<const FThornFogEventDesc*>(DescIn);
+        FogMask = Incoming.Mask;
         // 48d0c is a forward DWORD copy, preserving flags and padding.
         for (int Index = 0; Index < 8; ++Index)
         {
             unsigned int Word;
-            std::memcpy(&Word, static_cast<const unsigned char*>(DescIn) + 48 + Index * 4, sizeof(Word));
+            std::memcpy(&Word, reinterpret_cast<const unsigned char*>(&Incoming.Target) + Index * 4, sizeof(Word));
             std::memcpy(reinterpret_cast<unsigned char*>(&FogTarget) + Index * 4, &Word, sizeof(Word));
         }
     }
@@ -3131,10 +3137,11 @@ void FThornEvent::ApplyReverbPropAnimDesc(const void* DescIn)
     // 49181 rereads type; 49194..491ab copies four raw words in order.
     if (ReadEventWord(DescIn, 0) == kThornTypeReverbPropAnim)
     {
-        ReverbMask = ReadEventWord(DescIn, 11);
+        const auto& Incoming = *static_cast<const FThornReverbEventDesc*>(DescIn);
+        ReverbMask = Incoming.Mask;
         for (int Index = 0; Index < 4; ++Index)
             std::memcpy(reinterpret_cast<unsigned char*>(&ReverbTarget) + Index * 4,
-                        static_cast<const unsigned char*>(DescIn) + 48 + Index * 4, 4);
+                        reinterpret_cast<const unsigned char*>(&Incoming.Target) + Index * 4, 4);
     }
     else
         ReverbMask = 0;
@@ -3194,12 +3201,13 @@ void FThornEvent::ApplyAudioPropAnimDesc(const void* DescIn)
     // 472d1 rereads input type after callbacks; mismatch clears only mask.
     if (ReadEventWord(DescIn, 0) == kThornTypeAudioPropAnim)
     {
-        AudioMask = ReadEventWord(DescIn, 11);
+        const auto& Incoming = *static_cast<const FThornAudioPropEventDesc*>(DescIn);
+        AudioMask = Incoming.Mask;
         // Exact DWORD-forward transport, including self/overlapping input.
         for (int Index = 0; Index < 8; ++Index)
         {
             unsigned int Word;
-            std::memcpy(&Word, static_cast<const unsigned char*>(DescIn) + 48 + Index * 4, 4);
+            std::memcpy(&Word, reinterpret_cast<const unsigned char*>(&Incoming.Target) + Index * 4, 4);
             std::memcpy(reinterpret_cast<unsigned char*>(&AudioTarget) + Index * 4, &Word, 4);
         }
     }
