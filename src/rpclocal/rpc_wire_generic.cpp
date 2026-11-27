@@ -147,28 +147,7 @@
 // ch3 0x27's codec is transcribed at the end of this file.
 // ===========================================================================
 
-// 0x06da13d0 -- Encode. Header only, and it cannot fail; see PutHeaderUnchecked.
-unsigned int RpcEncodeWireEmptyInline(FPacketBase& Packet, unsigned char** BufferHolder,
-                                      unsigned int Capacity, unsigned int* OutLength) {
-    // 06da13db/06da13e0: Limit = arg2, Ptr = *arg1. 06da13e5/06da13e8: Cursor = 0,
-    // Error = 0.
-    FRpcMarshalStream Stream(Packet, *BufferHolder, Capacity);
-    Stream.PutHeaderUnchecked(RpcPacketHeaderWord(Packet.PacketId));   // 06da13f0..06da1415
-    *OutLength = Stream.Length();                                  // 06da141c, always 2
-    RpcRecordEncodedPacket(Packet.PacketId, Stream.Length());          // 06da141e..06da145c
-    return 0;                                                          // 06da145f
-}
-
-// 0x06da1470 -- Decode. Consumes nothing; FUN_06da13c0 is `XOR EAX,EAX ; RET 0xc`.
-unsigned int RpcDecodeWireEmptyInline(FPacketBase& Packet, const unsigned char* Buffer,
-                                      unsigned int Size, unsigned int* OutLength) {
-    // 06da147b/06da1480: Limit = arg2, Ptr = arg1 DIRECTLY -- no second dereference,
-    // the asymmetry every decoder in the module has.
-    FRpcMarshalStream Stream(Packet, const_cast<unsigned char*>(Buffer), Size);
-    *OutLength = Stream.Length();                                  // 06da1493, always 0
-    RpcRecordDecodedPacket(Packet.PacketId, Stream.Length());          // 06da1495..06da14df
-    return 0;                                                          // 06da14e2
-}
+// The shared base implements both slots in rpc_transport.cpp.
 
 // ===========================================================================
 // Shape 0b -- no payload, but the out-of-line form. Registry size 0x20.

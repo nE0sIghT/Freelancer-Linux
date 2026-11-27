@@ -114,7 +114,7 @@ int main(int argc, char** argv)
     require(!exact.GetWideString(text),"retail strict end-of-buffer rejection");
     storage[0] = storage[1] = 0;
     FRpcMarshalStream empty(base,storage,4);
-    const unsigned pointer = base.MarshalPtr;
+    const std::uintptr_t pointer = base.MarshalPtr;
     text = reinterpret_cast<wchar_t*>(1);
     require(empty.GetWideString(text) && !text && base.MarshalPtr == pointer && empty.Length() == 2,
             "retail empty-string pointer/cursor asymmetry");

@@ -18,6 +18,7 @@
 // Ground truth: docs/re/rpclocal.md, EXE/Disasm/rpclocal.dll.txt.
 #pragma once
 
+#include <cstdint>
 #include <iosfwd>
 #include <map>
 #include <string>
@@ -48,7 +49,7 @@ public:
 };
 
 // ===========================================================================
-// FPacketBase -- retail CDAPacket, exactly 0x20 bytes.
+// FPacketBase -- native counterpart of the retail 0x20-byte CDAPacket.
 //
 // Vtable .rdata:06db4fbc = { 06d9c5d0 scalar dtor, 06da13d0 Encode, 06da1470 Decode,
 // the shared no-op dump }. Its dtor FUN_06da1370 is `MOV [ECX],06db4fbc ; JMP
@@ -58,7 +59,7 @@ public:
 // and leaves +0x14 / +0x18 alone.
 //
 // The 162 concrete classes derive from this one -- see src/rpclocal/rpc_packet_registry.cpp. The
-// payload is theirs and starts at +0x20.
+// payload is theirs and follows the native base.
 //
 // class CDAPacket in src/include/common_server_types.h is the plain-struct mirror of
 // this layout, so a FPacketBase* and a CDAPacket* are interchangeable by cast.
@@ -92,9 +93,9 @@ public:
     unsigned int GetChannel() const { return PacketId >> 16; }
     unsigned int GetOpcode() const { return PacketId & 0xfff; }
 
-    // Payload starts at +0x20 and belongs to the concrete packet class.
-    unsigned char* Payload() { return reinterpret_cast<unsigned char*>(this) + 0x20; }
-    const unsigned char* Payload() const { return reinterpret_cast<const unsigned char*>(this) + 0x20; }
+    // The concrete packet stores its payload directly after the native base.
+    unsigned char* Payload() { return reinterpret_cast<unsigned char*>(this) + sizeof(FPacketBase); }
+    const unsigned char* Payload() const { return reinterpret_cast<const unsigned char*>(this) + sizeof(FPacketBase); }
     unsigned int* PayloadDwords() { return reinterpret_cast<unsigned int*>(Payload()); }
     const unsigned int* PayloadDwords() const { return reinterpret_cast<const unsigned int*>(Payload()); }
 
@@ -121,13 +122,18 @@ public:
     // and +0x1c and leaves +0x14 / +0x18 alone, as retail's does.
     unsigned int MarshalCursor;   // +0x10  bytes emitted/consumed so far
     unsigned int MarshalLimit;    // +0x14  capacity of the caller's buffer
-    unsigned int MarshalPtr;      // +0x18  moving read/write pointer into that buffer
+#if UINTPTR_MAX == UINT32_MAX
+    std::uintptr_t MarshalPtr;    // +0x18 in retail
+#endif
     unsigned int MarshalError;    // +0x1c  0 = ok, 0x16 = encode overflow, 0x17 = decode overrun
+#if UINTPTR_MAX > UINT32_MAX
+    // Place the pointer last so a derived payload cannot reuse base tail padding.
+    std::uintptr_t MarshalPtr;
+#endif
 };
 
-// The compiler must place the vptr first and pack the seven dwords behind it, so the
-// payload really does begin at +0x20 exactly as retail's does.
-static_assert(sizeof(FPacketBase) == 0x20, "FPacketBase must match the retail CDAPacket base");
+constexpr unsigned int kRetailRpcPacketBaseSize = 0x20;
+static_assert(sizeof(FPacketBase) == (sizeof(void*) == 4 ? kRetailRpcPacketBaseSize : 0x30));
 
 // ===========================================================================
 // The retail packet factory -- one per registered class.

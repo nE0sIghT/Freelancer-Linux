@@ -295,8 +295,7 @@ private:
     // still advanced, but reaching the limit exactly is already an error.
     bool AdvanceStrict(unsigned int Width, unsigned int ErrorCode);
 
-    // Retail holds NO state beyond the packet's own four dwords, so neither do we --
-    // a cached buffer pointer here would be a member retail does not have.
+    // The current buffer pointer and byte counters belong to the packet.
     FPacketBase& Packet;
 };
 

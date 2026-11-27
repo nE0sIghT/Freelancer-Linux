@@ -982,9 +982,7 @@ struct FPayloadServerDamageObject {
     unsigned int Field_0x00;        // +0x00  the 2nd argument, by value
     DamageList Damage;              // +0x04
 };
-// The offset contract, not retail's byte count: the payload starts right after the
-// 0x20-byte packet header, and the list object follows the one argument dword.
-static_assert(sizeof(FPacketBase) == 0x20, "payload starts at packet+0x20");
+// The native size and alignment of the packet header are checked in rpc_packet.h.
 static_assert(offsetof(FPayloadServerDamageObject, Damage) == sizeof(unsigned int),
               "DAMAGEOBJECT: the DamageList follows the by-value argument dword");
 

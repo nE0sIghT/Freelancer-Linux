@@ -262,7 +262,7 @@ void HandlePacket(unsigned int ClientId, CDAPacket* Packet)
 
     unsigned int Channel = Packet->GetChannel();
     unsigned int Opcode = Packet->GetOpcode();
-    const unsigned char* Payload = (const unsigned char*)Packet + 0x20;
+    const unsigned char* Payload = reinterpret_cast<const FPacketBase*>(Packet)->Payload();
 
     if (Channel == 1)
     {

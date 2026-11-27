@@ -1155,11 +1155,6 @@ unsigned int RpcDecodeCommonTractorObjects(FPacketBase& Packet, const unsigned c
 // Between them they cover 86 of the 162 registered types.
 // ===========================================================================
 
-// 0x06da13d0 / 0x06da1470 -- no payload, header inlined, cannot fail.
-unsigned int RpcEncodeWireEmptyInline(FPacketBase& Packet, unsigned char** BufferHolder,
-                                      unsigned int Capacity, unsigned int* OutLength);
-unsigned int RpcDecodeWireEmptyInline(FPacketBase& Packet, const unsigned char* Buffer,
-                                      unsigned int Size, unsigned int* OutLength);
 // 0x06dae0d0 / 0x06dabad0 -- no payload, out-of-line header, CAN return 0x16.
 unsigned int RpcEncodeWireEmpty(FPacketBase& Packet, unsigned char** BufferHolder,
                                 unsigned int Capacity, unsigned int* OutLength);

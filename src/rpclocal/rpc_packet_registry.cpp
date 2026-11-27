@@ -54,7 +54,7 @@ namespace {
 // A field at a packet-relative offset, exactly as the retail bodies address it.
 template<typename T>
 inline T& RpcPacketField(FPacketBase* Packet, unsigned int Offset) {
-    return *reinterpret_cast<T*>(reinterpret_cast<unsigned char*>(Packet) + Offset);
+    return *reinterpret_cast<T*>(Packet->Payload() + (Offset - kRetailRpcPacketBaseSize));
 }
 
 // One node of an MSVCP60 std::list<T*> embedded in a packet: { _Next, _Prev, _Myval }.

@@ -10,9 +10,6 @@
 // Retail addresses are quoted per function.
 
 #include "rpc_transport.h"
-#include "rpc_payloads.h"
-#include "rpc_containers.h"
-#include "common_server_types.h"
 
 #include <new>
 #if defined(__linux__)
@@ -71,13 +68,20 @@ unsigned short RpcPacketHeaderWord(unsigned int PacketId) {
 // classes keep it (their vtables hold 06da13d0); the rest override it with their codec.
 unsigned int FPacketBase::Encode(unsigned char** BufferHolder, unsigned int Capacity,
                                  unsigned int* OutLength) {
-    return RpcEncodeWireEmptyInline(*this, BufferHolder, Capacity, OutLength);
+    FRpcMarshalStream Stream(*this, *BufferHolder, Capacity);
+    Stream.PutHeaderUnchecked(RpcPacketHeaderWord(PacketId));
+    *OutLength = Stream.Length();
+    RpcRecordEncodedPacket(PacketId, Stream.Length());
+    return 0;
 }
 
 // CDAPacket's own slot +0x08, 06da1470.
 unsigned int FPacketBase::Decode(const unsigned char* Buffer, unsigned int Size,
                                  unsigned int* OutLength) {
-    return RpcDecodeWireEmptyInline(*this, Buffer, Size, OutLength);
+    FRpcMarshalStream Stream(*this, const_cast<unsigned char*>(Buffer), Size);
+    *OutLength = Stream.Length();
+    RpcRecordDecodedPacket(PacketId, Stream.Length());
+    return 0;
 }
 
 // Slot +0x0c: the shared `RET 0x4` body 150 classes keep. Twelve override it.
@@ -93,7 +97,7 @@ void FPacketBase::AddRef() {
 // inside the class's own size.
 void RpcPacketStoreField(FPacketBase* Packet, unsigned int Offset, unsigned int Width,
                          unsigned int Value) {
-    unsigned char* Bytes = reinterpret_cast<unsigned char*>(Packet) + Offset;
+    unsigned char* Bytes = Packet->Payload() + (Offset - kRetailRpcPacketBaseSize);
     switch (Width) {
         case 1:
             *Bytes = (unsigned char)(Value & 0xffu);
@@ -132,7 +136,7 @@ struct FRpcEmbeddedListNode {
 void RpcPacketBuildListSentinel(FPacketBase* Packet, unsigned int Offset,
                                 unsigned int NodeSize) {
     FRpcEmbeddedListHeader* Header = reinterpret_cast<FRpcEmbeddedListHeader*>(
-        reinterpret_cast<unsigned char*>(Packet) + Offset);
+        Packet->Payload() + (Offset - kRetailRpcPacketBaseSize));
     Header->Allocator = 0;                                  // 06d9d535 MOV [ESI+0x24],AL
     FRpcEmbeddedListNode* Sentinel =
         static_cast<FRpcEmbeddedListNode*>(::operator new(NodeSize));   // 06d9d52f / 06d9d538
@@ -146,7 +150,7 @@ void RpcPacketBuildListSentinel(FPacketBase* Packet, unsigned int Offset,
 // list::erase in a loop, then the sentinel.
 void RpcPacketDestroyEmbeddedList(FPacketBase* Packet, unsigned int Offset) {
     FRpcEmbeddedListHeader* Header = reinterpret_cast<FRpcEmbeddedListHeader*>(
-        reinterpret_cast<unsigned char*>(Packet) + Offset);
+        Packet->Payload() + (Offset - kRetailRpcPacketBaseSize));
     FRpcEmbeddedListNode* Sentinel = static_cast<FRpcEmbeddedListNode*>(Header->Head);
     FRpcEmbeddedListNode* Node = Sentinel->Next;            // 06d9d1f8 MOV ESI,[EBX]
     while (Node != Sentinel) {                              // 06d9d1fa / 06d9d220 CMP
@@ -181,7 +185,7 @@ FRpcMarshalStream::FRpcMarshalStream(FPacketBase& InPacket, void* InBuffer,
     : Packet(InPacket) {
     Packet.MarshalCursor = 0;
     Packet.MarshalLimit = InCapacity;
-    Packet.MarshalPtr = reinterpret_cast<unsigned int>(InBuffer);
+    Packet.MarshalPtr = reinterpret_cast<std::uintptr_t>(InBuffer);
     Packet.MarshalError = 0;
 }
 
@@ -251,7 +255,7 @@ bool FRpcMarshalStream::PutWideString(const wchar_t* Text) {
         memcpy(Local, Text, Bytes);                                    // 06da1557
 #endif
     }
-    Packet.MarshalPtr = reinterpret_cast<unsigned int>(Local + Bytes); // 06da1565/06da1569
+    Packet.MarshalPtr = reinterpret_cast<std::uintptr_t>(Local + Bytes); // 06da1565/06da1569
     return true;
 }
 
@@ -289,7 +293,7 @@ bool FRpcMarshalStream::GetWideString(wchar_t*& OutText) {
     Block[Count] = 0;                                                  // 06da1607
 #endif
     OutText = Block;
-    Packet.MarshalPtr = reinterpret_cast<unsigned int>(After + Bytes); // 06da1610/06da1612
+    Packet.MarshalPtr = reinterpret_cast<std::uintptr_t>(After + Bytes); // 06da1610/06da1612
     return true;
 }
 

@@ -10,6 +10,7 @@
 #include "common_physys.h"   // Quaternion (SSPObjUpdateInfo::Orientation)
 
 #include <cfloat>
+#include <cstdint>
 #include <cstring>
 #include <list>
 #include <vector>
@@ -368,14 +369,18 @@ public:
     unsigned int PacketId;     // +0x0c  Channel << 16 | Opcode
     unsigned int Field_0x10;   // +0x10  zeroed by the ctor; TODO: semantics unproven
     unsigned int Field_0x14;   // +0x14  the ctor does not touch it
-    unsigned int Field_0x18;   // +0x18  the ctor does not touch it
+#if UINTPTR_MAX == UINT32_MAX
+    std::uintptr_t MarshalPtr; // +0x18 in retail
+#endif
     unsigned int Field_0x1c;   // +0x1c  zeroed by the ctor; TODO: semantics unproven
-    // Payload starts at +0x20 and belongs to the derived packet class.
+#if UINTPTR_MAX > UINT32_MAX
+    std::uintptr_t MarshalPtr; // matches the native FPacketBase cursor
+#endif
 
     unsigned int GetChannel() const { return PacketId >> 16; }
     unsigned int GetOpcode() const { return PacketId & 0xfff; }
 };
-static_assert(sizeof(CDAPacket) == 0x20, "CDAPacket base sizeof 0x20");
+static_assert(sizeof(CDAPacket) == (sizeof(void*) == 4 ? 0x20 : 0x30));
 
 // EquipDescList / EquipDesc — real definitions in common_goods.h; referenced here
 // only by const-reference (ReqCargo/ReqEquipment/AddTradeEquip/DelTradeEquip), so
