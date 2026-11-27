@@ -43,6 +43,39 @@ its code or offering additional asset packs. The README's reuse permission for
 its specifically listed related packs must not be generalized to every bundled
 component. No external plugin code was copied for this checkpoint.
 
+## Full HD scope retained (2026-11-27)
+
+The scope includes postprocessing, HQ music, draw distances, AA/AF,
+widescreen, JFLP, flplusplus, FLSharp, and the remaining fixes and gameplay
+improvements. The table above is a partial implementation checkpoint, not a
+replacement for this scope. Credits identify contributors, not blanket reuse
+permission or evidence that a feature has been implemented in this port.
+
+The pinned [ReShade preset](https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/EXE/ReShadePreset.ini)
+contains settings and sorting entries for Colourfulness, FakeHDR, MagicBloom,
+Tonemap, CAS and Deband. Its `Techniques=` entry is empty: these entries do not
+prove any effect is enabled by default. Native i686 postprocessing remains
+open: establish individual shader provenance/licenses and choose an integration
+that preserves the intended effects, order, HUD/movie treatment and reset
+behavior. FakeHDR is an effect name, not proof of HDR display output.
+
+The upstream README explicitly permits reuse of five related packs: HD Base
+Interiors and Planetscapes; HD Character Models; HD Icons and HUD Backgrounds;
+Maximized Draw Distances; Text Strings Revision. Offer selected packs as
+optional installer downloads, with pinned content, credits, localization checks
+and restoration of original files. Keep assets outside Git and AppImage.
+HQ Music and the other credited packs require their own provenance/permission
+record; do not extend this five-pack permission to them.
+
+Build a per-change ledger for the rest of the credits: cutscene/THN/ALE fixes,
+lighting and animation, audio, navigation, HUD/input/text/save improvements,
+and optional gameplay changes (including regenerating NPC shields, loot,
+loadouts, patrol paths and sun death zones). Record the source version/SHA,
+native owning function or DATA pack, dependencies, attribution, implementation
+status and acceptance criterion. Existing native fixes must be recognized
+before porting overlapping patches. Gameplay changes need an explicit option
+or decision rather than silently becoming compatibility fixes.
+
 ## What HD changes
 
 | Layer | What | Impact on the port |
@@ -51,7 +84,7 @@ component. No external plugin code was copied for this checkpoint.
 | Resource DLLs | changed texts; new `Controls.dll` (`.rsrc` only) in `[Resources]`, IDS `0x7xxxx` | data |
 | Static byte patches | ready-made patched exe/DLLs (Freelancer.exe, Common, Server, rendcomp, rp8, DALib, ebueula) | rewrite as C++ in the corresponding functions |
 | Plugin DLLs | `jflp.dll` and 17 plugins in `dacom.ini [Libraries]`, `callsign.dll` in `[Initial SP DLLs]` | rewrite as C++ |
-| External wrappers | `d3d8.dll`, `dinput8.dll`, ReShade | no code needed |
+| External wrappers and postprocessing | Windows compatibility wrappers; ReShade preset and shaders | Native DXVK replaces the wrapper role; postprocessing requires a separate native implementation/integration. Not implemented. |
 | Server-side | `FLHook.dll` and plugins | multiplayer, after the beta |
 
 ## Change groups
