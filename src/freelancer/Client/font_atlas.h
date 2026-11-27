@@ -11,6 +11,7 @@
 // Do NOT substitute RichTextPane / DeviceTRC / per-string A8R8G8B8 scaffolds.
 
 #include <windows.h>
+#include <stddef.h>
 
 class IFont;
 
@@ -29,7 +30,28 @@ struct FFontAtlasPage
     FFontAtlasPage* NextY;  // +0x24 next row
 };
 
-static_assert(sizeof(FFontAtlasPage) == 0x28, "atlas page 0x28");
+static_assert(sizeof(FFontAtlasPage) == (sizeof(void*) == 4 ? 0x28 : 0x38),
+              "FFontAtlasPage size layout");
+static_assert(offsetof(FFontAtlasPage, Texture) == 0x00,
+              "FFontAtlasPage Texture layout");
+static_assert(offsetof(FFontAtlasPage, PageW) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "FFontAtlasPage PageW layout");
+static_assert(offsetof(FFontAtlasPage, PageH) == (sizeof(void*) == 4 ? 0x08 : 0x0c),
+              "FFontAtlasPage PageH layout");
+static_assert(offsetof(FFontAtlasPage, ContentH) == (sizeof(void*) == 4 ? 0x0c : 0x10),
+              "FFontAtlasPage ContentH layout");
+static_assert(offsetof(FFontAtlasPage, SrcX) == (sizeof(void*) == 4 ? 0x10 : 0x14),
+              "FFontAtlasPage SrcX layout");
+static_assert(offsetof(FFontAtlasPage, SrcY) == (sizeof(void*) == 4 ? 0x14 : 0x18),
+              "FFontAtlasPage SrcY layout");
+static_assert(offsetof(FFontAtlasPage, UsedW) == (sizeof(void*) == 4 ? 0x18 : 0x1c),
+              "FFontAtlasPage UsedW layout");
+static_assert(offsetof(FFontAtlasPage, UsedH) == (sizeof(void*) == 4 ? 0x1c : 0x20),
+              "FFontAtlasPage UsedH layout");
+static_assert(offsetof(FFontAtlasPage, NextX) == (sizeof(void*) == 4 ? 0x20 : 0x28),
+              "FFontAtlasPage NextX layout");
+static_assert(offsetof(FFontAtlasPage, NextY) == (sizeof(void*) == 4 ? 0x24 : 0x30),
+              "FFontAtlasPage NextY layout");
 
 // FUN_00412670 — lazy shared HDC / 256×256 DIB scratch (DAT_00616654..6c).
 void FontAtlasEnsureScratch();

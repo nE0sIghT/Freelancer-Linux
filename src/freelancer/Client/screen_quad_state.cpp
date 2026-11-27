@@ -79,7 +79,7 @@ namespace
         void* TextureHandle;               // +0x20
         int BlendMode;                     // +0x24
     };
-    static_assert(sizeof(FScreenQuadBatchNode) == 0x28, "batch node 0x28");
+    static_assert(sizeof(FScreenQuadBatchNode) == (sizeof(void*) == 4 ? 0x28 : 0x40));
 
     // DAT_00616498 batch container (map value body). Free list at +0x00,
     // live list at +0x0c, current at +0x18, 5-dword material key at +0x1c.
@@ -92,7 +92,8 @@ namespace
         FScreenQuadBatchNode* LiveTail; // +0x10
         int LiveCount;                  // +0x14
         FScreenQuadBatchNode* Current;  // +0x18
-        unsigned MatKey[5];             // +0x1c..+0x2c (key[0]=tex; [1..4]=UV floats)
+        void* TextureKey;              // +0x1c
+        unsigned UvBits[4];             // +0x20..+0x2c (UV floats)
         int Sentinel;                   // +0x30 = -1
     };
 
@@ -192,7 +193,8 @@ namespace
         FScreenQuadBatchNode* Node = Pool->FreeHead;
         if (Node == nullptr)
         {
-            Node = static_cast<FScreenQuadBatchNode*>(operator new(0x28u, std::nothrow));
+            Node = static_cast<FScreenQuadBatchNode*>(
+                operator new(sizeof(FScreenQuadBatchNode), std::nothrow));
             if (Node == nullptr)
                 return nullptr;
             InitBatchNode(Node);
@@ -328,8 +330,9 @@ namespace
             Container.LiveTail = nullptr;
             Container.LiveCount = 0;
             Container.Current = nullptr;
-            for (int Index = 0; Index < 5; ++Index)
-                Container.MatKey[Index] = 0;
+            Container.TextureKey = nullptr;
+            for (unsigned& Bits : Container.UvBits)
+                Bits = 0;
             Container.Sentinel = -1;
         }
 
@@ -372,9 +375,10 @@ namespace
                                               unsigned long const* Frame, int BlendMode,
                                               bool bFind)
     {
-        for (int Index = 0; Index < 5; ++Index)
-            C->MatKey[Index] = static_cast<unsigned>(Frame[Index]);
-        void* const Texture = reinterpret_cast<void*>(static_cast<uintptr_t>(C->MatKey[0]));
+        C->TextureKey = reinterpret_cast<void*>(static_cast<uintptr_t>(Frame[0]));
+        for (int Index = 0; Index < 4; ++Index)
+            C->UvBits[Index] = static_cast<unsigned>(Frame[Index + 1]);
+        void* const Texture = C->TextureKey;
         if (C->Current != nullptr && C->Current->TextureHandle != Texture)
         {
             if (!bFind)
@@ -419,9 +423,10 @@ namespace
             return C;
 
         // 0x00403091..0x004030ab: a new entry takes the default frame as its key.
-        for (int Index = 0; Index < 5; ++Index)
-            C->MatKey[Index] = static_cast<unsigned>(G_ScreenQuadDefaultFrame[Index]);
-        void* const Texture = reinterpret_cast<void*>(static_cast<uintptr_t>(C->MatKey[0]));
+        C->TextureKey = reinterpret_cast<void*>(static_cast<uintptr_t>(G_ScreenQuadDefaultFrame[0]));
+        for (int Index = 0; Index < 4; ++Index)
+            C->UvBits[Index] = static_cast<unsigned>(G_ScreenQuadDefaultFrame[Index + 1]);
+        void* const Texture = C->TextureKey;
 
         // 0x004030ad..0x004030cf: a current node of another texture is replaced by the first
         // live node of this one (a new entry has neither).
@@ -454,25 +459,25 @@ namespace
     float BatchU0(FScreenQuadBatchContainer* C)
     {
         float V = 0.0f;
-        memcpy(&V, &C->MatKey[1], sizeof(V));
+        memcpy(&V, &C->UvBits[0], sizeof(V));
         return V;
     }
     float BatchV0(FScreenQuadBatchContainer* C)
     {
         float V = 0.0f;
-        memcpy(&V, &C->MatKey[2], sizeof(V));
+        memcpy(&V, &C->UvBits[1], sizeof(V));
         return V;
     }
     float BatchU1(FScreenQuadBatchContainer* C)
     {
         float V = 0.0f;
-        memcpy(&V, &C->MatKey[3], sizeof(V));
+        memcpy(&V, &C->UvBits[2], sizeof(V));
         return V;
     }
     float BatchV1(FScreenQuadBatchContainer* C)
     {
         float V = 0.0f;
-        memcpy(&V, &C->MatKey[4], sizeof(V));
+        memcpy(&V, &C->UvBits[3], sizeof(V));
         return V;
     }
     // The record append retail inlines (FUN_004038f0 0x00403bd9..0x00403c97 /
