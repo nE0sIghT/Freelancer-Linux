@@ -8,6 +8,8 @@
 
 #include "dacom.h"
 
+#include <cstdint>
+
 // alchemy.dll public ABI. Source: EXE/Disasm/alchemy.dll, docs/re/alchemy.md.
 // Internal node implementations, particle pools and .ale chunks stay in src/alchemy/.
 // The shared node-library contract is declared here and inherited by IAlchemy.
@@ -25,17 +27,20 @@ struct IFileSystem;
 // These are node IDs / edges, not factory names — no emitter/field objects from them.
 struct FAleRec16
 {
-    unsigned long A;
-    unsigned long B;
-    unsigned long C;
-    unsigned long D;
+    std::uint32_t A;
+    std::uint32_t B;
+    std::uint32_t C;
+    std::uint32_t D;
 };
 
 struct FAleRec8
 {
-    unsigned long A;
-    unsigned long B;
+    std::uint32_t A;
+    std::uint32_t B;
 };
+
+static_assert(sizeof(FAleRec16) == 16, "on-disk ALE node record size");
+static_assert(sizeof(FAleRec8) == 8, "on-disk ALE connection record size");
 
 struct IFxEffectArchetype : IDAComponent
 {
