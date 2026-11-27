@@ -102,6 +102,23 @@ cmake --install build/linux-core-x64 --component appimage --prefix "$PWD/build/a
 explicit lists of libraries and their license notices. Pass each list using
 `--dependencies`. Paths are relative to the manifest file.
 
+For a Bookworm release, generate the dependency list from the installed
+prefixes. Use the matching architecture for each prefix and pass the source
+tree prepared by `build_dxvk.py` for the DXVK notices.
+
+```sh
+python3 linux/tools/bookworm_appimage_inputs.py --architecture amd64 \
+  --sdl "$SDL_PREFIX" --ffmpeg "$FFMPEG_PREFIX" \
+  --dxvk "$DXVK_PREFIX" --dxvk-source "$DXVK_SOURCE" > appimage-dependencies.json
+```
+
+Pass `--host-allowlist linux/appimage/bookworm-host-libraries.txt` and
+`--max-glibc-version 2.36` to both staging and packaging. The system supplies
+glibc and the compiler runtimes used by host graphics drivers. SDL still
+loads the desktop's video and audio backends at runtime.
+
+An example of a hand-written dependency list follows.
+
 ```json
 {
   "libraries": {"libavformat.so.61": "ffmpeg/lib/libavformat.so.61"},
