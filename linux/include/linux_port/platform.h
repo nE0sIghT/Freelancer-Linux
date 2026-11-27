@@ -23,7 +23,7 @@ enum class LogLevel {
   Error,
 };
 
-// Minimal logging hook (replace with engine-integrated logging later).
+LogLevel minimum_log_level();
 void log_message(LogLevel level, std::string_view message);
 
 // Debug-output shim for code paths expecting OutputDebugString-like behavior.

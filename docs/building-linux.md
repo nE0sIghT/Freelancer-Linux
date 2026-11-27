@@ -55,6 +55,11 @@ Use `--appimage /path/to/Freelancer-Linux-i686.AppImage` in place of `--importer
 
 The data path uses `--data`, `FREELANCER_DATA` and a custom `data path` in `freelancer.ini` in that order. With the stock INI it checks the XDG user directory, the optional CMake default `FL_SYSTEM_GAME_DATA_ROOT` and `XDG_DATA_DIRS`. It also recognizes `DATA/` beside `bin/`. Use `--check-data` to verify the installation without starting the game.
 
+The client defaults to `FREELANCER_LOG_LEVEL=warn`. Use `info`, `debug` or
+`trace` to show more detail, or `error` to show only errors from the port and
+DXVK. Explicit `DXVK_LOG_LEVEL` and `DXVK_LOG_PATH` override the client's
+defaults for DXVK. Use `FREELANCER_TRACE_LOADING=1` for startup timings.
+
 ## Developer builds and tests
 
 Tests also need LAME. Graphical tests need Xvfb, Xauth and X11/XTest libraries.

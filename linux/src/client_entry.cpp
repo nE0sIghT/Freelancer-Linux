@@ -5,6 +5,7 @@
 #include <vector>
 #include <cstdlib>
 #include "linux_port/client_startup.h"
+#include "linux_port/platform.h"
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int);
 
@@ -15,6 +16,7 @@ int main(int argc, char** argv) {
                   "       freelancer --version\n"
                   "\nNative Linux client. Game DATA is required for startup.\n"
                   "DATA: --data, FREELANCER_DATA, configured INI, then XDG/system discovery.\n"
+                  "FREELANCER_LOG_LEVEL: error, warn (default), info, debug, trace.\n"
                   "Resources are read as data; engine modules are native ELF libraries.");
         return 0;
     }
@@ -78,5 +80,15 @@ int main(int argc, char** argv) {
         std::fputs("freelancer: game options exceed the 511-byte command-line limit\n", stderr);
         return 2;
     }
+    const char* dxvkLevel = "warn";
+    switch (fl_port::minimum_log_level()) {
+    case fl_port::LogLevel::Error: dxvkLevel = "error"; break;
+    case fl_port::LogLevel::Warning: break;
+    case fl_port::LogLevel::Info: dxvkLevel = "info"; break;
+    case fl_port::LogLevel::Debug: dxvkLevel = "debug"; break;
+    case fl_port::LogLevel::Trace: dxvkLevel = "trace"; break;
+    }
+    setenv("DXVK_LOG_LEVEL", dxvkLevel, 0);
+    setenv("DXVK_LOG_PATH", "none", 0);
     return WinMain(nullptr, nullptr, command.data(), 1);
 }

@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <iomanip>
 #include <iostream>
@@ -43,7 +44,21 @@ std::string timestamp_now() {
 }
 } // namespace
 
+LogLevel minimum_log_level() {
+  static const auto level = [] {
+    const char* setting = std::getenv("FREELANCER_LOG_LEVEL");
+    const std::string_view name = setting ? setting : "";
+    if (name == "trace") return LogLevel::Trace;
+    if (name == "debug") return LogLevel::Debug;
+    if (name == "info") return LogLevel::Info;
+    if (name == "error") return LogLevel::Error;
+    return LogLevel::Warning;
+  }();
+  return level;
+}
+
 void log_message(LogLevel level, std::string_view message) {
+  if (level < minimum_log_level()) return;
   std::lock_guard<std::mutex> lock(g_log_mutex);
   std::cerr << "[fl-port][" << level_name(level) << "][" << timestamp_now() << "][tid "
             << std::this_thread::get_id() << "] " << message << "\n";
@@ -55,15 +70,16 @@ void debug_output(std::string_view message) {
 }
 
 void fdump(std::uint32_t code, const char* fmt, ...) {
+  // DACOM convention: 0x100002 is a warning and 0x100001 is an error.
+  LogLevel level = LogLevel::Info;
+  if (code == 0x100002u) level = LogLevel::Warning;
+  else if ((code & 0xFFFF0000u) == 0x10000000u || code == 0x100001u) level = LogLevel::Error;
+  if (level < minimum_log_level()) return;
+
   va_list args;
   va_start(args, fmt);
   std::string msg = format_printf(fmt, args);
   va_end(args);
-
-  // DACOM convention (observed): 0x100002 used for warnings, 0x100001 for errors in many paths.
-  LogLevel level = LogLevel::Info;
-  if (code == 0x100002u) level = LogLevel::Warning;
-  else if ((code & 0xFFFF0000u) == 0x10000000u || code == 0x100001u) level = LogLevel::Error;
 
   char prefix[32];
   std::snprintf(prefix, sizeof(prefix), "FDUMP(0x%08X) ", code);

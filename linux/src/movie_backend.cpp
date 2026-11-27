@@ -2,6 +2,7 @@
 
 #include "linux_port/movie.h"
 #include "linux_port/path_util.h"
+#include "linux_port/platform.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -91,7 +92,7 @@ class MoviePlayer {
 
     wall_start_ = Clock::now();
     playing_ = true;
-    std::fprintf(stderr, "movie: playing '%s'\n", open_path.c_str());
+    fl_port::log_message(fl_port::LogLevel::Info, "movie: playing '" + open_path + "'");
     return 0;
   }
 
@@ -156,7 +157,7 @@ class MoviePlayer {
 
     if (video_drained_ && audio_drained_ && !wait_for_audio()) {
       playing_ = false;
-      std::fprintf(stderr, "movie: playback finished\n");
+      fl_port::log_message(fl_port::LogLevel::Info, "movie: playback finished");
     }
     return playing_;
   }
