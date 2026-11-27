@@ -396,7 +396,7 @@ void IVP_SurfaceBuilder_Ledge_Soup::BuildLeafNodes()
         node->Octant[1] = static_cast<uint8_t>(static_cast<uint8_t>(RetailFtol(((double)(LedgeMax.k[1]) - node->CenterY) / Scaled)) + 1);
         node->Octant[2] = static_cast<uint8_t>(static_cast<uint8_t>(RetailFtol(((double)(LedgeMax.k[2]) - node->CenterZ) / Scaled)) + 1);
 
-        m_LeafByteTotal += 0x28;              // :0636a51d
+        m_LeafByteTotal += sizeof(BuildNode); // :0636a51d
         node->Ledge = ledge;                  // :0636a521
         node->Child0 = nullptr;
         node->Child1 = nullptr;

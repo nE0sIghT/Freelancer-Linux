@@ -355,8 +355,7 @@ private:
         BuildNode* Child0;      // +0x20: first child (0 => this is a leaf node).
         BuildNode* Child1;      // +0x24: second child.
     };
-    static_assert(sizeof(BuildNode) == 0x28,
-                  "must match retail size -- FUN_0636a350/FUN_0636a860 both operator_new(0x28) + REP STOSD (ECX=0xa dwords) this struct");
+    static_assert(sizeof(BuildNode) == (sizeof(void*) == 4 ? 0x28 : 0x38));
 
     // CompileNode() (FUN_0636b5e0) writes one IVP_Compact_Ledgetree_Node
     // (ivp_collision/ivp_compact_surface.h; formerly the local struct
@@ -420,8 +419,7 @@ private:
         int16_t NextIndexOrCount;  // +0x02: next entry's index (0 = end of chain), OR for entry [0] specifically, the current root entry's index.
         BuildNode* Payload;        // +0x04: the BuildNode this entry represents (entries [1..n] only; entry [0]'s payload is never written/read).
     };
-    static_assert(sizeof(BuildTreeScratchEntry) == 0x8,
-                  "must match retail size -- BuildLeafNodes()/CompileTree() both index this array with a fixed *8 stride");
+    static_assert(sizeof(BuildTreeScratchEntry) == (sizeof(void*) == 4 ? 0x8 : 0x10));
 
     void* m_CompactSurface;                    // +0x00: pointer to the built surface. Set somewhere inside the unported Compile() callee chain; read and cleared (ownership transferred to the caller) at the end of Compile(). Not yet typed as IVP_Compact_Surface* -- that class isn't defined anywhere in this port yet.
 
@@ -431,7 +429,7 @@ private:
     int32_t m_LeafCount;      // +0x04: m_Ledges.Len() AT BuildLeafNodes() TIME (Common.dll.txt:470527, `MOV [EBX+4],ESI`). This IS the field the still-unported Compile()/item 3617 reads as `*(int*)(this+4) > 1` to decide whether to do a final aligned shrink-copy of m_CompactSurface.
     int32_t m_SplitNodeCount;  // +0x08: internal-split-node counter. Zeroed by the ctor; incremented once per internal tree split inside SplitBuildNodeList() (FUN_0636a860/item 3624, now fully ported -- confirmed both the ==2 and >2 branches each increment this exactly once per new internal BuildNode, Common.dll.txt:471240-471243 and 471832). Read by FUN_0636b190/item 3625 (`MOV EAX,[ESI+8]`) to size the CompactTreeNode array portion of the merged blob's allocation.
     float m_MinRadius;          // +0x0c: running MINIMUM BuildNode::Radius seen across all leaves built so far (Common.dll.txt:470699-470714 -- CORRECTS D81's original item 3621 guess of "largest node radius": the FCOMP/JZ-skip-on-"not less" idiom keeps the SMALLER of the two, not the larger). Sentinel 0.0f (confirmed via DAT_063a53d4's raw bytes: 00 00 00 00) means "not yet initialized"; ctor's whole-object zero-init already produces that sentinel for free.
-    int32_t m_LeafByteTotal;     // +0x10: running total of BuildNode allocations, incremented by exactly sizeof(BuildNode)==0x28 per leaf built (Common.dll.txt:470685, `ADD [EBX+0x10],0x28`). Consumer not yet found in any ported function; presumably read inside the still-unported FUN_0636a860/item 3624 or FUN_0636b190/item 3625.
+    int32_t m_LeafByteTotal;     // +0x10: running total of BuildNode allocations, incremented by sizeof(BuildNode) per leaf built (Common.dll.txt:470685, `ADD [EBX+0x10],0x28`). Consumer not yet found in any ported function; presumably read inside the still-unported FUN_0636a860/item 3624 or FUN_0636b190/item 3625.
 
     void* m_BuildTreeScratch;                   // +0x14: raw scratch build-tree array allocated by BuildLeafNodes() (FUN_0636a350/item 3621) via calloc(n+1, sizeof(BuildTreeScratchEntry)) -- forming a manually-managed doubly-linked index over [1..n]. Walked by CompileTree() (item 3631) to find the root entry and freed by FreeBuildState() (item 3620). Confirmed NOT one of the 6 IVP_U_Vector members -- see item 3620's notes.
     IVP_U_Vector<IVP_Compact_Ledge> m_Ledges;   // +0x18: CONFIRMED -- the ledge soup itself, see InsertLedge / decomp-tracker item 3616.
@@ -676,5 +674,4 @@ public:
     // ApplyMassPropertyHeader, FreeBuildState, optional shrink-copy.
     void* Compile(const void* options = nullptr);
 };
-static_assert(sizeof(IVP_SurfaceBuilder_Ledge_Soup) == 0x94,
-              "must match retail object size -- Common.dll+0x6369e70's ctor zeroes exactly 0x94 bytes (REP STOSD, ECX=0x25 dwords)");
+static_assert(sizeof(IVP_SurfaceBuilder_Ledge_Soup) == (sizeof(void*) == 4 ? 0x94 : 0xe8));
