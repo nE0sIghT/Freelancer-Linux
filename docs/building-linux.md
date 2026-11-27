@@ -189,10 +189,11 @@ including the optional HD movie download. Installation runs asynchronously;
 Cancel terminates its process group and the importer unwinds its temporary
 work directory. The base game destination must not already exist. Installing
 individual HD components is available for base interiors/planetscapes,
-character models, icons/HUD backgrounds and DATA draw-distance overrides.
+character models, icons/HUD backgrounds, DATA draw-distance overrides and HQ Music.
 Downloads are pinned to source commits and verified against Git blob IDs;
 original files are backed up for removal. Texture packs also update existing
-language DATA overlays. Text resource conversion and HQ music are still pending.
+language DATA overlays. HQ Music replaces 88 shared tracks in each language tree, preserving music.ini,
+voices and effects. Text resource conversion remains pending.
 The anti-aliasing, anisotropic-filtering and log-level selectors persist their
 selections; warnings are the default verbosity.
 

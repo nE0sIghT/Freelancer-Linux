@@ -5317,6 +5317,543 @@
       "attribution": "Text Strings Revision by BC46 (C.S. Melis), MIT license (c) 2021 C.S. Melis; based on Jason Hood's Freelancer Patch and Freelancer Resource Compiler, with contributions by Buck Danny, DragonFire and Skotty; from the FLHDE organization\n\nMIT License\n\nCopyright (c) 2021 C.S. Melis\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
       "localized_assets": false,
       "files": []
+    },
+    {
+      "id": "hq-music",
+      "repository": "FLHDE/freelancer-hd-edition",
+      "commit": "935a9c7c9533dc011ecaebed1db1c0cede365993",
+      "attribution": "FLHQmusics Remaster by Freestalker.fr; HQ Music compression by DragonFire; packaged by Freelancer: HD Edition (BC46/C.S. Melis). https://www.moddb.com/games/freelancer/addons/flhqmusics-remaster-read-description\nSource: https://github.com/FLHDE/freelancer-hd-edition/tree/935a9c7c9533dc011ecaebed1db1c0cede365993\nRemastered commercial Freelancer soundtrack; no permissive license asserted. Optional direct download; audio assets are not distributed with the native client. Original music.ini and all voice/sound resources are preserved.",
+      "localized_assets": true,
+      "files": [
+        {
+          "path": "DATA/AUDIO/MUSIC/music_anticipation_light.wav",
+          "target": "DATA/AUDIO/MUSIC/music_anticipation_light.wav",
+          "size": 1801474,
+          "blob": "2fa04a21533f16f293eb2b1b3397687dfa2f9a88"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_anticipation_motiv.wav",
+          "target": "DATA/AUDIO/MUSIC/music_anticipation_motiv.wav",
+          "size": 1921637,
+          "blob": "7a03ab4c12195cb0f1b658200f00f43fc5378c2b"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_br01.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_br01.wav",
+          "size": 2919514,
+          "blob": "8445ef8e72ccc2b669fd5ad7811714c48b7e2899"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_br02.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_br02.wav",
+          "size": 4913180,
+          "blob": "45a30e507ff4173df13b9dafcadd5111c251911b"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_br03.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_br03.wav",
+          "size": 1921637,
+          "blob": "318cd45dcf036313c7bb29a35be967df572cc811"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_generic01.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_generic01.wav",
+          "size": 3292543,
+          "blob": "b6ef4093ef1d2facbea79e4a1efe0d23c3606cf6"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_generic02.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_generic02.wav",
+          "size": 3658257,
+          "blob": "df4b81c3748d818fa77bda38b41dd90edb72d9dd"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_generic03.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_generic03.wav",
+          "size": 2224657,
+          "blob": "4dbebc8eda41255ecb3ddb9ded104e59879f648a"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_ku01.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_ku01.wav",
+          "size": 2550666,
+          "blob": "fcba7e610f7d1a336cd2cf2b809f0fdaa4202c3c"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_ku02.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_ku02.wav",
+          "size": 3556902,
+          "blob": "0820301f16cf6dc75bf7e524b63fdd2377d0e9ee"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_li01.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_li01.wav",
+          "size": 2475433,
+          "blob": "b223ad27133deabd18650cafd5c0b7ae03819637"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_li02.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_li02.wav",
+          "size": 3615417,
+          "blob": "8cd714201f33c8a5a0c1318c3559b4290176a9b0"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_li03.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_li03.wav",
+          "size": 3399123,
+          "blob": "7512d55e34657e4e8a7a3932ea141f0b128d82a2"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_li04.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_li04.wav",
+          "size": 3230894,
+          "blob": "0cfea8a592021da5ca0c1e45999708ded12a6d8e"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_li05.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_li05.wav",
+          "size": 2212119,
+          "blob": "2397bab856e521409f9376136fb9473f5e38f287"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_bar_rh01.wav",
+          "target": "DATA/AUDIO/MUSIC/music_bar_rh01.wav",
+          "size": 2204804,
+          "blob": "3047002274d58bb424db153d81fea5ba0ef48c8b"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_br_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_br_battle.wav",
+          "size": 2478568,
+          "blob": "9a67297fbffc4960cf8f67ec6a7e2e71a228ee8e"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_br_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_br_danger.wav",
+          "size": 2479612,
+          "blob": "1f1fcf583e8cdc56310fb29cf6b7b9a65cf0dd21"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_br_space.wav",
+          "target": "DATA/AUDIO/MUSIC/music_br_space.wav",
+          "size": 4581947,
+          "blob": "f9f12db7591419641292a0a6414162562d8b12c5"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_cadiz.wav",
+          "target": "DATA/AUDIO/MUSIC/music_cadiz.wav",
+          "size": 784788,
+          "blob": "cf6bc3f9f13dd3d0d252a16608c7f97fcd4dd97a"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_californiaminor.wav",
+          "target": "DATA/AUDIO/MUSIC/music_californiaminor.wav",
+          "size": 820314,
+          "blob": "c7d31a18d84e19a9d9ae515579e01fc330b7d308"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_cambridge.wav",
+          "target": "DATA/AUDIO/MUSIC/music_cambridge.wav",
+          "size": 889278,
+          "blob": "f8db1acf65cf798cd20bc371b5e4b5c4fa9fb029"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_crete.wav",
+          "target": "DATA/AUDIO/MUSIC/music_crete.wav",
+          "size": 892412,
+          "blob": "4ba589358e4e391c3275050451a979d9a81ba63c"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_danger.wav",
+          "size": 780608,
+          "blob": "cce6f963f826d983790cb6ee7e99087fece080d1"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_death.wav",
+          "target": "DATA/AUDIO/MUSIC/music_death.wav",
+          "size": 793147,
+          "blob": "4a6e05861ab63d5a4e655c61602847066e21f84f"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_denver.wav",
+          "target": "DATA/AUDIO/MUSIC/music_denver.wav",
+          "size": 943612,
+          "blob": "84bce447d4267c08bd7bb2e30f2f32b6fd9f01f6"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_discordant_psych.wav",
+          "target": "DATA/AUDIO/MUSIC/music_discordant_psych.wav",
+          "size": 2017768,
+          "blob": "a7d65966e97fa0a7fd21cdf18848a79fc9f57556"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_failure.wav",
+          "target": "DATA/AUDIO/MUSIC/music_failure.wav",
+          "size": 833898,
+          "blob": "9cf4953f1ec266f5d6e3859c12e2eaa1b4bb6e95"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_friendly_encourage.wav",
+          "target": "DATA/AUDIO/MUSIC/music_friendly_encourage.wav",
+          "size": 1550698,
+          "blob": "ec07b5f556891c2d9aaac5833cb44b5ac1afed13"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_hamburg.wav",
+          "target": "DATA/AUDIO/MUSIC/music_hamburg.wav",
+          "size": 1078404,
+          "blob": "034d1338a004a9bc32f82efb19b25c3ab2e91c48"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_harris.wav",
+          "target": "DATA/AUDIO/MUSIC/music_harris.wav",
+          "size": 969735,
+          "blob": "84cedbe08328639bd7996b5e3ddb8f9a3009b966"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_honshu.wav",
+          "target": "DATA/AUDIO/MUSIC/music_honshu.wav",
+          "size": 921670,
+          "blob": "e86bb0de318ec377e57f7c600fc2fa7c46744c02"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_houston.wav",
+          "target": "DATA/AUDIO/MUSIC/music_houston.wav",
+          "size": 776429,
+          "blob": "b11f107b62f39ddd2301e65d9a839854a2ba9fd6"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_iw_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_iw_battle.wav",
+          "size": 2721670,
+          "blob": "9b3bb97024205b1a3b5cc5b368a4ca22f4a8ae1a"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_iw_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_iw_danger.wav",
+          "size": 2319743,
+          "blob": "b71a8611e001d421ff995d0f06e91d8b6db514c6"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_iw_space.wav",
+          "target": "DATA/AUDIO/MUSIC/music_iw_space.wav",
+          "size": 4582992,
+          "blob": "442c6d412c3be50cfb58402cf303f81a5ec1a78f"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_ku_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_ku_battle.wav",
+          "size": 2401245,
+          "blob": "980bb5d648b60b5ddc4344a48f0b83b47714ae4f"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_ku_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_ku_danger.wav",
+          "size": 2401245,
+          "blob": "28a7d1a75d27629d541e45e650fb074f6ef56857"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_ku_space.wav",
+          "target": "DATA/AUDIO/MUSIC/music_ku_space.wav",
+          "size": 4774208,
+          "blob": "f190ad3f48d183c018d098a2fc984c9a2ff26a25"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_kurile.wav",
+          "target": "DATA/AUDIO/MUSIC/music_kurile.wav",
+          "size": 1043923,
+          "blob": "8fce531d55dfa46faa0126ef478d9b9e4da31a16"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_kyushu.wav",
+          "target": "DATA/AUDIO/MUSIC/music_kyushu.wav",
+          "size": 924804,
+          "blob": "6acb994e58ee0502a7296dccd6d976e7422d8d70"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_leeds.wav",
+          "target": "DATA/AUDIO/MUSIC/music_leeds.wav",
+          "size": 893457,
+          "blob": "ce4f8926e1876cced22a82c9bf7314889fabdeb8"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_li_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_li_battle.wav",
+          "size": 2506780,
+          "blob": "0576f047fb4c2b2c568499f46070c88a815cbc59"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_li_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_li_danger.wav",
+          "size": 2297800,
+          "blob": "e7ead1c2ccfc1a6aa382b8e886fa8f8394ac71c0"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_li_space.wav",
+          "target": "DATA/AUDIO/MUSIC/music_li_space.wav",
+          "size": 4748230,
+          "blob": "d0837e36971ce122e5f5cb537df36776b9da98ab"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_losangeles.wav",
+          "target": "DATA/AUDIO/MUSIC/music_losangeles.wav",
+          "size": 854796,
+          "blob": "351e1d351ed45cd9bcdc22e630391d2065e241c8"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_m13_hypergate_scene.wav",
+          "target": "DATA/AUDIO/MUSIC/music_m13_hypergate_scene.wav",
+          "size": 2414829,
+          "blob": "994d126ad2715557e8b7352264de0c8f02080ef1"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_malta.wav",
+          "target": "DATA/AUDIO/MUSIC/music_malta.wav",
+          "size": 904951,
+          "blob": "3f0475d7e5ffb9f8d6fa0989a0bdf48b44472672"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_manhattan.wav",
+          "target": "DATA/AUDIO/MUSIC/music_manhattan.wav",
+          "size": 960331,
+          "blob": "27efb748d825d0cae28d45eee465b96d3cb000bb"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_newberlin.wav",
+          "target": "DATA/AUDIO/MUSIC/music_newberlin.wav",
+          "size": 1006306,
+          "blob": "a612e84ead2339143ab09b01f71a4d37f967775a"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_newlondon.wav",
+          "target": "DATA/AUDIO/MUSIC/music_newlondon.wav",
+          "size": 871514,
+          "blob": "806320c451b94d4365168883035ec40815de74b2"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_newtokyo.wav",
+          "target": "DATA/AUDIO/MUSIC/music_newtokyo.wav",
+          "size": 887188,
+          "blob": "89fab406693ccd871553281df65cc648efc8d745"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_no_ally_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_no_ally_battle.wav",
+          "size": 2363629,
+          "blob": "c2e9ed34aa81685b852832c2025a7e03a948bd5b"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_no_ally_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_no_ally_danger.wav",
+          "size": 2659335,
+          "blob": "0a54464c6bd44f491ce0171b926fa97c42f3f4b8"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_no_dyson_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_no_dyson_battle.wav",
+          "size": 1992690,
+          "blob": "af67f6a13e0fe90663198fb09e30abb2a6e4e232"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_no_lair_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_no_lair_battle.wav",
+          "size": 1905670,
+          "blob": "9ac9c939b0c791497fb43a6004f457a60deae920"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_omega_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_omega_battle.wav",
+          "size": 2291531,
+          "blob": "38a6de66567bb32a31144689234f6618b9e71b3b"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_omega_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_omega_danger.wav",
+          "size": 2371988,
+          "blob": "d8eee6d6d3784ad076f3aac9744215c7590b7982"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_omega_space.wav",
+          "target": "DATA/AUDIO/MUSIC/music_omega_space.wav",
+          "size": 4624788,
+          "blob": "903349d2090a6347e758b0fa39117afde32df751"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_omicron_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_omicron_battle.wav",
+          "size": 2402290,
+          "blob": "e3fdd13bc11d2892755beb7e0e7fdcd7e0d40fec"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_omicron_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_omicron_danger.wav",
+          "size": 2346910,
+          "blob": "f51f7abc14217e78a12d69653c52cbecdbe6a897"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_omicron_space.wav",
+          "target": "DATA/AUDIO/MUSIC/music_omicron_space.wav",
+          "size": 4582992,
+          "blob": "e2dd64739cbea9738947d4c32596c3bcee9dadcf"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_pittsburgh.wav",
+          "target": "DATA/AUDIO/MUSIC/music_pittsburgh.wav",
+          "size": 869425,
+          "blob": "7e4682383b3ec2cc048bf93bd81c390e364efb0c"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_race_loop.wav",
+          "target": "DATA/AUDIO/MUSIC/music_race_loop.wav",
+          "size": 2233017,
+          "blob": "b8731d32bb0446aefb57fc2a4d81b3eeada91667"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_race_start.wav",
+          "target": "DATA/AUDIO/MUSIC/music_race_start.wav",
+          "size": 2233017,
+          "blob": "9d1c5b9a5961812c75ec4150351430988ff7cf35"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_reveal_and_exposition.wav",
+          "target": "DATA/AUDIO/MUSIC/music_reveal_and_exposition.wav",
+          "size": 1736690,
+          "blob": "22ca88609b7a553509e9f028bb8b8112297f0784"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_reveal_challenging.wav",
+          "target": "DATA/AUDIO/MUSIC/music_reveal_challenging.wav",
+          "size": 2161963,
+          "blob": "0b2af3c7c8b4a78a6b4ded86cd950ee7650ff0ba"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_reveal_contraband.wav",
+          "target": "DATA/AUDIO/MUSIC/music_reveal_contraband.wav",
+          "size": 1182894,
+          "blob": "68da24804499665128349ab595db53975916552c"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_reveal_special_myst.wav",
+          "target": "DATA/AUDIO/MUSIC/music_reveal_special_myst.wav",
+          "size": 1504723,
+          "blob": "be6c0567fe50c946300e397ad07e05c49d6f8dfc"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_rh_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_rh_battle.wav",
+          "size": 2401245,
+          "blob": "30bcb4cb8b49aa981e6a16d024c6966843f4b5f1"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_rh_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_rh_danger.wav",
+          "size": 2335750,
+          "blob": "69a5671d4315c601c470df73f1f81391ec64383e"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_rh_space.wav",
+          "target": "DATA/AUDIO/MUSIC/music_rh_space.wav",
+          "size": 4780870,
+          "blob": "64d652d601526804d6354522194a1dc68afa0e18"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_sigma_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_sigma_battle.wav",
+          "size": 2401245,
+          "blob": "5bcf7c87b2ab63980c3f8698e314ff5fc0189d9e"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_sigma_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_sigma_danger.wav",
+          "size": 2542306,
+          "blob": "3a4d348487c2253dbc39c76480e5a4b444317ee7"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_sigma_space.wav",
+          "target": "DATA/AUDIO/MUSIC/music_sigma_space.wav",
+          "size": 5101261,
+          "blob": "48a5bb1d848ecae1c1bc0290403809595ab297b5"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_solemn_and_grave.wav",
+          "target": "DATA/AUDIO/MUSIC/music_solemn_and_grave.wav",
+          "size": 2105539,
+          "blob": "7f7648331dc8ad8bfcdbf07be6214afb185b9ab8"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_stab_comedy.wav",
+          "target": "DATA/AUDIO/MUSIC/music_stab_comedy.wav",
+          "size": 769114,
+          "blob": "e7ec7916d610c7eeacd66a22de7858e36f0ecc61"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_stab_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_stab_danger.wav",
+          "size": 825539,
+          "blob": "0fdd80452bf34a35bae23d6fa4d5b9883cbbe5de"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_stuttgart.wav",
+          "target": "DATA/AUDIO/MUSIC/music_stuttgart.wav",
+          "size": 916445,
+          "blob": "9444d81f43d54a610c85268a8f2c5ba7b3f6ace6"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_tau_battle.wav",
+          "target": "DATA/AUDIO/MUSIC/music_tau_battle.wav",
+          "size": 2383482,
+          "blob": "366386d87b0cd397a1088f98a700265852f46766"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_tau_danger.wav",
+          "target": "DATA/AUDIO/MUSIC/music_tau_danger.wav",
+          "size": 2313474,
+          "blob": "9f1e9ec766f5e4d9ca150cf336faec207aeec357"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_tau_space.wav",
+          "target": "DATA/AUDIO/MUSIC/music_tau_space.wav",
+          "size": 4692706,
+          "blob": "f1dfe311bb9aeef3fc3302b79d73a5b18fe4ff60"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_upcoming_action_heavy.wav",
+          "target": "DATA/AUDIO/MUSIC/music_upcoming_action_heavy.wav",
+          "size": 1921637,
+          "blob": "ef4f3d787d091a3b15cd903d9b30418aede8281b"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_upcoming_action_light.wav",
+          "target": "DATA/AUDIO/MUSIC/music_upcoming_action_light.wav",
+          "size": 1761768,
+          "blob": "5bf39c40a7fabd1e1462866bcdd7218bd4d5f579"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_victory.wav",
+          "target": "DATA/AUDIO/MUSIC/music_victory.wav",
+          "size": 1077359,
+          "blob": "6fd389e203e4f6dc2c15db1bc94fdec89e3690ee"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_victory_long.wav",
+          "target": "DATA/AUDIO/MUSIC/music_victory_long.wav",
+          "size": 2406470,
+          "blob": "427a2afffca03a836ac0a33f2f83531263c060dd"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_victory_short.wav",
+          "target": "DATA/AUDIO/MUSIC/music_victory_short.wav",
+          "size": 393996,
+          "blob": "9e4f1056bb5cfff39a841d0b1493991e75fb0bf7"
+        },
+        {
+          "path": "DATA/AUDIO/MUSIC/music_vogtland.wav",
+          "target": "DATA/AUDIO/MUSIC/music_vogtland.wav",
+          "size": 954061,
+          "blob": "2ec04306b537a0efb7a424058ea753ce184e5e4c"
+        }
+      ]
     }
   ]
 }
