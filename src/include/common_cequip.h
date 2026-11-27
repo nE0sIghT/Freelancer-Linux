@@ -1523,11 +1523,16 @@ protected:
     static float const GRAB_TOLERANCE_SQUARED;
 };
 
-static_assert(sizeof(TractorArm) == 0x24, "TractorArm sizeof 0x24");
-static_assert(offsetof(TractorArm, TargetWatch) == 0x08, "TractorArm+0x08 target watcher");
-static_assert(offsetof(TractorArm, PullOffset) == 0x10, "TractorArm+0x10 pull offset");
-static_assert(offsetof(TractorArm, Timer) == 0x1c, "TractorArm+0x1c timer");
-static_assert(offsetof(TractorArm, ErrorCode) == 0x20, "TractorArm+0x20 error code");
+static_assert(sizeof(TractorArm) == (sizeof(void*) == 4 ? 0x24 : 0x38),
+              "TractorArm size layout");
+static_assert(offsetof(TractorArm, TargetWatch) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "TractorArm TargetWatch layout");
+static_assert(offsetof(TractorArm, PullOffset) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "TractorArm PullOffset layout");
+static_assert(offsetof(TractorArm, Timer) == (sizeof(void*) == 4 ? 0x1c : 0x2c),
+              "TractorArm Timer layout");
+static_assert(offsetof(TractorArm, ErrorCode) == (sizeof(void*) == 4 ? 0x20 : 0x30),
+              "TractorArm ErrorCode layout");
 
 struct IObjDB;
 
@@ -1626,7 +1631,8 @@ public:
     unsigned CachedTypeMask;          // +0x83c
 };
 
-static_assert(sizeof(CEScanner) == 0x840, "CEScanner sizeof 0x840");
+static_assert(sizeof(CEScanner) == (sizeof(void*) == 4 ? 0x840 : 0x1070),
+              "CEScanner size layout");
 
 class COMMON_API CEArmor : public CInternalEquip
 {
@@ -1642,7 +1648,8 @@ public:
     static CEArmor const* __cdecl cast(CEquip const* Equip);
 };
 
-static_assert(sizeof(CEArmor) == 0x20, "CEArmor sizeof 0x20");
+static_assert(sizeof(CEArmor) == (sizeof(void*) == 4 ? 0x20 : 0x38),
+              "CEArmor size layout");
 
 class COMMON_API CECargoPod : public CAttachedEquip
 {
@@ -1675,8 +1682,10 @@ public:
     CECargo* Cargo;                   // +0x4c
 };
 
-static_assert(sizeof(CECargoPod) == 0x50, "CECargoPod sizeof 0x50");
-static_assert(offsetof(CECargoPod, Cargo) == 0x4c, "CECargoPod+0x4c cargo");
+static_assert(sizeof(CECargoPod) == (sizeof(void*) == 4 ? 0x50 : 0x80),
+              "CECargoPod size layout");
+static_assert(offsetof(CECargoPod, Cargo) == (sizeof(void*) == 4 ? 0x4c : 0x78),
+              "CECargoPod Cargo layout");
 
 class COMMON_API CEMineDropper : public CELauncher
 {
@@ -1749,7 +1758,8 @@ public:
     virtual void NotifyArchGroupDestroyed(unsigned short SubObjId) override;
 };
 
-static_assert(sizeof(CELightEquip) == 0x28, "CELightEquip sizeof 0x28");
+static_assert(sizeof(CELightEquip) == (sizeof(void*) == 4 ? 0x28 : 0x48),
+              "CELightEquip size layout");
 
 class COMMON_API CEAttachedFX : public CExternalEquip
 {
@@ -1769,7 +1779,8 @@ public:
     virtual void NotifyArchGroupDestroyed(unsigned short SubObjId) override;
 };
 
-static_assert(sizeof(CEAttachedFX) == 0x28, "CEAttachedFX sizeof 0x28");
+static_assert(sizeof(CEAttachedFX) == (sizeof(void*) == 4 ? 0x28 : 0x48),
+              "CEAttachedFX size layout");
 
 // CEInternalFX — internal FX equip (asteroid-field ambient effects). Type bit 0x400000,
 // inside CInternalEquip::cast's mask. Confirmed via retail's own `vftable': its GetEquipDesc
@@ -1800,7 +1811,8 @@ public:
     FAnimScriptRef Anim; // +0x20  ambient FX playback handle, -1 = none (FAnimScriptRef above)
 };
 
-static_assert(sizeof(CEInternalFX) == 0x24, "CEInternalFX sizeof 0x24");
+static_assert(sizeof(CEInternalFX) == (sizeof(void*) == 4 ? 0x24 : 0x40),
+              "CEInternalFX size layout");
 
 // ShipGunStats is declared once, in common_cobject.h (beside CShip::get_gun_stats).
 
@@ -1858,8 +1870,10 @@ struct COMMON_API IAction
     IAction* Next;
 };
 
-static_assert(sizeof(IAction) == 0x08, "IAction sizeof 0x08");
-static_assert(offsetof(IAction, Next) == 0x04, "IAction+0x04 Next");
+static_assert(sizeof(IAction) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "IAction size layout");
+static_assert(offsetof(IAction, Next) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "IAction Next layout");
 
 // ActionDB — singly-linked list of actions attached to ships/objects (0x3ff30)
 struct COMMON_API ActionDB
@@ -1880,9 +1894,11 @@ public:
     IAction* Tail; // +0x04
 };
 
-static_assert(sizeof(ActionDB) == 0x08, "ActionDB sizeof 0x08");
+static_assert(sizeof(ActionDB) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "ActionDB size layout");
 static_assert(offsetof(ActionDB, Head) == 0x00, "ActionDB+0x00 Head");
-static_assert(offsetof(ActionDB, Tail) == 0x04, "ActionDB+0x04 Tail");
+static_assert(offsetof(ActionDB, Tail) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "ActionDB Tail layout");
 
 // LaneRingTransform -- the lane frame at one ring, 0x34 bytes, LaneAction+0x28 (entrance) and
 // +0x5c (exit). The ctor (062c1268-062c12b2) seeds an identity Orient and a zero Pos;
@@ -1895,9 +1911,12 @@ struct LaneRingTransform
     Vector Pos;               // +0x28: the "HpRightLane" hardpoint position, or "HpLeftLane"'s
                               //        when bHpLeftLane is zero
 };
-static_assert(sizeof(LaneRingTransform) == 0x34, "LaneRingTransform sizeof 0x34");
-static_assert(offsetof(LaneRingTransform, Orient) == 0x04, "LaneRingTransform+0x04 Orient");
-static_assert(offsetof(LaneRingTransform, Pos) == 0x28, "LaneRingTransform+0x28 Pos");
+static_assert(sizeof(LaneRingTransform) == (sizeof(void*) == 4 ? 0x34 : 0x38),
+              "LaneRingTransform size layout");
+static_assert(offsetof(LaneRingTransform, Orient) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "LaneRingTransform Orient layout");
+static_assert(offsetof(LaneRingTransform, Pos) == (sizeof(void*) == 4 ? 0x28 : 0x2c),
+              "LaneRingTransform Pos layout");
 
 // LaneAction — tradelane transit action controller (0x51960 / 0x62c1220)
 // Not exported by retail (no LaneAction name in its export table).
@@ -1992,23 +2011,40 @@ public:
     void stop(char bSkipStopTradelane = 0);
 };
 
-static_assert(sizeof(LaneAction) == 0xfc, "LaneAction sizeof 0xfc");
-static_assert(offsetof(LaneAction, EntranceRingXform) == 0x28, "LaneAction+0x28 EntranceRingXform");
-static_assert(offsetof(LaneAction, ExitRingXform) == 0x5c, "LaneAction+0x5c ExitRingXform");
-static_assert(offsetof(LaneAction, ExitState) == 0x90, "LaneAction+0x90 ExitState");
-static_assert(offsetof(LaneAction, bExitFlag) == 0x94, "LaneAction+0x94 bExitFlag");
-static_assert(offsetof(LaneAction, Field95) == 0x95, "LaneAction+0x95 Field95");
-static_assert(offsetof(LaneAction, bHpLeftLane) == 0x96, "LaneAction+0x96 bHpLeftLane");
-static_assert(offsetof(LaneAction, bRingApproachValid) == 0x97, "LaneAction+0x97 bRingApproachValid");
-static_assert(offsetof(LaneAction, Speed) == 0x98, "LaneAction+0x98 Speed");
-static_assert(offsetof(LaneAction, LanePose) == 0x9c, "LaneAction+0x9c LanePose");
-static_assert(offsetof(LaneAction, CapturedShipPos) == 0xcc, "LaneAction+0xcc CapturedShipPos");
-static_assert(offsetof(LaneAction, CapturedShipOrient) == 0xd8, "LaneAction+0xd8 CapturedShipOrient");
-static_assert(offsetof(LaneAction, TransitElapsed) == 0xe8, "LaneAction+0xe8 TransitElapsed");
-static_assert(offsetof(LaneAction, TransitRamp) == 0xec, "LaneAction+0xec TransitRamp");
-static_assert(offsetof(LaneAction, TransitRampTarget) == 0xf0, "LaneAction+0xf0 TransitRampTarget");
-static_assert(offsetof(LaneAction, ExitRampStart) == 0xf4, "LaneAction+0xf4 ExitRampStart");
-static_assert(offsetof(LaneAction, Opaque_F8) == 0xf8, "LaneAction+0xf8 Opaque_F8");
+static_assert(sizeof(LaneAction) == (sizeof(void*) == 4 ? 0xfc : 0x130),
+              "LaneAction size layout");
+static_assert(offsetof(LaneAction, EntranceRingXform) == (sizeof(void*) == 4 ? 0x28 : 0x50),
+              "LaneAction EntranceRingXform layout");
+static_assert(offsetof(LaneAction, ExitRingXform) == (sizeof(void*) == 4 ? 0x5c : 0x88),
+              "LaneAction ExitRingXform layout");
+static_assert(offsetof(LaneAction, ExitState) == (sizeof(void*) == 4 ? 0x90 : 0xc0),
+              "LaneAction ExitState layout");
+static_assert(offsetof(LaneAction, bExitFlag) == (sizeof(void*) == 4 ? 0x94 : 0xc4),
+              "LaneAction bExitFlag layout");
+static_assert(offsetof(LaneAction, Field95) == (sizeof(void*) == 4 ? 0x95 : 0xc5),
+              "LaneAction Field95 layout");
+static_assert(offsetof(LaneAction, bHpLeftLane) == (sizeof(void*) == 4 ? 0x96 : 0xc6),
+              "LaneAction bHpLeftLane layout");
+static_assert(offsetof(LaneAction, bRingApproachValid) == (sizeof(void*) == 4 ? 0x97 : 0xc7),
+              "LaneAction bRingApproachValid layout");
+static_assert(offsetof(LaneAction, Speed) == (sizeof(void*) == 4 ? 0x98 : 0xc8),
+              "LaneAction Speed layout");
+static_assert(offsetof(LaneAction, LanePose) == (sizeof(void*) == 4 ? 0x9c : 0xcc),
+              "LaneAction LanePose layout");
+static_assert(offsetof(LaneAction, CapturedShipPos) == (sizeof(void*) == 4 ? 0xcc : 0xfc),
+              "LaneAction CapturedShipPos layout");
+static_assert(offsetof(LaneAction, CapturedShipOrient) == (sizeof(void*) == 4 ? 0xd8 : 0x108),
+              "LaneAction CapturedShipOrient layout");
+static_assert(offsetof(LaneAction, TransitElapsed) == (sizeof(void*) == 4 ? 0xe8 : 0x118),
+              "LaneAction TransitElapsed layout");
+static_assert(offsetof(LaneAction, TransitRamp) == (sizeof(void*) == 4 ? 0xec : 0x11c),
+              "LaneAction TransitRamp layout");
+static_assert(offsetof(LaneAction, TransitRampTarget) == (sizeof(void*) == 4 ? 0xf0 : 0x120),
+              "LaneAction TransitRampTarget layout");
+static_assert(offsetof(LaneAction, ExitRampStart) == (sizeof(void*) == 4 ? 0xf4 : 0x124),
+              "LaneAction ExitRampStart layout");
+static_assert(offsetof(LaneAction, Opaque_F8) == (sizeof(void*) == 4 ? 0xf8 : 0x128),
+              "LaneAction Opaque_F8 layout");
 
 // Retail exports these two as namespace-scope constants (`3MB` == `float const`):
 //   ?launch_coast_time@LaunchActionVars@@3MB  .rdata:0639e568  0.5f   (ordinal 3235)
@@ -2101,13 +2137,20 @@ public:
     float CoastTimer;                 // +0x74  Start(): LaunchActionVars::launch_coast_time (0.5) * 80.0
 };
 
-static_assert(sizeof(LaunchAction) == 0x78, "LaunchAction sizeof 0x78");
-static_assert(offsetof(LaunchAction, DockObjWatcher) == 0x1c, "LaunchAction+0x1c watcher");
-static_assert(offsetof(LaunchAction, BaseObj) == 0x24, "LaunchAction+0x24 BaseObj");
-static_assert(offsetof(LaunchAction, LaunchType) == 0x2c, "LaunchAction+0x2c LaunchType");
-static_assert(offsetof(LaunchAction, LaunchPos) == 0x34, "LaunchAction+0x34 LaunchPos");
-static_assert(offsetof(LaunchAction, LaunchOrient) == 0x50, "LaunchAction+0x50 LaunchOrient");
-static_assert(offsetof(LaunchAction, CoastTimer) == 0x74, "LaunchAction+0x74 CoastTimer");
+static_assert(sizeof(LaunchAction) == (sizeof(void*) == 4 ? 0x78 : 0xa0),
+              "LaunchAction size layout");
+static_assert(offsetof(LaunchAction, DockObjWatcher) == (sizeof(void*) == 4 ? 0x1c : 0x38),
+              "LaunchAction DockObjWatcher layout");
+static_assert(offsetof(LaunchAction, BaseObj) == (sizeof(void*) == 4 ? 0x24 : 0x48),
+              "LaunchAction BaseObj layout");
+static_assert(offsetof(LaunchAction, LaunchType) == (sizeof(void*) == 4 ? 0x2c : 0x54),
+              "LaunchAction LaunchType layout");
+static_assert(offsetof(LaunchAction, LaunchPos) == (sizeof(void*) == 4 ? 0x34 : 0x5c),
+              "LaunchAction LaunchPos layout");
+static_assert(offsetof(LaunchAction, LaunchOrient) == (sizeof(void*) == 4 ? 0x50 : 0x78),
+              "LaunchAction LaunchOrient layout");
+static_assert(offsetof(LaunchAction, CoastTimer) == (sizeof(void*) == 4 ? 0x74 : 0x9c),
+              "LaunchAction CoastTimer layout");
 
 // JumpInAction — hyperspace jump-in action controller (0x52d40). Unlike LaunchAction,
 // retail inlines this entire constructor body directly into CShip::jump_in (confirmed
@@ -2157,14 +2200,22 @@ public:
     bool bJumpComplete;               // +0x64  (formerly Field64) zeroed by the ctor, set by do_simulation_controller, polled by update(); +0x65..+0x67 padding
 };
 
-static_assert(sizeof(JumpInAction) == 0x68, "JumpInAction sizeof 0x68");
-static_assert(offsetof(JumpInAction, JumpObjWatcher) == 0x18, "JumpInAction+0x18 watcher");
-static_assert(offsetof(JumpInAction, JumpSpeed) == 0x24, "JumpInAction+0x24 JumpSpeed");
-static_assert(offsetof(JumpInAction, JumpApproachBudget) == 0x28, "JumpInAction+0x28 JumpApproachBudget");
-static_assert(offsetof(JumpInAction, JumpOrient) == 0x2c, "JumpInAction+0x2c JumpOrient");
-static_assert(offsetof(JumpInAction, JumpPos) == 0x50, "JumpInAction+0x50 JumpPos");
-static_assert(offsetof(JumpInAction, Field5c) == 0x5c, "JumpInAction+0x5c");
-static_assert(offsetof(JumpInAction, Field60) == 0x60, "JumpInAction+0x60");
+static_assert(sizeof(JumpInAction) == (sizeof(void*) == 4 ? 0x68 : 0x88),
+              "JumpInAction size layout");
+static_assert(offsetof(JumpInAction, JumpObjWatcher) == (sizeof(void*) == 4 ? 0x18 : 0x30),
+              "JumpInAction JumpObjWatcher layout");
+static_assert(offsetof(JumpInAction, JumpSpeed) == (sizeof(void*) == 4 ? 0x24 : 0x44),
+              "JumpInAction JumpSpeed layout");
+static_assert(offsetof(JumpInAction, JumpApproachBudget) == (sizeof(void*) == 4 ? 0x28 : 0x48),
+              "JumpInAction JumpApproachBudget layout");
+static_assert(offsetof(JumpInAction, JumpOrient) == (sizeof(void*) == 4 ? 0x2c : 0x4c),
+              "JumpInAction JumpOrient layout");
+static_assert(offsetof(JumpInAction, JumpPos) == (sizeof(void*) == 4 ? 0x50 : 0x70),
+              "JumpInAction JumpPos layout");
+static_assert(offsetof(JumpInAction, Field5c) == (sizeof(void*) == 4 ? 0x5c : 0x7c),
+              "JumpInAction Field5c layout");
+static_assert(offsetof(JumpInAction, Field60) == (sizeof(void*) == 4 ? 0x60 : 0x80),
+              "JumpInAction Field60 layout");
 
 // CSteering — ship steering controller (pitch/yaw/roll torques) (0x5b5e0)
 class COMMON_API CSteering : public CPhysControllerEquip
@@ -2300,7 +2351,8 @@ public:
     Archetype::TradeLaneEquip const* TradeLaneArch() const;
 };
 
-static_assert(sizeof(CETradeLaneEquip) == 0x20, "CETradeLaneEquip sizeof 0x20");
+static_assert(sizeof(CETradeLaneEquip) == (sizeof(void*) == 4 ? 0x20 : 0x38),
+              "CETradeLaneEquip size layout");
 
 // CERepairDroid — repair-droid internal equip. Type bit 0x200000, inside
 // CInternalEquip::cast's mask. Confirmed via retail's own `vftable': its GetEquipDesc slot
@@ -2339,7 +2391,8 @@ public:
     float HitPts; // +0x20
 };
 
-static_assert(sizeof(CERepairDroid) == 0x24, "CERepairDroid sizeof 0x24");
+static_assert(sizeof(CERepairDroid) == (sizeof(void*) == 4 ? 0x24 : 0x40),
+              "CERepairDroid size layout");
 
 class COMMON_API CECloakingDevice : public CAttachedEquip
 {
@@ -2375,7 +2428,11 @@ public:
     unsigned char BaselineState;      // +0x51  last state the fade fully settled at (+0x52/+0x53: alignment)
 };
 
-static_assert(sizeof(CECloakingDevice) == 0x54, "CECloakingDevice sizeof 0x54");
-static_assert(offsetof(CECloakingDevice, CloakTimer) == 0x4c, "CECloakingDevice+0x4c timer");
-static_assert(offsetof(CECloakingDevice, FadeTarget) == 0x50, "CECloakingDevice+0x50 state");
-static_assert(offsetof(CECloakingDevice, BaselineState) == 0x51, "CECloakingDevice+0x51 target");
+static_assert(sizeof(CECloakingDevice) == (sizeof(void*) == 4 ? 0x54 : 0x80),
+              "CECloakingDevice size layout");
+static_assert(offsetof(CECloakingDevice, CloakTimer) == (sizeof(void*) == 4 ? 0x4c : 0x74),
+              "CECloakingDevice CloakTimer layout");
+static_assert(offsetof(CECloakingDevice, FadeTarget) == (sizeof(void*) == 4 ? 0x50 : 0x78),
+              "CECloakingDevice FadeTarget layout");
+static_assert(offsetof(CECloakingDevice, BaselineState) == (sizeof(void*) == 4 ? 0x51 : 0x79),
+              "CECloakingDevice BaselineState layout");
