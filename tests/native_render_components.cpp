@@ -29,6 +29,7 @@ static void check_alchemy_factories(ICOManager* manager)
         const char* iid;
     } factories[] = {
         {"FxBasicAppearance", Iids::FxNode},
+        {"FxNode", Iids::FxNode},
         {"FxSphereEmitter", Iids::FxEmitter},
         {"FxRampSingle", Iids::RampSingle},
         {"FxNodeLibrary", Iids::FxNodeLibrary},

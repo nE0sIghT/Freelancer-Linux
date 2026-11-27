@@ -38,7 +38,7 @@ bool FLightsCameraParticles::Create(FVisEffectArch* InVis)
     VisEffectArchAddRef(Vis);
 
     void* Node = nullptr;
-    AGGDESC Desc = {8, "FxNode"};
+    AGGDESC Desc{sizeof(AGGDESC), "FxNode"};
     bool bFailed = true;
     if (DALib::Dacom->CreateInstance(&Desc, &Node) == GR_OK)
     {

@@ -174,7 +174,7 @@ unsigned char ParticleEffectCreateAlchemyNodes(FParticleEffect* This)
         return 0;
 
     // 0x004f8382..0x004f83a5: Dacom CreateInstance({8, "FxNode"}) straight into +0x70.
-    AGGDESC Desc = {8, "FxNode"};
+    AGGDESC Desc{sizeof(AGGDESC), "FxNode"};
     GENRESULT const NodeHr = DALib::Dacom->CreateInstance(
         &Desc, reinterpret_cast<void**>(&This->FxNode));
     if (NodeHr != GR_OK)
