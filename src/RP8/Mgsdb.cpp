@@ -333,7 +333,7 @@ int FMgsdbDatabase::ReadHexDigit()
     return -1;
 }
 
-unsigned long FMgsdbDatabase::ReadNumber()
+std::uint32_t FMgsdbDatabase::ReadNumber()
 {
     SkipWhite();
     if (Cursor_[0] == '0' && Cursor_[1] == 'x')
@@ -345,8 +345,8 @@ unsigned long FMgsdbDatabase::ReadNumber()
             SetError("Number expected");
             return 0xFFFFFFFF;
         }
-        unsigned long Value = 0;
-        unsigned long Count = 0;
+        std::uint32_t Value = 0;
+        unsigned int Count = 0;
         do
         {
             if (Count > 7)
@@ -354,7 +354,7 @@ unsigned long FMgsdbDatabase::ReadNumber()
                 SetError("Number too large");
                 return 0xFFFFFFFF;
             }
-            Value = Value * 0x10 + (unsigned long)Digit;
+            Value = Value * 0x10 + static_cast<std::uint32_t>(Digit);
             ++Count;
             Digit = ReadHexDigit();
         } while (Digit != -1);
@@ -366,12 +366,13 @@ unsigned long FMgsdbDatabase::ReadNumber()
         SetError("Number expected");
         return 0xFFFFFFFF;
     }
-    unsigned long Value = (unsigned long)ReadHexDigit();
+    std::uint32_t Value = static_cast<std::uint32_t>(ReadHexDigit());
     if (Value == 0xFFFFFFFF)
     {
         SetError("Number expected");
         return 0xFFFFFFFF;
     }
+    // Decimal rules accumulate in the original 32-bit unsigned word.
     for (;;)
     {
         if (!(*Cursor_ > '/' && *Cursor_ < ':'))
@@ -379,7 +380,7 @@ unsigned long FMgsdbDatabase::ReadNumber()
         const int Digit = ReadHexDigit();
         if (Digit == -1)
             break;
-        Value = Value * 10 + (unsigned long)Digit;
+        Value = Value * 10 + static_cast<std::uint32_t>(Digit);
     }
     SkipWhite();
     return Value;
@@ -707,17 +708,17 @@ const char* FMgsdbDatabase::EvaluateIf()
     {
         // A.B.C.D against DriverVersion: HighPart = A<<16 + B (signed), LowPart = C<<16 + D.
         // As in retail, the second and fourth checks test A and C again, not B and D.
-        const std::uint32_t A = static_cast<std::uint32_t>(ReadNumber());
+        const std::uint32_t A = ReadNumber();
         if (A == 0xFFFFFFFF || *Cursor_++ != '.')
             return "Invalid driver number";
-        const std::uint32_t B = static_cast<std::uint32_t>(ReadNumber());
+        const std::uint32_t B = ReadNumber();
         const auto RhsHi = static_cast<std::int32_t>((A << 16) + B);
         if (A == 0xFFFFFFFF || *Cursor_++ != '.')
             return "Invalid driver number";
-        const std::uint32_t C = static_cast<std::uint32_t>(ReadNumber());
+        const std::uint32_t C = ReadNumber();
         if (C == 0xFFFFFFFF || *Cursor_++ != '.')
             return "Invalid driver number";
-        const std::uint32_t D = static_cast<std::uint32_t>(ReadNumber());
+        const std::uint32_t D = ReadNumber();
         const std::uint32_t RhsLo = (C << 16) + D;
         if (C == 0xFFFFFFFF)
             return "Invalid driver number";

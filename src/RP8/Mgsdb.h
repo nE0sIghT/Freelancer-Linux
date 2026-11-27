@@ -10,6 +10,7 @@
 
 #include "render/d3d8_min.h"
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -72,7 +73,7 @@ private:
     void SkipWhite();                         // FUN_06d22f4d
     void SetError(const char* Message);       // FUN_06d22f85
     int ReadHexDigit();                       // FUN_06d233dd
-    unsigned long ReadNumber();               // FUN_06d234a6
+    std::uint32_t ReadNumber();               // FUN_06d234a6
     const char* ReadQuoted();                 // FUN_06d23639
     const char* ReadFlag(FMgsdbRecordSet* Target); // FUN_06d236f4
     unsigned long ReadGuidWord();             // FUN_06d23cc9
