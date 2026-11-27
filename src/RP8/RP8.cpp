@@ -6416,18 +6416,23 @@ namespace
         Map->View = 0;
         FFileSystemDesc Desc;
         InitTextureFileDesc(&Desc, Name, "FileSystem");
-        HRESULT Hr = (HRESULT)(-1);
         Map->Handle = Map->FileSystem->OpenByDesc(&Desc);
         if (Map->Handle == -1)
             return (HRESULT)(-8);
-        Map->Size = Map->FileSystem->GetSize((unsigned long)(Map->Handle), 0);
-        Map->Mapping = Map->FileSystem->CreateMapping((unsigned long)(Map->Handle), 0, 2, 0, 0, 0);
+        // IFileSystem tokens stay 32-bit even where its parameters are wider.
+        const auto Handle = static_cast<std::uint32_t>(Map->Handle);
+        Map->Size = Map->FileSystem->GetSize(Handle, 0);
+        Map->Mapping = Map->FileSystem->CreateMapping(Handle, 0, 2, 0, 0, 0);
         if (Map->Mapping == -1)
             return (HRESULT)(-6);
-        Map->View = Map->FileSystem->MapFileView((unsigned long)(Map->Mapping), 4, 0, 0, 0);
-        if (Map->View != 0)
-            Hr = 0;
-        return Hr;
+        if (Map->Mapping == 0)
+            return (HRESULT)(-1);
+        const auto View = Map->FileSystem->MapFileView(
+            static_cast<std::uint32_t>(Map->Mapping), 4, 0, 0, 0);
+        if (View == 0 || View == -1)
+            return (HRESULT)(-1);
+        Map->View = View;
+        return 0;
     }
 
     // Handle != -1: mapping != -1 -> (view != 0 -> +0x44 unmap(view), view = 0) and +0x10
@@ -6436,16 +6441,16 @@ namespace
     {
         if (Map->Handle == -1)
             return;
-        if (Map->Mapping != -1)
+        if (Map->Mapping != -1 && Map->Mapping != 0)
         {
             if (Map->View != 0)
             {
                 Map->FileSystem->UnmapFileView((unsigned long)(Map->View));
                 Map->View = 0;
             }
-            Map->FileSystem->CloseFile((unsigned long)(Map->Mapping));
+            Map->FileSystem->CloseFile(static_cast<std::uint32_t>(Map->Mapping));
         }
-        Map->FileSystem->CloseFile((unsigned long)(Map->Handle));
+        Map->FileSystem->CloseFile(static_cast<std::uint32_t>(Map->Handle));
         Map->Handle = -1;
     }
 
