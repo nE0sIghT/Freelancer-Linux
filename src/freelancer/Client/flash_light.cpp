@@ -7,6 +7,7 @@
 #include "flash_light.h"
 
 #include "engine_light.h"   // ScaleVec3 (FUN_00411d60)
+#include "client_cliobj.h"
 #include "game_options.h"
 #include "misc_util.h"      // MiscUtilLoadTextureLibrary (FUN_0041c7e0)
 #include "win3d_immediate.h"
@@ -40,18 +41,6 @@ namespace
     float const kRandScale = 3.0517578125e-05f;
     double const kJitterSpan = 0.20000004768371582;
     double const kJitterBase = 0.8999999761581421;
-
-    float CompanionFloat(Archetype::ICliObj* Companion, unsigned Offset)
-    {
-        return *reinterpret_cast<float const*>(reinterpret_cast<unsigned char const*>(Companion) +
-                                               Offset);
-    }
-
-    Vector CompanionVector(Archetype::ICliObj* Companion, unsigned Offset)
-    {
-        return *reinterpret_cast<Vector const*>(reinterpret_cast<unsigned char const*>(Companion) +
-                                                Offset);
-    }
 
     char const* const kLightsCameraCpp = "E:\\FL\\Scratch\\Source\\Client\\supt\\LightsCamera.cpp";
 
@@ -130,19 +119,20 @@ FFlashLight::FFlashLight(Archetype::ICliObj* Companion)
     Pos.z = 0.0f;
 
     // 0x00557735..0x00557781: the companion's colours, sizes and cone.
-    Color = CompanionVector(Companion, 0x54);
-    MinColor = CompanionVector(Companion, 0x6c);
-    BulbSize = CompanionFloat(Companion, 0x78);
-    GlowSize = CompanionFloat(Companion, 0x7c);
-    FlareConeOuterCos = CompanionFloat(Companion, 0x8c);
-    FlareConeInnerCos = CompanionFloat(Companion, 0x90);
+    const auto& Settings = *Archetype::CliLightSettings(Companion);
+    Color = {Settings.Color[0], Settings.Color[1], Settings.Color[2]};
+    MinColor = {Settings.MinColor[0], Settings.MinColor[1], Settings.MinColor[2]};
+    BulbSize = Settings.BulbSize;
+    GlowSize = Settings.GlowSize;
+    FlareConeOuterCos = Settings.FlareConeCos[0];
+    FlareConeInnerCos = Settings.FlareConeCos[1];
     Rate = 0.0f;
     BlinkFraction = 1.0f;
 
     // 0x0055778a..0x005577ac: the period, avg_delay (+0x80) jittered to 0.9 .. 1.1 of itself.
     double const Period =
         (static_cast<double>(static_cast<float>(rand()) * kRandScale) * kJitterSpan + kJitterBase) *
-        CompanionFloat(Companion, 0x80);
+        Settings.AvgDelay;
     float const PeriodF = static_cast<float>(Period);
     // 0x005577b0..0x005577ee: only a positive period sets the rate and the lit fraction:
     // Rate = 1 / period, BlinkFraction = min(blink_duration (+0x84), period) / period.
@@ -150,7 +140,7 @@ FFlashLight::FFlashLight(Archetype::ICliObj* Companion)
     {
         double const Inverse = 1.0 / static_cast<double>(PeriodF);
         Rate = static_cast<float>(Inverse);
-        float const BlinkDuration = CompanionFloat(Companion, 0x84);
+        float const BlinkDuration = Settings.BlinkDuration;
         float const Lit = BlinkDuration <= PeriodF ? BlinkDuration : PeriodF;
         BlinkFraction = static_cast<float>(Inverse * Lit);
     }

@@ -67,32 +67,6 @@ namespace
         return Hp;
     }
 
-    // Retail Archetype::CliEQLight (vtable 005c7eb8, sizeof 0x98, ctor FUN_0040a9e0) is private
-    // to client_cliobj.cpp (FCliEQLight); this is its tail from +0x54 as FlashLight.cpp reads
-    // it. Names are the INI keys of its ReadUnknown (LAB_0040ab30).
-    struct FCliEQLightView
-    {
-        float Color[3];          // +0x54 "color"
-        float GlowColor[3];      // +0x60 "glow_color"
-        float MinColor[3];       // +0x6c "min_color"
-        float BulbSize;          // +0x78 "bulb_size"
-        float GlowSize;          // +0x7c "glow_size"
-        float AvgDelay;          // +0x80 "avg_delay"
-        float BlinkDuration;     // +0x84 "blink_duration"
-        float Intensity;         // +0x88 "intensity" -- the real light's radius (FUN_00411300)
-        float FlareConeCos[2];   // +0x8c cos(second value), +0x90 cos(first value)
-        float LightsourceCone;   // +0x94 "lightsource_cone"
-    };
-    static_assert(sizeof(FCliEQLightView) == 0x98 - 0x54, "CliEQLight tail +0x54..+0x98");
-
-    // Every reader dereferences the companion without a test (0x004fda41, 0x004fdb3b,
-    // 0x004fddc4, 0x004fe06b).
-    FCliEQLightView const* CompanionAsLight(Archetype::ICliObj* Companion)
-    {
-        return reinterpret_cast<FCliEQLightView const*>(
-            reinterpret_cast<unsigned char const*>(Companion) + 0x54);
-    }
-
     struct FCliEquipGameLight;
 
     // Client\space\FlashLight.cpp's CliEquipLight: operator new through FUN_004f79a0(0x9c),
@@ -147,30 +121,24 @@ namespace
     // EquippedObj+0xb8 list node (FUN_0042a7e0 operator_new(0xc)), published as FEquipFxListNode.
     using FCliEquipFxListNode = FEquipFxListNode;
 
-    FCliEquipFxListNode*& EquipFxSentinelRef(FClientGameobj* Host)
+    FCliEquipFxListNode* EquipFxSentinel(FClientGameobj* Host)
     {
-        unsigned char* Base = reinterpret_cast<unsigned char*>(Host);
-        return *reinterpret_cast<FCliEquipFxListNode**>(Base + 0xb8);
+        return static_cast<FCliEquipFxListNode*>(static_cast<FClientEquippedObj*>(Host)->EquipFx.Head);
     }
 
     int& EquipFxCountRef(FClientGameobj* Host)
     {
-        unsigned char* Base = reinterpret_cast<unsigned char*>(Host);
-        return *reinterpret_cast<int*>(Base + 0xbc);
+        return static_cast<FClientEquippedObj*>(Host)->EquipFx.Count;
     }
 
-    // Host+0xc4 — retail std::list of FFuseBurnNode (FUN_00534240 Ignite /
-    // FUN_00534010 Burn). Sentinel allocated in FClientGameobj ctor.
-    FFuseBurnNode*& HostFuseSentinelRef(FClientGameobj* Host)
+    FFuseBurnNode* HostFuseSentinel(FClientGameobj* Host)
     {
-        unsigned char* Base = reinterpret_cast<unsigned char*>(Host);
-        return *reinterpret_cast<FFuseBurnNode**>(Base + 0xc4);
+        return static_cast<FFuseBurnNode*>(static_cast<FClientEquippedObj*>(Host)->Fuses.Head);
     }
 
     int& HostFuseCountRef(FClientGameobj* Host)
     {
-        unsigned char* Base = reinterpret_cast<unsigned char*>(Host);
-        return *reinterpret_cast<int*>(Base + 0xc8);
+        return static_cast<FClientEquippedObj*>(Host)->Fuses.Count;
     }
 
     // FUN_00534240 — Host vt+0x1c0 Ignite (NOT FUN_005340b0 which is +0x1a0).
@@ -181,7 +149,7 @@ namespace
     {
         // 0053425e-005342a5: walk the burn list; the first node whose fuse nickname
         // (node+0xc = ClientFuse+4) matches is ignited and the walk stops (BL test at loop top).
-        FFuseBurnNode* Sentinel = HostFuseSentinelRef(Host);
+        FFuseBurnNode* Sentinel = HostFuseSentinel(Host);
         for (FFuseBurnNode* Node = Sentinel->Next; Node != Sentinel; Node = Node->Next)
         {
             if (Node->Live.Name().Id == FuseId.Id)
@@ -258,8 +226,8 @@ namespace
         void* Companion[4];
     };
 
-    static_assert(sizeof(FCliLightEquipFx) == 0x20, "CliLightEquipFx 0x20");
-    static_assert(offsetof(FCliLightEquipFx, Companion) == 0x10, "CliLightEquipFx +0x10");
+    static_assert(sizeof(FCliLightEquipFx) == (sizeof(void*) == 4 ? 0x20 : 0x40));
+    static_assert(offsetof(FCliLightEquipFx, Companion) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     // FUN_00536100 / FUN_00536170 are ExplosionArchAddRef / ExplosionArchRelease
     // (client_gameobj.h); this file used to carry its own copies.
@@ -320,7 +288,7 @@ namespace
         Self->Companion = Companion;
         Self->BlinkRate = 0.0f;
         Self->BlinkDuty = 1.0f;
-        FCliEQLightView const* const View = CompanionAsLight(Self->Companion);
+        Archetype::FCliLightSettings const* const View = Archetype::CliLightSettings(Self->Companion);
 
         // 0x004fda22..0x004fda56: the period (rand / 32768 * 0.2 + 0.9) * avg_delay stays on the
         // FPU for the test and is kept as a float (FST) for the rest.
@@ -415,7 +383,7 @@ namespace
         EffectGetWorldTransform(Self, &World);
         ScreenQuadBeginBatchFrame(Self->TexFrame, 1, true);
 
-        FCliEQLightView const* const View = CompanionAsLight(Self->Companion);
+        Archetype::FCliLightSettings const* const View = Archetype::CliLightSettings(Self->Companion);
         float Fade = 1.0f;
         // 0x004fddc4..0x004fdde7: FCOMP / TEST AH,0x41 / JNZ -- only FlareConeCos[0] above
         // FlareConeCos[1] fades.
@@ -519,7 +487,7 @@ namespace
         Out->X = World.Translation.X;
         Out->Y = World.Translation.Y;
         Out->Z = World.Translation.Z;
-        FCliEQLightView const* const View = CompanionAsLight(Self->Companion);
+        Archetype::FCliLightSettings const* const View = Archetype::CliLightSettings(Self->Companion);
         if (View->BulbSize < View->GlowSize)
             return View->GlowSize;
         return View->BulbSize;
@@ -765,7 +733,7 @@ namespace
     {
         if (Host == nullptr || Wrapper == nullptr)
             return;
-        FCliEquipFxListNode* Sentinel = EquipFxSentinelRef(Host);
+        FCliEquipFxListNode* Sentinel = EquipFxSentinel(Host);
         if (Sentinel == nullptr)
             return;
         FCliEquipFxListNode* Node =
@@ -791,8 +759,7 @@ namespace
         if (Arch == nullptr || Arch->ExplosionArch.IsEmpty())
             return;
         Archetype::Explosion* Expl = Archetype::GetExplosion(Arch->ExplosionArch);
-        *reinterpret_cast<Archetype::Explosion**>(reinterpret_cast<unsigned char*>(Host) + 0x40) =
-            Expl;
+        Host->ExplosionArch = Expl;
         ExplosionArchAddRef(Expl);
     }
 
@@ -842,7 +809,7 @@ namespace
         // FUN_0052eb60 (RET 8).
         void notify(Event Code, void* Param) override;
     };
-    static_assert(sizeof(FCliShieldGenEquipFx) == 0x10, "ShieldGenFx 0x10");
+    static_assert(sizeof(FCliShieldGenEquipFx) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     void FCliShieldGenEquipFx::notify(Event Code, void* Param)
     {
@@ -864,7 +831,7 @@ namespace
         // LAB_00532010 (RET 8).
         void notify(Event Code, void* Param) override;
     };
-    static_assert(sizeof(FCliCloakEquipFx) == 0x10, "CloakFx 0x10");
+    static_assert(sizeof(FCliCloakEquipFx) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     FCliCloakEquipFx::~FCliCloakEquipFx()
     {
@@ -970,7 +937,7 @@ namespace
         void* CollapseSound; // +0x10  CliEQShieldGenerator +0x58 (FUN_0042ae40, Acquire'd)
         void* RebuiltSound;  // +0x14  CliEQShieldGenerator +0x5c
     };
-    static_assert(sizeof(FCliShieldEquipFx) == 0x18, "ShieldFx 0x18");
+    static_assert(sizeof(FCliShieldEquipFx) == (sizeof(void*) == 4 ? 0x18 : 0x30));
 
     // The dominant generator's companion as every shield slot reads it: the equipment (+4),
     // its +0x70 (CEShield::DominantGenArch, read with no cast) and that archetype's +4
@@ -993,14 +960,14 @@ namespace
         Archetype::ICliObj* const Comp = CliShieldGenCompanion(Equip);
         if (Comp == nullptr)
             return;
-        unsigned char const* const CompBytes = reinterpret_cast<unsigned char const*>(Comp);
-        ID_String const* const Collapse = reinterpret_cast<ID_String const*>(CompBytes + 0x58);
+        auto const& Settings = *Archetype::CliShieldFxSettings(Comp);
+        ID_String const* const Collapse = &Settings.CollapseSound;
         if (!Collapse->IsEmpty())
         {
             CollapseSound = LookupClientSoundArch(Collapse);
             static_cast<Archetype::ISound*>(CollapseSound)->Acquire();
         }
-        ID_String const* const Rebuilt = reinterpret_cast<ID_String const*>(CompBytes + 0x5c);
+        ID_String const* const Rebuilt = &Settings.RebuiltSound;
         if (!Rebuilt->IsEmpty())
         {
             RebuiltSound = LookupClientSoundArch(Rebuilt);
@@ -1125,8 +1092,7 @@ namespace
             Archetype::ICliObj* const Comp = CliShieldGenCompanion(Equip);
             if (Comp != nullptr)
             {
-                ID_String const* const Particle = reinterpret_cast<ID_String const*>(
-                    reinterpret_cast<unsigned char const*>(Comp) + 0x54);
+                ID_String const* const Particle = &Archetype::CliShieldFxSettings(Comp)->CollapseParticle;
                 Vector const Velocity = Equip->Owner->get_velocity();
                 if (!Particle->IsEmpty())
                 {
@@ -1259,16 +1225,8 @@ namespace
         // FUN_00503070 fills with the exhaust particle (0x0052ed40 passes &this+0x10).
         void* Companion[4];
     };
-    static_assert(sizeof(FCliThrusterEquipFx) == 0x20, "ThrusterFx 0x20");
-    static_assert(offsetof(FCliThrusterEquipFx, Companion) == 0x10, "Thruster +0x10");
-
-    // Retail Archetype::CliEQAttachedFX (vtable 005c7fe0, 0x5c) is private to client_cliobj.cpp
-    // (FCliEQAttachedFX); this is its tail from +0x54 as EquippedObj.cpp reads it.
-    struct FCliEQAttachedFXView
-    {
-        ID_String Particles;        // +0x54 "particles"
-        bool bUseThrottle;          // +0x58 "use_throttle"
-    };
+    static_assert(sizeof(FCliThrusterEquipFx) == (sizeof(void*) == 4 ? 0x20 : 0x40));
+    static_assert(offsetof(FCliThrusterEquipFx, Companion) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     // The attached-FX equipment's client wrapper: operator new(0x20) in the factory FUN_00533160,
     // constructor FUN_00532210, vtable PTR_LAB_005de16c {notify LAB_00532460, scalar deleting
@@ -1289,8 +1247,8 @@ namespace
         // FUN_00503070 fills (0x0053235b passes &this+0x10 as its out-param).
         void* Companion[4];
     };
-    static_assert(sizeof(FCliAttachedFxEquipFx) == 0x20, "AttachedFx 0x20");
-    static_assert(offsetof(FCliAttachedFxEquipFx, Companion) == 0x10, "AttachedFx +0x10");
+    static_assert(sizeof(FCliAttachedFxEquipFx) == (sizeof(void*) == 4 ? 0x20 : 0x40));
+    static_assert(offsetof(FCliAttachedFxEquipFx, Companion) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     // The repair droid's client wrapper: operator new(0x20), constructor FUN_00532800 (the base
     // FUN_00531a30 inlined), vtable PTR_LAB_005de18c {notify LAB_00532980, scalar deleting dtor
@@ -1306,8 +1264,8 @@ namespace
         // FUN_00503070 fills on activation (0x00532b17 passes &this+0x10).
         void* Companion[4];
     };
-    static_assert(sizeof(FCliRepairDroidEquipFx) == 0x20, "RepairDroidFx 0x20");
-    static_assert(offsetof(FCliRepairDroidEquipFx, Companion) == 0x10, "RepairDroid +0x10");
+    static_assert(sizeof(FCliRepairDroidEquipFx) == (sizeof(void*) == 4 ? 0x20 : 0x40));
+    static_assert(offsetof(FCliRepairDroidEquipFx, Companion) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     // The internal-FX equipment's client wrapper: operator new(0x14), constructor FUN_00532530,
     // vtable PTR_LAB_005de17c {notify LAB_005327d0, scalar deleting dtor FUN_00532720 (body
@@ -1321,7 +1279,7 @@ namespace
 
         ISoundSource* Voice; // +0x10 Source3D looping on the companion's +0x54 sound
     };
-    static_assert(sizeof(FCliInternalFxEquipFx) == 0x14, "InternalFx 0x14");
+    static_assert(sizeof(FCliInternalFxEquipFx) == (sizeof(void*) == 4 ? 0x14 : 0x28));
 
     // The tractor's client wrapper: operator new(0x38), constructor FUN_0052f540, vtable
     // PTR_LAB_005ddcdc {notify LAB_0052f740, scalar deleting dtor FUN_0052f640 (body
@@ -1343,10 +1301,10 @@ namespace
         FEffectArch* OperatingEffect; // +0x30 CliEQTractor +0x58, FUN_0040e960(..., 1)
         void* CompleteSound;          // +0x34 CliEQTractor +0x5c, FUN_0042ae40 + vt+0xc
     };
-    static_assert(sizeof(FCliTractorEquipFx) == 0x38, "TractorFx 0x38");
-    static_assert(offsetof(FCliTractorEquipFx, BeamCompanion) == 0x10, "Tractor +0x10");
-    static_assert(offsetof(FCliTractorEquipFx, OperatingCompanion) == 0x20, "Tractor +0x20");
-    static_assert(offsetof(FCliTractorEquipFx, OperatingEffect) == 0x30, "Tractor +0x30");
+    static_assert(sizeof(FCliTractorEquipFx) == (sizeof(void*) == 4 ? 0x38 : 0x70));
+    static_assert(offsetof(FCliTractorEquipFx, BeamCompanion) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+    static_assert(offsetof(FCliTractorEquipFx, OperatingCompanion) == (sizeof(void*) == 4 ? 0x20 : 0x40));
+    static_assert(offsetof(FCliTractorEquipFx, OperatingEffect) == (sizeof(void*) == 4 ? 0x30 : 0x60));
 
     struct FCliEngineNozzleSlot
     {
@@ -1355,7 +1313,7 @@ namespace
         FParticleEffect* TrailFx;   // +0x04  companion+0x9c
         FParticleEffect* CruiseFx;  // +0x08  companion+0xa0/+0xa4
     };
-    static_assert(sizeof(FCliEngineNozzleSlot) == 0xc, "Engine nozzle slot 0xc");
+    static_assert(sizeof(FCliEngineNozzleSlot) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
     // The engine wrapper's VC6 std::vector<nozzle slot> at +0x10 {allocator byte, first, last,
     // end}, held as a std::vector: retail's own member functions on it are the VC6 template
@@ -1420,17 +1378,16 @@ namespace
     // members above are retail's -- the std::vector at +0x10 is not VC6-sized, and nothing
     // reaches this wrapper by offset.
 
-    // Companion sound cue CreateID offsets (FCliEngine::ReadUnknown).
-    unsigned const kEngineSoundCueOff[9] = {
-        0x60u, // rumble_sound
-        0x74u, // character_start_sound
-        0x78u, // character_loop_sound
-        0x84u, // engine_kill_sound
-        0x88u, // cruise_start_sound
-        0x8cu, // cruise_loop_sound
-        0x90u, // cruise_stop_sound
-        0x94u, // cruise_disrupt_sound
-        0x98u, // cruise_backfire_sound
+    constexpr ID_String Archetype::FCliEngineSettings::* kEngineSoundCues[] = {
+        &Archetype::FCliEngineSettings::RumbleSound,
+        &Archetype::FCliEngineSettings::CharacterStartSound,
+        &Archetype::FCliEngineSettings::CharacterLoopSound,
+        &Archetype::FCliEngineSettings::EngineKillSound,
+        &Archetype::FCliEngineSettings::CruiseStartSound,
+        &Archetype::FCliEngineSettings::CruiseLoopSound,
+        &Archetype::FCliEngineSettings::CruiseStopSound,
+        &Archetype::FCliEngineSettings::CruiseDisruptSound,
+        &Archetype::FCliEngineSettings::CruiseBackfireSound,
     };
     unsigned char const kEngineSoundLoop[9] = {1, 0, 1, 0, 0, 1, 0, 0, 0};
 
@@ -1594,13 +1551,10 @@ namespace
         // 0x00529004..0x00529057: the companion (equipment +0xc, archetype +4; a null
         // equipment gives a null companion that is read anyway): cone angles +0x54 / +0x58 as
         // unsigned ints (zero-extended FILD qword) to float, cone outside volume +0x5c raw.
-        unsigned char const* const CompBytes = reinterpret_cast<unsigned char const*>(
-            Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr);
-        float const ConeInner = static_cast<float>(
-            static_cast<long long>(*reinterpret_cast<unsigned const*>(CompBytes + 0x54)));
-        float const ConeOuter = static_cast<float>(
-            static_cast<long long>(*reinterpret_cast<unsigned const*>(CompBytes + 0x58)));
-        float const ConeOutsideVol = *reinterpret_cast<float const*>(CompBytes + 0x5c);
+        auto const& Settings = *Archetype::CliEngineSettings(Wrapper->Equip->Arch->Companion);
+        float const ConeInner = static_cast<float>(static_cast<unsigned>(Settings.InsideSoundCone));
+        float const ConeOuter = static_cast<float>(static_cast<unsigned>(Settings.OutsideSoundCone));
+        float const ConeOutsideVol = Settings.OutsideConeAttenuation;
 
         // 0x00529067..0x00529565: per cue, in slot order +0x38..+0x58: an ID_String that is
         // not empty is looked up (FUN_0042ae40), and a found archetype gets an emitter
@@ -1612,7 +1566,7 @@ namespace
         for (int Index = 0; Index < 9; ++Index)
         {
             ID_String const* const Cue =
-                reinterpret_cast<ID_String const*>(CompBytes + kEngineSoundCueOff[Index]);
+                &(Settings.*kEngineSoundCues[Index]);
             ISoundSource* Emitter = nullptr;
             if (!Cue->IsEmpty())
             {
@@ -1691,26 +1645,25 @@ namespace
         // 0x0052899d..0x005289ea: the companion (equipment +0xc, archetype +4; a null
         // equipment gives a null companion that is read anyway). trail +0x9c, when not
         // empty, through FUN_0040f080.
-        unsigned char const* const CompBytes = reinterpret_cast<unsigned char const*>(
-            Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr);
+        auto const& Settings = *Archetype::CliEngineSettings(Wrapper->Equip->Arch->Companion);
         FEffectArch* TrailArch = nullptr;
         FEffectArch* CruiseNpcArch = nullptr;
         FEffectArch* CruisePlayerArch = nullptr;
-        ID_String const* const TrailId = reinterpret_cast<ID_String const*>(CompBytes + 0x9c);
+        ID_String const* const TrailId = &Settings.FlameEffect;
         if (!TrailId->IsEmpty())
             TrailArch = FindEffectArch(&TrailId->Id);
         // 0x005289ee..0x00528a8e: the host's id (vt+0x20, get_id) against DAT_00673378:
         // the player's engine takes +0xa4, every other +0xa0.
         if (Wrapper->Host->get_id() != GetPlayerCharacterId())
         {
-            ID_String const* const NpcId = reinterpret_cast<ID_String const*>(CompBytes + 0xa0);
+            ID_String const* const NpcId = &Settings.TrailEffect;
             if (!NpcId->IsEmpty())
                 CruiseNpcArch = FindEffectArch(&NpcId->Id);
         }
         else
         {
             ID_String const* const PlayerId =
-                reinterpret_cast<ID_String const*>(CompBytes + 0xa4);
+                &Settings.TrailEffectPlayer;
             if (!PlayerId->IsEmpty())
                 CruisePlayerArch = FindEffectArch(&PlayerId->Id);
         }
@@ -2029,14 +1982,13 @@ namespace
             Identity.Rotation.D[0][0] = 1.0f;
             Identity.Rotation.D[1][1] = 1.0f;
             Identity.Rotation.D[2][2] = 1.0f;
-            unsigned char const* const Comp = reinterpret_cast<unsigned char const*>(
-                Equip != nullptr ? Equip->Arch->Companion : nullptr);
+            auto const* const Comp = Equip != nullptr ? Equip->Arch->Companion : nullptr;
             long const Index = Host->get_index();
             FClientGameobj* const Owner = Host;
-            ID_String const* const FxId = reinterpret_cast<ID_String const*>(Comp + 0x54);
-            if (!FxId->IsEmpty())
+            const ID_String FxId = Archetype::CliRepairDroidEffect(Comp);
+            if (!FxId.IsEmpty())
             {
-                CliCreateEffectOneShot(FindEffectArch(&FxId->Id), Owner, Index,
+                CliCreateEffectOneShot(FindEffectArch(&FxId.Id), Owner, Index,
                                        &Identity, Companion);
             }
             // 0x00532b33..0x00532b56: the player's host (FUN_0054baf0, not reaped vt+0x158)
@@ -2105,11 +2057,10 @@ namespace
 
         // Each use re-reads the companion archetype: the equipment (+4) non-null ->
         // [[+4]+0xc]+4, else null -- and the +0x58 / +0x5c address is taken either way.
-        unsigned char const* const Comp = reinterpret_cast<unsigned char const*>(
-            Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr);
+        auto const* const Comp = Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr;
         // 0x0052f5a5..0x0052f5e3: operating_effect (+0x58) not empty -> FUN_0040f080 into
         // +0x30, FUN_0040e960(arch, 1).
-        ID_String const* const Operating = reinterpret_cast<ID_String const*>(Comp + 0x58);
+        ID_String const* const Operating = &Archetype::CliTractorSettings(Comp)->OperatingEffect;
         if (!Operating->IsEmpty())
         {
             Wrapper->OperatingEffect = FindEffectArch(&Operating->Id);
@@ -2117,7 +2068,7 @@ namespace
         }
         // 0x0052f5e8..0x0052f623: tractor_complete_snd (+0x5c) not empty -> FUN_0042ae40 into
         // +0x34, then its vtable +0xc (Acquire) with no test of the result.
-        ID_String const* const Complete = reinterpret_cast<ID_String const*>(Comp + 0x5c);
+        ID_String const* const Complete = &Archetype::CliTractorSettings(Comp)->CompleteSound;
         if (!Complete->IsEmpty())
         {
             Wrapper->CompleteSound = LookupClientSoundArch(Complete);
@@ -2310,14 +2261,13 @@ namespace
 
         // 0x0052ec93..0x0052ecb3: the companion archetype ([[Equip+0xc]+4], no tests); its
         // hp_particles name (+0x58, a char pointer) empty -> done.
-        unsigned char const* const Comp =
-            reinterpret_cast<unsigned char const*>(Equip->Arch->Companion);
-        char const* const HpName = *reinterpret_cast<char const* const*>(Comp + 0x58);
-        if (HpName[0] == '\0')
+        auto const* const Comp = Equip->Arch->Companion;
+        char const* const HpName = Archetype::CliThrusterHardpoint(Comp);
+        if (HpName == nullptr || HpName[0] == '\0')
             return Wrapper;
         // 0x0052ecb9..0x0052ecc8: particles (+0x54, ID_String) empty -> done.
-        ID_String const* const Particles = reinterpret_cast<ID_String const*>(Comp + 0x54);
-        if (Particles->IsEmpty())
+        const ID_String Particles = Archetype::CliThrusterParticles(Comp);
+        if (Particles.IsEmpty())
             return Wrapper;
         // 0x0052ecce..0x0052ecf4: the equipment's vtable +0x84 (CAttachedEquip::GetRootIndex,
         // no cast check), FindHardpoint_PS(root, name, &handle, &info).
@@ -2338,11 +2288,11 @@ namespace
         Xform.Translation.Y = HpInfo.Position.y;
         Xform.Translation.Z = HpInfo.Position.z;
         // 0x0052ed2d..0x0052ed36: particles tested again.
-        if (Particles->IsEmpty())
+        if (Particles.IsEmpty())
             return Wrapper;
         // 0x0052ed38..0x0052ed57: FUN_0040f080(&particles), FUN_00503070 on DAT_00674c60 with the
         // host, the hardpoint handle, the frame and &this+0x10.
-        CliCreateEffectOneShot(FindEffectArch(&Particles->Id), Host, HpHandle,
+        CliCreateEffectOneShot(FindEffectArch(&Particles.Id), Host, HpHandle,
                                &Xform, Wrapper->Companion);
         return Wrapper;
     }
@@ -2408,12 +2358,6 @@ namespace
         FClientEquip::notify(Code, Param);
     }
 
-    FCliEQAttachedFXView const* CompanionAsAttachedFX(Archetype::ICliObj* Companion)
-    {
-        return reinterpret_cast<FCliEQAttachedFXView const*>(
-            reinterpret_cast<unsigned char const*>(Companion) + 0x54);
-    }
-
     FCliAttachedFxEquipFx::FCliAttachedFxEquipFx(CEquip* EquipParam, FClientGameobj* HostParam)
     {
         // 0x00532243..0x005322aa: the inlined base (FUN_00531a30).
@@ -2428,7 +2372,7 @@ namespace
         // 0x005322bf..0x005322e5: the CliEQAttachedFX (null without an equipment -- retail then
         // reads +0x54 off null); an empty "particles" ends here.
         Archetype::ICliObj* const Comp = (Equip != nullptr) ? Equip->Arch->Companion : nullptr;
-        if (CompanionAsAttachedFX(Comp)->Particles.IsEmpty())
+        if (Archetype::CliAttachedFxSettings(Comp)->Particles.IsEmpty())
             return;
 
         // 0x005322ec..0x00532324: equipment vtable +0x68 (CExternalEquip::GetHardPointInfo) --
@@ -2446,7 +2390,7 @@ namespace
         // and a second IsEmpty on the same "particles".
         Archetype::ICliObj* const Comp2 = (Equip != nullptr) ? Equip->Arch->Companion : nullptr;
         long const Part = External->GetParentConnector(false);
-        FCliEQAttachedFXView const* const View = CompanionAsAttachedFX(Comp2);
+        Archetype::FCliAttachedFxSettings const* const View = Archetype::CliAttachedFxSettings(Comp2);
         if (View->Particles.IsEmpty())
             return;
 
@@ -2483,7 +2427,7 @@ namespace
         if (Equip != nullptr && !Equip->IsDestroyed() && Companion[2] != nullptr)
         {
             Archetype::ICliObj* const Comp = (Equip != nullptr) ? Equip->Arch->Companion : nullptr;
-            if (CompanionAsAttachedFX(Comp)->bUseThrottle && Host != nullptr &&
+            if (Archetype::CliAttachedFxSettings(Comp)->bUseThrottle && Host != nullptr &&
                 Host->Object != nullptr &&
                 (static_cast<unsigned>(Host->Object->ObjectClass) & 0x503u) == 0x503u)
             {
@@ -2517,12 +2461,11 @@ namespace
 
         // 0x005325d2..0x00532610: the companion (a null equipment gives a null companion,
         // read anyway); an empty +0x54 or an unknown archetype (FUN_0042ae40) ends here.
-        unsigned char const* const Comp = reinterpret_cast<unsigned char const*>(
-            Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr);
-        ID_String const* const SoundId = reinterpret_cast<ID_String const*>(Comp + 0x54);
-        if (SoundId->IsEmpty())
+        auto const* const Comp = Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr;
+        const ID_String SoundId = Archetype::CliInternalFxSound(Comp);
+        if (SoundId.IsEmpty())
             return Wrapper;
-        void* const SoundArch = LookupClientSoundArch(SoundId);
+        void* const SoundArch = LookupClientSoundArch(&SoundId);
         if (SoundArch == nullptr)
             return Wrapper;
 
@@ -2592,9 +2535,8 @@ namespace
         // 0x00527c7d..0x00527cc3: the companion's +0xa8 ID_String (a null equipment gives a
         // null companion, read anyway); not empty -> FUN_0040f080 into +0x5c and
         // FUN_0040e960 (EffectArch AddRef, argument 0) on it with no null test.
-        unsigned char const* const CompBytes = reinterpret_cast<unsigned char const*>(
-            Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr);
-        ID_String const* const BackfireId = reinterpret_cast<ID_String const*>(CompBytes + 0xa8);
+        auto const& Settings = *Archetype::CliEngineSettings(Wrapper->Equip->Arch->Companion);
+        ID_String const* const BackfireId = &Settings.CruiseDisruptEffect;
         if (!BackfireId->IsEmpty())
         {
             Wrapper->TrailEffect = FindEffectArch(&BackfireId->Id);
@@ -3104,23 +3046,6 @@ namespace
         // (FUN_00531af0) follows it.
     }
 
-    // Retail Archetype::CliEQEngine (vtable 005c7ac4, 0xac) is private to client_cliobj.cpp
-    // (FCliEngine); these are the int ranges FUN_00528240 reads off it.
-    struct FCliEQEngineRangesView
-    {
-        int RumblePitchRange[2];      // +0x64 "rumble_pitch_range"
-        int RumbleAttenRange[2];      // +0x6c "rumble_atten_range"
-        unsigned CharacterSounds[2];  // +0x74 / +0x78 (ID_Strings, not read here)
-        int CharacterPitchRange[2];   // +0x7c "character_pitch_range"
-    };
-    static_assert(sizeof(FCliEQEngineRangesView) == 0x84 - 0x64, "CliEQEngine +0x64..+0x84");
-
-    FCliEQEngineRangesView const* CompanionAsEngineRanges(Archetype::ICliObj* Companion)
-    {
-        return reinterpret_cast<FCliEQEngineRangesView const*>(
-            reinterpret_cast<unsigned char const*>(Companion) + 0x64);
-    }
-
     // DAT_005c75dc / DAT_005c75f8.
     float const kEngineFxFull = 1.0f;
     double const kEngineRumbleMinSpeed = 0.001;
@@ -3281,8 +3206,8 @@ namespace
 
                     // 0x00528320..0x005283bc: pitch and attenuation interpolated across the
                     // companion's int ranges (FILD of the int span, FMUL, FIADD of the low end).
-                    FCliEQEngineRangesView const* const Ranges =
-                        CompanionAsEngineRanges((Equip != nullptr) ? Equip->Arch->Companion : nullptr);
+                    Archetype::FCliEngineSettings const* const Ranges =
+                        Archetype::CliEngineSettings((Equip != nullptr) ? Equip->Arch->Companion : nullptr);
                     int const PitchSpan = Ranges->RumblePitchRange[1] - Ranges->RumblePitchRange[0];
                     Rumble->SetPitch(static_cast<float>(
                         static_cast<double>(PitchSpan) * static_cast<double>(Ratio) +
@@ -3307,8 +3232,8 @@ namespace
             if (CharacterLoop->IsActive() != 0)
             {
                 // 0x00528409..0x00528457: pitch across character_pitch_range by the throttle.
-                FCliEQEngineRangesView const* const Ranges =
-                    CompanionAsEngineRanges((Equip != nullptr) ? Equip->Arch->Companion : nullptr);
+                Archetype::FCliEngineSettings const* const Ranges =
+                    Archetype::CliEngineSettings((Equip != nullptr) ? Equip->Arch->Companion : nullptr);
                 int const PitchSpan =
                     Ranges->CharacterPitchRange[1] - Ranges->CharacterPitchRange[0];
                 CharacterLoop->SetPitch(static_cast<float>(
@@ -3456,7 +3381,7 @@ void EquippedObjClearEquipFx(FClientGameobj* Host)
     // FUN_00533080.
     if (Host == nullptr)
         return;
-    FCliEquipFxListNode* Sentinel = EquipFxSentinelRef(Host);
+    FCliEquipFxListNode* Sentinel = EquipFxSentinel(Host);
     if (Sentinel == nullptr)
         return;
     for (FCliEquipFxListNode* Node = Sentinel->Next; Node != nullptr && Node != Sentinel;
@@ -3647,7 +3572,7 @@ FClientEquip* EquippedObjFindEquipFx(FClientGameobj* Host, unsigned short EquipI
     // test of the narrowed object.
     CEquip const* const Equip = Eq->EquipManager.FindByID(EquipId);
     // 0x00533139..0x0053315d: the first wrapper on the +0xb8 list whose +4 is that equipment.
-    FCliEquipFxListNode* const Sentinel = EquipFxSentinelRef(Host);
+    FCliEquipFxListNode* const Sentinel = EquipFxSentinel(Host);
     for (FCliEquipFxListNode* Node = Sentinel->Next; Node != Sentinel; Node = Node->Next)
     {
         if (Node->Wrapper->Equip == Equip)

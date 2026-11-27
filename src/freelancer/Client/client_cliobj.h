@@ -152,6 +152,75 @@ namespace Archetype
     static_assert(sizeof(FCliTradeLaneSettings) == 0x5c);
     FCliTradeLaneSettings const* CliTradeLaneSettings(ICliObj const* Companion);
 
+    struct FCliLightSettings
+    {
+        float Color[3];
+        float GlowColor[3];
+        float MinColor[3];
+        float BulbSize;
+        float GlowSize;
+        float AvgDelay;
+        float BlinkDuration;
+        float Intensity;
+        float FlareConeCos[2];
+        float LightsourceCone;
+    };
+    FCliLightSettings const* CliLightSettings(ICliObj const* Companion);
+
+    struct FCliEngineSettings
+    {
+        int InsideSoundCone;
+        int OutsideSoundCone;
+        float OutsideConeAttenuation;
+        ID_String RumbleSound;
+        int RumblePitchRange[2];
+        int RumbleAttenRange[2];
+        ID_String CharacterStartSound;
+        ID_String CharacterLoopSound;
+        int CharacterPitchRange[2];
+        ID_String EngineKillSound;
+        ID_String CruiseStartSound;
+        ID_String CruiseLoopSound;
+        ID_String CruiseStopSound;
+        ID_String CruiseDisruptSound;
+        ID_String CruiseBackfireSound;
+        ID_String FlameEffect;
+        ID_String TrailEffect;
+        ID_String TrailEffectPlayer;
+        ID_String CruiseDisruptEffect;
+    };
+    FCliEngineSettings const* CliEngineSettings(ICliObj const* Companion);
+
+    struct FCliAttachedFxSettings
+    {
+        ID_String Particles;
+        bool bUseThrottle;
+        unsigned char Pad59[3];
+    };
+    FCliAttachedFxSettings const* CliAttachedFxSettings(ICliObj const* Companion);
+
+    struct FCliTractorSettings
+    {
+        unsigned char Color[3];
+        unsigned char Pad57;
+        ID_String OperatingEffect;
+        ID_String CompleteSound;
+    };
+    FCliTractorSettings const* CliTractorSettings(ICliObj const* Companion);
+
+    struct FCliShieldFxSettings
+    {
+        ID_String CollapseParticle;
+        ID_String CollapseSound;
+        ID_String RebuiltSound;
+    };
+    FCliShieldFxSettings const* CliShieldFxSettings(ICliObj const* Companion);
+
+    ID_String CliRepairDroidEffect(ICliObj const* Companion);
+    ID_String CliInternalFxSound(ICliObj const* Companion);
+    ID_String CliThrusterParticles(ICliObj const* Companion);
+    char const* CliThrusterHardpoint(ICliObj const* Companion);
+
     // Reads a ship companion's (CliShip) eight camera fields into Params, in the order
     // ship_camera_params.h documents them (retail companion +0x68..+0x84 on i686). The
     // factory (FCliObjFactory::Create) builds a ship-archetype companion as FCliShip, so
@@ -159,6 +228,7 @@ namespace Archetype
     // arithmetic. Returns false and leaves Params untouched for a null companion (or a
     // null Params); true when all eight fields were copied.
     bool CliShipCameraParams(ICliObj const* Companion, FShipCameraParams* Params);
+    ID_String const* CliShipPilotMesh(ICliObj const* Companion);
     char const* CliShipCockpitPath(ICliObj const* Companion);
     void CliObjRenderDistances(ICliObj const* Companion, float& Distance, float& Lod);
 

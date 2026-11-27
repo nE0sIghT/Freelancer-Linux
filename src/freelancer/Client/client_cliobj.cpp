@@ -381,7 +381,7 @@ namespace Archetype
 
         // Retail Archetype::CliEQAttachedFX (vtable 005c7fe0), sizeof 0x5C, factory type 0x17 at
         // 0040cfda. Slots: ReadUnknown 0040b6d0, Redefine 0040b740, Inherit 0040b7f0.
-        class FCliEQAttachedFX : public FCliObj
+        class FCliEQAttachedFX : public FCliObj, public FCliAttachedFxSettings
         {
         public:
             FCliEQAttachedFX();
@@ -390,9 +390,6 @@ namespace Archetype
             void Redefine(ICliObj* Donor) override;
             void Inherit(ICliObj* Donor) override;
 
-            ID_String Particles;         // +0x54 "particles"
-            bool bUseThrottle;           // +0x58 "use_throttle"
-            unsigned char Pad59[3];
         };
 
         static_assert(sizeof(FCliEQAttachedFX) == (sizeof(void*) == 4 ? 0x5c : 0xa8));
@@ -429,7 +426,7 @@ namespace Archetype
 
         // Retail Archetype::CliEQTractor (vtable 005c7f78), sizeof 0x60, factory type 0x16 at
         // 0040cf7c. Slots: ReadUnknown 0040b320, Redefine 0040b3f0, Inherit 0040b4c0.
-        class FCliTractor : public FCliObj
+        class FCliTractor : public FCliObj, public FCliTractorSettings
         {
         public:
             FCliTractor();
@@ -438,10 +435,6 @@ namespace Archetype
             void Redefine(ICliObj* Donor) override;
             void Inherit(ICliObj* Donor) override;
 
-            unsigned char Color[3];      // +0x54 "color" (bytes via ftol), ctor 0xff each
-            unsigned char Pad57;         // +0x57 never written by retail
-            ID_String OperatingEffect;   // +0x58 "operating_effect"
-            ID_String CompleteSound;     // +0x5c "tractor_complete_snd"
         };
 
         static_assert(sizeof(FCliTractor) == (sizeof(void*) == 4 ? 0x60 : 0xa8));
@@ -489,7 +482,7 @@ namespace Archetype
         // Retail Archetype::CliEQLight (vtable 005c7eb8), sizeof 0x98, factory type 0x15 at
         // 0040cef8 (ctor FUN_0040a9e0). Slots: ReadUnknown 0040ab30, Redefine 0040ae70, Inherit
         // 0040b0a0. flash_light.cpp reads the fields by these offsets.
-        class FCliEQLight : public FCliObj
+        class FCliEQLight : public FCliObj, public FCliLightSettings
         {
         public:
             FCliEQLight();
@@ -498,16 +491,6 @@ namespace Archetype
             void Redefine(ICliObj* Donor) override;
             void Inherit(ICliObj* Donor) override;
 
-            float Color[3];          // +0x54 "color" / 255
-            float GlowColor[3];      // +0x60 "glow_color" / 255 (seeded by color while all zero)
-            float MinColor[3];       // +0x6c "min_color" / 255
-            float BulbSize;          // +0x78 "bulb_size", ctor 1
-            float GlowSize;          // +0x7c "glow_size", ctor 1
-            float AvgDelay;          // +0x80 "avg_delay", ctor 0
-            float BlinkDuration;     // +0x84 "blink_duration", ctor 0.3
-            float Intensity;         // +0x88 "intensity", ctor 0
-            float FlareConeCos[2];   // +0x8c cos(value 1), +0x90 cos(value 0); ctor -1, -1
-            float LightsourceCone;   // +0x94 "lightsource_cone", ctor 180
         };
 
         static_assert(sizeof(FCliEQLight) == (sizeof(void*) == 4 ? 0x98 : 0xe0));
@@ -584,7 +567,7 @@ namespace Archetype
         // at 0040cdba. Slots: ReadUnknown 004098b0, Redefine 00409bd0, Inherit 00409c80, scalar
         // dtor 00409780 (body 004097a0), Slot12 00409fb0, Slot13 0040a010. The +0x60 vector holds
         // the same 0x24-byte records as CliRoot's surface_hit_effects list at +0x40.
-        class FCliShieldGenerator : public FCliObj
+        class FCliShieldGenerator : public FCliObj, public FCliShieldFxSettings
         {
         public:
             FCliShieldGenerator();
@@ -604,9 +587,6 @@ namespace Archetype
             void DestroyMostDerived() override;
 
         public:
-            ID_String CollapseParticle;                       // +0x54 "shield_collapse_particle"
-            ID_String CollapseSound;                           // +0x58 "shield_collapse_sound"
-            ID_String RebuiltSound;                            // +0x5c "shield_rebuilt_sound"
             FCliVc6Vector<FCliDistanceRecord> ShieldHitEffects; // +0x60 "shield_hit_effects"
         };
 
@@ -663,7 +643,7 @@ namespace Archetype
         // Retail Archetype::CliEQEngine (vtable 005c7ac4), sizeof 0xAC, factory type 0xC at
         // 0040cd4d (ctor FUN_00408f20). Slots: ReadUnknown 00408ff0, Redefine 004093e0, Inherit
         // 004094e0.
-        class FCliEngine : public FCliObj
+        class FCliEngine : public FCliObj, public FCliEngineSettings
         {
         public:
             FCliEngine();
@@ -672,25 +652,6 @@ namespace Archetype
             void Redefine(ICliObj* Donor) override;
             void Inherit(ICliObj* Donor) override;
 
-            int InsideSoundCone;              // +0x54 get_value_int, ctor 0
-            int OutsideSoundCone;             // +0x58 get_value_int, ctor 0x168
-            float OutsideConeAttenuation;     // +0x5c
-            ID_String RumbleSound;            // +0x60
-            int RumblePitchRange[2];          // +0x64
-            int RumbleAttenRange[2];          // +0x6c
-            ID_String CharacterStartSound;    // +0x74
-            ID_String CharacterLoopSound;     // +0x78
-            int CharacterPitchRange[2];       // +0x7c
-            ID_String EngineKillSound;        // +0x84
-            ID_String CruiseStartSound;       // +0x88
-            ID_String CruiseLoopSound;        // +0x8c
-            ID_String CruiseStopSound;        // +0x90
-            ID_String CruiseDisruptSound;     // +0x94
-            ID_String CruiseBackfireSound;    // +0x98
-            ID_String FlameEffect;            // +0x9c
-            ID_String TrailEffect;            // +0xa0
-            ID_String TrailEffectPlayer;      // +0xa4
-            ID_String CruiseDisruptEffect;    // +0xa8
         };
 
         static_assert(sizeof(FCliEngine) == (sizeof(void*) == 4 ? 0xac : 0xf8));
@@ -4426,9 +4387,60 @@ namespace Archetype
         Lod = Object != nullptr ? Object->LodPick : -1.0f;
     }
 
+    ID_String const* CliShipPilotMesh(ICliObj const* Companion)
+    {
+        return Companion != nullptr ? &static_cast<FCliShip const*>(Companion)->Id64 : nullptr;
+    }
+
     char const* CliShipCockpitPath(ICliObj const* Companion)
     {
         return Companion != nullptr ? static_cast<FCliShip const*>(Companion)->CockpitIni.Value
+                                    : nullptr;
+    }
+
+    FCliLightSettings const* CliLightSettings(ICliObj const* Companion)
+    {
+        return static_cast<FCliEQLight const*>(Companion);
+    }
+
+    FCliEngineSettings const* CliEngineSettings(ICliObj const* Companion)
+    {
+        return static_cast<FCliEngine const*>(Companion);
+    }
+
+    FCliAttachedFxSettings const* CliAttachedFxSettings(ICliObj const* Companion)
+    {
+        return static_cast<FCliEQAttachedFX const*>(Companion);
+    }
+
+    FCliTractorSettings const* CliTractorSettings(ICliObj const* Companion)
+    {
+        return static_cast<FCliTractor const*>(Companion);
+    }
+
+    FCliShieldFxSettings const* CliShieldFxSettings(ICliObj const* Companion)
+    {
+        return static_cast<FCliShieldGenerator const*>(Companion);
+    }
+
+    ID_String CliRepairDroidEffect(ICliObj const* Companion)
+    {
+        return Companion != nullptr ? static_cast<FCliRepairDroid const*>(Companion)->ActiveEffect : ID_String{};
+    }
+
+    ID_String CliInternalFxSound(ICliObj const* Companion)
+    {
+        return Companion != nullptr ? static_cast<FCliInternalFx const*>(Companion)->UseSound : ID_String{};
+    }
+
+    ID_String CliThrusterParticles(ICliObj const* Companion)
+    {
+        return Companion != nullptr ? static_cast<FCliEQThruster const*>(Companion)->Particles : ID_String{};
+    }
+
+    char const* CliThrusterHardpoint(ICliObj const* Companion)
+    {
+        return Companion != nullptr ? static_cast<FCliEQThruster const*>(Companion)->HpParticles.Value
                                     : nullptr;
     }
 
