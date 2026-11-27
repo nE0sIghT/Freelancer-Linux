@@ -771,7 +771,7 @@ struct FPayloadServerPlayerList {
 //   * the decoder allocates `len * 2 + 2` (06d9926c `LEA EDX,[EDI + EDI*0x1 + 0x2]`),
 //     terminates with a WORD (06d992c9) and measures the result with MSVCRT wcslen
 //     (06d992d2).
-// The port holds std::wstring (project rule: modern std types, wchar_t for wide text).
+// The packet stores UTF-16 units; consumers use native wchar_t.
 //
 // Ids is retail's VC6 std::vector<unsigned int>: the ctor zeroes packet+0x58..+0x64 and
 // FUN_06d98cf0 reaches the insertion point through `MOV ECX,[ESI+0x60]` (= _Last) while
@@ -823,7 +823,7 @@ struct FPayloadServerMiscObjUpdate {
     unsigned int Field_0x1c;          // +0x1c  flag 0x0002
     // From here on the offsets in the NAMES are retail's; the port's members after Text
     // sit wherever std::wstring's size puts them.
-    std::wstring Text;                // +0x20  flag 0x0010
+    std::u16string Text;               // +0x20  flag 0x0010
 
     unsigned int Field_0x30;          // +0x30  zeroed by the ctor, no sender ever writes it
     unsigned int Field_0x34;          // +0x34  flag 0x0020; the ctor seeds it with -1
@@ -842,9 +842,7 @@ struct FPayloadServerMiscObjUpdate {
     unsigned char Field_0x48;         // +0x48
     unsigned char Pad_0x49[3];        // +0x49
 };
-// Retail payload 0x4c (registry 0x6c). The port's is larger (std::wstring / std::vector
-// are not VC6's 0x10 bytes each); FPacket_FLPACKET_SERVER_MISCOBJUPDATE holds it as a
-// typed member, so the class is 0x20 + sizeof(this struct), not operator new(0x6c).
+// Text and Ids are native owning members. The wire codec writes only flagged fields.
 
 const unsigned short kMiscObjUpdateFlagField_0x14 = 0x0001;
 const unsigned short kMiscObjUpdateFlagPair       = 0x0002;

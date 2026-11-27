@@ -581,9 +581,8 @@ unsigned int RpcEncodeServerMiscObjUpdate(FPacketBase& Packet, unsigned char** B
         // doubled, as the byte run.
         const unsigned short Chars = (unsigned short)(Wire->Text.size() & 0xffffu);
         Stream.PutWord(Chars);                                 // 06d98ee3
-        // 06d98f12..06d98f17: retail's buffer pointer, or MSVCP60's _Nullstr when the
-        // string never allocated -- which is what std::wstring::c_str() is.
-        Stream.PutBytes(Wire->Text.c_str(), (unsigned int)Chars * 2u);   // 06d98f2e
+        const auto Bytes = PortableUtf16::Bytes(std::u16string_view(Wire->Text).substr(0, Chars));
+        Stream.PutBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()));
     }
     if ((Flags & kMiscObjUpdateFlagField_0x34) != 0) {         // 06d98f45
         Stream.PutDword(Wire->Field_0x34);                     // 06d98f74
@@ -651,27 +650,15 @@ unsigned int RpcDecodeServerMiscObjUpdate(FPacketBase& Packet, const unsigned ch
         if (!Stream.GetWord(WireChars)) {                      // 06d9925f
             return Stream.GetError();
         }
-        // 06d9926c `LEA EDX,[EDI + EDI*0x1 + 0x2]` then MSVCRT malloc (06d99271), bare --
-        // a scratch buffer of count*2 + 2 bytes. A failed bounds check (06d9929c JNZ
-        // LAB_06d9969f) leaves without freeing it: retail leaks the buffer there, and so
-        // does the port. Only the success path frees it (06d99320 MSVCRT free).
-        const unsigned int Bytes = (unsigned int)WireChars * 2u;
-        wchar_t* Temp = static_cast<wchar_t*>(malloc(Bytes + 2u));
-        if (!Stream.GetBytes(Temp, Bytes)) {                   // 06d992b3
+        std::string Bytes(static_cast<unsigned int>(WireChars) * 2u, '\0');
+        if (!Stream.GetBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()))) {
             return Stream.GetError();
         }
-        Temp[WireChars] = 0;                                   // 06d992c9
-        // 06d992d2 MSVCRT wcslen -- the STORED length comes from the terminator, not
-        // from the count that arrived, so an embedded NUL truncates the string.
-        unsigned int Chars = 0;
-        while (Temp[Chars] != 0) {
-            ++Chars;
+        Wire->Text = PortableUtf16::ReadLE(Bytes.data(), WireChars);
+        const auto Terminator = Wire->Text.find(u'\0');
+        if (Terminator != std::u16string::npos) {
+            Wire->Text.resize(Terminator);
         }
-        // 06d992e2 `_Grow(Chars, 1)` on the packet's own string, then 06d99300 copies
-        // Chars characters in, 06d99312 stores the length and 06d99315 terminates:
-        // basic_string::assign(Temp, Chars).
-        Wire->Text.assign(Temp, (size_t)Chars);
-        free(Temp);                                            // 06d99320 MSVCRT free
     }
     if ((Flags & kMiscObjUpdateFlagField_0x34) != 0) {         // 06d9932e
         if (!Stream.GetDword(Scratch)) { return Stream.GetError(); }

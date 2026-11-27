@@ -1343,7 +1343,7 @@ static const FPayloadServerMiscObjUpdate* Ch2MiscObjUpdate(const FPacketBase* Pa
 static void Ch2MiscObjUpdateSetText(FPayloadServerMiscObjUpdate* Wire,
                                     const std::wstring& Source) {
     Wire->Flags = (unsigned short)(Wire->Flags | kMiscObjUpdateFlagText);   // 06d98b20
-    Wire->Text.assign(Source, 0, std::wstring::npos);         // 06d98b31..06d98b97
+    Wire->Text = PortableUtf16::Encode(Source);
 }
 
 // FUN_06d98cf0, called once per element by the sender's loop (06d8c34f..06d8c36b), which
@@ -1457,9 +1457,7 @@ static bool DeliverMiscObjUpdate(const FPacketBase* Packet, IClient* Client, ICh
         bDelivered = true;
     }
     if ((Wire->Flags & kMiscObjUpdateFlagText) != 0) {
-        // Retail: `LEA EDX,[EBP+0x40]` -- the string object inside the packet is passed
-        // by address, not copied out.
-        Client->SendServerMiscObjUpdateMotd(1u, Wire->Text);
+        Client->SendServerMiscObjUpdateMotd(1u, PortableUtf16::Decode(Wire->Text));
         bDelivered = true;
     }
     if ((Wire->Flags & kMiscObjUpdateFlagField_0x0c) != 0) {
