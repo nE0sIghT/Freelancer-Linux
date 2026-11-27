@@ -19,8 +19,10 @@ struct Image;
 
 #if defined(__linux__)
 void PumpLoadingWindowEvents();
+void TraceLoadingWindowStage(const char* Stage);
 #else
 inline void PumpLoadingWindowEvents() {}
+inline void TraceLoadingWindowStage(const char*) {}
 #endif
 
 // 0x384 bytes (operator new(0x384) in FUN_00578d50): a WinControl with a "LoadingProgressText"

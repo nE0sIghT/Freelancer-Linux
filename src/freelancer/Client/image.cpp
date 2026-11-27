@@ -27,10 +27,40 @@
 #include <new>
 #include <string>
 
+#if defined(__linux__)
+#include "loading_screen.h"
+#include <SDL3/SDL_init.h>
+#include <chrono>
+#include <future>
+#include <sys/mman.h>
+#endif
+
 static_assert(sizeof(void*) != 4 || offsetof(Image, BigImage) == 0x14, "Image +0x14 BigImage");
 
 namespace
 {
+#if defined(__linux__)
+    template<class Read>
+    auto ReadImageWhilePumpingEvents(Read ReadImage)
+    {
+        if (!SDL_IsMainThread() || !SDL_WasInit(SDL_INIT_VIDEO))
+            return ReadImage();
+
+        std::future<decltype(ReadImage())> Result;
+        try
+        {
+            Result = std::async(std::launch::async, ReadImage);
+        }
+        catch (const std::system_error&)
+        {
+            return ReadImage();
+        }
+        while (Result.wait_for(std::chrono::milliseconds(8)) != std::future_status::ready)
+            PumpLoadingWindowEvents();
+        return Result.get();
+    }
+#endif
+
     char const kIntroCpp[] = "E:\\FL\\Scratch\\Source\\Client\\Interface\\Intro.cpp"; // 0x005e2724
     char const kBigImageFailed[] = "Failed to create a BigImage from an image source!\n"; // 0x005e2754
 
@@ -117,7 +147,8 @@ namespace
             if (Handle == InvalidHandle)
                 return -8;
             // The image loader reads the complete 18-byte TGA header.
-            if (Fs->GetSize(Handle, nullptr) < 0x12)
+            const auto Size = Fs->GetSize(Handle, nullptr);
+            if (Size < 0x12)
                 return -1;
             Mapping = static_cast<std::uint32_t>(Fs->CreateMapping(Handle, 0, 2, 0, 0, 0));
             if (Mapping == 0 || Mapping == InvalidHandle)
@@ -126,6 +157,12 @@ namespace
             if (Address == 0 || Address == -1)
                 return -1;
             View = reinterpret_cast<unsigned char const*>(Address);
+#if defined(__linux__) && defined(MADV_POPULATE_READ)
+            // Prefault the pixels on the file worker. On kernels without this
+            // advice, the same mapping remains usable by the texture upload.
+            if (!SDL_IsMainThread())
+                madvise(const_cast<unsigned char*>(View), Size, MADV_POPULATE_READ);
+#endif
             return 0;
         }
 
@@ -274,8 +311,15 @@ bool Image::LoadBmp(char const* Path)
     FullPath.append(Path);
 
     bool bResult = false;
-    HBITMAP const Bitmap = static_cast<HBITMAP>(
-        LoadImageA(nullptr, FullPath.c_str(), IMAGE_BITMAP, 0, 0, 0x2010));
+    const auto ReadBitmap = [&FullPath] {
+        return static_cast<HBITMAP>(
+            LoadImageA(nullptr, FullPath.c_str(), IMAGE_BITMAP, 0, 0, 0x2010));
+    };
+#if defined(__linux__)
+    HBITMAP const Bitmap = ReadImageWhilePumpingEvents(ReadBitmap);
+#else
+    HBITMAP const Bitmap = ReadBitmap();
+#endif
     if (Bitmap == nullptr)
         return bResult;
 
@@ -370,7 +414,13 @@ bool Image::LoadTga(char const* Path)
     bool bResult = false;
     {
         FImageMappedFile Mapped(SubFs);
-        if (Mapped.Open(Path, 0xffffffffu) >= 0)
+        const auto OpenImage = [&Mapped, Path] { return Mapped.Open(Path, 0xffffffffu); };
+#if defined(__linux__)
+        const int OpenResult = ReadImageWhilePumpingEvents(OpenImage);
+#else
+        const int OpenResult = OpenImage();
+#endif
+        if (OpenResult >= 0)
         {
             unsigned char const* const Header = Mapped.View;
 

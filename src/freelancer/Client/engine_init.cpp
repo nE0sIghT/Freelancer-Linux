@@ -948,9 +948,11 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
 #endif
     DALib::Alchemy->CreateVertexBuffer(); // +0x34, no null check (retail)
 
+    TraceLoadingWindowStage("startup movies");
     if (!PlayStartupMovies())
         return false;
 
+    TraceLoadingWindowStage("splash image");
     // 0x005b19c8..0x005b1a06: the startup picture -- CMP [DAT_00679bc8],0x500 / JC (width,
     // unsigned) and CMP [DAT_00679bd0],0x20 (colour bits) pick one of four .rdata strings.
     char const* SplashPath = nullptr;
@@ -979,6 +981,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     LoadingScreenSetImage(SplashPath);    // FUN_00579220
 #endif
     PumpLoadingWindowEvents();
+    TraceLoadingWindowStage("first splash frame");
     LoadingScreenStart();                 // FUN_00579290
     PumpLoadingWindowEvents();
 
@@ -994,6 +997,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
 #endif
     Win3DSetViewport(nullptr, kMainCppPath, 0x3a4);   // FUN_00422610(0, main.cpp, 0x3a4)
     Win3DSetPipelineClearColor(0.0f, 0.0f, 0.0f, 1.0f); // FUN_004214d0
+    TraceLoadingWindowStage("remaining splash frames");
     if (StartupPicture.Load(SplashPath))               // FUN_00565430
     {
         PumpLoadingWindowEvents();
@@ -1031,6 +1035,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     // 0x005b1baa..0x005b1bc1: a stack DataConfigPump (vptr 0x005e6ab8 stored at [ESP+0x2c])
     // pumps messages for every [Data] value DataConfig::startup reads.
     DataConfigPump Pump;
+    TraceLoadingWindowStage("common data");
     const int ConfigResult = DataConfig::startup(g_display.ini_path.c_str(),
                                                  &Archetype::GCliObjFactory, &Pump);
     if (ConfigResult == 1)
@@ -1050,12 +1055,14 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     ChatRegisterTextStyles();
     // 0x005b1ca5..0x005b1caf: FUN_005b0c30(DAT_00679d04) -- freelancer.ini's client [Data]
     // keys, its [Resources] DLLs and audio\SoundCFG.ini; the result is not read.
+    TraceLoadingWindowStage("client data and resources");
     LoadClientIniData(g_display.ini_path.c_str());
     if (!PumpInitMessages())
         return false;
 
     RefreshLoadingProgress();
     // 0x005b1d46..0x005b1d53: FUN_0059d5a0(DAT_00679bc8, DAT_00679bcc).
+    TraceLoadingWindowStage("UI startup");
     Win3DStartupManager(g_display.width, g_display.height);
     InitUiSoundTable(); // 0x005b1d58: FUN_00564520
     // 0x005b1d5d..0x005b1d73: DAT_0067ecb4 = FUN_0059db20("WinDebug", "WinDebug", 0, 0). No
@@ -1076,11 +1083,13 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     // 0x005b1f47..0x005b1f50: FUN_00437420 slot 8 (LAB_00437270) -> FUN_00558850: FUN_004393b0
     // (the location maps), FUN_004354e0 (the gf\CharacterInfo.cpp script database), JMP
     // FUN_004355e0 (the "preload =" scripts), then GF +0x04 = +0x05 = 0.
+    TraceLoadingWindowStage("gameflow preload");
     GetGameflowState()->PreInit();
     PumpLoadingWindowEvents();
     GetMissionBriefingState()->PreInit(); // 0x005b1f53..0x005b1f5c: FUN_0043d560 slot 8 -> LAB_0043d170
     PumpLoadingWindowEvents();
 
+    TraceLoadingWindowStage("fonts and UI setup");
     EnsureClientIMEFocus();                                   // FUN_00564060
     InitializeRichText(static_cast<int>(G_RenderSurfaceHeight)); // 0x005b1f6a, DAT_00610854
     ReinitializeRichTextFonts();
@@ -1088,6 +1097,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     ChatInit();                                               // FUN_004690c0
     MenuUiInitToolTipAndRollover(); // FUN_0059db20("ToolTip") + FUN_0059db20("Rollover")
     RefreshLoadingProgress();
+    TraceLoadingWindowStage("effect textures");
     WarmUpEffectShapes(); // FUN_004f70d0
     RefreshLoadingProgress();
 

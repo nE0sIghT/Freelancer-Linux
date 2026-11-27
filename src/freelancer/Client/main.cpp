@@ -913,10 +913,12 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
             ClientNoteEngineReady(); // DAT_0067ecc8 = 1; FUN_00471f30(0) if a close came early
 
             // 0x005b3324..0x005b3330: FUN_005b2a30(FUN_005b20a0(), nullptr) into DAT_0067ecac.
+            TraceLoadingWindowStage("initial game state");
             g_client.current_state = EnterClientState(ComputeInitialEnvironment(), nullptr);
 
             RegisterAcceleratorGroup("IDR_ALWAYS_PRESENT"); // FUN_00577490
 
+            TraceLoadingWindowStage("main event loop");
             for (;;)
             {
                 UpdateClientTiming();                              // FUN_005b2360

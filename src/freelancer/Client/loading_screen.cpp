@@ -26,6 +26,9 @@
 #if defined(__linux__)
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_timer.h>
+#include <cstdio>
+#include <cstdlib>
 #endif
 
 static_assert(sizeof(void*) != 4 || offsetof(LoadingProgressBar, Field32c) == 0x32c,
@@ -161,12 +164,51 @@ LoadingScreen::~LoadingScreen()
 }
 
 #if defined(__linux__)
+namespace
+{
+    struct LoadingWindowTrace
+    {
+        const bool Enabled = std::getenv("FREELANCER_TRACE_LOADING") != nullptr;
+        const char* Stage = "initialization";
+        Uint64 LastPump = 0;
+    };
+    LoadingWindowTrace G_LoadingWindowTrace;
+}
+
+void TraceLoadingWindowStage(const char* Stage)
+{
+    if (!G_LoadingWindowTrace.Enabled || !SDL_IsMainThread())
+        return;
+    G_LoadingWindowTrace.Stage = Stage;
+    G_LoadingWindowTrace.LastPump = SDL_GetTicks();
+    std::fprintf(stderr, "loading-window [%llu ms]: %s\n",
+                 static_cast<unsigned long long>(G_LoadingWindowTrace.LastPump), Stage);
+}
+
 void PumpLoadingWindowEvents()
 {
     // SDL services the compositor here. The normal message loop dispatches
     // queued input once the loading step has finished.
-    if (SDL_IsMainThread() && SDL_WasInit(SDL_INIT_VIDEO))
+    if (!SDL_IsMainThread() || !SDL_WasInit(SDL_INIT_VIDEO))
+        return;
+    if (!G_LoadingWindowTrace.Enabled)
+    {
         SDL_PumpEvents();
+        return;
+    }
+    const Uint64 Begin = SDL_GetTicks();
+    const Uint64 Previous = G_LoadingWindowTrace.LastPump;
+    if (Previous != 0 && Begin - Previous >= 100)
+        std::fprintf(stderr, "loading-window [%llu ms]: %llu ms between loading checkpoints at %s\n",
+                     static_cast<unsigned long long>(Begin),
+                     static_cast<unsigned long long>(Begin - Previous), G_LoadingWindowTrace.Stage);
+    SDL_PumpEvents();
+    const Uint64 End = SDL_GetTicks();
+    if (End - Begin >= 100)
+        std::fprintf(stderr, "loading-window [%llu ms]: SDL_PumpEvents took %llu ms at %s\n",
+                     static_cast<unsigned long long>(End),
+                     static_cast<unsigned long long>(End - Begin), G_LoadingWindowTrace.Stage);
+    G_LoadingWindowTrace.LastPump = End;
 }
 #endif
 
