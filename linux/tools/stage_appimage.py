@@ -51,6 +51,11 @@ def copy_inputs(manifest_path, stage):
                 raise ValueError(f"duplicate staged file: {directory}/{target}")
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, dest)
+            if directory == "xlocale" and target.name == "Compose":
+                # Debian locale tables include their shared table by an absolute
+                # host path. %S resolves through XLOCALEDIR inside the AppImage.
+                contents = dest.read_bytes()
+                dest.write_bytes(contents.replace(b'"/usr/share/X11/locale/', b'"%S/'))
             if directory == "bin":
                 subprocess.run(["patchelf", "--set-rpath", "$ORIGIN", str(dest)], check=True)
 

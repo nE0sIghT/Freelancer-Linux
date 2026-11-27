@@ -307,3 +307,8 @@ Shared native edit controls support Ctrl+C (copy current field) and Ctrl+V
 (paste at caret), using the desktop clipboard. Pasting follows the same case,
 character-filter and maximum-length rules as typing. Selection editing is not
 added by this change.
+
+Compose tables in the AppImage rewrite `/usr/share/X11/locale/` includes to
+`%S/`, which xkbcommon resolves using the bundled XLOCALEDIR. This keeps
+Russian and other locale tables from including newer incompatible host
+Compose definitions. Explicit user Compose overrides remain supported.
