@@ -3617,32 +3617,3 @@ void IVP_ComputePairRecordMassFactor(IVP_Contact_Point* Record)
     const double Reduced = ((double)(EffMass1) * EffMass0) / ((double)(EffMass1) + EffMass0);
     Record->MassFactor = (float)(1.0 / Reduced);
 }
-
-
-// ---------------------------------------------------------------------------
-// d230:cluster-063568a0 pass (2026-09-10): item 3306, FUN_0635aa20
-// (Common.dll.txt:444010-444034, 22 insns). Zero-initializes a 4-float (or
-// 4-dword) structure. Retail calls FUN_0635aa10 (`AND [field],0x80000000` --
-// "preserve sign bit, clear the rest", a common "reset to signed zero"
-// idiom for an IEEE float) on the 3 fields at +0x4/+0x8/+0xc, then
-// UNCONDITIONALLY overwrites all 4 fields (+0x0 through +0xc) with plain
-// 0. Since -0.0f == 0.0f for every purpose this port cares about, and the
-// unconditional zero pass runs immediately afterward and touches the exact
-// same 3 fields, the 3 FUN_0635aa10 calls have NO OBSERVABLE EFFECT on the
-// final state here -- reproduced anyway (as literal, harmless zero-writes)
-// for 1:1 fidelity with retail's actual instruction sequence, documented as
-// a retail curiosity rather than silently dropped.
-//
-// Single caller (0x0637a4f0) is out of this session's scope, so the owning
-// class/semantic field names (plausibly an IVP_U_Float_Hesse-shaped
-// plane-equation value, given the 4-float shape, but not confirmed) aren't
-// independently determined here -- ported as a generic 4-float zero-init.
-extern "C" void* FUN_0635aa20(void* param_1_00)
-{
-    float* fields = static_cast<float*>(param_1_00);
-    fields[0] = 0.0f;
-    fields[1] = 0.0f;
-    fields[2] = 0.0f;
-    fields[3] = 0.0f;
-    return param_1_00;
-}

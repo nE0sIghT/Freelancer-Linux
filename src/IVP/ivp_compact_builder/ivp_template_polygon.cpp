@@ -69,5 +69,5 @@ IVP_Template_Surface::~IVP_Template_Surface()
 // arithmetic shift.
 int32_t IVP_Template_Surface::get_surface_index() const
 {
-    return static_cast<int32_t>(reinterpret_cast<intptr_t>(this) - reinterpret_cast<intptr_t>(templ->surfaces)) >> 5;
+    return static_cast<int32_t>(this - templ->surfaces);
 }

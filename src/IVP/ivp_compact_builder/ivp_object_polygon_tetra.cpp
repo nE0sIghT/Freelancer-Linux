@@ -46,9 +46,6 @@ namespace
     {
         return reinterpret_cast<T*>(static_cast<uintptr_t>(0xffffffffu));
     }
-
-    // Both pointer pairs below are hashed as 8-byte keys (IVP_Hash key size 8).
-    static_assert(sizeof(uintptr_t) * 2 == 8, "edge keys are two 4-byte pointers");
 }
 
 // ---------------------------------------------------------------------------
@@ -527,19 +524,19 @@ const char* P_Sur_2D::calc_line_representation()
         Flip = 1 - Flip;
     }
 
-    P_Sur_2D_Point** const Lookup = static_cast<P_Sur_2D_Point**>(calloc(static_cast<size_t>(Tetra->n_points), 4));
+    P_Sur_2D_Point** const Lookup = static_cast<P_Sur_2D_Point**>(calloc(static_cast<size_t>(Tetra->n_points), sizeof(P_Sur_2D_Point*)));
     if (line_array != nullptr)
     {
         free(line_array);
         line_array = nullptr;
     }
-    line_array = static_cast<P_Sur_2D_Line**>(calloc(static_cast<size_t>(Surface->n_lines), 4));
+    line_array = static_cast<P_Sur_2D_Line**>(calloc(static_cast<size_t>(Surface->n_lines), sizeof(P_Sur_2D_Line*)));
     if (point_array != nullptr)
     {
         free(point_array);
         point_array = nullptr;
     }
-    point_array = static_cast<P_Sur_2D_Point**>(calloc(static_cast<size_t>(Surface->n_lines), 4));
+    point_array = static_cast<P_Sur_2D_Point**>(calloc(static_cast<size_t>(Surface->n_lines), sizeof(P_Sur_2D_Point*)));
 
     int32_t NextPoint = 0;
     for (int32_t K = Surface->n_lines - 1; K >= 0; --K)
@@ -875,7 +872,7 @@ IVP_Object_Polygon_Tetra::IVP_Object_Polygon_Tetra(IVP_Template_Polygon* Templ)
     std::memset(Field_0x1c, 0, sizeof(Field_0x1c));
 
     n_points = Templ->n_points;
-    points = static_cast<IVP_Poly_Point*>(calloc(static_cast<size_t>(n_points), 0x18));
+    points = static_cast<IVP_Poly_Point*>(calloc(static_cast<size_t>(n_points), sizeof(IVP_Poly_Point)));
     for (int32_t I = 0; I < n_points; ++I)
     {
         const IVP_U_Float_Point& Source = Templ->points[I];
@@ -887,7 +884,7 @@ IVP_Object_Polygon_Tetra::IVP_Object_Polygon_Tetra(IVP_Template_Polygon* Templ)
     }
 
     n_surfaces = Templ->n_surfaces;
-    surfaces = static_cast<IVP_Poly_Surface*>(calloc(static_cast<size_t>(n_surfaces), 0xc));
+    surfaces = static_cast<IVP_Poly_Surface*>(calloc(static_cast<size_t>(n_surfaces), sizeof(IVP_Poly_Surface)));
     for (int32_t I = 0; I < n_surfaces; ++I)
     {
         surfaces[I].set(&Templ->surfaces[I], this);

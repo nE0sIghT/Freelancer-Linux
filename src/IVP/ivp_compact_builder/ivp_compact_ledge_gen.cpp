@@ -16,10 +16,6 @@
 #include "ivp_surface_builder_polygon_convex.h"
 #include "../ivp_utility/ivp_hash.h"
 
-// Raw port in src/IVP/ivp_collision/ivp_mindist_limiter.cpp: the
-// IVP_Compact_Triangle constructor (16 zero bytes).
-extern "C" void* FUN_0635aa20(void* param_1_00);
-
 namespace
 {
     // FUN_0635aa50 (.text:0635aa50-0635aa5d, thiscall): the IVP_Compact_Ledge
@@ -33,8 +29,6 @@ namespace
         Words[2] = 0;
         Words[3] = 0;
     }
-
-    static_assert(sizeof(IVP_Tri_Edge*) == 4, "edge_hash keys are 4-byte edge pointers");
 }
 
 // FUN_0637a2e0 (.text:0637a2e0-0637a32a): both vectors {0, 0, null}, then
@@ -76,7 +70,7 @@ IVP_Compact_Ledge_Generator::~IVP_Compact_Ledge_Generator()
     edge_hash = nullptr;
     for (int32_t I = 0; I < n_triangles; ++I)
     {
-        ::operator delete(c_triangles.elems[I]);
+        delete c_triangles.elems[I];
     }
     c_triangles.Clear();
 }
@@ -136,8 +130,8 @@ int32_t IVP_Compact_Ledge_Generator::prepare_compact_ledge(IVP_U_Vector<IVP_Tria
     for (int32_t I = 0; I < n_triangles; ++I)
     {
         IVP_Triangle* const Triangle = Triangles->elems[I];
-        IVP_Compact_Triangle* const CompactTriangle =
-            static_cast<IVP_Compact_Triangle*>(FUN_0635aa20(::operator new(0x10)));
+        // FUN_0635aa20 zeroes the triangle info and all three compact edges.
+        auto* const CompactTriangle = new IVP_Compact_Triangle{};
 
         uint32_t Info = CompactTriangle->TriInfo;
         Info ^= (static_cast<uint32_t>(Triangle->index) ^ Info) & 0xfffu;

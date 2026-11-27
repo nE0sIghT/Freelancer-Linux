@@ -46,7 +46,7 @@ public:
     // 0636da10: (this - templ->surfaces) >> 5.
     int32_t get_surface_index() const;
 };
-static_assert(sizeof(IVP_Template_Surface) == 0x20, "IVP_Template_Surface is 0x20 bytes");
+static_assert(sizeof(IVP_Template_Surface) == (sizeof(void*) == 4 ? 0x20 : 0x30));
 
 // 0x18 bytes (operator new at 0636b84c).
 class IVP_Template_Polygon
@@ -64,4 +64,4 @@ public:
     // 0636d960.
     ~IVP_Template_Polygon();
 };
-static_assert(sizeof(IVP_Template_Polygon) == 0x18, "IVP_Template_Polygon is 0x18 bytes");
+static_assert(sizeof(IVP_Template_Polygon) == (sizeof(void*) == 4 ? 0x18 : 0x30));
