@@ -1,5 +1,5 @@
 // legacy-dx-interfaces-01: independent ABI assertions for the vendored
-// wine/mingw DirectPlay8/DirectSound SDK headers. Run/compile on i686.
+// wine/mingw DirectPlay8/DirectSound SDK headers on i686 and amd64.
 #include <cstddef>
 #include <type_traits>
 #include <dplay8.h>
@@ -17,6 +17,7 @@ static_assert(sizeof(GUID) == 16, "GUID layout");
 static_assert(sizeof(DPNHANDLE) == 4, "DPNHANDLE is a DWORD handle");
 static_assert(sizeof(DPNID) == 4, "DPNID is a DWORD handle");
 static_assert(sizeof(HRESULT) == 4, "HRESULT width");
+constexpr bool kSdk32 = sizeof(void*) == 4;
 static_assert(offsetof(DPN_APPLICATION_DESC, dwSize) == 0x00, "SDK field order");
 static_assert(offsetof(DPN_APPLICATION_DESC, dwFlags) == 0x04, "SDK field order");
 static_assert(offsetof(DPN_APPLICATION_DESC, guidInstance) == 0x08, "SDK field order");
@@ -24,12 +25,12 @@ static_assert(offsetof(DPN_APPLICATION_DESC, guidApplication) == 0x18, "SDK fiel
 static_assert(offsetof(DPN_APPLICATION_DESC, dwMaxPlayers) == 0x28, "SDK field order");
 static_assert(offsetof(DPN_APPLICATION_DESC, dwCurrentPlayers) == 0x2c, "SDK field order");
 static_assert(offsetof(DPN_APPLICATION_DESC, pwszSessionName) == 0x30, "SDK field order");
-static_assert(offsetof(DPN_APPLICATION_DESC, pwszPassword) == 0x34, "SDK field order");
-static_assert(offsetof(DPN_APPLICATION_DESC, pvReservedData) == 0x38, "SDK field order");
-static_assert(offsetof(DPN_APPLICATION_DESC, dwReservedDataSize) == 0x3c, "SDK field order");
-static_assert(offsetof(DPN_APPLICATION_DESC, pvApplicationReservedData) == 0x40, "SDK field order");
-static_assert(offsetof(DPN_APPLICATION_DESC, dwApplicationReservedDataSize) == 0x44, "SDK field order");
-static_assert(sizeof(DPN_APPLICATION_DESC) == 0x48, "SDK size");
+static_assert(offsetof(DPN_APPLICATION_DESC, pwszPassword) == (kSdk32 ? 0x34 : 0x38));
+static_assert(offsetof(DPN_APPLICATION_DESC, pvReservedData) == (kSdk32 ? 0x38 : 0x40));
+static_assert(offsetof(DPN_APPLICATION_DESC, dwReservedDataSize) == (kSdk32 ? 0x3c : 0x48));
+static_assert(offsetof(DPN_APPLICATION_DESC, pvApplicationReservedData) == (kSdk32 ? 0x40 : 0x50));
+static_assert(offsetof(DPN_APPLICATION_DESC, dwApplicationReservedDataSize) == (kSdk32 ? 0x44 : 0x58));
+static_assert(sizeof(DPN_APPLICATION_DESC) == (kSdk32 ? 0x48 : 0x60), "SDK size");
 
 static_assert(offsetof(DSCBCAPS, dwSize) == 0, "SDK field order");
 static_assert(offsetof(DSCBCAPS, dwFlags) == 4, "SDK field order");
@@ -44,10 +45,10 @@ static_assert(offsetof(WAVEFORMATEX, cbSize) == 16);
 static_assert(sizeof(MPEGLAYER3WAVEFORMAT) == 30, "MP3 extension in game WAV files");
 static_assert(offsetof(MPEGLAYER3WAVEFORMAT, nBlockSize) == 24);
 static_assert(sizeof(MPEG1WAVEFORMAT) == 40, "MPEG format extension");
-static_assert(sizeof(ACMSTREAMHEADER) == 84, "native i686 ACM stream descriptor");
-static_assert(offsetof(ACMSTREAMHEADER, pbSrc) == 12);
-static_assert(offsetof(ACMSTREAMHEADER, pbDst) == 28);
-static_assert(offsetof(ACMSTREAMHEADER, dwReservedDriver) == 44);
+static_assert(sizeof(ACMSTREAMHEADER) == (kSdk32 ? 84 : 104), "native ACM stream descriptor");
+static_assert(offsetof(ACMSTREAMHEADER, pbSrc) == (kSdk32 ? 12 : 16));
+static_assert(offsetof(ACMSTREAMHEADER, pbDst) == (kSdk32 ? 28 : 40));
+static_assert(offsetof(ACMSTREAMHEADER, dwReservedDriver) == (kSdk32 ? 44 : 64));
 static_assert(WAVE_FORMAT_MPEGLAYER3 == 0x55);
 static_assert(WAVE_FORMAT_PCM == 1 && WAVE_FORMAT_IEEE_FLOAT == 3);
 static_assert(ACMDRIVERDETAILS_FCCTYPE_AUDIOCODEC == 0x63647561u,

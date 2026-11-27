@@ -1,4 +1,4 @@
-name: Linux foundation
+name: Linux builds
 
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install foundation dependencies
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang g++-multilib
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang g++-multilib python3
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - run: ctest --preset ${{ matrix.preset }}
@@ -23,15 +23,37 @@ jobs:
   platform:
     runs-on: ubuntu-24.04
     container: debian:trixie
-    timeout-minutes: 20
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - preset: linux-core-asan
+            package_suffix: ':i386'
+          - preset: linux-core-x64-asan
+            package_suffix: ''
     steps:
-      - name: Install i686 platform dependencies
+      - name: Install native core dependencies
+        env:
+          TARGET_PACKAGE_SUFFIX: ${{ matrix.package_suffix }}
         run: |
-          dpkg --add-architecture i386
+          if [ "$TARGET_PACKAGE_SUFFIX" = :i386 ]; then
+            dpkg --add-architecture i386
+          fi
           apt-get update
-          apt-get install -y git ca-certificates cmake ninja-build clang libclang-rt-dev g++-multilib pkg-config libwinpr3-dev:i386 libexpat1-dev:i386 \
-            libfreetype-dev:i386 libfontconfig-dev:i386 fonts-dejavu-core
+          apt-get install -y \
+            git ca-certificates cmake ninja-build clang-19 llvm-19 lld-19 \
+            libclang-rt-19-dev g++-multilib pkg-config python3 mingw-w64-common \
+            libboost1.83-dev fonts-dejavu-core lame xvfb xauth zenity unrtf \
+            "libexpat1-dev$TARGET_PACKAGE_SUFFIX" \
+            "libfreetype-dev$TARGET_PACKAGE_SUFFIX" "libfontconfig-dev$TARGET_PACKAGE_SUFFIX" \
+            "libsdl3-dev$TARGET_PACKAGE_SUFFIX" "libsdl3-image-dev$TARGET_PACKAGE_SUFFIX" \
+            "mesa-vulkan-drivers$TARGET_PACKAGE_SUFFIX" \
+            "libmpg123-dev$TARGET_PACKAGE_SUFFIX" "libasound2-dev$TARGET_PACKAGE_SUFFIX" \
+            "libavformat-dev$TARGET_PACKAGE_SUFFIX" "libavcodec-dev$TARGET_PACKAGE_SUFFIX" \
+            "libavutil-dev$TARGET_PACKAGE_SUFFIX" "libswscale-dev$TARGET_PACKAGE_SUFFIX" \
+            "libswresample-dev$TARGET_PACKAGE_SUFFIX"
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - run: cmake --preset linux-core-asan
-      - run: cmake --build --preset linux-core-asan --parallel 4
-      - run: ctest --preset linux-core-asan --timeout 20
+      - run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19
+      - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+      - run: ctest --preset ${{ matrix.preset }} --timeout 40 --output-on-failure

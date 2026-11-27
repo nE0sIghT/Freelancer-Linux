@@ -71,9 +71,9 @@ static unsigned short read_u16_le(const unsigned char* bytes)
     return value;
 }
 
-static unsigned long read_u32_le(const unsigned char* bytes)
+static std::uint32_t read_u32_le(const unsigned char* bytes)
 {
-    unsigned long value = 0;
+    std::uint32_t value = 0;
     std::memcpy(&value, bytes, sizeof(value));
     return value;
 }

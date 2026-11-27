@@ -8,7 +8,8 @@
 #include <csignal>
 #include <initializer_list>
 
-static_assert(sizeof(void*) == 4 && sizeof(wchar_t) == 4, "actual native i686 ABI");
+static_assert(sizeof(WPARAM) == sizeof(void*) && sizeof(LPARAM) == sizeof(void*) &&
+              sizeof(wchar_t) == 4, "native Linux window ABI");
 static unsigned checks, failures;
 static bool destroying;
 static unsigned destructionCount;
