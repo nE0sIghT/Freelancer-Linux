@@ -15,7 +15,7 @@
 #include "common_ini.h"
 #include "common_misc.h"
 #include "common_universe.h"
-#include "effect_vertex_batch.h" // EffectVertexBatchDestroy (FUN_0046e9c0), the atexit LAB_0050a020
+#include "effect_vertex_batch.h" // EffectVertexBatchReleaseMemory (FUN_0046e9c0)
 #include "engine_light.h"
 #include "part_cache.h"    // FvfTexcoordBlockBytes (FUN_004061a0)
 #include "perf_options.h"
@@ -200,16 +200,6 @@ namespace
         1u, nullptr, 0, 0x242u, nullptr, 0, nullptr, 0x80, 0u, 0u, 0, 0, {0, 0}, 0,
         0xffu, 0xffu, 0xffu, 0xffu, 0.0f, 0.0f, 0.0f, 0.0f};
 
-    // The destructor retail runs on this batch is the effect batch's FUN_0046e9c0 (one body for
-    // both under /OPT:ICF): it touches only +0x04, +0x10 and +0x18, which sit at the same offsets
-    // in both port types.
-    static_assert(offsetof(FPanelVertexBatcher, Verts) == offsetof(FEffectVertexBatch, Vertices),
-                  "FUN_0046e9c0 frees +0x04");
-    static_assert(offsetof(FPanelVertexBatcher, Indices) == offsetof(FEffectVertexBatch, Indices),
-                  "FUN_0046e9c0 frees +0x10");
-    static_assert(offsetof(FPanelVertexBatcher, Pipeline) == offsetof(FEffectVertexBatch, Pipeline),
-                  "FUN_0046e9c0 releases +0x18");
-
     // DAT_00675010 -- LAB_0050a020's once-flag.
     unsigned char G_PanelBatcherDtorOnce = 0;
 
@@ -223,7 +213,11 @@ namespace
             if ((G_PanelBatcherDtorOnce & 1u) != 0u)
                 return;
             G_PanelBatcherDtorOnce = static_cast<unsigned char>(G_PanelBatcherDtorOnce | 1u);
-            EffectVertexBatchDestroy(reinterpret_cast<FEffectVertexBatch*>(&G_PanelBatcher));
+            EffectVertexBatchReleaseMemory(G_PanelBatcher.Pipeline, G_PanelBatcher.Verts,
+                                           G_PanelBatcher.Indices);
+            G_PanelBatcher.Pipeline = nullptr;
+            G_PanelBatcher.Verts = nullptr;
+            G_PanelBatcher.Indices = nullptr;
         }
     };
 

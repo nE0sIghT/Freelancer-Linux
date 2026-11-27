@@ -58,7 +58,7 @@ struct FEffectVertexBatch
     float V;                      // +0x38  DAT_00674cb4
 };
 
-static_assert(sizeof(FEffectVertexBatch) == 0x3C, "batch object 0x3C");
+static_assert(sizeof(FEffectVertexBatch) == (sizeof(void*) == 4 ? 0x3c : 0x50));
 
 // DAT_00674c7c — Effect.cpp frame batch for beams / cross-billboards.
 extern FEffectVertexBatch G_EffectVertexBatch;
@@ -74,12 +74,9 @@ extern I3DMathEngine* G_EffectMathEngine;
 void EffectVertexBatchStaticInit();
 void EffectVertexBatchStaticShutdown();
 
-// FUN_0046e9c0 — the batch's destructor: release Pipeline (+0x18) and free both buffers.
-// Retail callers: the texture panels' atexit LAB_0050a020 (0x0050a039, DAT_00675018 -- the port's
-// FPanelVertexBatcher in texture_panels.cpp, whose +0x04/+0x10/+0x18 are asserted to line up;
-// G_PanelBatcherAtExit calls this on it) and
-// the unwind funclet of the chat background draw FUN_0045e470 (0x005ba383; chat_text_input.cpp
-// FChatBgBatch's destructor). The effect batch's own atexit LAB_004f93f0 inlines the same body.
+// FUN_0046e9c0: release the pipeline and free the two buffers shared by both batch types.
+void EffectVertexBatchReleaseMemory(IRenderPipeline* Pipeline, void* Vertices, void* Indices);
+// Clears the released pointers in the effect batch.
 void EffectVertexBatchDestroy(FEffectVertexBatch* Batch);
 
 // FUN_0046ecd0 — grow Vertices when VertCapacity <= VertCount (step Growth, stride 0x18).

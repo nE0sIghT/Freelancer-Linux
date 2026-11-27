@@ -166,35 +166,22 @@ void EffectVertexBatchStaticShutdown()
     G_EffectVertexBatchDtorOnce =
         static_cast<unsigned char>(G_EffectVertexBatchDtorOnce | 1u);
 
-    if (G_EffectVertexBatch.Pipeline != nullptr)
-    {
-        G_EffectVertexBatch.Pipeline->Release();
-        G_EffectVertexBatch.Pipeline = nullptr;
-    }
-    if (G_EffectVertexBatch.Vertices != nullptr)
-    {
-        BatchFree(G_EffectVertexBatch.Vertices);
-        G_EffectVertexBatch.Vertices = nullptr;
-    }
-    if (G_EffectVertexBatch.Indices != nullptr)
-    {
-        BatchFree(G_EffectVertexBatch.Indices);
-        G_EffectVertexBatch.Indices = nullptr;
-    }
+    EffectVertexBatchDestroy(&G_EffectVertexBatch);
+}
+
+void EffectVertexBatchReleaseMemory(IRenderPipeline* Pipeline, void* Vertices, void* Indices)
+{
+    if (Pipeline != nullptr)
+        Pipeline->Release();
+    BatchFree(Vertices);
+    BatchFree(Indices);
 }
 
 void EffectVertexBatchDestroy(FEffectVertexBatch* Batch)
 {
-    // FUN_0046e9c0 (thiscall): the pipeline released (vt+0x8) and cleared when there is one,
-    // then both buffers freed (FUN_005b7e1d, no null test) and cleared.
-    if (Batch->Pipeline != nullptr)
-    {
-        Batch->Pipeline->Release();
-        Batch->Pipeline = nullptr;
-    }
-    BatchFree(Batch->Vertices);
+    EffectVertexBatchReleaseMemory(Batch->Pipeline, Batch->Vertices, Batch->Indices);
+    Batch->Pipeline = nullptr;
     Batch->Vertices = nullptr;
-    BatchFree(Batch->Indices);
     Batch->Indices = nullptr;
 }
 
