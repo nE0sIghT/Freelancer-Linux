@@ -238,7 +238,9 @@ intptr_t NeuroNetNavMap::SetProperty(int Msg, uintptr_t A, uintptr_t B)
         if (BestPathHasText()) // FUN_004c58e0
             return 1;
         FNavMapItem* const Item = ItemAt(ClickMapPos, 0);
-        if (Item != nullptr && Item->Kind != 3 && Item->Kind != 4)
+        // FLSharp waypoint_fixes: Kind 2 is the player's marker; keep the
+        // clicked map position instead of snapping a waypoint/route to self.
+        if (Item != nullptr && Item->Kind != 2 && Item->Kind != 3 && Item->Kind != 4)
         {
             ClickMapPos[0] = Item->Position[0];
             ClickMapPos[1] = Item->Position[1];
@@ -266,7 +268,9 @@ intptr_t NeuroNetNavMap::SetProperty(int Msg, uintptr_t A, uintptr_t B)
         // system's scale) to the clicked item (its id as the tag) or point.
         FNavMapItem* const Item = ItemAt(ClickMapPos, 0);
         unsigned TargetId = 0;
-        if (Item != nullptr && Item->Kind != 3 && Item->Kind != 4)
+        // FLSharp waypoint_fixes: Kind 2 is the player's marker; keep the
+        // clicked map position instead of snapping a waypoint/route to self.
+        if (Item != nullptr && Item->Kind != 2 && Item->Kind != 3 && Item->Kind != 4)
         {
             ClickMapPos[0] = Item->Position[0];
             ClickMapPos[1] = Item->Position[1];

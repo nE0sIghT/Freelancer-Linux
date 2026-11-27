@@ -318,7 +318,9 @@ void HUD_Waypoint::Render(FSpaceCamera* /*Camera*/, float DeltaSeconds)
         for (int i = 0; i < Count; ++i)
         {
             FPlayerWaypointRecord* const Record = GetPlayerWaypointRetail(i);
-            if (Record == nullptr)
+            // FLSharp waypoint_fixes: coordinates only identify an arrival in
+            // the waypoint's own system, not matching coordinates elsewhere.
+            if (Record == nullptr || Record->SystemId != GetPlayerStarSystemIdRetail())
                 continue;
             if (Distance(Player->get_position(), Record->Pos) < kUserPickDistance)
             {
