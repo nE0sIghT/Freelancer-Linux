@@ -1603,6 +1603,8 @@ namespace
             const unsigned long ColorOffset = (unsigned long)(
                 FvfXyzSize(LockOut.Listing.Fvf) + FvfNormalSize(LockOut.Listing.Fvf));
             unsigned char* Dest = (unsigned char*)(LockOut.Vertices);
+            const auto PackedColor0 = static_cast<std::uint32_t>(Color0);
+            const auto PackedColor1 = static_cast<std::uint32_t>(Color1);
             unsigned long ValidVertexCount = 0;
             for (unsigned long Edge = 0; Edge < (Arrays.IndexCount >> 1); ++Edge)
             {
@@ -1618,7 +1620,7 @@ namespace
                         const unsigned short Index = Arrays.PositionIndices[Edge * 2 + Endpoint];
                         std::memcpy(Dest, Arrays.Positions + (unsigned long)(Index) * 3,
                             3 * sizeof(float));
-                        *(unsigned long*)(Dest + ColorOffset) = Color0;
+                        std::memcpy(Dest + ColorOffset, &PackedColor0, sizeof(PackedColor0));
                         Dest += Stride;
                         ++ValidVertexCount;
                     }
@@ -1634,8 +1636,8 @@ namespace
                         const unsigned short Index = Arrays.PositionIndices[Edge * 2 + Endpoints[Slot]];
                         std::memcpy(Dest, Arrays.Positions + (unsigned long)(Index) * 3,
                             3 * sizeof(float));
-                        *(unsigned long*)(Dest + ColorOffset) =
-                            ColorSelectors[Slot] == 0 ? Color0 : Color1;
+                        const auto PackedColor = ColorSelectors[Slot] == 0 ? PackedColor0 : PackedColor1;
+                        std::memcpy(Dest + ColorOffset, &PackedColor, sizeof(PackedColor));
                         if (Offsets[Slot] != 0)
                         {
                             float* Position = (float*)(Dest);

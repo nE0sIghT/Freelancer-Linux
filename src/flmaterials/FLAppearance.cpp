@@ -13,6 +13,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <map>
 #include <new>
@@ -924,7 +925,7 @@ namespace
         float X;
         float Y;
         float Z;
-        unsigned long Color;
+        std::uint32_t Color;
         float U;
         float V;
     };
@@ -937,7 +938,7 @@ namespace
         int Stride;
         int Written;
         int MaxVerts;
-        unsigned long ColorValue;
+        std::uint32_t ColorValue;
         float U;
         float V;
         unsigned long ExpanderCount;
@@ -975,7 +976,7 @@ namespace
         Xyz[1] = Corner->Y;
         Xyz[2] = Corner->Z;
         Writer->Xyz += Writer->Stride;
-        *(unsigned long*)Writer->Color = Corner->Color;
+        std::memcpy(Writer->Color, &Corner->Color, sizeof(Corner->Color));
         Writer->Color += Writer->Stride;
         float* Uv = (float*)Writer->Uv;
         Uv[0] = Corner->U;
@@ -1119,7 +1120,7 @@ namespace
                     if (!(Alpha > 0.0))
                         continue;
                     const int ColorByte = (int)((Alpha * Alpha) * kShadowColorScale);
-                    Writer.ColorValue = ((unsigned long)ColorByte << 24) | 0x00FFFFFF;
+                    Writer.ColorValue = (static_cast<std::uint32_t>(ColorByte) << 24) | 0x00FFFFFF;
                     const double Angle = std::atan2((double)Transform[2], (double)Transform[8]);
                     const double SinA = std::sin(Angle) * G_ShadowQuadScale;
                     const double CosA = std::cos(Angle) * G_ShadowQuadScale;
