@@ -707,22 +707,22 @@ const char* FMgsdbDatabase::EvaluateIf()
     {
         // A.B.C.D against DriverVersion: HighPart = A<<16 + B (signed), LowPart = C<<16 + D.
         // As in retail, the second and fourth checks test A and C again, not B and D.
-        const unsigned long A = ReadNumber();
+        const std::uint32_t A = static_cast<std::uint32_t>(ReadNumber());
         if (A == 0xFFFFFFFF || *Cursor_++ != '.')
             return "Invalid driver number";
-        const unsigned long B = ReadNumber();
-        const long RhsHi = (long)(A * 0x10000 + B);
+        const std::uint32_t B = static_cast<std::uint32_t>(ReadNumber());
+        const auto RhsHi = static_cast<std::int32_t>((A << 16) + B);
         if (A == 0xFFFFFFFF || *Cursor_++ != '.')
             return "Invalid driver number";
-        const unsigned long C = ReadNumber();
+        const std::uint32_t C = static_cast<std::uint32_t>(ReadNumber());
         if (C == 0xFFFFFFFF || *Cursor_++ != '.')
             return "Invalid driver number";
-        const unsigned long D = ReadNumber();
-        const unsigned long RhsLo = C * 0x10000 + D;
+        const std::uint32_t D = static_cast<std::uint32_t>(ReadNumber());
+        const std::uint32_t RhsLo = (C << 16) + D;
         if (C == 0xFFFFFFFF)
             return "Invalid driver number";
-        const unsigned long Lo = Ident_.DriverVersion.LowPart;
-        const long Hi = Ident_.DriverVersion.HighPart;
+        const std::uint32_t Lo = Ident_.DriverVersion.LowPart;
+        const std::int32_t Hi = Ident_.DriverVersion.HighPart;
         switch (Op)
         {
         case 0:
