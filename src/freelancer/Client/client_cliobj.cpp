@@ -4437,6 +4437,12 @@ namespace Archetype
         return Companion != nullptr ? &static_cast<FCliTradeLane const*>(Companion)->Settings : nullptr;
     }
 
+    char const* CliShipCockpitPath(ICliObj const* Companion)
+    {
+        return Companion != nullptr ? static_cast<FCliShip const*>(Companion)->CockpitIni.Value
+                                    : nullptr;
+    }
+
     bool CliShipCameraParams(ICliObj const* Companion, FShipCameraParams* Params)
     {
         // Read-back of the camera block the ship ini handler (0x0040763f..0x00407816, see

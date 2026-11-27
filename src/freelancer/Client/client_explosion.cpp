@@ -27,7 +27,7 @@
 #include <cstdlib>
 #include <cstring>
 
-static_assert(sizeof(Action_Explode) == 0x28, "Action_Explode is IAction::operator new(0x28)");
+static_assert(sizeof(Action_Explode) == (sizeof(void*) == 4 ? 0x28 : 0x38));
 
 namespace
 {

@@ -159,6 +159,7 @@ namespace Archetype
     // arithmetic. Returns false and leaves Params untouched for a null companion (or a
     // null Params); true when all eight fields were copied.
     bool CliShipCameraParams(ICliObj const* Companion, FShipCameraParams* Params);
+    char const* CliShipCockpitPath(ICliObj const* Companion);
 
     // FUN_0040c690 -- a TradeLane companion's (CliEQTradeLane) effect reference: the first one
     // resolves its five player-or-ship EffectArch pointers and AddRefs them. Caller: the
