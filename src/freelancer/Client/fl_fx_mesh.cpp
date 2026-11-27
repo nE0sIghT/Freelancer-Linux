@@ -16,9 +16,7 @@
 #include "engine/engbase.h"
 #include "render/IRenderPipeline.h"
 
-#include <cstdarg>
 #include <cstddef>
-#include <cstdio>
 #include <cstring>
 #include <new>
 
@@ -42,33 +40,8 @@ namespace
     };
     FFxMeshFactoryAtExit G_FxMeshFactoryAtExit;
 
-    // FUN_004f6ac0's destination: a length and 32 characters, 0x24 bytes.
-    struct FFxMeshPath
-    {
-        unsigned Length; // +0x00
-        char Text[32];   // +0x04
-    };
-    static_assert(sizeof(FFxMeshPath) == 0x24, "FUN_004f6ac0 string is 0x24 bytes");
-
-    // s_fx\misc\%s.3db_005d98d0.
-    char const kFxMeshPathFormat[] = "fx\\misc\\%s.3db";
-
-    // FUN_004f6ac0 (cdecl Out, Format, ...): vsprintf into a 0x20-byte local, the length capped
-    // at 0x1f, that many characters copied to Out+4 and terminated, the length stored at +0.
-    void FxMeshPathFormat(FFxMeshPath* Out, char const* Format, ...)
-    {
-        char Buffer[0x20];
-        va_list Args;
-        va_start(Args, Format);
-        vsprintf(Buffer, Format, Args);
-        va_end(Args);
-        size_t Length = strlen(Buffer);
-        if (Length >= 0x20)
-            Length = 0x1f;
-        memcpy(Out->Text, Buffer, Length);
-        Out->Text[Length] = '\0';
-        Out->Length = static_cast<unsigned>(Length);
-    }
+    // The original formatter receives a null name for this mesh.
+    constexpr char kFxMeshPath[] = "fx\\misc\\(null).3db";
 
     // The two render-state guards FUN_004f6970 keeps on its stack (EH states 0 and 1): the
     // pipeline, the state and its value read at construction (IRenderPipeline slot 61 +0xf4),
@@ -102,8 +75,8 @@ namespace
         GENRESULT DACOM_API Slot7() override;
         GENRESULT DACOM_API Slot8(void* Arg) override;
     };
-    static_assert(offsetof(FLFxMesh, EngineInstance) == 0x08, "FLFxMesh +0x04 ObjectHandle base");
-    static_assert(sizeof(FLFxMesh) == 0x14, "FLFxMesh base is 0x14");
+    static_assert(offsetof(FLFxMesh, EngineInstance) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+    static_assert(sizeof(FLFxMesh) == (sizeof(void*) == 4 ? 0x14 : 0x28));
 
     struct FLFxMeshComponent : FLFxMesh
     {
@@ -115,9 +88,9 @@ namespace
         unsigned long DACOM_API AddRef() override;
         unsigned long DACOM_API Release() override;
     };
-    static_assert(offsetof(FLFxMeshComponent, EngineInstance) == 0x08, "FLFxMeshComponent instance +0x08");
-    static_assert(offsetof(FLFxMeshComponent, RefCount) == 0x14, "FLFxMeshComponent reference count +0x14");
-    static_assert(sizeof(FLFxMeshComponent) == 0x18, "FLFxMeshComponent is operator new(0x18)");
+    static_assert(offsetof(FLFxMeshComponent, EngineInstance) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+    static_assert(offsetof(FLFxMeshComponent, RefCount) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+    static_assert(sizeof(FLFxMeshComponent) == (sizeof(void*) == 4 ? 0x18 : 0x30));
 
     FLFxMesh::~FLFxMesh()
     {
@@ -229,7 +202,7 @@ namespace
         GENRESULT DACOM_API Slot3(void* ArgA, void* ArgB, float const* Position,
                                   IFxMesh** Out) override;
     };
-    static_assert(sizeof(FLFxMeshFactory) == 0x4, "FLFxMeshFactory abstract base is 0x4");
+    static_assert(sizeof(FLFxMeshFactory) == (sizeof(void*) == 4 ? 0x4 : 0x8));
 
     struct FLFxMeshFactoryComponent : FLFxMeshFactory
     {
@@ -241,8 +214,8 @@ namespace
         unsigned long DACOM_API AddRef() override;
         unsigned long DACOM_API Release() override;
     };
-    static_assert(offsetof(FLFxMeshFactoryComponent, RefCount) == 0x4, "FLFxMeshFactoryComponent reference count +0x4");
-    static_assert(sizeof(FLFxMeshFactoryComponent) == 0x8, "FLFxMeshFactoryComponent is operator new(8)");
+    static_assert(offsetof(FLFxMeshFactoryComponent, RefCount) == (sizeof(void*) == 4 ? 0x4 : 0x8));
+    static_assert(sizeof(FLFxMeshFactoryComponent) == (sizeof(void*) == 4 ? 0x8 : 0x10));
 
     GENRESULT DACOM_API FLFxMeshFactoryComponent::QueryInterface(const char* Iid, void** Out)
     {
@@ -287,19 +260,10 @@ namespace
         // retail.
         FLFxMeshComponent* const Mesh = new (std::nothrow) FLFxMeshComponent;
 
-        // 0x004f686a..0x004f6899: the path. Retail formats "fx\misc\%s.3db" with the path
-        // object itself -- still empty (length 0) -- copied by value as the variadic argument,
-        // so %s reads its first dword, 0, as the string: the name is always "(null)". The port
-        // passes the object the same way.
-        FFxMeshPath Path;
-        Path.Length = 0;
-        Path.Text[0] = '\0';
-        FxMeshPathFormat(&Path, kFxMeshPathFormat, Path);
-
         // 0x004f689e..0x004f68b5: Archetype::Load(path, &handle, 0); failure returns 0 with *Out
         // untouched and the new mesh never released.
         long ArchHandle = 0;
-        if (!Archetype::Load(Path.Text, &ArchHandle, nullptr))
+        if (!Archetype::Load(kFxMeshPath, &ArchHandle, nullptr))
             return GR_OK;
 
         // 0x004f68b7..0x004f68f6: *Out = the mesh; FUN_00420f30(path, 0) on its handle,
@@ -307,7 +271,7 @@ namespace
         // ReleaseHandle on the archetype handle.
         *Out = Mesh;
         void* const Loaded = reinterpret_cast<void*>(static_cast<ptrdiff_t>(ArchHandle));
-        ClientMeshHolderSetMaterials(Mesh, Path.Text, nullptr);
+        ClientMeshHolderSetMaterials(Mesh, kFxMeshPath, nullptr);
         ClientMeshHolderBindInstance(Mesh, Loaded);
         ClientMeshHolderSetPosition(Mesh, Position);
         DALib::Engine->ReleaseHandle(Loaded);
