@@ -274,6 +274,7 @@ private:
     WinControl& operator=(WinControl const&) = delete;
 };
 
+#if __SIZEOF_POINTER__ == 4
 static_assert(sizeof(WinControl) == 0x32c, "retail WinControl is 0x32c bytes");
 static_assert(offsetof(WinControl, MeshHolder) == 0x80, "WinControl +0x80 mesh holder");
 static_assert(offsetof(WinControl, Offset) == 0xa8, "WinControl +0xa8 offset");
@@ -288,6 +289,27 @@ static_assert(offsetof(WinControl, PositionFlags) == 0x2f4, "WinControl +0x2f4 f
 static_assert(offsetof(WinControl, AttachOrientation) == 0x2f8, "WinControl +0x2f8 attach");
 static_assert(offsetof(WinControl, AttachPosition) == 0x31c, "WinControl +0x31c attach pos");
 static_assert(offsetof(WinControl, bAttached) == 0x328, "WinControl +0x328 attached");
+#else
+static_assert(sizeof(WinControl) == 0x368, "WinControl 0x368 on LP64 hosts");
+static_assert(offsetof(WinControl, MeshHolder) == 0xa0, "LP64 WinControl +0xa0 mesh holder");
+static_assert(offsetof(WinControl, Offset) == 0xe0, "LP64 WinControl +0xe0 offset");
+static_assert(offsetof(WinControl, HalfExtents) == 0xec, "LP64 WinControl +0xec half extents");
+static_assert(offsetof(WinControl, HitOffset) == 0xf8, "LP64 WinControl +0xf8 hit offset");
+static_assert(offsetof(WinControl, ToolTipIds) == 0x104, "LP64 WinControl +0x104 tooltip");
+static_assert(offsetof(WinControl, MeshPath) == 0x108, "LP64 WinControl +0x108 mesh path");
+static_assert(offsetof(WinControl, HardpointName) == 0x208, "LP64 WinControl +0x208 hardpoint");
+static_assert(offsetof(WinControl, bCaptured) == 0x308, "LP64 WinControl +0x308 captured");
+static_assert(offsetof(WinControl, Field2e0) == 0x318, "LP64 WinControl +0x318");
+static_assert(offsetof(WinControl, PositionFlags) == 0x32c, "LP64 WinControl +0x32c flags");
+static_assert(offsetof(WinControl, AttachOrientation) == 0x330, "LP64 WinControl +0x330 attach");
+static_assert(offsetof(WinControl, AttachPosition) == 0x354, "LP64 WinControl +0x354 attach pos");
+static_assert(offsetof(WinControl, bAttached) == 0x360, "LP64 WinControl +0x360 attached");
+#endif
+// The mesh holder follows the two bases and ends at Offset.
+static_assert(sizeof(IDataViewOwner) == sizeof(void*), "IDataViewOwner contains only a vptr");
+static_assert(offsetof(WinControl, MeshHolder) + sizeof(FClientMeshHolder) ==
+                  offsetof(WinControl, Offset),
+              "WinControl mesh holder ends at Offset");
 
 // FUN_005a1340 (thiscall on HalfExtents, RET 4; wincontrol_children.cpp) -- the mesh's box via
 // FUN_0059f0d0; on success HalfExtents = {box[0], box[2], 0}. Callers pass a control's +0xb4
