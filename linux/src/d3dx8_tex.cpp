@@ -227,6 +227,10 @@ static DdsFormat map_dds_format(uint32_t flags, uint32_t fourcc, uint32_t bits,
       g_mask == A8R8G8B8_G && b_mask == A8R8G8B8_B && a_mask == A8R8G8B8_A) {
     out.pf = TexConvert::kA8R8G8B8;
     out.bytes_per_pixel = 4;
+  } else if (bits == 32 && !(flags & DDPF_ALPHAPIXELS) && r_mask == A8R8G8B8_R &&
+             g_mask == A8R8G8B8_G && b_mask == A8R8G8B8_B && a_mask == 0) {
+    out.pf = TexConvert::kX8R8G8B8;
+    out.bytes_per_pixel = 4;
   } else if (bits == 24 && !(flags & DDPF_ALPHAPIXELS) && r_mask == A8R8G8B8_R &&
              g_mask == A8R8G8B8_G && b_mask == A8R8G8B8_B && a_mask == 0) {
     out.pf = TexConvert::kR8G8B8;
