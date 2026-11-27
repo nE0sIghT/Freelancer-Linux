@@ -2719,6 +2719,14 @@ GENRESULT DACOM_API FDirectX8::Startup(const char* SectionName)
     ReadProfileNumber(Dacom, Parser_, SectionName, "MULTI_SAMPLE_TYPE", 0, &WantedSamples);
     RequestedMultiSample_ = WantedSamples <= 0x7fffffffUL
                                 ? std::min(WantedSamples, 16UL) : 0;
+    // The launcher persists this selection outside the read-only payload.
+    if (const char* Samples = std::getenv("FREELANCER_MSAA"))
+    {
+        for (const char* Choice : {"0", "2", "4", "8", "16"})
+            if (std::strcmp(Samples, Choice) == 0)
+                RequestedMultiSample_ = std::strtoul(Choice, nullptr, 10);
+    }
+
 
 #endif
 

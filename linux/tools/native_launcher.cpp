@@ -12,7 +12,7 @@
 
 namespace {
 struct Launcher {
-    GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *status{};
+    GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *status{};
     GKeyFile* config = g_key_file_new();
     GSubprocess* installer = nullptr;
     GtkWidget *progress{}, *playButton{}, *installButton{};
@@ -146,6 +146,8 @@ void start(GtkButton*, gpointer opaque) {
     app.set("fullscreen", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app.fullscreen)) ? "true" : "false");
     const gchar* mode = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.resolution));
     app.set("resolution", mode ? mode : "current");
+    const gchar* samples = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.multisample));
+    app.set("multisample", samples ? samples : "0");
     const auto parent = std::filesystem::path(app.configPath).parent_path();
     if (g_mkdir_with_parents(parent.c_str(), 0700) != 0) {
         gtk_label_set_text(GTK_LABEL(app.status), "Cannot create the settings directory.");
@@ -196,6 +198,8 @@ int play_saved(Launcher& app) {
     if (!hasWindowMode) app.arguments.push_back(app.get("fullscreen", "true") == "true" ? "-F" : "+F");
     if (!hasResolution && app.get("resolution", "current") != "current")
         setenv("FREELANCER_RESOLUTION", app.get("resolution", "current").c_str(), 1);
+    if (!std::getenv("FREELANCER_MSAA"))
+        setenv("FREELANCER_MSAA", app.get("multisample", "0").c_str(), 1);
     g_key_file_free(app.config);
     return execute(app);
 }
@@ -271,6 +275,20 @@ int main(int argc, char** argv) {
     if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.resolution), app.get("resolution", "current").c_str()))
         gtk_combo_box_set_active(GTK_COMBO_BOX(app.resolution), 0);
     row(box, "Resolution", app.resolution);
+    app.multisample = gtk_combo_box_text_new();
+    gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.multisample), "0", "Off");
+    for (const char* samples : {"2", "4", "8", "16"}) {
+        const std::string label = std::string(samples) + "×";
+        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.multisample), samples, label.c_str());
+    }
+    const char* requestedSamples = std::getenv("FREELANCER_MSAA");
+    if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.multisample),
+            requestedSamples ? requestedSamples : app.get("multisample", "0").c_str()))
+        gtk_combo_box_set_active(GTK_COMBO_BOX(app.multisample), 0);
+    gtk_widget_set_sensitive(app.multisample, requestedSamples == nullptr);
+    gtk_widget_set_tooltip_text(app.multisample, "The renderer uses the highest supported count up to your selection.");
+    row(box, "Anti-aliasing", app.multisample);
+
     app.status = gtk_label_new("Choose settings, then Play. Command-line options take priority.");
     gtk_label_set_line_wrap(GTK_LABEL(app.status), TRUE);
     gtk_widget_set_halign(app.status, GTK_ALIGN_START);

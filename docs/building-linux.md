@@ -186,8 +186,8 @@ including the optional HD movie download. Installation runs asynchronously;
 Cancel terminates its process group and the importer unwinds its temporary
 work directory. The base game destination must not already exist. Installing
 individual HD texture/music packs into an existing installation and exposing
-AF/MSAA controls remain work in progress; they are not represented by working
-checkboxes yet. Game acceptance of the launcher remains separate from the
+AF controls remain work in progress; they are not represented by working
+checkboxes yet. The anti-aliasing selector is active and persists its request. Game acceptance of the launcher remains separate from the
 synthetic desktop checks.
 
 Native RP8 has an optional `[RenderPipeline]` key in `DACOM.INI`:
@@ -204,7 +204,9 @@ power-of-two count no larger than the request, checking both color and depth.
 Device creation/reset retries without MSAA if the optional configuration fails.
 Readback resolves the multisampled backbuffer before copying pixels to CPU
 memory. Windows keeps its existing presentation behavior. This is a backend
-setting; launcher/profile controls remain pending, as for AF.
+setting also exposed by the launcher anti-aliasing selector. The saved
+`multisample` selection is passed as `FREELANCER_MSAA`; an explicit environment
+value takes priority. A native in-game MSAA control remains pending.
 
 Pass `--host-allowlist linux/appimage/bookworm-host-libraries.txt` and
 `--max-glibc-version 2.36` to both staging and packaging. The system supplies
