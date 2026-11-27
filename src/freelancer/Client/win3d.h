@@ -25,6 +25,7 @@
 //
 // DAT_0067dcd4 counts live Win3D objects (++ in the ctor, -- in the dtor FUN_004b4fd0).
 
+#include <stdint.h>
 #include <stddef.h>
 
 struct Win3D;
@@ -101,7 +102,7 @@ struct Win3D : public LinkTree<Win3D>
     // slot 22 (+0x58) LAB_0043d8a0 -- false. FUN_0059d140 event 2 passes record +0x10/+0x14.
     virtual bool Slot22(unsigned A, unsigned B);
     // slot 23 (+0x5c) LAB_004b50e0 -- XOR AL,AL / RET 0xc. Broadcast by FUN_0059df40.
-    virtual bool Slot23(unsigned Msg, unsigned A, unsigned B);
+    virtual bool Slot23(unsigned Msg, uintptr_t A, uintptr_t B);
     // slot 24 (+0x60) LAB_0043d900 -- slot 24 on every child
     virtual void Slot24(unsigned A);
     // slots 25 / 26 (+0x64 / +0x68) LAB_0043d930 -- FLD 1.0f (DAT_005c75dc)
@@ -204,7 +205,7 @@ Win3D* Win3DPick(float const* Ray);
 // FUN_0059de50 -- the same pick restricted to Capture and its descendants.
 Win3D* Win3DPickWithin(Win3D* Capture, float const* Ray);
 // FUN_0059df40 -- slot 23 on every registered object until one returns true.
-bool Win3DBroadcast(unsigned Msg, unsigned A, unsigned B);
+bool Win3DBroadcast(unsigned Msg, uintptr_t A, uintptr_t B);
 // FUN_0059df80 -- change the hover object (slot 16 on the old one, 15 and 14 on the new one).
 void Win3DSetHover(Win3D* Object);
 // FUN_0059e080 -- per-frame update of every registered root (see win3d.cpp).

@@ -165,7 +165,7 @@ NnPreferences::~NnPreferences()
     // dtor -- the std::vector members do it here.
 }
 
-bool NnPreferences::Slot23(unsigned, unsigned, unsigned)
+bool NnPreferences::Slot23(unsigned, uintptr_t, uintptr_t)
 {
     // FUN_004ada30
     OutputDebugStringA("OnMessage\n");
