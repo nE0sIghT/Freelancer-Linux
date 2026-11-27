@@ -197,6 +197,19 @@ namespace Archetype
     // 0x00542719) and slot 93 FUN_00542790.
     ID_String const* CliProjConstEffect(ICliObj* Companion);
     float CliProjConstEffectDelay(ICliObj* Companion);
+    ID_String const* CliProjOneShotSound(ICliObj* Companion);
+    ID_String const* CliLauncherDryFireSound(ICliObj* Companion);
+    ID_String const* CliGunTurretSound(ICliObj* Companion);
+
+    struct FCliLauncherMuzzleEffects
+    {
+        ID_String FlashParticle;
+        float FlashRadius;
+        const char* LightAnimation;
+    };
+
+    // LightAnimation borrows a string from the launcher companion.
+    FCliLauncherMuzzleEffects CliLauncherMuzzleEffects(ICliObj* Companion);
     // A CliMunition companion's +0x60 HP_trail_parent (CacheString text; "" when unset, never
     // null after the ctor's clear). Reader: Guided slot 112 LAB_0053f030.
     char const* CliMunitionHpTrailParent(ICliObj* Companion);

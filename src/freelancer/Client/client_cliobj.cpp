@@ -374,9 +374,9 @@ namespace Archetype
             ID_String OneShotSound;     // +0x5C
         };
 
-        static_assert(sizeof(FCliProj) == 0x60, "CliProj sizeof 0x60");
-        static_assert(offsetof(FCliProj, ConstEffectDelay) == 0x54, "CliProj +0x54");
-        static_assert(offsetof(FCliProj, OneShotSound) == 0x5C, "CliProj +0x5c");
+        static_assert(sizeof(FCliProj) == (sizeof(void*) == 4 ? 0x60 : 0xa8));
+        static_assert(offsetof(FCliProj, ConstEffectDelay) == (sizeof(void*) == 4 ? 0x54 : 0x9c));
+        static_assert(offsetof(FCliProj, OneShotSound) == (sizeof(void*) == 4 ? 0x5c : 0xa4));
 
         // Retail Archetype::CliEQAttachedFX (vtable 005c7fe0), sizeof 0x5C, factory type 0x17 at
         // 0040cfda. Slots: ReadUnknown 0040b6d0, Redefine 0040b740, Inherit 0040b7f0.
@@ -546,7 +546,7 @@ namespace Archetype
             FCliVc6Vector<FEffectArch*> LiveEffects;   // +0x74…+0x80
         };
 
-        static_assert(sizeof(FCliMunition) == 0x84, "CliMunition sizeof 0x84");
+        static_assert(sizeof(FCliMunition) == (sizeof(void*) == 4 ? 0x84 : 0xf0));
         static_assert(offsetof(FCliMunition, HitEffectIds) == (sizeof(void*) == 4 ? 0x64 : 0xB0));
         static_assert(offsetof(FCliMunition, LiveEffects) == (sizeof(void*) == 4 ? 0x74 : 0xD0));
 
@@ -638,9 +638,9 @@ namespace Archetype
             void AssignLightAnim(char const* Text);
         };
 
-        static_assert(sizeof(FCliLauncher) == 0x84, "CliEQLauncher sizeof 0x84");
-        static_assert(offsetof(FCliLauncher, LightAnim) == 0x60, "CliEQLauncher +0x60");
-        static_assert(offsetof(FCliLauncher, DryFireSound) == 0x80, "CliEQLauncher +0x80");
+        static_assert(sizeof(FCliLauncher) == (sizeof(void*) == 4 ? 0x84 : 0xd0));
+        static_assert(offsetof(FCliLauncher, LightAnim) == (sizeof(void*) == 4 ? 0x60 : 0xa8));
+        static_assert(offsetof(FCliLauncher, DryFireSound) == (sizeof(void*) == 4 ? 0x80 : 0xc8));
 
         // Retail Archetype::CliEQGun : CliEQLauncher (vtable 005c7e6c), sizeof 0x88, factory type
         // 0x11 at 0040ce1a. Slots: ReadUnknown 0040a850 (chains to 0040a4d0 first), Redefine
@@ -656,8 +656,8 @@ namespace Archetype
             ID_String TurretSound;       // +0x84 "turret_sound"
         };
 
-        static_assert(sizeof(FCliGun) == 0x88, "CliEQGun sizeof 0x88");
-        static_assert(offsetof(FCliGun, TurretSound) == 0x84, "CliEQGun +0x84");
+        static_assert(sizeof(FCliGun) == (sizeof(void*) == 4 ? 0x88 : 0xd0));
+        static_assert(offsetof(FCliGun, TurretSound) == (sizeof(void*) == 4 ? 0x84 : 0xcc));
 
         // Retail Archetype::CliEQEngine (vtable 005c7ac4), sizeof 0xAC, factory type 0xC at
         // 0040cd4d (ctor FUN_00408f20). Slots: ReadUnknown 00408ff0, Redefine 004093e0, Inherit
@@ -4582,6 +4582,30 @@ namespace Archetype
     float CliProjConstEffectDelay(ICliObj* Companion)
     {
         return static_cast<FCliProj*>(static_cast<FCliObj*>(Companion))->ConstEffectDelay;
+    }
+
+    ID_String const* CliProjOneShotSound(ICliObj* Companion)
+    {
+        return &static_cast<FCliProj*>(static_cast<FCliObj*>(Companion))->OneShotSound;
+    }
+
+    ID_String const* CliLauncherDryFireSound(ICliObj* Companion)
+    {
+        return &static_cast<FCliLauncher*>(static_cast<FCliObj*>(Companion))->DryFireSound;
+    }
+
+    ID_String const* CliGunTurretSound(ICliObj* Companion)
+    {
+        return &static_cast<FCliGun*>(static_cast<FCliObj*>(Companion))->TurretSound;
+    }
+
+    FCliLauncherMuzzleEffects CliLauncherMuzzleEffects(ICliObj* Companion)
+    {
+        if (Companion == nullptr)
+            return {};
+        auto const* Launcher = static_cast<FCliLauncher*>(static_cast<FCliObj*>(Companion));
+        return {Launcher->FlashParticle, Launcher->FlashRadius,
+                Launcher->LightAnimLength != 0 ? Launcher->LightAnim : nullptr};
     }
 
     char const* CliMunitionHpTrailParent(ICliObj* Companion)

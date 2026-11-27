@@ -120,12 +120,12 @@ protected:
     // after its own player voice line): 0x0052ccbd..0x0052cd1c.
     void DropOnDestroying();
 };
-static_assert(sizeof(FCliLauncherFx) == 0x40, "CliLauncherFx 0x40");
-static_assert(offsetof(FCliLauncherFx, AnimJointIndex) == 0x10, "AnimJoint @ +0x10");
-static_assert(offsetof(FCliLauncherFx, FireVoice) == 0x1c, "FireVoice @ +0x1c");
-static_assert(offsetof(FCliLauncherFx, MuzzleEffect) == 0x28, "MuzzleEffect @ +0x28");
-static_assert(offsetof(FCliLauncherFx, DefaultEffectArch) == 0x2c, "sparks arch @ +0x2c");
-static_assert(offsetof(FCliLauncherFx, Companion) == 0x30, "companion @ +0x30");
+static_assert(sizeof(FCliLauncherFx) == (sizeof(void*) == 4 ? 0x40 : 0x80));
+static_assert(offsetof(FCliLauncherFx, AnimJointIndex) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(FCliLauncherFx, FireVoice) == (sizeof(void*) == 4 ? 0x1c : 0x38));
+static_assert(offsetof(FCliLauncherFx, MuzzleEffect) == (sizeof(void*) == 4 ? 0x28 : 0x50));
+static_assert(offsetof(FCliLauncherFx, DefaultEffectArch) == (sizeof(void*) == 4 ? 0x2c : 0x58));
+static_assert(offsetof(FCliLauncherFx, Companion) == (sizeof(void*) == 4 ? 0x30 : 0x60));
 
 // FUN_0052d570: the mine dropper -- the launcher with vtable PTR_FUN_005dd564.
 struct FCliMineDropperFx : FCliLauncherFx
@@ -159,7 +159,7 @@ struct FCliGunFx : FCliLauncherFx
     // it: the gun's scalar deleting destructor FUN_0052d590 runs only FUN_0052caa0.
     ISoundSource* TurretVoice;
 };
-static_assert(sizeof(FCliGunFx) == 0x44, "CliGunFx 0x44");
+static_assert(sizeof(FCliGunFx) == (sizeof(void*) == 4 ? 0x44 : 0x88));
 
 // FUN_0052d570 — MineDropper (base + Mine vtable stamp).
 FCliLauncherFx* CliMineEquipFxConstruct(CEquip* Equip, void* Host);
@@ -167,22 +167,6 @@ FCliLauncherFx* CliMineEquipFxConstruct(CEquip* Equip, void* Host);
 FCliLauncherFx* CliCmEquipFxConstruct(CEquip* Equip, void* Host);
 // FUN_0052d880 — Gun arm (TurretVoice Source3D via CreateClientSoundSource3D).
 FCliLauncherFx* CliGunEquipFxConstruct(CEquip* Equip, void* Host);
-
-// Gun archetype Companion (ICliObj) — muzzle fields used by FUN_0052cfd0.
-// Retail Gun::ReadUnknown: flash_particle_name@+0x54, flash_radius@+0x58,
-// light_anim name@+0x60 (char buf) with length@+0x5c (0 = no anim).
-struct FCliGunFxCompanion
-{
-    unsigned char Pad00[0x54];
-    ID_String OneShotEffect; // +0x54  flash_particle_name
-    float FlashRadius;       // +0x58  FUN_00537af0 Range
-    unsigned LightAnimLen;   // +0x5c  0 → skip player-light arm
-    char LightAnimName[32];  // +0x60  FUN_00538e80 (NOT ID_String)
-};
-static_assert(offsetof(FCliGunFxCompanion, OneShotEffect) == 0x54, "gun fx @ +0x54");
-static_assert(offsetof(FCliGunFxCompanion, FlashRadius) == 0x58, "flash radius @ +0x58");
-static_assert(offsetof(FCliGunFxCompanion, LightAnimLen) == 0x5c, "anim len @ +0x5c");
-static_assert(offsetof(FCliGunFxCompanion, LightAnimName) == 0x60, "anim name @ +0x60");
 
 class FClientEquippedObj; // client_gameobj.h
 

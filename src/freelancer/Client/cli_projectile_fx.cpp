@@ -11,6 +11,7 @@
 // import it, not define its members here (LNK2005 against Common.lib otherwise).
 #include "common_fuses.h"
 
+#include "client_cliobj.h"
 #include "client_gameobj.h"
 #include "client_objdb.h"
 #include "effect_base.h"          // EffectAlloc (FUN_004f79a0)
@@ -107,9 +108,7 @@ namespace
 
     void CopyOwnerOrientation(FMatrix* Out, CObject* OwnerObj)
     {
-        // Listing copies 9 floats from owner+8 (EngineObject orientation block).
-        float const* Src = reinterpret_cast<float const*>(reinterpret_cast<unsigned char*>(OwnerObj) + 8);
-        std::memcpy(Out, Src, sizeof(FMatrix));
+        MatrixCopyFromCommon(Out, OwnerObj->Orientation);
     }
 
     float OwnerVelocityLength(CObject* OwnerObj)
@@ -845,16 +844,6 @@ namespace
     // (0x00534c4e..0x00534c67).
     I3DMathEngine* G_FireLeadMath = nullptr;
 
-    FCliGunFxCompanion* GunCompanionFx(CELauncher* Launch)
-    {
-        if (Launch == nullptr || Launch->Arch == nullptr)
-            return nullptr;
-        Archetype::Root* Root = Launch->Arch;
-        if (Root->Companion == nullptr)
-            return nullptr;
-        return reinterpret_cast<FCliGunFxCompanion*>(Root->Companion);
-    }
-
     unsigned HostObjectId(FClientEquippedObj* Host)
     {
         // The host's IObjInspect vt+0x20 get_id (005469b3 / 005352b0), nothing else.
@@ -990,15 +979,11 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
     // slots FUN_0052d410 (0x0052d432), FUN_0052d510 (0x0052d51b), FUN_0052dd40 (0x0052dd4f).
     CELauncher* const Launch = Launcher->LaunchEquip();
 
-    // 0x0052cfd7..0x0052cfe9: EBP = the gun companion, [[+4]+0xc]+4, zero when the launcher or
-    // its archetype is null.
-    FCliGunFxCompanion* const Companion = GunCompanionFx(Launch);
-
-    // 0x0052cfec..0x0052d00b: CELauncher::GetBarrelPosWS(0) is taken before the launcher is
-    // tested; a null launcher or a destroyed one (vt+8) ends the call.
-    Vector const BarrelWs = Launch->GetBarrelPosWS(0);
     if (Launch == nullptr || Launch->IsDestroyed())
         return;
+    Vector const BarrelWs = Launch->GetBarrelPosWS(0);
+    const auto Muzzle = Archetype::CliLauncherMuzzleEffects(
+        Launch->Arch != nullptr ? Launch->Arch->Companion : nullptr);
 
     // 0x0052d011..0x0052d048: with a use-animation, Anim vt+0x2c (joint, 0, 0, 1.0, 0, 1.0,
     // 1.0, 0) and AnimDB::Add(joint).
@@ -1015,15 +1000,15 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
     if (IsFirstPersonCameraCurrent() && GetPlayerShipObject() == Launch->Owner)
     {
         // 0x0052d08e..0x0052d093: no light animation name -> nothing.
-        if (Companion->LightAnimLen == 0)
+        if (Muzzle.LightAnimation == nullptr)
             return;
 
         // 0x0052d099..0x0052d0a9, 0x0052d178: the animation looked up (FUN_00538e80).
-        Light::AnimationArch* const Anim = GameLightFindAnimByName(Companion->LightAnimName);
+        Light::AnimationArch* const Anim = GameLightFindAnimByName(Muzzle.LightAnimation);
         if (Anim == nullptr)
         {
             FDUMP(0x100002, "%s(%d) : *** WARNING: light animation (%s) is not defined\n",
-                  kCliLauncherCpp, 0x140, Companion->LightAnimName);
+                  kCliLauncherCpp, 0x140, Muzzle.LightAnimation);
             return;
         }
 
@@ -1034,7 +1019,7 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
         Pos3[1] = BarrelWs.y;
         Pos3[2] = BarrelWs.z;
         unsigned char const Rgba[4] = {0xff, 0xff, 0xff, 0xff};
-        FGameLight* const Light = GameLightCreatePoint(Pos3, Rgba, Companion->FlashRadius);
+        FGameLight* const Light = GameLightCreatePoint(Pos3, Rgba, Muzzle.FlashRadius);
         if (Light == nullptr)
         {
             // 0x0052d140..0x0052d16b: named by the launcher archetype's nickname.
@@ -1060,7 +1045,7 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
     }
 
     // 0x0052d1a1..0x0052d1ae: no flash particle -> nothing.
-    if (Companion->OneShotEffect.IsEmpty())
+    if (Muzzle.FlashParticle.IsEmpty())
         return;
 
     // 0x0052d1b4..0x0052d1d0: the previous muzzle effect -- FUN_004f8110, its vt+4, and
@@ -1082,7 +1067,7 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
 
     // 0x0052d1ee..0x0052d216: FUN_0040f080 (not tested), then EffectAlloc(0x84) + FUN_004f8060(0)
     // (null when the pool is empty) stored at +0x28.
-    FEffectArch* const EffectArch = FindEffectArch(&Companion->OneShotEffect.Id);
+    FEffectArch* const EffectArch = FindEffectArch(&Muzzle.FlashParticle.Id);
     FParticleEffect* const Effect = ParticleEffectCreate();
     Launcher->MuzzleEffect = Effect;
 
@@ -1634,8 +1619,8 @@ unsigned char CliShipHandleEquipUpdate(FClientEquippedObj* Host,
     if (Local.Op == 0x1c)
     {
         // Packet +0x10 = object id (dword); +0x14 = sub id.
-        unsigned const TargetId = *reinterpret_cast<unsigned const*>(
-            reinterpret_cast<unsigned char const*>(&Local) + 0x10);
+        const unsigned TargetId = static_cast<unsigned>(Local.HardpointId) |
+                                  (static_cast<unsigned>(Local.Pad12) << 16);
         unsigned short const SubId = static_cast<unsigned short>(Local.ActivateSubOp);
         FClientGameobj* TargetGo = ClientObjDb_FindObject(TargetId, 0); // 0x00544dd7
         if (TargetGo != nullptr)
@@ -1975,8 +1960,7 @@ void FCliGunFx::notify(Event Code, void* Param)
         // empty) released through FUN_00427a40.
         if (TurretVoice != nullptr)
         {
-            ID_String const* const MotionSound = reinterpret_cast<ID_String const*>(
-                reinterpret_cast<unsigned char const*>(Equip->Arch->Companion) + 0x84);
+            ID_String const* const MotionSound = Archetype::CliGunTurretSound(Equip->Arch->Companion);
             if (!MotionSound->IsEmpty())
                 UnloadClientSoundArch(MotionSound);
         }
@@ -1999,8 +1983,7 @@ bool FCliGunFx::Update(float Dt)
             ISoundSource* const Voice = TurretVoice;
             if (Voice != nullptr)
             {
-                ID_String const* const MotionSound = reinterpret_cast<ID_String const*>(
-                    reinterpret_cast<unsigned char const*>(Equip->Arch->Companion) + 0x84);
+                ID_String const* const MotionSound = Archetype::CliGunTurretSound(Equip->Arch->Companion);
                 Voice->Start(LookupClientSoundArch(MotionSound), 0);
             }
         }
@@ -2051,10 +2034,7 @@ namespace
         // 0x0052c8cb..0x0052c91d: the launcher companion's dry_fire_sound (+0x80); non-empty ->
         // FUN_0042ae40 into +0x14, Acquired (slot 3, +0x0c) when found. Retail's companion
         // accessor null-tests Equip and its arch, but both were dereferenced at 0x0052c898.
-        unsigned char const* const LauncherComp =
-            reinterpret_cast<unsigned char const*>(Launch->Arch->Companion);
-        ID_String const* const DryFireSound =
-            reinterpret_cast<ID_String const*>(LauncherComp + 0x80);
+        ID_String const* const DryFireSound = Archetype::CliLauncherDryFireSound(Launch->Arch->Companion);
         if (!DryFireSound->IsEmpty())
         {
             Wrapper->DryFireSoundArch = LookupClientSoundArch(DryFireSound);
@@ -2066,10 +2046,7 @@ namespace
         // (+0x5c) the same way into +0x18. The munition and its companion are not tested
         // (a null one would fault on +0x5c).
         Archetype::Equipment* const Munition = Launch->Projectile;
-        unsigned char const* const MunitionComp =
-            reinterpret_cast<unsigned char const*>(Munition->Companion);
-        ID_String const* const OneShotSound =
-            reinterpret_cast<ID_String const*>(MunitionComp + 0x5c);
+        ID_String const* const OneShotSound = Archetype::CliProjOneShotSound(Munition->Companion);
         if (!OneShotSound->IsEmpty())
         {
             Wrapper->OneShotSoundArch = LookupClientSoundArch(OneShotSound);
@@ -2079,8 +2056,7 @@ namespace
 
         // 0x0052c95f..0x0052c9d2: its const_effect (+0x58); non-empty -> FUN_0040f080 into
         // +0x20, referenced (FUN_0040e960(1)) when found, else the FDUMP at line 0x51.
-        ID_String const* const ConstEffect =
-            reinterpret_cast<ID_String const*>(MunitionComp + 0x58);
+        ID_String const* const ConstEffect = Archetype::CliProjConstEffect(Munition->Companion);
         if (!ConstEffect->IsEmpty())
         {
             Wrapper->ConstEffectArch = FindEffectArch(&ConstEffect->Id);
@@ -2140,8 +2116,7 @@ FCliLauncherFx* CliGunEquipFxConstruct(CEquip* Equip, void* Host)
     Wrapper->TurretVoice = nullptr;
     // 0x0052d8b1..0x0052d8e5: the gun companion's turret sound (+0x84, companion not tested)
     // must be non-empty and DALib::Sound live.
-    ID_String const* const TurretSound = reinterpret_cast<ID_String const*>(
-        reinterpret_cast<unsigned char const*>(Wrapper->Equip->Arch->Companion) + 0x84);
+    ID_String const* const TurretSound = Archetype::CliGunTurretSound(Wrapper->Equip->Arch->Companion);
     if (!TurretSound->IsEmpty() && DALib::Sound != nullptr)
     {
         // 0x0052d8fe: FUN_00427a10(&sound, 1) -- look up and Acquire; the result is not read.
