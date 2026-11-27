@@ -249,6 +249,8 @@ Native adaptations of FLSharp at
   numbers follow the saved waypoint record and include the missing space.
 - Random-mission waypoint information uses the first space objective, with
   the original selected objective as fallback.
+- Base information cards keep bold formatting on category titles only, so
+  the first ship, commodity or equipment entry aligns with the remaining rows.
 
 Shared waypoint storage and camera/HUD layouts stay unchanged. Source notices
 are in `third_party/flsharp`.

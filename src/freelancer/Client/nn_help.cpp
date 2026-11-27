@@ -72,7 +72,6 @@ namespace
     wchar_t const kLineBreak[] = L"\n";                                    // DAT_005d0254
     wchar_t const kDoubleLineBreak[] = L"\n\n";                            // DAT_005d0a08
     wchar_t const kEmptyParagraph[] = L"<RDL><TEXT><PARA/></TEXT></RDL>";  // 0x005d09c8
-    wchar_t const kTitleTail[] = L"\n    ";                                // 0x005d0a64
     wchar_t const kItemTail[] = L"\n     ";                                // 0x005d0a54
     wchar_t const kPriceLead[] = L" ";                                     // DAT_005cef90
 
@@ -114,11 +113,13 @@ namespace
     // and style 0x9ca4.
     void AppendSectionTitle(RenderDisplayList& Card, unsigned TitleIds)
     {
-        AppendStyle(Card, 0xf64);
-        AppendText(Card, kLineBreak);
-        LoadIdsIntoRdl(TitleIds, Card);
-        AppendText(Card, kTitleTail);
+        // Keep bold on the title only; every item starts with normal-width spaces.
         AppendStyle(Card, 0x9ca4);
+        AppendText(Card, kLineBreak);
+        AppendStyle(Card, 0xf64);
+        LoadIdsIntoRdl(TitleIds, Card);
+        AppendStyle(Card, 0x9ca4);
+        AppendText(Card, kItemTail);
     }
 
     // Not a retail function: one priced line (0x00476564..0x004765b9 and 0x004767f3..
