@@ -197,6 +197,9 @@ Cancel terminates its process group and the importer unwinds its temporary
 work directory. The base game destination must not already exist. Installing
 individual HD components is available for base interiors/planetscapes,
 character models, icons/HUD backgrounds, DATA draw-distance overrides and HQ Music.
+The download bar updates received bytes while the installer is running and
+shows the component's position in the queue. Operations without a byte count
+keep an activity indicator. Cancellation stays asynchronous.
 Downloads are pinned to source commits and verified against Git blob IDs;
 original files are backed up for removal. Texture packs also update existing
 language DATA overlays. HQ Music replaces 88 shared tracks in each language tree, preserving music.ini,

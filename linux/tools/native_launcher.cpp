@@ -25,6 +25,9 @@ struct Launcher {
     std::size_t jobIndex = 0;
     std::string jobCaption;
     bool cancelled = false, launchAfterJob = false;
+    bool jobExited = false, jobSuccessful = false, downloadProgress = false;
+    unsigned openStreams = 0;
+    std::string jobError, diagnostic;
     std::string configPath, executable;
     std::vector<std::string> arguments;
     bool explicitData = false, explicitLanguage = false, play = false;
@@ -121,21 +124,16 @@ GtkWidget* row(GtkWidget* box, const char* title, GtkWidget* control) {
 }
 gboolean pulse_progress(gpointer opaque) {
     auto& app = *static_cast<Launcher*>(opaque);
-    gtk_progress_bar_pulse(GTK_PROGRESS_BAR(app.progress));
+    if (!app.downloadProgress) gtk_progress_bar_pulse(GTK_PROGRESS_BAR(app.progress));
     return G_SOURCE_CONTINUE;
 }
 void run_job(Launcher& app);
 void start(GtkButton*, gpointer);
-void installed(GObject* object, GAsyncResult* result, gpointer opaque) {
-    auto& app = *static_cast<Launcher*>(opaque);
-    gchar *output = nullptr, *diagnostic = nullptr;
-    GError* error = nullptr;
-    const bool communicated = g_subprocess_communicate_utf8_finish(G_SUBPROCESS(object), result,
-                                                                  &output, &diagnostic, &error);
-    const bool ok = communicated && g_subprocess_get_successful(G_SUBPROCESS(object));
+void finish_job(Launcher& app) {
+    if (!app.jobExited || app.openStreams) return;
+    const bool ok = app.jobSuccessful && app.jobError.empty();
     g_clear_object(&app.installer);
     if (ok && !app.cancelled && ++app.jobIndex < app.jobs.size()) {
-        g_free(output); g_free(diagnostic); g_clear_error(&error);
         run_job(app);
         return;
     }
@@ -144,19 +142,74 @@ void installed(GObject* object, GAsyncResult* result, gpointer opaque) {
     if (app.cancelTimeout) g_source_remove(app.cancelTimeout);
     app.cancelTimeout = 0;
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(app.progress), ok ? 1.0 : 0.0);
+    gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(app.progress), FALSE);
     const bool resumePlay = ok && !app.cancelled && app.launchAfterJob;
     app.launchAfterJob = false;
     const char* message = app.cancelled ? "Installation cancelled." : ok ? app.jobCaption.c_str() :
-        error ? error->message : diagnostic && *diagnostic ? diagnostic : "Installation failed.";
+        !app.jobError.empty() ? app.jobError.c_str() : !app.diagnostic.empty() ?
+        app.diagnostic.c_str() : "Installation failed.";
     gtk_label_set_text(GTK_LABEL(app.status), message);
     gtk_widget_set_sensitive(app.playButton, TRUE);
     gtk_widget_set_sensitive(app.installButton, TRUE);
     if (app.packsButton) gtk_widget_set_sensitive(app.packsButton, TRUE);
-    g_free(output);
-    g_free(diagnostic);
-    g_clear_error(&error);
-    g_clear_object(&app.installer);
     if (resumePlay) start(nullptr, &app);
+}
+struct InstallerOutput {
+    Launcher* app;
+    GDataInputStream* stream;
+    bool diagnostic;
+};
+void read_installer_line(GObject* object, GAsyncResult* result, gpointer opaque) {
+    auto* input = static_cast<InstallerOutput*>(opaque);
+    auto& app = *input->app;
+    gsize length = 0;
+    GError* error = nullptr;
+    gchar* line = g_data_input_stream_read_line_finish(G_DATA_INPUT_STREAM(object), result, &length, &error);
+    if (!line) {
+        if (error && app.jobError.empty()) app.jobError = error->message;
+        g_clear_error(&error);
+        g_input_stream_close(G_INPUT_STREAM(input->stream), nullptr, nullptr);
+        g_object_unref(input->stream);
+        delete input;
+        --app.openStreams;
+        finish_job(app);
+        return;
+    }
+    if (input->diagnostic) {
+        gchar* valid = g_utf8_make_valid(line, length);
+        app.diagnostic += valid;
+        app.diagnostic += '\n';
+        if (app.diagnostic.size() > 8192) {
+            std::size_t cut = app.diagnostic.size() - 8192;
+            while (cut < app.diagnostic.size() && (static_cast<unsigned char>(app.diagnostic[cut]) & 0xc0) == 0x80) ++cut;
+            app.diagnostic.erase(0, cut);
+        }
+        g_free(valid);
+    } else {
+        unsigned long long done = 0, total = 0;
+        if (!app.cancelled && std::sscanf(line, "PROGRESS %llu %llu", &done, &total) == 2 && total && done <= total) {
+            app.downloadProgress = true;
+            gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(app.progress), double(done) / double(total));
+            gchar* current = g_format_size(done);
+            gchar* target = g_format_size(total);
+            const std::string text = "Download " + std::string(current) + " / " + target;
+            gtk_progress_bar_set_text(GTK_PROGRESS_BAR(app.progress), text.c_str());
+            gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(app.progress), TRUE);
+            g_free(current); g_free(target);
+        }
+    }
+    g_free(line);
+    g_data_input_stream_read_line_async(input->stream, G_PRIORITY_DEFAULT, nullptr, read_installer_line, input);
+}
+void installer_exited(GObject* object, GAsyncResult* result, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    GError* error = nullptr;
+    const bool waited = g_subprocess_wait_finish(G_SUBPROCESS(object), result, &error);
+    app.jobExited = true;
+    app.jobSuccessful = waited && g_subprocess_get_successful(G_SUBPROCESS(object));
+    if (error) app.jobError = error->message;
+    g_clear_error(&error);
+    finish_job(app);
 }
 void installer_group(gpointer) { setpgid(0, 0); }
 void run_job(Launcher& app) {
@@ -179,9 +232,25 @@ void run_job(Launcher& app) {
         if (app.packsButton) gtk_widget_set_sensitive(app.packsButton, TRUE);
         return;
     }
-    gtk_label_set_text(GTK_LABEL(app.status), "Applying selected components… Cancel stops the current operation.");
+    app.jobExited = false;
+    app.jobSuccessful = false;
+    app.downloadProgress = false;
+    app.openStreams = 2;
+    app.jobError.clear();
+    app.diagnostic.clear();
+    gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(app.progress), 0.0);
+    gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(app.progress), FALSE);
+    const std::string status = "Applying component " + std::to_string(app.jobIndex + 1) +
+        " of " + std::to_string(app.jobs.size()) + "… Cancel stops the current operation.";
+    gtk_label_set_text(GTK_LABEL(app.status), status.c_str());
     if (!app.pulse) app.pulse = g_timeout_add(100, pulse_progress, &app);
-    g_subprocess_communicate_utf8_async(app.installer, nullptr, nullptr, installed, &app);
+    for (bool diagnostic : {false, true}) {
+        GInputStream* pipe = diagnostic ? g_subprocess_get_stderr_pipe(app.installer) :
+                                         g_subprocess_get_stdout_pipe(app.installer);
+        auto* input = new InstallerOutput{&app, g_data_input_stream_new(pipe), diagnostic};
+        g_data_input_stream_read_line_async(input->stream, G_PRIORITY_DEFAULT, nullptr, read_installer_line, input);
+    }
+    g_subprocess_wait_async(app.installer, nullptr, installer_exited, &app);
 }
 void run_jobs(Launcher& app, std::vector<std::vector<std::string>> jobs,
               const char* complete) {
