@@ -59,4 +59,5 @@ public:
     virtual int GetCharWidths(wchar_t const* Text, int Len, int* OutWidths) = 0;
 };
 
-static_assert(sizeof(void*) == 4, "IFont is 32-bit exe");
+static_assert(sizeof(IFont) == sizeof(void*), "IFont contains only its native vptr");
+static_assert(alignof(IFont) == alignof(void*), "IFont has native pointer alignment");
