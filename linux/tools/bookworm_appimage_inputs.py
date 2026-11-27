@@ -85,6 +85,9 @@ def manifest(args):
     ):
         libraries[name] = str(root / "usr/lib" / triplet / relative)
         notices[f"{package}/copyright"] = str(root / "usr/share/doc" / package / "copyright")
+    libraries["libpixbufloader-svg.so"] = str(root / "usr/lib" / triplet /
+        "gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-svg.so")
+    notices["librsvg2-common/copyright"] = str(root / "usr/share/doc/librsvg2-common/copyright")
     notices["libx11-data/copyright"] = str(root / "usr/share/doc/libx11-data/copyright")
 
     host = read_host_allowlist(args.host_allowlist)

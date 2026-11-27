@@ -38,6 +38,27 @@ struct Launcher {
         g_key_file_set_string(config, "Launcher", key, value.c_str());
     }
 };
+// GTK's symbolic control icons use SVG. Discover our bundled loader before
+// GTK loads its resources; no host loader cache or persistent temp file is used.
+void initialize_pixbuf(const std::filesystem::path& executable) {
+    const auto loader = executable.parent_path() / "libpixbufloader-svg.so";
+    if (!std::filesystem::is_regular_file(loader)) return;
+    gchar* directory = g_dir_make_tmp("freelancer-pixbuf-XXXXXX", nullptr);
+    if (!directory) return;
+    const auto cache = std::filesystem::path(directory) / "loaders.cache";
+    gchar* escaped = g_strescape(loader.c_str(), nullptr);
+    const std::string text = std::string("\"") + escaped + "\"\n"
+        "\"svg\" 6 \"gdk-pixbuf\" \"Scalable Vector Graphics\" \"LGPL\"\n"
+        "\"image/svg+xml\" \"image/svg\" \"image/svg-xml\" \"\"\n"
+        "\"svg\" \"svgz\" \"svg.gz\" \"\"\n"
+        "\" <svg\" \"*    \" 100\n\" <!DOCTYPE svg\" \"*             \" 100\n\n";
+    if (g_file_set_contents(cache.c_str(), text.c_str(), text.size(), nullptr))
+        gdk_pixbuf_init_modules(directory, nullptr);
+    unlink(cache.c_str());
+    rmdir(directory);
+    g_free(escaped);
+    g_free(directory);
+}
 std::string saved_anisotropy(Launcher& app) {
     GKeyFile* profile = g_key_file_new();
     const auto path = std::filesystem::path(app.configPath).parent_path() / "PerfOptions.ini";
@@ -459,6 +480,7 @@ int main(int argc, char** argv) {
     // SDL video state is queried and released before any GTK display is
     // opened so the two libraries never share display-handling state.
     const auto fullscreenModes = primaryFullscreenModes();
+    initialize_pixbuf(app.executable);
     if (!gtk_init_check(nullptr, nullptr)) {
         std::fputs("freelancer launcher: cannot open the display; use --no-launcher\n", stderr);
         return 2;
