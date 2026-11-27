@@ -138,9 +138,6 @@ namespace
     }
 
 
-    // Size of one declared property descriptor.
-    const int kFlmParamDescSize = 0x4C;
-
     // Size of one per-instance texture verification record.
     const unsigned long kFlmTextureVerifyEntrySize = 0x2C;
 
@@ -162,90 +159,78 @@ namespace
         unsigned long Value2[4];
     };
 
-    static_assert(sizeof(FFlmMaterialParamDesc) == sizeof(FShadingPropertyRecord), "shared property descriptor size");
-    static_assert(offsetof(FFlmMaterialParamDesc, Type0) == offsetof(FShadingPropertyRecord, Current), "current value boundary");
-    static_assert(offsetof(FFlmMaterialParamDesc, Type1) == offsetof(FShadingPropertyRecord, Default), "default value boundary");
-    static_assert(offsetof(FFlmMaterialParamDesc, Type2) == offsetof(FShadingPropertyRecord, Saved), "saved value boundary");
-
-    void FlmSetDescriptorEntry(FFlmMaterialParamDesc* Entry, int Type,
+    void FlmSetDescriptorEntry(FShadingPropertyRecord* Entry, int Type,
                                 unsigned long Flags, const char* Tag, const char* Name,
                                 const char* Metadata, const void* Value0,
                                 const void* Value1, const void* Value2);
-    void FlmResetDescriptorEntry(unsigned long* Entry);
-
-    // Native descriptor objects keep the three typed resources alive until
-    // module teardown. An array gives reverse destruction and EH cleanup.
-    struct FFlmOwnedDescriptor
-    {
-        FFlmMaterialParamDesc Entry = {};
-        ~FFlmOwnedDescriptor() noexcept(false)
-        {
-            FlmResetDescriptorEntry((unsigned long*)(&Entry));
-        }
-    };
+    void FlmResetDescriptorEntry(FShadingPropertyRecord& Entry);
+    void FlmReleaseTypedValue(FShadingPropertyValue& Value);
+    void FlmSetDescriptorSubBlockValue(FShadingPropertyValue& Value, int NewType,
+                                       const void* ValuePtr);
 
     template<unsigned long Count>
     struct FFlmOwnedParameterTable
     {
-        FFlmOwnedDescriptor Descriptors[Count];
-        // Slot27 constructs/registers destruction before filling defaults.
-        // The published first tag independently controls every later rebuild.
+        FShadingPropertyRecord Descriptors[Count] = {};
+
+        ~FFlmOwnedParameterTable() noexcept(false)
+        {
+            for (unsigned long Index = Count; Index != 0; --Index)
+                FlmResetDescriptorEntry(Descriptors[Index - 1]);
+        }
+
+        // The first tag independently controls each later rebuild.
         void InitializeDefaults(const FFlmMaterialParamDesc* Seeds)
         {
-            if (Descriptors[0].Entry.Type0 != 0)
+            if (Descriptors[0].Current.Type != 0)
                 return;
             for (unsigned long Index = 0; Index < Count; ++Index)
             {
                 const FFlmMaterialParamDesc& Seed = Seeds[Index];
                 const bool bVector = Seed.Type0 >= 2 && Seed.Type0 <= 4;
-                const void* Value0 = bVector ? Seed.Value0 : (const void*)(Seed.Value0[0]);
-                const void* Value1 = bVector ? Seed.Value1 : (const void*)(Seed.Value1[0]);
-                const void* Value2 = bVector ? Seed.Value2 : (const void*)(Seed.Value2[0]);
-                FlmSetDescriptorEntry(&Descriptors[Index].Entry, (int)(Seed.Type0),
+                const void* Value0 = bVector ? Seed.Value0 : reinterpret_cast<const void*>(Seed.Value0[0]);
+                const void* Value1 = bVector ? Seed.Value1 : reinterpret_cast<const void*>(Seed.Value1[0]);
+                const void* Value2 = bVector ? Seed.Value2 : reinterpret_cast<const void*>(Seed.Value2[0]);
+                FlmSetDescriptorEntry(&Descriptors[Index], static_cast<int>(Seed.Type0),
                                       Seed.Path, Seed.ShortTag, Seed.Name, Seed.Field0C,
                                       Value0, Value1, Value2);
             }
         }
     };
-    static_assert(sizeof(FFlmOwnedDescriptor) == kFlmParamDescSize, "Descriptor stride");
-
-
-    void FlmReleaseTypedValue(unsigned long* Slot);
-    void FlmSetDescriptorSubBlockValue(unsigned long* SubBlock, int NewType, const void* ValuePtr);
 
     struct FFlmWireParameterState
     {
-        FFlmMaterialParamDesc Entry;
+        FShadingPropertyRecord Entry;
         bool bConstructed;
     };
     FFlmWireParameterState GFlmWireParameters = {};
     FFlmWireParameterState GFlmWire2Parameters = {};
 
     // LAB_066f3ca0: only the first payload word of each typed block is cleared.
-    FFlmMaterialParamDesc* FlmConstructWireDescriptor(FFlmMaterialParamDesc* Entry)
+    FShadingPropertyRecord* FlmConstructWireDescriptor(FShadingPropertyRecord* Entry)
     {
-        Entry->Type0 = 0;
-        Entry->Value0[0] = 0;
-        Entry->Type1 = 0;
-        Entry->Value1[0] = 0;
-        Entry->Type2 = 0;
-        Entry->Value2[0] = 0;
-        Entry->Path = 0;
-        Entry->ShortTag = nullptr;
+        Entry->Current.Type = 0;
+        Entry->Current.Payload0 = 0;
+        Entry->Default.Type = 0;
+        Entry->Default.Payload0 = 0;
+        Entry->Saved.Type = 0;
+        Entry->Saved.Payload0 = 0;
+        Entry->Flags = 0;
         Entry->Name = nullptr;
-        Entry->Field0C = nullptr;
+        Entry->Description = nullptr;
+        Entry->Callback = nullptr;
         return Entry;
     }
 
     // FUN_066fba30 / FUN_066fc7f0: each callback owns its separate one-entry table.
     void FlmDestroyWireParameters()
     {
-        FlmResetDescriptorEntry((unsigned long*)(&GFlmWireParameters.Entry));
+        FlmResetDescriptorEntry(GFlmWireParameters.Entry);
     }
 
     void FlmDestroyWire2Parameters()
     {
-        FlmResetDescriptorEntry((unsigned long*)(&GFlmWire2Parameters.Entry));
+        FlmResetDescriptorEntry(GFlmWire2Parameters.Entry);
     }
 
     // LAB_066fb090 / LAB_066fbd20: construction guard precedes construction;
@@ -259,32 +244,32 @@ namespace
             FlmConstructWireDescriptor(&State.Entry);
             std::atexit(bWire2 ? FlmDestroyWire2Parameters : FlmDestroyWireParameters);
         }
-        FFlmMaterialParamDesc& Entry = State.Entry;
-        if (Entry.Type0 == 0)
+        FShadingPropertyRecord& Entry = State.Entry;
+        if (Entry.Current.Type == 0)
         {
             // Raw PE: 067016bc=Dc, 06702808=Color, 067016d4=empty;
             // Wire 067026cc / Wire2 06702868 both contain four 1.0f words.
             const unsigned long White[4] = {0x3f800000ul, 0x3f800000ul, 0x3f800000ul, 0x3f800000ul};
-            Entry.Path = 0;
-            Entry.ShortTag = "Dc";
-            Entry.Name = "Color";
-            Entry.Field0C = "";
-            FlmReleaseTypedValue(&Entry.Type0);
-            Entry.Value0[3] = White[3];
-            Entry.Value0[0] = White[0];
-            const bool bReleaseSecond = Entry.Type1 != 4;
-            Entry.Type0 = 4;
-            Entry.Value0[2] = White[2];
-            Entry.Value0[1] = White[1];
+            Entry.Flags = 0;
+            Entry.Name = "Dc";
+            Entry.Description = "Color";
+            Entry.Callback = const_cast<char*>("");
+            FlmReleaseTypedValue(Entry.Current);
+            Entry.Current.Payload3 = White[3];
+            Entry.Current.Payload0 = White[0];
+            const bool bReleaseSecond = Entry.Default.Type != 4;
+            Entry.Current.Type = 4;
+            Entry.Current.Payload2 = White[2];
+            Entry.Current.Payload1 = White[1];
             if (bReleaseSecond)
-                FlmReleaseTypedValue(&Entry.Type1);
+                FlmReleaseTypedValue(Entry.Default);
             // Wire 067026bc / Wire2 06702858: four zero words.
-            Entry.Value1[3] = 0;
-            Entry.Value1[0] = 0;
-            Entry.Type1 = 4;
-            Entry.Value1[2] = 0;
-            Entry.Value1[1] = 0;
-            FlmSetDescriptorSubBlockValue(&Entry.Type2, 4, White);
+            Entry.Default.Payload3 = 0;
+            Entry.Default.Payload0 = 0;
+            Entry.Default.Type = 4;
+            Entry.Default.Payload2 = 0;
+            Entry.Default.Payload1 = 0;
+            FlmSetDescriptorSubBlockValue(Entry.Saved, 4, White);
         }
         return &Entry;
     }
@@ -331,17 +316,15 @@ namespace
             {0, nullptr, "Colorize Options", "flcopt",
              1, {0, 0, 0, 0}, 1, {0, 0, 0, 0}, 1, {0, 0, 0, 0}},
         };
-        static_assert(sizeof(FFlmMaterialParamDesc) == kFlmParamDescSize,
-                      "FFlmMaterialParamDesc must match the confirmed 0x4C stride");
         if (bCloak)
         {
             static FFlmOwnedParameterTable<10> CloakTable;
             CloakTable.InitializeDefaults(kParams);
-            return &CloakTable.Descriptors[0].Entry;
+            return &CloakTable.Descriptors[0];
         }
         static FFlmOwnedParameterTable<11> Table;
         Table.InitializeDefaults(kParams);
-        return &Table.Descriptors[0].Entry;
+        return &Table.Descriptors[0];
     }
 
     // Each material family owns its contiguous declared-property schema.
@@ -384,25 +367,25 @@ namespace
         {
             static FFlmOwnedParameterTable<10> Table;
             Table.InitializeDefaults(kParams);
-            return &Table.Descriptors[0].Entry;
+            return &Table.Descriptors[0];
         }
         case KindHudIcon:
         {
             static FFlmOwnedParameterTable<10> Table;
             Table.InitializeDefaults(kParams);
-            return &Table.Descriptors[0].Entry;
+            return &Table.Descriptors[0];
         }
         case KindPlanetWater:
         {
             static FFlmOwnedParameterTable<10> Table;
             Table.InitializeDefaults(kParams);
-            return &Table.Descriptors[0].Entry;
+            return &Table.Descriptors[0];
         }
         case KindHudAnim:
         {
             static FFlmOwnedParameterTable<10> Table;
             Table.InitializeDefaults(kParams);
-            return &Table.Descriptors[0].Entry;
+            return &Table.Descriptors[0];
         }
         case KindGlass:
         {
@@ -410,13 +393,13 @@ namespace
             // Exclusion uses the independent 066f66e0 / 06705600 table.
             static FFlmOwnedParameterTable<10> Table;
             Table.InitializeDefaults(kParams);
-            return &Table.Descriptors[0].Entry;
+            return &Table.Descriptors[0];
         }
         default: // Exclusion inherits the base Glass Slot27.
         {
             static FFlmOwnedParameterTable<10> Table;
             Table.InitializeDefaults(kParams);
-            return &Table.Descriptors[0].Entry;
+            return &Table.Descriptors[0];
         }
         }
     }
@@ -450,59 +433,59 @@ namespace
         };
         static FFlmOwnedParameterTable<9> Table;
         Table.InitializeDefaults(kParams);
-        return &Table.Descriptors[0].Entry;
+        return &Table.Descriptors[0];
     }
 
     // Typed property values own strings and interfaces according to their current type.
 
     // Release the value resource for its current type, then clear the payload.
-    void FlmReleaseTypedValue(unsigned long* Slot)
+    void FlmReleaseTypedValue(FShadingPropertyValue& Slot)
     {
-        const unsigned long OldType = Slot[0];
+        const unsigned long OldType = Slot.Type;
         if (OldType == 5 || OldType == 7)
         {
-            if (Slot[1] != 0)
+            if (Slot.Payload0 != 0)
             {
-                HeapFree(GetProcessHeap(), 0, (void*)(Slot[1]));
-                Slot[1] = 0;
+                HeapFree(GetProcessHeap(), 0, (void*)(Slot.Payload0));
+                Slot.Payload0 = 0;
             }
             return;
         }
         if (OldType == 6)
         {
-            IDAComponent* Old = (IDAComponent*)(Slot[1]);
-            Slot[1] = 0;
+            IDAComponent* Old = (IDAComponent*)(Slot.Payload0);
+            Slot.Payload0 = 0;
             if (Old != nullptr)
                 Old->Release();
-            Slot[1] = 0; // Retail repeats the clear after the Release callback.
+            Slot.Payload0 = 0; // Retail repeats the clear after the Release callback.
             return;
         }
-        Slot[1] = 0;
+        Slot.Payload0 = 0;
     }
 
     // Typed strings use the process heap because their values cross material boundaries.
-    void FlmAssignString(unsigned long* Slot, const char* NewStr)
+    void FlmAssignString(FShadingPropertyValue& Slot, const char* NewStr)
     {
-        if (Slot[1] != 0)
+        if (Slot.Payload0 != 0)
         {
-            HeapFree(GetProcessHeap(), 0, (void*)(Slot[1]));
-            Slot[1] = 0;
+            HeapFree(GetProcessHeap(), 0, (void*)(Slot.Payload0));
+            Slot.Payload0 = 0;
         }
         if (NewStr != nullptr)
         {
             const size_t Len = std::strlen(NewStr) + 1;
             void* Copy = HeapAlloc(GetProcessHeap(), 0, Len);
-            Slot[1] = (unsigned long)(Copy);
+            Slot.Payload0 = (unsigned long)(Copy);
             std::memcpy(Copy, NewStr, Len);
         }
     }
 
     // FUN_066f1b80 (flmaterials.dll.txt 5249-5273 / .c 896-910, clean decompile): owned-
     // interface-pointer swap -- AddRef the new pointer before Release-ing the old one.
-    void FlmAssignInterface(unsigned long* Slot, IDAComponent* NewIface)
+    void FlmAssignInterface(FShadingPropertyValue& Slot, IDAComponent* NewIface)
     {
-        IDAComponent* Old = (IDAComponent*)(Slot[1]);
-        Slot[1] = (unsigned long)(NewIface);
+        IDAComponent* Old = (IDAComponent*)(Slot.Payload0);
+        Slot.Payload0 = (unsigned long)(NewIface);
         if (NewIface != nullptr)
             NewIface->AddRef();
         if (Old != nullptr)
@@ -510,14 +493,14 @@ namespace
     }
 
     // Raw property storage needs its own assignment path, distinct from typed values.
-    void FlmAssignStringRaw(void** Slot, const unsigned long* Value)
+    void FlmAssignStringRaw(void** Slot, const FShadingPropertyValue& Value)
     {
         if (*Slot != nullptr)
         {
             std::free(*Slot);
             *Slot = nullptr;
         }
-        const char* Source = (const char*)(Value[1]);
+        const char* Source = (const char*)(Value.Payload0);
         if (Source != nullptr)
         {
             const size_t Len = std::strlen(Source) + 1;
@@ -525,9 +508,9 @@ namespace
             if (Copy == nullptr)
                 throw std::bad_alloc();
             *Slot = Copy;
-            // All four retail bodies reload Value[1] after publishing the
+            // All four retail bodies reload Value.Payload0 after publishing the
             // allocation. Preserve that order even when Value aliases Slot.
-            Source = (const char*)(Value[1]);
+            Source = (const char*)(Value.Payload0);
             char* Dest = (char*)(Copy);
             char Character;
             do
@@ -551,10 +534,9 @@ namespace
     // Release the old payload when its type changes, then copy by the new type.
     FShadingPropertyValue* FlmAssignTypedValue(FShadingPropertyValue* Dest, const FShadingPropertyValue* Src)
     {
-        // Ownership helpers also accept raw tagged DWORD storage.
         const unsigned long NewType = Src->Type;
         if (Dest->Type != NewType)
-            FlmReleaseTypedValue((unsigned long*)Dest);
+            FlmReleaseTypedValue(*Dest);
         Dest->Type = NewType;
         switch (NewType)
         {
@@ -578,10 +560,10 @@ namespace
             break;
         case 5:
         case 7:
-            FlmAssignString((unsigned long*)Dest, (const char*)Src->Payload0);
+            FlmAssignString(*Dest, (const char*)Src->Payload0);
             break;
         case 6:
-            FlmAssignInterface((unsigned long*)Dest, (IDAComponent*)Src->Payload0);
+            FlmAssignInterface(*Dest, (IDAComponent*)Src->Payload0);
             break;
         default:
             break;
@@ -592,34 +574,34 @@ namespace
     // Type-nine properties use descriptor-owned sub-blocks.
 
     // Sub-block setters take the new type and a pointer to the untagged payload.
-    void FlmSetDescriptorSubBlockValue(unsigned long* SubBlock, int NewType, const void* ValuePtr)
+    void FlmSetDescriptorSubBlockValue(FShadingPropertyValue& SubBlock, int NewType, const void* ValuePtr)
     {
-        const int OldType = (int)(SubBlock[0]);
+        const int OldType = (int)(SubBlock.Type);
         if (OldType != NewType)
             FlmReleaseTypedValue(SubBlock);
-        SubBlock[0] = (unsigned long)(NewType);
-        const int* Values = (const int*)(ValuePtr);
+        SubBlock.Type = (unsigned long)(NewType);
+        const auto* Values = static_cast<const unsigned long*>(ValuePtr);
         switch (NewType)
         {
         case 1:
         case 8:
         case 9:
         case 10:
-            SubBlock[1] = (unsigned long)(ValuePtr);
+            SubBlock.Payload0 = (unsigned long)(ValuePtr);
             break;
         case 2:
-            SubBlock[1] = (unsigned long)(Values[0]);
+            SubBlock.Payload0 = (unsigned long)(Values[0]);
             break;
         case 3:
-            SubBlock[3] = (unsigned long)(Values[2]);
-            SubBlock[2] = (unsigned long)(Values[1]);
-            SubBlock[1] = (unsigned long)(Values[0]);
+            SubBlock.Payload2 = (unsigned long)(Values[2]);
+            SubBlock.Payload1 = (unsigned long)(Values[1]);
+            SubBlock.Payload0 = (unsigned long)(Values[0]);
             break;
         case 4:
-            SubBlock[4] = (unsigned long)(Values[3]);
-            SubBlock[3] = (unsigned long)(Values[2]);
-            SubBlock[2] = (unsigned long)(Values[1]);
-            SubBlock[1] = (unsigned long)(Values[0]);
+            SubBlock.Payload3 = (unsigned long)(Values[3]);
+            SubBlock.Payload2 = (unsigned long)(Values[2]);
+            SubBlock.Payload1 = (unsigned long)(Values[1]);
+            SubBlock.Payload0 = (unsigned long)(Values[0]);
             break;
         case 5:
         case 7:
@@ -637,36 +619,36 @@ namespace
 
     // FUN_066f3de0, including fragments LAB_066f3e5e/066f3f09:
     // header stores precede three ordered type-dependent assignments.
-    void FlmSetDescriptorEntry(FFlmMaterialParamDesc* Entry, int Type,
+    void FlmSetDescriptorEntry(FShadingPropertyRecord* Entry, int Type,
                                 unsigned long Flags, const char* Tag, const char* Name,
                                 const char* Metadata, const void* Value0,
                                 const void* Value1, const void* Value2)
     {
-        Entry->Path = Flags;
-        Entry->ShortTag = Tag;
-        Entry->Name = Name;
-        Entry->Field0C = Metadata;
-        FlmSetDescriptorSubBlockValue(&Entry->Type0, Type, Value0);
-        FlmSetDescriptorSubBlockValue(&Entry->Type1, Type, Value1);
-        FlmSetDescriptorSubBlockValue(&Entry->Type2, Type, Value2);
+        Entry->Flags = Flags;
+        Entry->Name = Tag;
+        Entry->Description = Name;
+        Entry->Callback = const_cast<char*>(Metadata);
+        FlmSetDescriptorSubBlockValue(Entry->Current, Type, Value0);
+        FlmSetDescriptorSubBlockValue(Entry->Default, Type, Value1);
+        FlmSetDescriptorSubBlockValue(Entry->Saved, Type, Value2);
     }
 
     // FUN_066f3cd0: borrowed header clear, then typed resource cleanup in
     // reverse order. RAII keeps earlier subblocks on the retail EH path.
-    void FlmResetDescriptorEntry(unsigned long* Entry)
+    void FlmResetDescriptorEntry(FShadingPropertyRecord& Entry)
     {
-        Entry[0] = 0;
-        Entry[1] = 0;
-        Entry[2] = 0;
-        Entry[3] = 0;
+        Entry.Flags = 0;
+        Entry.Name = nullptr;
+        Entry.Description = nullptr;
+        Entry.Callback = nullptr;
         struct FReleaseSubBlock
         {
-            unsigned long* Value;
+            FShadingPropertyValue& Value;
             ~FReleaseSubBlock() noexcept(false) { FlmReleaseTypedValue(Value); }
         };
-        FReleaseSubBlock First{Entry + 0x10 / 4};
-        FReleaseSubBlock Second{Entry + 0x24 / 4};
-        FReleaseSubBlock Third{Entry + 0x38 / 4};
+        FReleaseSubBlock First{Entry.Current};
+        FReleaseSubBlock Second{Entry.Default};
+        FReleaseSubBlock Third{Entry.Saved};
     }
 
     // Slot numbers used to live here; the calls below go through ReadFile's published
@@ -777,14 +759,14 @@ namespace
     // FUN_066f30a0: required filesystem; only a successful four-byte read
     // publishes the caller output. The property decoder is a separate function.
     GENRESULT FlmReadPackedWord(IFileSystem* FileSystem, const char* Path,
-                                unsigned long* OutValue)
+                                std::uint32_t* OutValue)
     {
         FFileSystemDesc Desc;
         FlmBuildFileSystemDesc(&Desc, Path);
         const unsigned long Handle = FileSystem->OpenByDesc(&Desc);
         if (Handle == (unsigned long)(-1))
             return GR_GENERIC;
-        unsigned long RawValue;
+        std::uint32_t RawValue;
         unsigned long BytesRead = 0;
         const int ReadResult = FileSystem->Read(Handle, &RawValue, 4, &BytesRead, 0);
         const bool bRead = ReadResult != 0 && BytesRead == 4;
@@ -805,7 +787,7 @@ namespace
     }
 
     // FUN_066f29b0: field0 deliberately falls through to field1.
-    void FlmPackTwoBitField(unsigned long* InOutWord, unsigned long Value, int FieldIndex)
+    void FlmPackTwoBitField(std::uint32_t* InOutWord, unsigned long Value, int FieldIndex)
     {
         if (FieldIndex == 0)
         {
@@ -855,47 +837,48 @@ namespace
 
     // FUN_066f3160: UTF create/write descriptor; the third argument is
     // the caller's four-byte buffer, passed unchanged through Write.
-    unsigned long FlmWriteSmallConfigValue(void* FileSystem, const char* Path,
-                                            const unsigned long* Value)
+    GENRESULT FlmWriteSmallConfigValue(void* FileSystem, const char* Path,
+                                            const std::uint32_t* Value)
     {
         const unsigned long Handle = FsOpenForWrite(FileSystem, Path);
         if (Handle == (unsigned long)(-1))
-            return 0x80004005ul;
+            return GR_GENERIC;
         const bool bOk = FsWrite(FileSystem, Handle, Value, 4);
         FsClose(FileSystem, Handle);
-        return bOk ? 0ul : 0x80004005ul;
+        return bOk ? GR_OK : GR_GENERIC;
     }
 
     // Keep the copied property value alive through serialization and unwind cleanup.
     struct FFlmScopedTypedValue
     {
-        unsigned long Words[5] = {};
-        ~FFlmScopedTypedValue() noexcept(false) { FlmReleaseTypedValue(Words); }
+        FShadingPropertyValue Value = {};
+        ~FFlmScopedTypedValue() noexcept(false) { FlmReleaseTypedValue(Value); }
     };
 
     // FUN_066f1fc0: typed load result is committed through Slot26 only
     // after successful I/O. Type6/default cases still commit their zero value.
     bool FlmLoadDeclaredParameter(FMaterialImpl* Material, void* FileSystem,
-                                  unsigned char* Entry, unsigned long Index)
+                                  FShadingPropertyRecord* Entry, unsigned long Index)
     {
-        FFlmScopedTypedValue Value;
-        const unsigned long Type = *(const unsigned long*)(Entry + 0x10);
-        Value.Words[0] = Type;
+        FFlmScopedTypedValue Scoped;
+        auto& Value = Scoped.Value;
+        const unsigned long Type = Entry->Current.Type;
+        Value.Type = Type;
         if (Type == 9)
         {
-            const char* Path = *(const char* const*)(Entry + 4);
-            unsigned long RawValue;
+            const char* Path = Entry->Name;
+            std::uint32_t RawValue;
             if (FlmReadPackedWord((IFileSystem*)FileSystem, Path, &RawValue) < 0)
                 return false;
-            const unsigned long Flags = *(const unsigned long*)Entry;
+            const unsigned long Flags = Entry->Flags;
             const int FieldIndex = (Flags & 0x20000) == 0 && (Flags & 0x40000) != 0 ? 1 : 0;
-            Value.Words[1] = FlmUnpackTwoBitField(RawValue, FieldIndex);
-            Material->StoreParameterValue(Index, Entry, Value.Words);
+            Value.Payload0 = FlmUnpackTwoBitField(RawValue, FieldIndex);
+            Material->StoreParameterValue(Index, Entry, &Value);
             return true;
         }
         if (Type >= 1 && Type <= 8 && Type != 6)
         {
-            const char* Path = *(const char* const*)(Entry + 4);
+            const char* Path = Entry->Name;
             FFileSystemDesc Desc;
             FlmBuildFileSystemDesc(&Desc, Path);
             IFileSystem* Fs = (IFileSystem*)FileSystem;
@@ -915,93 +898,92 @@ namespace
                 Fs->CloseFile(Handle);
                 if (!bOk)
                     return false; // Retail 066f2272 branches before buffer delete.
-                FlmAssignString(Value.Words, Buffer);
+                FlmAssignString(Value, Buffer);
                 delete[] Buffer;
             }
             else
             {
-                const unsigned long Size = Type == 3 ? 12ul : Type == 4 ? 16ul : 4ul;
-                const bool bOk = FsRead(Fs, Handle, Value.Words + 1, Size);
+                std::uint32_t Words[4];
+                const bool bOk = FsRead(Fs, Handle, Words, Value.PackedWordCount() * sizeof(Words[0]));
                 Fs->CloseFile(Handle);
                 if (!bOk)
                     return false;
+                Value.ReadPackedWords(Words);
                 if (Type == 8)
-                    Value.Words[1] = (Value.Words[1] >> 4) & 0xful;
+                    Value.Payload0 = (Value.Payload0 >> 4) & 0xful;
             }
         }
-        Material->StoreParameterValue(Index, Entry, Value.Words);
+        Material->StoreParameterValue(Index, Entry, &Value);
         return true;
     }
 
     bool FlmSaveParameterToFileSystem(FMaterialImpl* Material, void* FileSystem,
-                                      const unsigned char* Entry, unsigned long Index)
+                                      FShadingPropertyRecord* Entry, unsigned long Index)
     {
-        FFlmScopedTypedValue Value;
-        const unsigned long Type = *(const unsigned long*)(Entry + 0x10);
-        Value.Words[0] = Type;
-        const unsigned long* Raw = (const unsigned long*)(Material->GetParameterAddress(Index));
+        FFlmScopedTypedValue Scoped;
+        auto& Value = Scoped.Value;
+        const unsigned long Type = Entry->Current.Type;
+        Value.Type = Type;
+        const void* Raw = Material->GetParameterAddress(Index);
         if (Raw == nullptr)
             return false;
         switch (Type)
         {
-        case 4: Value.Words[4] = Raw[3]; [[fallthrough]];
-        case 3:
-            Value.Words[3] = Raw[2];
-            Value.Words[2] = Raw[1];
-            [[fallthrough]];
-        case 1: case 2: case 8: case 9: case 10:
-            Value.Words[1] = Raw[0];
+        case 2: case 3: case 4:
+            Value.ReadPackedWords(Raw);
+            break;
+        case 1: case 8: case 9: case 10:
+            Value.Payload0 = *static_cast<const unsigned long*>(Raw);
             break;
         case 5: case 7:
-            FlmAssignString(Value.Words, (const char*)(Raw[0]));
+            FlmAssignString(Value, *static_cast<const char* const*>(Raw));
             break;
         case 6:
-            FlmAssignInterface(Value.Words, (IDAComponent*)(Raw[0]));
+            FlmAssignInterface(Value, *static_cast<IDAComponent* const*>(Raw));
             break;
         default:
             break;
         }
-        const char* Path = *(const char* const*)(Entry + 4);
+        const char* Path = Entry->Name;
         if (Type == 6 || Type == 0 || Type > 9)
             return true;
         if (Type == 8)
         {
-            unsigned long Packed = 0;
+            std::uint32_t Packed = 0;
             const unsigned long Handle = FsOpen(FileSystem, Path);
             if (Handle != (unsigned long)(-1))
             {
-                unsigned long ReadValue;
+                std::uint32_t ReadValue;
                 if (FsRead(FileSystem, Handle, &ReadValue, 4))
                     Packed = ReadValue;
                 FsClose(FileSystem, Handle);
             }
-            Packed ^= (Packed ^ (Value.Words[1] << 4)) & 0xf0ul;
+            Packed ^= (Packed ^ (Value.Payload0 << 4)) & 0xf0ul;
             // 066f28cb / 066f2924 reread the path after filesystem callbacks.
-            const char* WritePath = *(const char* const*)(Entry + 4);
-            return (long)(FlmWriteSmallConfigValue(FileSystem, WritePath, &Packed)) >= 0;
+            const char* WritePath = Entry->Name;
+            return FlmWriteSmallConfigValue(FileSystem, WritePath, &Packed) >= 0;
         }
         if (Type == 9)
         {
-            unsigned long Packed = 0;
+            std::uint32_t Packed = 0;
             FlmReadPackedWord((IFileSystem*)(FileSystem), Path, &Packed);
-            const unsigned long Flags = *(const unsigned long*)(Entry);
+            const unsigned long Flags = Entry->Flags;
             const int FieldIndex = (Flags & 0x20000) == 0 && (Flags & 0x40000) != 0 ? 1 : 0;
-            FlmPackTwoBitField(&Packed, Value.Words[1], FieldIndex);
+            FlmPackTwoBitField(&Packed, Value.Payload0, FieldIndex);
             // 066f28cb / 066f2924 reread the path after filesystem callbacks.
-            const char* WritePath = *(const char* const*)(Entry + 4);
-            return (long)(FlmWriteSmallConfigValue(FileSystem, WritePath, &Packed)) >= 0;
+            const char* WritePath = Entry->Name;
+            return FlmWriteSmallConfigValue(FileSystem, WritePath, &Packed) >= 0;
         }
-        const void* Buffer = Value.Words + 1;
-        unsigned long Size = 4;
-        if (Type == 3)
-            Size = 12;
-        else if (Type == 4)
-            Size = 16;
-        else if (Type == 5 || Type == 7)
+        std::uint32_t Words[4];
+        const void* Buffer = Words;
+        unsigned long Size = Value.PackedWordCount() * sizeof(Words[0]);
+        if (Type == 5 || Type == 7)
         {
-            Buffer = (const char*)(Value.Words[1]);
-            Size = (unsigned long)(std::strlen((const char*)(Buffer))) + 1;
+            Buffer = reinterpret_cast<const char*>(Value.Payload0);
+            Size = std::strlen(static_cast<const char*>(Buffer)) + 1;
         }
+        else
+            Value.WritePackedWords(Words);
         const unsigned long Handle = FsOpenForWrite(FileSystem, Path);
         if (Handle == (unsigned long)(-1))
             return false;
@@ -2200,12 +2182,11 @@ GENRESULT DACOM_API FMaterialImpl::Initialize(IDAComponent* Outer)
 
     void* ParamBase = nullptr;
     const unsigned long ParamCount = GetParameterTable(&ParamBase);
-    unsigned char* Descriptors = (unsigned char*)(ParamBase);
+    auto* Descriptors = static_cast<FShadingPropertyRecord*>(ParamBase);
     TextureVerifyCount_ = 0;
     for (unsigned long Index = 0; Index < ParamCount; ++Index)
     {
-        const unsigned char* Entry = Descriptors + Index * kFlmParamDescSize;
-        if (*(const unsigned long*)(Entry + 0x10) == 7)
+        if (Descriptors[Index].Current.Type == 7)
             ++TextureVerifyCount_;
     }
     if (TextureVerifyCount_ != 0)
@@ -2228,9 +2209,8 @@ GENRESULT DACOM_API FMaterialImpl::Initialize(IDAComponent* Outer)
     }
     for (unsigned long Index = 0; Index < ParamCount; ++Index)
     {
-        unsigned char* Entry = Descriptors +
-                               Index * kFlmParamDescSize;
-        StoreParameterValue(Index, Entry, Entry + 0x10);
+        auto& Entry = Descriptors[Index];
+        StoreParameterValue(Index, &Entry, &Entry.Current);
     }
 
     if (Kind_ == KindHudAnim)
@@ -2251,15 +2231,15 @@ GENRESULT DACOM_API FMaterialImpl::LoadFromFileSystem(void* FileSystem)
     const unsigned long Count = GetParameterTable(&Base);
     for (unsigned long Index = 0; Index < Count; ++Index)
     {
-        unsigned char* Entry = (unsigned char*)(Base) + Index * kFlmParamDescSize;
-        if ((*Entry & 1) != 0)
+        auto* Entry = static_cast<FShadingPropertyRecord*>(Base) + Index;
+        if ((Entry->Flags & 1) != 0)
             continue;
         if (!FlmLoadDeclaredParameter(this, FileSystem, Entry, Index) &&
-            (*(const unsigned long*)(Entry) & 4) != 0)
+            (Entry->Flags & 4) != 0)
         {
             const char* Instance = bInstanceNameSet_ ? InstanceName_ : "(Unnamed)";
             const char* Class = ClassName();
-            const char* Description = *(const char* const*)(Entry + 8);
+            const char* Description = Entry->Description;
             char Message[0x2000];
             FlmFormatMessage(Message, "Unable to load parameter '%s' for '%s' (%s)\n",
                       Description, Instance, Class);
@@ -2279,14 +2259,14 @@ GENRESULT DACOM_API FMaterialImpl::SaveProperties(void* FileSystem)
     GENRESULT Result = GR_OK;
     for (unsigned long Index = 0; Index < Count; ++Index)
     {
-        unsigned char* Entry = (unsigned char*)(Base) + Index * kFlmParamDescSize;
-        if ((*Entry & 1) != 0)
+        auto* Entry = static_cast<FShadingPropertyRecord*>(Base) + Index;
+        if ((Entry->Flags & 1) != 0)
             continue;
         if (!FlmSaveParameterToFileSystem(this, FileSystem, Entry, Index))
         {
             const char* Instance = bInstanceNameSet_ ? InstanceName_ : "(Unnamed)";
             const char* Class = ClassName();
-            const char* Description = *(const char* const*)(Entry + 8);
+            const char* Description = Entry->Description;
             char Message[0x2000];
             FlmFormatMessage(Message, "Unable to save parameter '%s' for '%s' (%s)\n",
                       Description, Instance, Class);
@@ -2795,45 +2775,31 @@ GENRESULT DACOM_API FMaterialImpl::GetParameterValue(unsigned long Index, void* 
 
     FShadingPropertyValue* Result = (FShadingPropertyValue*)InOutDesc;
     if (Result->Type != RealType)
-        FlmReleaseTypedValue((unsigned long*)Result);
+        FlmReleaseTypedValue(*Result);
     Result->Type = RealType;
 
     void* Raw = GetParameterAddress(Index);
     if (Raw == nullptr)
         return (GENRESULT)-1;
-    const unsigned long* RawWords = (const unsigned long*)Raw;
-
-    // 066f1c29 reloads the output type after virtual Slot28 returns.
+    // Reload the tag after GetParameterAddress, which is a virtual call.
     switch (Result->Type)
     {
-    case 3:
-        Result->Payload2 = RawWords[2];
-        Result->Payload1 = RawWords[1];
-        Result->Payload0 = RawWords[0];
-        return GR_OK;
-    case 4:
-        Result->Payload3 = RawWords[3];
-        Result->Payload2 = RawWords[2];
-        Result->Payload1 = RawWords[1];
-        Result->Payload0 = RawWords[0];
-        return GR_OK;
-    case 1:
-    case 2:
-    case 8:
-    case 9:
-    case 10:
-        Result->Payload0 = RawWords[0];
-        return GR_OK;
-    case 5:
-    case 7:
-        FlmAssignString((unsigned long*)Result, (const char*)RawWords[0]);
-        return GR_OK;
+    case 2: case 3: case 4:
+        Result->ReadPackedWords(Raw);
+        break;
+    case 1: case 8: case 9: case 10:
+        Result->Payload0 = *static_cast<const unsigned long*>(Raw);
+        break;
+    case 5: case 7:
+        FlmAssignString(*Result, *static_cast<const char* const*>(Raw));
+        break;
     case 6:
-        FlmAssignInterface((unsigned long*)Result, (IDAComponent*)RawWords[0]);
-        return GR_OK;
+        FlmAssignInterface(*Result, *static_cast<IDAComponent* const*>(Raw));
+        break;
     default:
-        return GR_OK; // 066f1c2f -> 066f1d02 for unrecognized types.
+        break;
     }
+    return GR_OK;
 }
 
 GENRESULT DACOM_API FMaterialImpl::SetParameterValue(unsigned long Index, void* Value)
@@ -2983,38 +2949,59 @@ GENRESULT __thiscall FMaterialImpl::Setup()
     return GR_OK;
 }
 
+namespace
+{
+    float FlmPropertyFloat(unsigned long Payload)
+    {
+        const auto Bits = static_cast<std::uint32_t>(Payload);
+        float Value;
+        std::memcpy(&Value, &Bits, sizeof(Value));
+        return Value;
+    }
+
+    void FlmStoreLiveParameter(void* Raw, const FShadingPropertyValue& Value)
+    {
+        if (Raw == nullptr)
+            return;
+        switch (Value.Type)
+        {
+        case 2: case 3: case 4:
+            Value.WritePackedWords(Raw);
+            break;
+        case 1: case 8: case 9: case 10:
+            *static_cast<unsigned long*>(Raw) = Value.Payload0;
+            break;
+        case 5: case 7:
+            FlmAssignStringRaw(static_cast<void**>(Raw), Value);
+            break;
+        case 6:
+            FlmAssignInterfaceRaw(static_cast<void**>(Raw),
+                                  reinterpret_cast<IDAComponent*>(Value.Payload0));
+            break;
+        default:
+            break;
+        }
+    }
+}
+
 bool __thiscall FMaterialImpl::ValueWithinDeclaredRange(unsigned long Index, void* Entry, void* Value)
 {
-    // Require the declared type, then check the type-specific range.
-    const unsigned char* EntryBytes = (const unsigned char*)(Entry);
-    const unsigned long* ValueWords = (const unsigned long*)(Value);
-    const unsigned long EntryType = *(const unsigned long*)(EntryBytes + 0x10);
-    if (EntryType != ValueWords[0])
+    const auto& Record = *static_cast<const FShadingPropertyRecord*>(Entry);
+    const auto& Typed = *static_cast<const FShadingPropertyValue*>(Value);
+    if (Record.Current.Type != Typed.Type)
         return false;
+    if (Typed.Type < 2 || Typed.Type > 4)
+        return true;
 
-    unsigned long ComponentCount = 0;
-    if (EntryType == 2)
-        ComponentCount = 1;
-    else if (EntryType == 3)
-        ComponentCount = 3;
-    else if (EntryType == 4)
-        ComponentCount = 4;
-    else
-        return true; // non-range types: retail always accepts
-
-    const float* Lo = (const float*)(EntryBytes + 0x28); // sub-block 2 ("default")
-    const float* Hi = (const float*)(EntryBytes + 0x3C); // sub-block 3 ("range")
-    const float* Val = (const float*)(ValueWords + 1);  // Value+4
-
-    for (unsigned long Component = 0; Component < ComponentCount; ++Component)
+    float Lo[4], Hi[4], Val[4];
+    Record.Default.WritePackedWords(Lo);
+    Record.Saved.WritePackedWords(Hi);
+    Typed.WritePackedWords(Val);
+    for (unsigned int Component = 0; Component < Typed.PackedWordCount(); ++Component)
     {
-        // Upper TEST AH,0x41 / JNP rejects ordered <= (upper vs value).
-        // Lower TEST AH,0x1 / JZ rejects ordered >=; unordered passes both.
-        if ((double)(Val[Component]) >=
-            (double)(Hi[Component]) + kFlmVerifyEpsilon)
-            return false;
-        if ((double)(Val[Component]) <=
-            (double)(Lo[Component]) - kFlmVerifyEpsilon)
+        // Equality at the widened boundaries rejects, unordered comparisons pass.
+        if (static_cast<double>(Val[Component]) >= static_cast<double>(Hi[Component]) + kFlmVerifyEpsilon ||
+            static_cast<double>(Val[Component]) <= static_cast<double>(Lo[Component]) - kFlmVerifyEpsilon)
             return false;
     }
     return true;
@@ -3022,49 +3009,14 @@ bool __thiscall FMaterialImpl::ValueWithinDeclaredRange(unsigned long Index, voi
 
 GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, void* Entry, void* Value)
 {
+    const auto& Typed = *static_cast<const FShadingPropertyValue*>(Value);
+    const auto& Record = *static_cast<const FShadingPropertyRecord*>(Entry);
     // Wire families additionally update the packed colors after storing RGBA.
     if (Kind_ == KindWire || Kind_ == KindWire2)
     {
-        void* Raw = GetParameterAddress(Index);
-        if (Raw != nullptr)
-        {
-            const unsigned long* SrcWords = (const unsigned long*)(Value);
-            unsigned long* DestWords = (unsigned long*)(Raw);
-            switch (SrcWords[0])
-            {
-            case 3:
-                DestWords[2] = SrcWords[3];
-                DestWords[1] = SrcWords[2];
-                DestWords[0] = SrcWords[1];
-                break;
-            case 4:
-                DestWords[3] = SrcWords[4];
-                DestWords[2] = SrcWords[3];
-                DestWords[1] = SrcWords[2];
-                DestWords[0] = SrcWords[1];
-                break;
-            case 1:
-            case 2:
-            case 8:
-            case 9:
-            case 10:
-                DestWords[0] = SrcWords[1];
-                break;
-            case 5:
-            case 7:
-                FlmAssignStringRaw((void**)(Raw), SrcWords);
-                break;
-            case 6:
-                FlmAssignInterfaceRaw((void**)(Raw),
-                                      (IDAComponent*)(SrcWords[1]));
-                break;
-            default:
-                break;
-            }
-        }
+        FlmStoreLiveParameter(GetParameterAddress(Index), Typed);
 
-        const char* ShortTag = *(const char* const*)(
-            (const unsigned char*)(Entry) + 4);
+        const char* ShortTag = Record.Name;
         if (ShortTag[0] == 'D' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
         {
             MaterialBlock_[4] = MaterialBlock_[0];
@@ -3077,8 +3029,10 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
 
         if (Index == 0)
         {
-            const float* Components = (const float*)(
-                (const unsigned long*)(Value) + 1);
+            const float Components[] = {FlmPropertyFloat(Typed.Payload0),
+                                        FlmPropertyFloat(Typed.Payload1),
+                                        FlmPropertyFloat(Typed.Payload2),
+                                        FlmPropertyFloat(Typed.Payload3)};
             unsigned long Red;
             unsigned long Green;
             unsigned long Blue;
@@ -3119,63 +3073,27 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
     // Colorize has separate color and option-flag storage.
     if (Kind_ == KindColorize)
     {
-        const unsigned long* SrcWords = (const unsigned long*)(Value);
         if (Index == 0)
         {
-            MaterialBlock_[4] = *(const float*)(&SrcWords[1]);
-            MaterialBlock_[5] = *(const float*)(&SrcWords[2]);
-            MaterialBlock_[6] = *(const float*)(&SrcWords[3]);
+            MaterialBlock_[4] = FlmPropertyFloat(Typed.Payload0);
+            MaterialBlock_[5] = FlmPropertyFloat(Typed.Payload1);
+            MaterialBlock_[6] = FlmPropertyFloat(Typed.Payload2);
             MaterialBlock_[7] = 1.0f;
-            if (SrcWords[0] == 4)
-                ColorizeExtraW_ = *(const float*)(&SrcWords[4]);
+            if (Typed.Type == 4)
+                ColorizeExtraW_ = FlmPropertyFloat(Typed.Payload3);
             return GR_OK;
         }
         if (Index == 0xA)
         {
             // `Index==0xA` (10): writes Value[1] into this+0x6C (ColorizeOptionsFlags_) -- raw
             // dword copy, confirmed flmaterials.dll.txt 11707-11716.
-            ColorizeOptionsFlags_ = SrcWords[1];
+            ColorizeOptionsFlags_ = Typed.Payload0;
             return GR_OK;
         }
 
-        void* Raw = GetParameterAddress(Index);
-        if (Raw != nullptr)
-        {
-            unsigned long* DestWords = (unsigned long*)(Raw);
-            switch (SrcWords[0])
-            {
-            case 3:
-                DestWords[2] = SrcWords[3];
-                DestWords[1] = SrcWords[2];
-                DestWords[0] = SrcWords[1];
-                break;
-            case 4:
-                DestWords[3] = SrcWords[4];
-                DestWords[2] = SrcWords[3];
-                DestWords[1] = SrcWords[2];
-                DestWords[0] = SrcWords[1];
-                break;
-            case 1:
-            case 2:
-            case 8:
-            case 9:
-            case 10:
-                DestWords[0] = SrcWords[1];
-                break;
-            case 5:
-            case 7:
-                FlmAssignStringRaw((void**)(Raw), SrcWords);
-                break;
-            case 6:
-                FlmAssignInterfaceRaw((void**)(Raw), (IDAComponent*)(SrcWords[1]));
-                break;
-            default:
-                break;
-            }
-        }
+        FlmStoreLiveParameter(GetParameterAddress(Index), Typed);
 
-        const char* ShortTag = *(const char* const*)(
-            (const unsigned char*)(Entry) + 4);
+        const char* ShortTag = Record.Name;
         if (ShortTag[0] == 'D' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
         {
             MaterialBlock_[4] = MaterialBlock_[0];
@@ -3189,47 +3107,10 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
         return GR_OK;
     }
 
-    void* Raw = GetParameterAddress(Index);
-    if (Raw != nullptr)
-    {
-        const unsigned long* SrcWords = (const unsigned long*)(Value);
-        unsigned long* DestWords = (unsigned long*)(Raw);
-        switch (SrcWords[0])
-        {
-        case 3:
-            DestWords[2] = SrcWords[3];
-            DestWords[1] = SrcWords[2];
-            DestWords[0] = SrcWords[1];
-            break;
-        case 4:
-            DestWords[3] = SrcWords[4];
-            DestWords[2] = SrcWords[3];
-            DestWords[1] = SrcWords[2];
-            DestWords[0] = SrcWords[1];
-            break;
-        case 1:
-        case 2:
-        case 8:
-        case 9:
-        case 10:
-            DestWords[0] = SrcWords[1];
-            break;
-        case 5:
-        case 7:
-            FlmAssignStringRaw((void**)(Raw), SrcWords);
-            break;
-        case 6:
-            FlmAssignInterfaceRaw((void**)(Raw),
-                                  (IDAComponent*)(SrcWords[1]));
-            break;
-        default:
-            break;
-        }
-    }
+    FlmStoreLiveParameter(GetParameterAddress(Index), Typed);
 
     // 066f2b21..066f2c9d: the entry and its ShortTag are required by retail.
-    const char* ShortTag = *(const char* const*)(
-        (const unsigned char*)(Entry) + 4);
+    const char* ShortTag = Record.Name;
     if (ShortTag[0] == 'D' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
     {
         MaterialBlock_[4] = MaterialBlock_[0];
@@ -3553,25 +3434,20 @@ GENRESULT FMaterialImpl::BindColorize(void* Context)
         // binding, then destroys range/default/current before releasing Batched.
         struct FScopedParameterDescriptor
         {
-            unsigned long Words[kFlmParamDescSize / sizeof(unsigned long)] = {};
-            ~FScopedParameterDescriptor() noexcept(false) { FlmResetDescriptorEntry(Words); }
+            FShadingPropertyRecord Record = {};
+            ~FScopedParameterDescriptor() noexcept(false) { FlmResetDescriptorEntry(Record); }
         } Descriptor;
 
-        const GENRESULT DescriptorResult = Submit->ReplacedMaterial->GetParameterDescriptor(5, Descriptor.Words);
+        const GENRESULT DescriptorResult = Submit->ReplacedMaterial->GetParameterDescriptor(5, &Descriptor.Record);
         if (DescriptorResult == GR_OK)
         {
-            const char* ShortTag = (const char*)(Descriptor.Words[1]);
-            // 066f4def..066f4dfc: compare two characters, no length/null test.
+            const char* ShortTag = Descriptor.Record.Name;
             if (ShortTag[0] == 'O' && ShortTag[1] == 'c')
             {
-                struct FScopedParameterValue
-                {
-                    unsigned long Words[5] = {2, 0, 0, 0, 0};
-                    ~FScopedParameterValue() noexcept(false) { FlmReleaseTypedValue(Words); }
-                } Value;
-                Submit->ReplacedMaterial->GetParameterValue(5, Value.Words);
-                float CandidateOpacity;
-                std::memcpy(&CandidateOpacity, &Value.Words[1], sizeof(CandidateOpacity));
+                FFlmScopedTypedValue Scope;
+                Scope.Value.Type = 2;
+                Submit->ReplacedMaterial->GetParameterValue(5, &Scope.Value);
+                const float CandidateOpacity = FlmPropertyFloat(Scope.Value.Payload0);
                 // FLD float / FMUL float / FSTP float: multiply before rounding.
                 Opacity = (float)((double)(CandidateOpacity) *
                                              (double)(Opacity));

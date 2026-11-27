@@ -25,6 +25,41 @@ struct FShadingPropertyValue
     unsigned long Payload2;   // +0x0C
     unsigned long Payload3;   // +0x10
 
+    unsigned int PackedWordCount() const
+    {
+        return Type == 3 ? 3 : Type == 4 ? 4 : 1;
+    }
+
+    void ReadPackedWords(const void* Source)
+    {
+        std::uint32_t Words[4];
+        const unsigned int Count = PackedWordCount();
+        std::memcpy(Words, Source, Count * sizeof(Words[0]));
+        Payload0 = Words[0];
+        if (Count >= 3)
+        {
+            Payload1 = Words[1];
+            Payload2 = Words[2];
+        }
+        if (Count == 4)
+            Payload3 = Words[3];
+    }
+
+    void WritePackedWords(void* Destination) const
+    {
+        // Only read the payload words defined by the active tag.
+        std::uint32_t Words[4];
+        const unsigned int Count = PackedWordCount();
+        Words[0] = static_cast<std::uint32_t>(Payload0);
+        if (Count >= 3)
+        {
+            Words[1] = static_cast<std::uint32_t>(Payload1);
+            Words[2] = static_cast<std::uint32_t>(Payload2);
+        }
+        if (Count == 4)
+            Words[3] = static_cast<std::uint32_t>(Payload3);
+        std::memcpy(Destination, Words, Count * sizeof(Words[0]));
+    }
     void SetType(unsigned long NewType)
     {
         // Changing the tag releases its old owned payload; the same tag preserves it.
@@ -142,11 +177,11 @@ struct FShadingPropertyRecord
     FShadingPropertyValue Saved;            // +0x38
 };
 
-static_assert(sizeof(FShadingPropertyValue) == 0x14, "retail typed property value stride");
-static_assert(offsetof(FShadingPropertyRecord, Current) == 0x10, "property current +0x10");
-static_assert(offsetof(FShadingPropertyRecord, Default) == 0x24, "property default +0x24");
-static_assert(offsetof(FShadingPropertyRecord, Saved) == 0x38, "property saved +0x38");
-static_assert(sizeof(FShadingPropertyRecord) == 0x4C, "retail property record stride");
+static_assert(sizeof(FShadingPropertyValue) == 5 * sizeof(unsigned long), "native tagged property value layout");
+static_assert(offsetof(FShadingPropertyRecord, Current) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(FShadingPropertyRecord, Default) == (sizeof(void*) == 4 ? 0x24 : 0x48));
+static_assert(offsetof(FShadingPropertyRecord, Saved) == (sizeof(void*) == 4 ? 0x38 : 0x70));
+static_assert(sizeof(FShadingPropertyRecord) == (sizeof(void*) == 4 ? 0x4C : 0x98));
 
 static const char kIidImaData[] = "IMAData";
 static const char kIidImaInstance[] = "IMAInstance";
