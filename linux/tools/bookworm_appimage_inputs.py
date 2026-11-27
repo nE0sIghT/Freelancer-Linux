@@ -70,6 +70,12 @@ def manifest(args):
         libraries[name] = str(libdecor / "lib/libdecor/plugins-1" / name)
     notices["libdecor/LICENSE"] = str(libdecor / "share/licenses/libdecor/LICENSE")
 
+    if args.vkbasalt:
+        prefix = args.vkbasalt.absolute()
+        libraries["libvkbasalt.so"] = str(prefix / "lib/libvkbasalt.so")
+        for name in ("LICENSE", "ReShade-LICENSE.md", "source.tar.gz", "SOURCE.txt"):
+            notices["vkbasalt/" + name] = str(prefix / "share/licenses/vkbasalt" / name)
+
     # GTK and GIO find these via runtime module discovery, not ELF NEEDED.
     for name, package, relative in (
         ("libcanberra-gtk-module.so", "libcanberra-gtk3-module",
@@ -129,6 +135,7 @@ def main():
     parser.add_argument("--dxvk", type=Path, required=True)
     parser.add_argument("--dxvk-source", type=Path, required=True)
     parser.add_argument("--libdecor", type=Path, required=True)
+    parser.add_argument("--vkbasalt", type=Path)
     parser.add_argument("--host-allowlist", type=Path,
                         default=Path(__file__).resolve().parents[1] / "appimage/bookworm-host-libraries.txt")
     args = parser.parse_args()

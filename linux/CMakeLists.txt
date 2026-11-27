@@ -307,6 +307,7 @@ if(FL_BUILD_LINUX_CORE)
       DESTINATION bin COMPONENT appimage EXCLUDE_FROM_ALL)
     install(FILES
       tools/install_game_data.py tools/install_hd_pack.py
+      tools/install_hd_shaders.py tools/hd_shader_files.json
       tools/prepare_game_resources.py tools/generate_eula_text.py
       DESTINATION tools COMPONENT appimage EXCLUDE_FROM_ALL)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/hd_packs.json")

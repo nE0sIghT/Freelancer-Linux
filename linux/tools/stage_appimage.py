@@ -120,6 +120,17 @@ def stage_appimage(args):
                 target = Path("../.." if relative_dir.startswith("gtk-") else "..") / "bin" / name
                 (directory / name).symlink_to(target)
 
+        if (stage / "bin/libvkbasalt.so").is_file():
+            layers = stage / "vulkan/explicit_layer.d"
+            layers.mkdir(parents=True)
+            layer = {"file_format_version": "1.0.0", "layer": {
+                "name": "VK_LAYER_VKBASALT_post_processing", "type": "GLOBAL",
+                "library_path": "../../bin/libvkbasalt.so", "api_version": "1.3.223",
+                "implementation_version": "1", "description": "Freelancer postprocessing",
+                "functions": {"vkGetInstanceProcAddr": "vkBasalt_GetInstanceProcAddr",
+                              "vkGetDeviceProcAddr": "vkBasalt_GetDeviceProcAddr"}}}
+            (layers / "vkBasalt.json").write_text(json.dumps(layer, indent=2) + "\n")
+
         provenance = {
             "source_sha": args.source_sha,
             "architecture": args.architecture,

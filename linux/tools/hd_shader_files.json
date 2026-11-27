@@ -1,0 +1,52 @@
+{
+  "repository": "FLHDE/freelancer-hd-edition",
+  "commit": "45145d95bf1c675772373e510e1d535eedfdee37",
+  "directory": "EXE/reshade-shaders/Shaders",
+  "files": [
+    {
+      "name": "CAS.fx",
+      "size": 6979,
+      "sha256": "91b98e9d3335cb8f21159ef4b55aed43e2b5c56a1fadede54d348408e41b357a"
+    },
+    {
+      "name": "Colourfulness.fx",
+      "size": 4915,
+      "sha256": "0add0a1e22ff62f1bee8b61d6bbc49d2e162dedf055bb6d167425706a4725c04"
+    },
+    {
+      "name": "Deband.fx",
+      "size": 9551,
+      "sha256": "8959ca995090bc89762cc0bf4ba3bb1ffcffdf143e9e0ddaf84f0e004b53dd29"
+    },
+    {
+      "name": "FakeHDR.fx",
+      "size": 2879,
+      "sha256": "f6ca5ed2c4f0698695cca7fc0a2b917e1934b6cb34064a0bc7aa098051727cf9"
+    },
+    {
+      "name": "MagicBloom.fx",
+      "size": 17741,
+      "sha256": "00db2d3822b7c1a03e4bf2bb6499cd5bc1636c63cf072edbb84c445715e8ab8d"
+    },
+    {
+      "name": "ReShade.fxh",
+      "size": 4250,
+      "sha256": "6dabfbbaf968c3871905d2ea17f96572ff7b1cec01310b5d0e5252b66b30174f"
+    },
+    {
+      "name": "ReShadeUI.fxh",
+      "size": 9930,
+      "sha256": "78adf672df47460297eb9fe6dd238d2aafa24510b52b84feb1a745dff70eb901"
+    },
+    {
+      "name": "Tonemap.fx",
+      "size": 2000,
+      "sha256": "bbe2e7eb8d6f9fb4316bad8c85b5bfd1d98f0903d2cd962fd5d4c0ebbde3c5f3"
+    }
+  ],
+  "preset": {
+    "path": "EXE/ReShadePreset.ini",
+    "size": 1003,
+    "sha256": "c69fdff5c1e42f4e4a8b3e25bf61ac5a5a507ad3228afb6358d0b33d8b1617be"
+  }
+}

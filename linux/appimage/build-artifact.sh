@@ -48,6 +48,9 @@ if ! python3 "$tools/build_dxvk.py" --arch "$arch" --jobs "$jobs" \
     exit 1
 fi
 
+bash "$src/linux/appimage/build-vkbasalt.sh" "$arch" "$work/vkbasalt" \
+    "$work/dxvk/source/include/vulkan/include" "$work/dxvk/source/include/spirv/include"
+
 cd "$src"
 cmake --preset "$preset" -B "$work/client" -DBUILD_TESTING=OFF \
     -DFL_FFMPEG_ROOT="$work/ffmpeg/install" \
@@ -59,7 +62,8 @@ cd "$work"
 
 python3 "$tools/bookworm_appimage_inputs.py" --architecture "$arch" \
     --sdl sdl/install --ffmpeg ffmpeg/install --dxvk dxvk/install \
-    --dxvk-source dxvk/source --libdecor libdecor/install > dependencies.json
+    --dxvk-source dxvk/source --libdecor libdecor/install \
+    --vkbasalt vkbasalt/install > dependencies.json
 allowlist="$src/linux/appimage/bookworm-host-libraries.txt"
 python3 "$tools/stage_appimage.py" --architecture "$arch" \
     --project-install client-install --output stage --source-sha "$commit" \

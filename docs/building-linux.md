@@ -188,10 +188,23 @@ The launcher can import an original ISO through the existing data installer,
 including the optional HD movie download. Installation runs asynchronously;
 Cancel terminates its process group and the importer unwinds its temporary
 work directory. The base game destination must not already exist. Installing
-individual HD texture/music packs into an existing installation remains work
-in progress until its pinned catalog is installed. The anti-aliasing and
-anisotropic-filtering selectors are active and persist their selections. Game acceptance of the launcher remains separate from the
-synthetic desktop checks.
+individual HD components is available for base interiors/planetscapes,
+character models, icons/HUD backgrounds and DATA draw-distance overrides.
+Downloads are pinned to source commits and verified against Git blob IDs;
+original files are backed up for removal. Texture packs also update existing
+language DATA overlays. Text resource conversion and HQ music are still pending.
+The anti-aliasing, anisotropic-filtering and log-level selectors persist their
+selections; warnings are the default verbosity.
+
+Postprocessing offers Off, built-in CAS, and an adapted HD shader preset.
+The native i686 vkBasalt layer is bundled with its licenses. HD shader sources
+are downloaded on demand into `$XDG_DATA_HOME/freelancer/graphics/hd-45145d95`
+(default `~/.local/share/`) and retain their original notices. The pinned preset
+activates Colourfulness, FakeHDR, MagicBloom, Tonemap, CAS and Deband. Native CAS
+replaces the upstream CAS shader; Deband uses 8-bit color, and zero-intensity
+lens dirt is omitted. This is not the Windows ReShade injector or display HDR.
+Shader startup and device resize were checked on native D3D8/DXVK; appearance
+and game acceptance remain to be checked by the player. Assets are not bundled.
 
 Native RP8 has an optional `[RenderPipeline]` key in `DACOM.INI`:
 `TEXTURE_MAX_ANISOTROPY = 1` keeps original filtering; values such as 2, 4, 8

@@ -16,7 +16,7 @@
 
 namespace {
 struct Launcher {
-    GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *anisotropy{}, *status{};
+    GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *anisotropy{}, *logging{}, *postprocessing{}, *status{};
     GKeyFile* config = g_key_file_new();
     GSubprocess* installer = nullptr;
     GtkWidget *progress{}, *playButton{}, *installButton{}, *packsButton{};
@@ -24,7 +24,7 @@ struct Launcher {
     std::vector<std::vector<std::string>> jobs;
     std::size_t jobIndex = 0;
     std::string jobCaption;
-    bool cancelled = false;
+    bool cancelled = false, launchAfterJob = false;
     std::string configPath, executable;
     std::vector<std::string> arguments;
     bool explicitData = false, explicitLanguage = false, play = false;
@@ -104,6 +104,7 @@ gboolean pulse_progress(gpointer opaque) {
     return G_SOURCE_CONTINUE;
 }
 void run_job(Launcher& app);
+void start(GtkButton*, gpointer);
 void installed(GObject* object, GAsyncResult* result, gpointer opaque) {
     auto& app = *static_cast<Launcher*>(opaque);
     gchar *output = nullptr, *diagnostic = nullptr;
@@ -122,6 +123,8 @@ void installed(GObject* object, GAsyncResult* result, gpointer opaque) {
     if (app.cancelTimeout) g_source_remove(app.cancelTimeout);
     app.cancelTimeout = 0;
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(app.progress), ok ? 1.0 : 0.0);
+    const bool resumePlay = ok && !app.cancelled && app.launchAfterJob;
+    app.launchAfterJob = false;
     const char* message = app.cancelled ? "Installation cancelled." : ok ? app.jobCaption.c_str() :
         error ? error->message : diagnostic && *diagnostic ? diagnostic : "Installation failed.";
     gtk_label_set_text(GTK_LABEL(app.status), message);
@@ -132,6 +135,7 @@ void installed(GObject* object, GAsyncResult* result, gpointer opaque) {
     g_free(diagnostic);
     g_clear_error(&error);
     g_clear_object(&app.installer);
+    if (resumePlay) start(nullptr, &app);
 }
 void installer_group(gpointer) { setpgid(0, 0); }
 void run_job(Launcher& app) {
@@ -163,6 +167,7 @@ void run_jobs(Launcher& app, std::vector<std::vector<std::string>> jobs,
     app.jobs = std::move(jobs);
     app.jobIndex = 0;
     app.cancelled = false;
+    app.launchAfterJob = false;
     app.jobCaption = complete;
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(app.progress), 0.0);
     gtk_widget_set_sensitive(app.playButton, FALSE);
@@ -279,6 +284,50 @@ void select_packs(GtkButton*, gpointer opaque) {
     g_strfreev(groups);
     g_key_file_free(index);
 }
+std::filesystem::path shader_root() {
+    return std::filesystem::absolute(std::filesystem::path(g_get_user_data_dir()) /
+        "freelancer/graphics/hd-45145d95");
+}
+bool configure_postprocessing(Launcher& app) {
+    const auto choice = app.get("postprocessing", "off");
+    if (choice == "off") return true;
+    const auto payload = std::filesystem::path(app.executable).parent_path().parent_path();
+    const auto layers = payload / "vulkan/explicit_layer.d";
+    if (!std::filesystem::is_regular_file(layers / "vkBasalt.json")) {
+        std::fputs("freelancer: this runtime has no postprocessing layer\n", stderr);
+        return false;
+    }
+    std::string configuration;
+    if (choice == "hd") {
+        configuration = (shader_root() / "vkBasalt.conf").string();
+        if (!std::filesystem::is_regular_file(configuration)) {
+            std::fputs("freelancer: open the launcher to install the HD shader preset\n", stderr);
+            return false;
+        }
+    } else if (choice == "cas") {
+        configuration = (std::filesystem::path(app.configPath).parent_path() / "launcher-vkbasalt.conf").string();
+        GError* error = nullptr;
+        if (!g_file_set_contents(configuration.c_str(), "effects = cas\ncasSharpness = 0.8\n", -1, &error)) {
+            std::fprintf(stderr, "freelancer: %s\n", error->message);
+            g_clear_error(&error);
+            return false;
+        }
+    } else return true;
+    const char* oldPath = std::getenv("VK_ADD_LAYER_PATH");
+    const std::string layerPath = layers.string() + (oldPath && *oldPath ? std::string(":") + oldPath : "");
+    setenv("VK_ADD_LAYER_PATH", layerPath.c_str(), 1);
+    const char* oldLayers = std::getenv("VK_INSTANCE_LAYERS");
+    const std::string name = "VK_LAYER_VKBASALT_post_processing";
+    const std::string previous = oldLayers ? oldLayers : "";
+    const bool alreadyEnabled = (":" + previous + ":").find(":" + name + ":") != std::string::npos;
+    const std::string enabled = alreadyEnabled ? previous : previous.empty() ? name : previous + ":" + name;
+    setenv("VK_INSTANCE_LAYERS", enabled.c_str(), 1);
+    setenv("ENABLE_VKBASALT", "1", 0);
+    setenv("VKBASALT_CONFIG_FILE", configuration.c_str(), 0);
+    const char* log = std::getenv("FREELANCER_LOG_LEVEL");
+    setenv("VKBASALT_LOG_LEVEL", log ? log : "warn", 0);
+    return true;
+}
 void start(GtkButton*, gpointer opaque) {
     auto& app = *static_cast<Launcher*>(opaque);
     const char* data = gtk_entry_get_text(GTK_ENTRY(app.data));
@@ -295,6 +344,22 @@ void start(GtkButton*, gpointer opaque) {
     app.set("multisample", samples ? samples : "0");
     const gchar* anisotropy = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.anisotropy));
     app.set("anisotropy", anisotropy ? anisotropy : "0");
+    const gchar* logLevel = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.logging));
+    app.set("log_level", logLevel ? logLevel : "warn");
+    if (app.postprocessing) {
+        const gchar* post = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.postprocessing));
+        app.set("postprocessing", post ? post : "off");
+        if (app.get("postprocessing", "off") == "hd" &&
+            !std::filesystem::is_regular_file(shader_root() / "vkBasalt.conf")) {
+            const auto installer = std::filesystem::path(app.executable).parent_path().parent_path() /
+                "tools/install_hd_shaders.py";
+            run_jobs(app, {{"python3", installer.string(), "--destination", shader_root().string()}},
+                     "HD shader preset installed.");
+            app.launchAfterJob = app.installer != nullptr;
+            return;
+        }
+    }
+
 
     const auto parent = std::filesystem::path(app.configPath).parent_path();
     if (g_mkdir_with_parents(parent.c_str(), 0700) != 0) {
@@ -348,10 +413,13 @@ int play_saved(Launcher& app) {
     if (!hasWindowMode) app.arguments.push_back(app.get("fullscreen", "true") == "true" ? "-F" : "+F");
     if (!hasResolution && app.get("resolution", "current") != "current")
         setenv("FREELANCER_RESOLUTION", app.get("resolution", "current").c_str(), 1);
+    if (!std::getenv("FREELANCER_LOG_LEVEL"))
+        setenv("FREELANCER_LOG_LEVEL", app.get("log_level", "warn").c_str(), 1);
     if (!std::getenv("FREELANCER_MSAA"))
         setenv("FREELANCER_MSAA", app.get("multisample", "0").c_str(), 1);
     if (!std::getenv("FREELANCER_ANISOTROPY"))
         setenv("FREELANCER_ANISOTROPY", saved_anisotropy(app).c_str(), 1);
+    if (!configure_postprocessing(app)) return 1;
     g_key_file_free(app.config);
     return execute(app);
 }
@@ -469,6 +537,35 @@ int main(int argc, char** argv) {
     }
     gtk_widget_set_sensitive(app.anisotropy, explicitAnisotropy == nullptr);
     row(box, "Anisotropic filtering", app.anisotropy);
+    app.logging = gtk_combo_box_text_new();
+    const char* explicitLogLevel = std::getenv("FREELANCER_LOG_LEVEL");
+    const std::string requestedLogLevel = explicitLogLevel ? explicitLogLevel : app.get("log_level", "warn");
+    const char* const logIds[] = {"error", "warn", "info", "debug", "trace"};
+    const char* const logLabels[] = {"Error", "Warnings", "Info", "Debug", "Trace"};
+    for (std::size_t n = 0; n < 5; ++n)
+        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.logging), logIds[n], logLabels[n]);
+    // The engine treats any unrecognized value as the default (Warnings), so an
+    // unknown saved or environment value shows that selection too.
+    if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.logging), requestedLogLevel.c_str()))
+        gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.logging), "warn");
+    gtk_widget_set_sensitive(app.logging, explicitLogLevel == nullptr);
+    gtk_widget_set_tooltip_text(app.logging,
+        explicitLogLevel ? "Overridden by FREELANCER_LOG_LEVEL in the environment." :
+        "Engine log verbosity (FREELANCER_LOG_LEVEL).");
+    row(box, "Logging", app.logging);
+    const auto layerManifest = std::filesystem::path(app.executable).parent_path().parent_path() /
+        "vulkan/explicit_layer.d/vkBasalt.json";
+    if (std::filesystem::is_regular_file(layerManifest)) {
+        app.postprocessing = gtk_combo_box_text_new();
+        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "off", "Off");
+        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "cas", "CAS sharpening");
+        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "hd", "HD shader preset (download)");
+        if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.postprocessing), app.get("postprocessing", "off").c_str()))
+            gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.postprocessing), "off");
+        gtk_widget_set_tooltip_text(app.postprocessing, "HD preset: six effects from Freelancer HD Edition; downloaded into your graphics cache.");
+        row(box, "Postprocessing", app.postprocessing);
+    }
+
 
 
     app.status = gtk_label_new("Choose settings, then Play. Command-line options take priority.");
