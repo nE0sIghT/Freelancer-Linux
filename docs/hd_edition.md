@@ -165,15 +165,18 @@ Installer options not applied in the
 installation (LevelRequirements, AdvWideHUD, SkippableCutscenes, TopDownTargetView,
 Windowed/Borderless, DoNotPauseOnAltTab) are candidates for runtime settings.
 
-## DLSS feasibility checkpoint (2026-11-27)
+## DLSS support
 
 This is an integration assessment, not implemented DLSS support. The examined
 public SDK is NVIDIA DLSS `v310.9.16`, commit
 [`9981c6350dc58c0ce21f024fd65e31e851c31689`](https://github.com/NVIDIA/DLSS/tree/9981c6350dc58c0ce21f024fd65e31e851c31689).
-The SDK tree supplies Linux x86_64 and aarch64 libraries, not Linux i686
-libraries. Our main client and its native DXVK are i686. A 64-bit SDK library
+The [SDK library tree](https://github.com/NVIDIA/DLSS/tree/9981c6350dc58c0ce21f024fd65e31e851c31689/lib)
+supplies Linux x86_64 and aarch64 libraries, not Linux i686 libraries. Our main client and its native DXVK are i686. A 64-bit SDK library
 cannot be loaded into that process; a separate graphics process or an amd64
-client would be an architectural change. DLSS is not available in the current i686 build.
+client would be an architectural change. The integration decision for the
+supported i686 runtime is to leave DLSS unavailable: the official SDK does not
+supply its required native library for that architecture. Graphics settings
+continue to use the implemented DXVK and postprocessing controls.
 
 Separate the features rather than treating the DLSS name as one switch:
 
