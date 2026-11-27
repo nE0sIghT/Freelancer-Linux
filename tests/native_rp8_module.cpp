@@ -116,9 +116,18 @@ static void material_pixels(IRenderPipeline* pipeline)
         require(pipeline->EndScene() == GR_OK, "end textured RP8 scene");
     };
     unsigned format = TexConvert::kA8R8G8B8;
+    unsigned alphaClass = 21; // DAA8 starts with A8R8G8B8.
     void* texture = nullptr;
-    require(pipeline->CreateTexture(2, 2, &format, 1, 0, &texture) == GR_OK && texture,
-            "create actual RP8 managed texture");
+    require(pipeline->CreateTexture(2, 2, &alphaClass, 1, 0, &texture) == GR_OK && texture,
+            "create actual RP8 managed texture from DAA8");
+    int selectedFormat = 0;
+    require(pipeline->GetTextureFormat(texture, &selectedFormat) == GR_OK &&
+            selectedFormat == TexConvert::kA8R8G8B8, "DAA8 selects A8R8G8B8");
+    unsigned opaqueClass = 15; // DAOP.
+    void* opaqueTexture = nullptr;
+    require(pipeline->CreateTexture(2, 2, &opaqueClass, 1, 0, &opaqueTexture) == GR_OK && opaqueTexture,
+            "create actual RP8 managed texture from DAOP");
+    require(pipeline->DestroyTexture(opaqueTexture) == GR_OK, "release DAOP texture");
     const DWORD samples[] = {0x80ff0000, 0x80ff0000, 0x80ff0000, 0x80ff0000};
     require(pipeline->SetTextureLevelData(texture, 0, 2, 2, 8, &format,
             samples, nullptr, nullptr) == GR_OK, "actual RP8 D3DX/TexConvert texture upload");

@@ -1484,6 +1484,12 @@ bool FDirectX8::CheckTextureFormat(unsigned int Format, unsigned long Usage, D3D
     }
     if (Format == 0)
         return false;
+#if defined(__linux__)
+    // These pfenum entries name engine format classes. CreateTexture resolves
+    // them through the catalog before DXVK can check a concrete D3D format.
+    if (Format >= 15 && Format < sizeof(kPfToD3d) / sizeof(kPfToD3d[0]))
+        return false;
+#endif
     // this+0x378 gate (rp8.dll.c:5208): TEXTURE_ALLOW_8BIT (default disabled) blocks D3DFMT_P8.
     if (PipelineStates_[PipelineStateAllow8Bit].Value == 0 && Format == 1)
         return false;

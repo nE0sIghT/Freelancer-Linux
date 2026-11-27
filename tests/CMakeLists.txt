@@ -425,6 +425,7 @@ if(TARGET RP8)
     -s "-screen 0 1600x1080x24 -nolisten tcp"
     "$<TARGET_FILE:native-rp8-module>" "${FL_BIN_DIR}" --frame)
   set_tests_properties(native-rp8-frame PROPERTIES TIMEOUT 45 LABELS "gpu"
+    FAIL_REGULAR_EXPRESSION "ConvertFormat: Unknown format encountered: (943800644|1347371332)"
     ENVIRONMENT "DXVK_WSI_DRIVER=SDL3;SDL_VIDEODRIVER=x11;DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null")
 endif()
 
