@@ -183,9 +183,10 @@ struct IEngineComponent : IDAComponent
 // Raw DWORD tokens use explicit bit-preserving transport at animation boundaries.
 inline void* AsOpaqueDword(float Value)
 {
-    unsigned long Bits = 0;
+    std::uint32_t Bits;
+    static_assert(sizeof(Bits) == sizeof(Value));
     std::memcpy(&Bits, &Value, sizeof(Bits));
-    return (void*)Bits;
+    return reinterpret_cast<void*>(static_cast<std::uintptr_t>(Bits));
 }
 
 inline void* AsOpaqueDword(int Value)
@@ -202,8 +203,10 @@ inline void* AsOpaqueDword(unsigned long Value)
 // engbase.h types as float (EvalPlayback's Time / Scale).
 inline float FloatFromOpaqueDword(void* Value)
 {
-    float Out = 0.0f;
-    std::memcpy(&Out, &Value, sizeof(Out));
+    const auto Bits = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(Value));
+    float Out;
+    static_assert(sizeof(Bits) == sizeof(Out));
+    std::memcpy(&Out, &Bits, sizeof(Out));
     return Out;
 }
 
