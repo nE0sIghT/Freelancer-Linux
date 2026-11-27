@@ -1,4 +1,4 @@
-# Building Freelancer Decomp for Linux
+# Building Freelancer for Linux
 
 See the [project README](../README.md) for dependencies and basic build commands. Game data is needed at runtime. The source build and its synthetic tests run without it.
 
