@@ -30,6 +30,8 @@ namespace Archetype
 // The engine-instance handle a RoomObject answers with when it has none (FUN_00450870 -1).
 static void* const kRoomObjectNoInstance = reinterpret_cast<void*>(static_cast<intptr_t>(-1));
 
+struct FThorn_Scene;
+
 // RoomObject (RTTI .?AVRoomObject@@) -- the base of every object a room draws. The ctor
 // FUN_005593d0(Owner) appends it to DAT_00679a10 and the dtor FUN_005594b0 releases its
 // material entries and takes it out again. FUN_0044b570 walks that list three times, once per
@@ -57,12 +59,12 @@ struct FRoomObject
     virtual void Slot11(unsigned long Cookie, int const* Point); // 11 +0x2c no-op (RET 8)
     virtual void Slot12(unsigned long Cookie, int const* Point); // 12 +0x30 no-op (RET 8)
 
-    // FUN_00559590 -- AmbientSource's +0x6c (three ints, 0..255 each), or null.
-    int const* GetAmbientOverride() const;
+    // FUN_00559590: copy the attached scene's three ambient color words.
+    bool GetAmbientOverride(int (&Rgb)[3]) const;
 
     unsigned char bNoUpdate;      // +0x04 FUN_00558ac0 skips slot 5 while it is set
     FRoomRuntime* Owner;          // +0x08 the room whose FUN_0044b570 draws this object
-    void* AmbientSource;          // +0x0c FUN_00559590 hands back its +0x6c (three ints)
+    FThorn_Scene const* AmbientSource; // +0x0c
     unsigned char bVisible;       // +0x10 1 -- slot 2; clear means black ambient
     unsigned char bLit;           // +0x11 1 -- FUN_0044ae80 picks lights only when set
     unsigned char bFog;           // +0x12 1 -- D3DRS_FOGENABLE when room fog is active

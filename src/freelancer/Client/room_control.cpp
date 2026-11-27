@@ -22,6 +22,7 @@
 #include "game_options.h"
 #include "player_spawn.h"       // GetPlayerConnectionId (DAT_00673344)
 #include "server_connect.h"     // GetLocalServerInterface (DAT_0067ecd0)
+#include "gf_thorn_scene.h"
 #include "gf_script.h"
 #include "gf_character_object.h"
 #include "gf_object_ship.h"
@@ -153,7 +154,11 @@ private:
 #if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
 static_assert(sizeof(FRoomShipPadTable) == 0x18, "FRoomShipPadTable sizeof 0x18");
 #endif
-static_assert(sizeof(FRoomShipPad) == 0x10, "FRoomShipPad sizeof 0x10");
+// amd64: four pointer slots, so 0x20 at LP64 (measured with a layout probe; the i686
+// branch still pins retail 0x10). The table itself stays 0x18 only in iterator-debug
+// builds (guarded above), where std::vector carries retail's allocator byte.
+static_assert(sizeof(FRoomShipPad) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "FRoomShipPad sizeof 0x10");
 
 // Retail FUN_00449260 object (RoomControl). The RoomObject base (+0x00..+0x2f) is
 // FRoomObject; RoomControl registers itself with a null owner (FUN_005593d0(0) at 0x00449282),
@@ -257,14 +262,16 @@ struct FRoomRuntime : public FRoomObject, public EventHandler
     int Field_0x13a8;                   // +0x13a8
 };
 
-static_assert(offsetof(FRoomObject, bNoUpdate) == 0x04, "RoomObject +0x04");
-static_assert(offsetof(FRoomObject, Owner) == 0x08, "RoomObject owner +0x08");
-static_assert(offsetof(FRoomObject, AmbientSource) == 0x0C, "RoomObject +0x0c");
-static_assert(offsetof(FRoomObject, bVisible) == 0x10, "RoomObject +0x10");
-static_assert(offsetof(FRoomObject, Layer) == 0x16, "RoomObject layer +0x16");
-static_assert(offsetof(FRoomObject, RenderMode) == 0x18, "RoomObject +0x18");
-static_assert(offsetof(FRoomObject, Float1C) == 0x1C, "RoomObject +0x1c");
-static_assert(offsetof(FRoomObject, MaterialEntries) == 0x20, "RoomObject vector +0x20");
+// amd64: Owner and AmbientSource are pointers, so every offset after the vptr shifts
+// (measured with a layout probe at both widths; the i686 branch still pins retail).
+static_assert(offsetof(FRoomObject, bNoUpdate) == (sizeof(void*) == 4 ? 0x04 : 0x08), "RoomObject +0x04");
+static_assert(offsetof(FRoomObject, Owner) == (sizeof(void*) == 4 ? 0x08 : 0x10), "RoomObject owner +0x08");
+static_assert(offsetof(FRoomObject, AmbientSource) == (sizeof(void*) == 4 ? 0x0C : 0x18), "RoomObject +0x0c");
+static_assert(offsetof(FRoomObject, bVisible) == (sizeof(void*) == 4 ? 0x10 : 0x20), "RoomObject +0x10");
+static_assert(offsetof(FRoomObject, Layer) == (sizeof(void*) == 4 ? 0x16 : 0x26), "RoomObject layer +0x16");
+static_assert(offsetof(FRoomObject, RenderMode) == (sizeof(void*) == 4 ? 0x18 : 0x28), "RoomObject +0x18");
+static_assert(offsetof(FRoomObject, Float1C) == (sizeof(void*) == 4 ? 0x1C : 0x2C), "RoomObject +0x1c");
+static_assert(offsetof(FRoomObject, MaterialEntries) == (sizeof(void*) == 4 ? 0x20 : 0x30), "RoomObject vector +0x20");
 
 // The offsets below are retail's. They hold when std::vector is 0x10 bytes (the iterator-debug
 // builds, like retail's VC6 vector with its allocator byte); a release build's 0x0c-byte vector
@@ -2252,12 +2259,13 @@ static void CollectRoomLights(FRoomRuntime* Runtime, ICamera* /*Camera*/)
     }
 }
 
-int const* FRoomObject::GetAmbientOverride() const
+bool FRoomObject::GetAmbientOverride(int (&Rgb)[3]) const
 {
-    // FUN_00559590.
     if (AmbientSource == nullptr)
-        return nullptr;
-    return reinterpret_cast<int const*>(static_cast<unsigned char const*>(AmbientSource) + 0x6c);
+        return false;
+    static_assert(sizeof(Rgb) == sizeof(FThorn_Scene::Ambient));
+    std::memcpy(Rgb, AmbientSource->Ambient, sizeof(Rgb));
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -2398,8 +2406,8 @@ namespace
         }
         else
         {
-            int const* Override = Object->GetAmbientOverride();
-            if (Override == nullptr)
+            int Override[3];
+            if (!Object->GetAmbientOverride(Override))
             {
                 GfSetSceneAmbient(Room->FrameAmbient[0], Room->FrameAmbient[1],
                                   Room->FrameAmbient[2]);

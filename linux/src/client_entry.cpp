@@ -19,7 +19,8 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 2 && !std::strcmp(argv[1], "--version")) {
-        std::puts("Freelancer-Decomp native Linux i686 client");
+        std::printf("Freelancer-Decomp native Linux %s client\n",
+                    sizeof(void*) == 8 ? "amd64" : "i686");
         return 0;
     }
     std::vector<const char*> arguments;

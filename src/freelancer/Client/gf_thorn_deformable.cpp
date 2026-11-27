@@ -537,7 +537,7 @@ void* FThornDeformable::GetEngineInstance()
 // LAB_00452ec0 -- no gate, unlike the Compound's.
 void FThornDeformable::SetScene(void* Scene)
 {
-    Character->AmbientSource = Scene;
+    Character->AmbientSource = static_cast<FThorn_Scene const*>(Scene);
 }
 
 // LAB_00452ed0 -- no null check.

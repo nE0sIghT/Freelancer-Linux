@@ -425,7 +425,7 @@ void* FThornCompound::GetEngineInstance()
 void FThornCompound::SetScene(void* Scene)
 {
     if (Object != nullptr && bUseScene != 0)
-        Object->AmbientSource = Scene;
+        Object->AmbientSource = static_cast<FThorn_Scene const*>(Scene);
 }
 
 // LAB_00451ef0 -- only with a room object.
