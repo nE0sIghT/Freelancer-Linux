@@ -83,7 +83,7 @@ struct ObstacleAvoidance
     static_assert(sizeof(Slot) == 0x1c, "ObstacleAvoidance::Slot stride 7 floats (Common.dll.c 0x062de490)");
 
     // Common.dll.c 0x062de490: `*(int*)(*param_1_00 + 0xf0)` / `*(int*)(*param_1_00 + 0xc)`.
-    // Owner+0xf0 matches IBehaviorManager::WatchablePtr byte-for-byte (see
+    // Owner+0xf0 matches the watched target in IBehaviorManager (see
     // common_iface.h), so Owner is the ship's IBehaviorManager, and Owner+0xc is
     // IBehaviorManager::Pathfind -- the PathfindManager this object is embedded in.
     IBehaviorManager* Owner;          // +0x00

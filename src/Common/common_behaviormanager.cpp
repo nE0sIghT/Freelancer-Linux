@@ -114,13 +114,6 @@ IBehaviorManager::IBehaviorManager(IObjRW* Owner)
     AttackOverrideTimer = 0.0f;
     AttackOverridePeriod = 1.0f;
 
-    // .text:062d226f-062d2271: the +0xF0 BaseWatcher is zeroed (Watched, Next).
-    static_assert(offsetof(IBehaviorManager, WatchablePtr) == 0xF0, "IBehaviorManager+0xF0 watcher");
-    static_assert(offsetof(IBehaviorManager, OpaqueF4) == 0xF4, "IBehaviorManager+0xF4 watcher link");
-    static_assert(sizeof(BaseWatcher) == 8, "BaseWatcher is Watched + Next");
-    WatchablePtr = nullptr;
-    memset(OpaqueF4, 0, sizeof(OpaqueF4));
-
     // .text:062d2274-062d229b: the notification queue (a VC6 std::list). +0x158 is the list's
     // empty allocator object -- retail copies the low byte of the ctor argument into it
     // (`MOV AL,[param_1]; MOV [ESI+0x158],AL`), a meaningless byte nothing ever reads; the
@@ -137,8 +130,7 @@ IBehaviorManager::IBehaviorManager(IObjRW* Owner)
 
     // .text:062d22cb-062d22de: bind the +0xF0 watcher to the owner's Watchable sub-object:
     // `EAX = Owner ? Owner+8 : 0; if (EAX != [EDI]) set_pointer(EAX)` == BaseWatcher::set.
-    reinterpret_cast<BaseWatcher*>(&WatchablePtr)->set(
-        Owner != nullptr ? static_cast<Watchable const*>(Owner) : nullptr);
+    OwnerWatch.set(Owner);
 
     // .text:062d22e3-062d2338. Retail ORs bit 0 into a byte it never initialised; the port
     // zeroed it above, so the result is 1.
@@ -242,10 +234,6 @@ IBehaviorManager::~IBehaviorManager()
     // .text:062d2687-062d26c6: every queued node through FUN_062d4c50, then the sentinel is
     // freed and Head/Count are zeroed -- ClearNotificationQueue.
     ClearNotificationQueue();
-
-    // .text:062d26c9-062d26e6: the +0xF0 BaseWatcher's destructor (`if ([+0xf0])
-    // set_pointer(0)`), unlinking this manager from the owner's watcher chain.
-    reinterpret_cast<BaseWatcher*>(&WatchablePtr)->set(nullptr);
 }
 
 // FUN_062d2830, item 1547. Common.dll.txt 211484-211525 (35 insns), `RET 4`.
@@ -669,8 +657,8 @@ void IBehaviorManager::set_state_graph(int GraphId, bool bForce)
     // Ghidra @ 0x728B0: pub::StateGraph::get_state_graph_internal
     // Lines 211576-211658:
     //   If StateGraph != null && *StateGraph == GraphId && !bForce → return
-    //   WatchablePtr vcall+0xbc (check valid); if true, clear Flags1c8 bit 0
-    //   WatchablePtr vcall+0x88 → get flags; if bits & 0xFDFF → clear Flags1c8 bit 0
+    //   OwnerWatch vcall+0xbc (check valid); if true, clear Flags1c8 bit 0
+    //   OwnerWatch vcall+0x88 → get flags; if bits & 0xFDFF → clear Flags1c8 bit 0
     //   Call pub::StateGraph::get_state_graph_internal(GraphId) → new graph ptr
     //   If new ptr == old StateGraph → return
     //   Update StateGraph = new ptr
@@ -688,7 +676,7 @@ void IBehaviorManager::set_state_graph(int GraphId, bool bForce)
     // no null test) is asked is_player() (slot +0xbc); for the player the graph id becomes 0
     // and Flags1c8 bit 0 is cleared.
     int EffectiveGraphId = GraphId;
-    IObjInspect const* const Self = ObjInspectOf(ObjRwFromWatchable(WatchablePtr));
+    IObjInspect const* const Self = ObjInspectOf(GetOwner());
     if (Self->is_player())
     {
         Flags1c8 &= 0xFE;
@@ -698,7 +686,7 @@ void IBehaviorManager::set_state_graph(int GraphId, bool bForce)
     // 062d28ff-062d2927: get_type (slot +0x88) into bForce's own stack slot, then
     // `TEST [ESP+0x1c],0xfdff` -- any type bit other than 0x200 clears Flags1c8 bit 0 too.
     unsigned int Type = static_cast<unsigned int>(bForce);   // the reused param_2 dword
-    ObjInspectOf(ObjRwFromWatchable(WatchablePtr))->get_type(Type);
+    ObjInspectOf(GetOwner())->get_type(Type);
     if ((Type & 0xfdff) != 0)
         Flags1c8 &= 0xFE;
 
@@ -835,7 +823,7 @@ void IBehaviorManager::update_current_behavior_cruise(bool bOn)
 
     // 062d3c22-062d3c4c: fallback through the watched owner, `[+0xf0] ? [+0xf0]-8 : 0`,
     // IObjAffect slot 0x6c(4, 0) -- both arms dispatch, no null test.
-    ObjAffectOf(ObjRwFromWatchable(WatchablePtr))->slot_6c(4, 0);
+    ObjAffectOf(GetOwner())->slot_6c(4, 0);
 }
 
 void IBehaviorManager::update_current_behavior_direction(Vector const& Dir)
@@ -881,7 +869,7 @@ void IBehaviorManager::update_current_behavior_direction(Vector const& Dir)
         {
             // 062d379b-062d37c9: the watched ship (`raw ? raw-8 : 0`, unguarded) frame,
             // Rotation copied to E+0x78 (ShipRotation).
-            IObjInspect const* const Ship = ObjInspectOf(ObjRwFromWatchable(WatchablePtr));
+            IObjInspect const* const Ship = ObjInspectOf(GetOwner());
             Matrix const ShipRotation = Ship->get_transform().Rotation;
 
             // 062d37cb-062d380b: E+0x3c is set to the identity (Frame).
@@ -1172,22 +1160,14 @@ void IBehaviorManager::UpdateNotificationQueue(float Dt)
         {
             // caseD_0 (Common.dll.txt 214437-214452): WatcherA supplies the
             // raw target (or null), Field1C forwarded as Extra.
-            Watchable const* WatchedA = Cur->WatcherA.target();
-            IObjRW* RawA = (WatchedA != nullptr)
-                ? reinterpret_cast<IObjRW*>(const_cast<char*>(
-                      reinterpret_cast<char const*>(WatchedA) - 8))
-                : nullptr;
+            auto* RawA = ObjRwFromWatchable(const_cast<Watchable*>(Cur->WatcherA.target()));
             QueueNotification(RawA, Cur->Field1C, 0.0f);
         }
         else if (Cur->Mode == 1)
         {
             // caseD_1 (Common.dll.txt 214417-214436): WatcherB supplies the
             // raw target (or null), Field1C forwarded as Extra.
-            Watchable const* WatchedB = Cur->WatcherB.target();
-            IObjRW* RawB = (WatchedB != nullptr)
-                ? reinterpret_cast<IObjRW*>(const_cast<char*>(
-                      reinterpret_cast<char const*>(WatchedB) - 8))
-                : nullptr;
+            auto* RawB = ObjRwFromWatchable(const_cast<Watchable*>(Cur->WatcherB.target()));
             InsertNotification(RawB, Cur->Field1C, 0.0f);
         }
         // Mode >= 2: no-op -- the node is simply retired (Common.dll.txt
@@ -1225,9 +1205,7 @@ void IBehaviorManager::QueueNotification(IObjRW* Target, unsigned Extra, float D
         // NotificationCount++ at 062d4649-062d4653.
         NotificationNode* Node = InsertNotificationNodeBefore(NotificationQueueHead);
         Node->Mode = 0;
-        Node->WatcherA.set((Target != nullptr)
-            ? reinterpret_cast<Watchable const*>(reinterpret_cast<char const*>(Target) + 8)
-            : nullptr);
+        Node->WatcherA.set(Target);
         Node->WatcherB.set(nullptr);
         Node->Field1C = Extra;
         Node->Timer = Duration;
@@ -1267,18 +1245,8 @@ void IBehaviorManager::InsertNotification(IObjRW* Target, unsigned Extra, float 
     {
         NotificationNode* Node = InsertNotificationNodeBefore(NotificationQueueHead);
         Node->Mode = 1;
-        // WatcherA is seeded from this manager's own WatchablePtr (+0xf0),
-        // validated against the literal-8 sentinel the same way this
-        // codebase's established idiom does elsewhere (common_facebehavior.cpp/
-        // common_lootbehavior.cpp: `W != nullptr && (W - 8) != nullptr`) --
-        // Common.dll.txt 214764-214781.
-        Watchable const* SelfWatched = reinterpret_cast<Watchable const*>(WatchablePtr);
-        bool SelfValid = (SelfWatched != nullptr)
-            && (reinterpret_cast<char const*>(SelfWatched) - 8 != nullptr);
-        Node->WatcherA.set(SelfValid ? SelfWatched : nullptr);
-        Node->WatcherB.set((Target != nullptr)
-            ? reinterpret_cast<Watchable const*>(reinterpret_cast<char const*>(Target) + 8)
-            : nullptr);
+        Node->WatcherA.set(OwnerWatch.target());
+        Node->WatcherB.set(Target);
         Node->Field1C = Extra;      // 062d484f local_14
         Node->Timer = Duration;     // 062d4853 local_10
         return;
@@ -1325,20 +1293,7 @@ void IBehaviorManager::InsertNotification(IObjRW* Target, unsigned Extra, float 
         Mgr->Sys->GunConvergenceStateBytes.SetFlagC3(1);
         break;
     case 3:
-        {
-            // caseD_3 (Common.dll.txt 214894-214907): re-enter
-            // QueueNotification on the SAME manager, Target = Mgr's own
-            // WatchablePtr (-8 adjusted, i.e. the raw object, or null if
-            // WatchablePtr was null -- no literal-8 sentinel re-check on this
-            // particular path, matching Common.dll.txt 214895-214901 exactly),
-            // Extra=1, Duration=0.0f.
-            Watchable const* SelfWatched = reinterpret_cast<Watchable const*>(Mgr->WatchablePtr);
-            IObjRW* Raw = (SelfWatched != nullptr)
-                ? reinterpret_cast<IObjRW*>(const_cast<char*>(
-                      reinterpret_cast<char const*>(SelfWatched) - 8))
-                : nullptr;
-            Mgr->QueueNotification(Raw, 1, 0.0f);
-        }
+        Mgr->QueueNotification(Mgr->GetOwner(), 1, 0.0f);
         break;
     default:
         break;
@@ -1355,16 +1310,14 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
     // Guard clause (Common.dll.txt 211864-211897):
     //   MOV AL,[this+0x170]; TEST AL,AL; JNZ <early return>
     //   MOV EAX,[this+0xf0]; TEST EAX,EAX; JZ <early return>
-    //   ADD EAX,-8; TEST EAX,EAX; JZ <early return>       (WatchablePtr not null, not literal 8)
+    //   ADD EAX,-8; TEST EAX,EAX; JZ <early return>       (OwnerWatch not null, not literal 8)
     //   EDI = this->Sys + 0x34 (&Sys->Timers); [EDI+0x1d] = 1
     //   CALL FUN_062d4450(this, Dt)                        -- UpdateNotificationQueue
     //   if (this->StateGraph == 0) { [EDI+0x1d] = 0; <early return> }
     //   -- else falls into the real tick body (NOT ported here, see below).
     if (TickSuppressedFlag != 0)
         return;
-    if (WatchablePtr == nullptr)
-        return;
-    if (reinterpret_cast<char*>(WatchablePtr) - 8 == nullptr)
+    if (GetOwner() == nullptr)
         return;
     // Sys is dereferenced unconditionally past this point, as in retail: the ctor always
     // builds it (FUN_062d2220 .text:062d235f-062d2399) and only the dtor clears it.
@@ -1480,14 +1433,14 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
     // .text:062d2cfc-062d2d00: FUN_062dd760 = PathfindManager::Update(Dt) on +0x0C.
     Pathfind->Update(Dt);
 
-    // Common.dll.txt 212006-212040 (.text:062d2d05-062d2d5b): WatchablePtr is re-read
+    // Common.dll.txt 212006-212040 (.text:062d2d05-062d2d5b): OwnerWatch is re-read
     // and downcast (`W ? W - 8 : 0`) with no null test before its vtable+0xbc
     // (is_player) query -- the null arm reads address 0, as in retail. When true, a
     // nonzero LastCommandedDirection (x*x+y*y+z*z against DAT_06399408 = 0.0f; TEST
     // AH,0x44 / JNP skips only on "equal", so NaN still dispatches -- `!=` does the same)
     // is re-dispatched through update_current_behavior_direction (item 71378). The
     // `WatchableQueryObj != nullptr` guard that stood here was ours; it is removed.
-    if (ObjRwFromWatchable(WatchablePtr)->is_player())
+    if (GetOwner()->is_player())
     {
         // 062d2d24-062d2d56: (x*x + y*y) + z*z stays on the x87 stack for the compare.
         double const MagSq = static_cast<double>(LastCommandedDirection.x) * LastCommandedDirection.x
@@ -1658,10 +1611,10 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
 
     // Common.dll.txt 212227-212600: everything from here to the epilogue is
     // gated on the watched object being the player. Retail re-derives
-    // WatchablePtr-8 rather than reusing the value from the top of the tick
+    // OwnerWatch-8 rather than reusing the value from the top of the tick
     // (.text:062d2f67-062d2f7a: `W ? W - 8 : 0`, then is_player with no null test --
     // the null arm reads address 0; the port's `WatchedObj != nullptr` guard is gone).
-    IObjRW* const WatchedObj = ObjRwFromWatchable(WatchablePtr);
+    IObjRW* const WatchedObj = GetOwner();
     if (WatchedObj->is_player())
     {
         // 212236-212243: a behavior that reported status 2 or 3 is abandoned
@@ -1755,10 +1708,10 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
                     bool bInRange = true;
                     if (bProximityGated)
                     {
-                        // .text:062d30d2-062d3122: WatchablePtr is re-read (`W ? W - 8 : 0`),
+                        // .text:062d30d2-062d3122: OwnerWatch is re-read (`W ? W - 8 : 0`),
                         // both get_position (slot 0) calls are made in this order, and the
                         // differences and (dz*dz + dy*dy) + dx*dx stay on the x87 stack.
-                        Vector const& SelfPos = ObjRwFromWatchable(WatchablePtr)->get_position();
+                        Vector const& SelfPos = GetOwner()->get_position();
                         Vector const& TgtPos = ObjInspectOf(Target)->get_position();
                         double const Dx = static_cast<double>(TgtPos.x) - SelfPos.x;
                         double const Dy = static_cast<double>(TgtPos.y) - SelfPos.y;
@@ -2013,7 +1966,7 @@ void IBehaviorManager::RelevelShipUpDirection(bool bApply)
 
     // 062d35d4-062d35fd: the watched ship (`raw ? raw-8 : 0`, called unguarded), its
     // get_transform() (+0x0c) Rotation copied to a 9-dword local -- before bApply is tested.
-    Matrix const Rotation = ObjInspectOf(ObjRwFromWatchable(WatchablePtr))->get_transform().Rotation;
+    Matrix const Rotation = ObjInspectOf(GetOwner())->get_transform().Rotation;
     if (!bApply)
         return;
 
@@ -2171,10 +2124,10 @@ bool IBehaviorManager::SetCurrentBehavior(int NewIndex, bool bForce, void* Direc
     // 062d3575: commit.
     CurrentBehaviorIndex = EffectiveIndex;
 
-    // 062d357b-062d35a9: WatchablePtr - 8 (or 0 -- then the vtable read faults; no guard),
+    // 062d357b-062d35a9: OwnerWatch - 8 (or 0 -- then the vtable read faults; no guard),
     // cobject() (+0x150); a non-null CObject whose class has all of 0x103 (a CEqObj) gets
     // the new index in CEqObj+0x1a0.
-    IObjRW* const WatchedObj = ObjRwFromWatchable(WatchablePtr);
+    IObjRW* const WatchedObj = GetOwner();
     CObject const* const Owned = WatchedObj->cobject();
     if (Owned != nullptr && (static_cast<unsigned>(Owned->ObjectClass) & 0x103) == 0x103)
     {
@@ -2250,7 +2203,7 @@ void IBehaviorManager::Slot00(FBehaviorManagerEvent const* Event)
         // 062d3fce-062d3ffa: the watched object's cobject() (+0x150), no null test on the
         // watcher itself; a CShip (& 0x503) gets leaving_system_update(&[Data+8]).
         CObject const* const WatchedCobj =
-            ObjInspectOf(ObjRwFromWatchable(WatchablePtr))->cobject();     // .text:062d3fe1
+            ObjInspectOf(GetOwner())->cobject();     // .text:062d3fe1
         if (WatchedCobj != nullptr &&
             (static_cast<unsigned int>(WatchedCobj->ObjectClass) & 0x503u) == 0x503u)
             static_cast<CShip*>(const_cast<CObject*>(WatchedCobj))->leaving_system_update(LeftId); // .text:062d4002
@@ -2273,16 +2226,16 @@ void IBehaviorManager::Slot00(FBehaviorManagerEvent const* Event)
 
         if ((LeftFlags & 0xc40u) != 0)                                      // .text:062d406c
         {
-            // 062d4072-062d4092: Leader = 0; WatchablePtr-8 (or 0, not tested)
+            // 062d4072-062d4092: Leader = 0; OwnerWatch-8 (or 0, not tested)
             // ->get_formation_leader(Leader) (+0xb0); its return value is ignored.
             IObjRW* Leader = nullptr;
-            ObjInspectOf(ObjRwFromWatchable(WatchablePtr))->get_formation_leader(Leader);
+            ObjInspectOf(GetOwner())->get_formation_leader(Leader);
             if (Leader != nullptr &&                                        // .text:062d4098
                 ObjInspectOf(Leader)->get_id() == LeftId)                   // .text:062d40a2
             {
                 // 062d40a4-062d40d7: the leader is not the watched object itself (ids
                 // compared, the leader's read first) -> FUN_062ec650(Rec, [Data]).
-                IObjRW* const Self = ObjRwFromWatchable(WatchablePtr);
+                IObjRW* const Self = GetOwner();
                 unsigned int const LeaderId = ObjInspectOf(Leader)->get_id(); // .text:062d40bb
                 if (LeaderId != ObjInspectOf(Self)->get_id())               // .text:062d40c9
                     Rec->SetValueB0(*reinterpret_cast<unsigned int const*>(Data)); // .text:062d40d7

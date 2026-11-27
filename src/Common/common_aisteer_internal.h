@@ -87,6 +87,6 @@ namespace CmnAiSteer
     // common_pathfind.cpp and common_obstacleavoidance.cpp.
     inline IObjRW* PathfindOwnerObject(IBehaviorManager const* Owner)
     {
-        return ObjRwFromWatchable(Owner->WatchablePtr);
+        return Owner->GetOwner();
     }
 }

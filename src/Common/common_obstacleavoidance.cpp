@@ -108,7 +108,7 @@ float ObstacleAvoidance::GetCloseRateScale() const
         return 1.0f;
     }
     // 062df2db-062df2ed: the owner's watched object, `W == 0 || W - 8 == 0` -> 1.0f.
-    if (Owner->WatchablePtr == nullptr || ObjRwFromWatchable(Owner->WatchablePtr) == nullptr)
+    if (Owner->GetOwner() == nullptr)
     {
         return 1.0f;
     }
@@ -685,7 +685,7 @@ bool ObstacleAvoidance_AverageActiveDirection(ObstacleAvoidance::Slot const* Slo
 
 namespace
 {
-    // Shared "-8 from IBehaviorManager::WatchablePtr" resolution, used by both
+    // Shared IBehaviorManager owner lookup, used by both
     // ClassifyShipObstaclePhase and UpdateShipHeadingBlend to reach the ship's
     // current Transform (matches ObstacleAvoidance::Update's own identical
     // "ProviderBase" resolution above).
@@ -693,7 +693,7 @@ namespace
     // then calls through the result unconditionally; there is no null return.
     Transform const* ResolveShipTransform(IBehaviorManager* Owner)
     {
-        IObjRW* const ProviderBase = ObjRwFromWatchable(Owner->WatchablePtr);
+        IObjRW* const ProviderBase = Owner->GetOwner();
         // See the get_transform note in this file's sensor block: retail's +0x10 is slot 4,
         // folded with slot 3, and the caller wants the Transform.
         return &ProviderBase->get_transform();
@@ -1134,7 +1134,7 @@ int PathfindManager::ClassifyObstaclePhase()
     // 062dc9fb-062dca45: get_throttle (+0x4c) of the watched object into a 1.0f-seeded float,
     // FCOMP double 0.1 (DAT_063a0460), TEST AH,0x5 + JP: only "less" returns 4.
     float Throttle = 1.0f;
-    ObjRwFromWatchable(Owner->WatchablePtr)->get_throttle(Throttle);
+    Owner->GetOwner()->get_throttle(Throttle);
     if ((double)(Throttle) < 0.1)
         return 4;
 
@@ -1301,7 +1301,7 @@ int PathfindManager::ClassifyObstaclePhase()
         if (bFlagA)
         {
             IObjRW* Target = nullptr;
-            ObjRwFromWatchable(Owner->WatchablePtr)->get_target(Target);
+            Owner->GetOwner()->get_target(Target);
             if (Target != nullptr)
             {
                 Vector const& TargetPos = Target->get_position();

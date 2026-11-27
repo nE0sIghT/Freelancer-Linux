@@ -531,23 +531,40 @@ public:
     unsigned char Pad6A[2];
 };
 
-static_assert(offsetof(TargetManager, Owner) == 0x04, "TargetManager+0x04 Owner");
-static_assert(offsetof(TargetManager, AttackState) == 0x08, "TargetManager+0x08 AttackState");
-static_assert(offsetof(TargetManager, AggressionRatio) == 0x0C, "TargetManager+0x0C AggressionRatio");
-static_assert(offsetof(TargetManager, SubtargetDistanceSq) == 0x10, "TargetManager+0x10 SubtargetDistanceSq");
-static_assert(offsetof(TargetManager, SubtargetId) == 0x14, "TargetManager+0x14 SubtargetId");
-static_assert(offsetof(TargetManager, NumForcedTargets) == 0x18, "TargetManager+0x18 NumForcedTargets");
-static_assert(offsetof(TargetManager, ForcedTargets) == 0x1C, "TargetManager+0x1C ForcedTargets");
-static_assert(offsetof(TargetManager, AnchorPosition) == 0x3C, "TargetManager+0x3C AnchorPosition");
-static_assert(offsetof(TargetManager, bCommitted) == 0x48, "TargetManager+0x48 bCommitted");
-static_assert(offsetof(TargetManager, CommitTimer) == 0x4C, "TargetManager+0x4C CommitTimer");
-static_assert(offsetof(TargetManager, SelectionPriority) == 0x50, "TargetManager+0x50 SelectionPriority");
-static_assert(offsetof(TargetManager, NumCandidatesA) == 0x54, "TargetManager+0x54");
-static_assert(offsetof(TargetManager, bSelectedIsPlayer) == 0x60, "TargetManager+0x60");
-static_assert(offsetof(TargetManager, TargetedEnemyCount) == 0x64, "TargetManager+0x64");
-static_assert(offsetof(TargetManager, bPlayerOverClampKept) == 0x68, "TargetManager+0x68");
-static_assert(offsetof(TargetManager, bPlayerOverClampDropped) == 0x69, "TargetManager+0x69");
-static_assert(sizeof(TargetManager) == 0x6C, "TargetManager sizeof 0x6C");
+static_assert(offsetof(TargetManager, Owner) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "TargetManager Owner layout");
+static_assert(offsetof(TargetManager, AttackState) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "TargetManager AttackState layout");
+static_assert(offsetof(TargetManager, AggressionRatio) == (sizeof(void*) == 4 ? 0x0c : 0x14),
+              "TargetManager AggressionRatio layout");
+static_assert(offsetof(TargetManager, SubtargetDistanceSq) == (sizeof(void*) == 4 ? 0x10 : 0x18),
+              "TargetManager SubtargetDistanceSq layout");
+static_assert(offsetof(TargetManager, SubtargetId) == (sizeof(void*) == 4 ? 0x14 : 0x1c),
+              "TargetManager SubtargetId layout");
+static_assert(offsetof(TargetManager, NumForcedTargets) == (sizeof(void*) == 4 ? 0x18 : 0x20),
+              "TargetManager NumForcedTargets layout");
+static_assert(offsetof(TargetManager, ForcedTargets) == (sizeof(void*) == 4 ? 0x1c : 0x24),
+              "TargetManager ForcedTargets layout");
+static_assert(offsetof(TargetManager, AnchorPosition) == (sizeof(void*) == 4 ? 0x3c : 0x44),
+              "TargetManager AnchorPosition layout");
+static_assert(offsetof(TargetManager, bCommitted) == (sizeof(void*) == 4 ? 0x48 : 0x50),
+              "TargetManager bCommitted layout");
+static_assert(offsetof(TargetManager, CommitTimer) == (sizeof(void*) == 4 ? 0x4c : 0x54),
+              "TargetManager CommitTimer layout");
+static_assert(offsetof(TargetManager, SelectionPriority) == (sizeof(void*) == 4 ? 0x50 : 0x58),
+              "TargetManager SelectionPriority layout");
+static_assert(offsetof(TargetManager, NumCandidatesA) == (sizeof(void*) == 4 ? 0x54 : 0x5c),
+              "TargetManager NumCandidatesA layout");
+static_assert(offsetof(TargetManager, bSelectedIsPlayer) == (sizeof(void*) == 4 ? 0x60 : 0x68),
+              "TargetManager bSelectedIsPlayer layout");
+static_assert(offsetof(TargetManager, TargetedEnemyCount) == (sizeof(void*) == 4 ? 0x64 : 0x6c),
+              "TargetManager TargetedEnemyCount layout");
+static_assert(offsetof(TargetManager, bPlayerOverClampKept) == (sizeof(void*) == 4 ? 0x68 : 0x70),
+              "TargetManager bPlayerOverClampKept layout");
+static_assert(offsetof(TargetManager, bPlayerOverClampDropped) == (sizeof(void*) == 4 ? 0x69 : 0x71),
+              "TargetManager bPlayerOverClampDropped layout");
+static_assert(sizeof(TargetManager) == (sizeof(void*) == 4 ? 0x6c : 0x78),
+              "TargetManager size layout");
 
 // Needs IObjInspect and TargetManager complete (SystemManager+0x142C); see the note at the
 // top of this file.
@@ -940,7 +957,8 @@ public:
 // The three offsets that used to be asserted here (Field08 at +0x08, Delegate at +0x10) were
 // assertions about hand-rolled members standing in for base classes. They are now the layout
 // the bases produce, so the size is the thing worth pinning.
-static_assert(sizeof(IObjInspectImpl) == 0x14, "IObjInspectImpl sizeof 0x14");
+static_assert(sizeof(IObjInspectImpl) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "IObjInspectImpl size layout");
 
 // ============================================================================
 // IBehaviorManager — AI behavior control interface
@@ -1057,13 +1075,20 @@ struct NotificationNode
     float Timer;                  // +0x20  countdown; <= 0.0f fires Mode's op and retires the node
 };
 
-static_assert(offsetof(NotificationNode, Prev) == 0x04, "NotificationNode+0x04 Prev");
-static_assert(offsetof(NotificationNode, Mode) == 0x08, "NotificationNode+0x08 Mode");
-static_assert(offsetof(NotificationNode, WatcherA) == 0x0C, "NotificationNode+0x0C WatcherA");
-static_assert(offsetof(NotificationNode, WatcherB) == 0x14, "NotificationNode+0x14 WatcherB");
-static_assert(offsetof(NotificationNode, Field1C) == 0x1C, "NotificationNode+0x1C Field1C");
-static_assert(offsetof(NotificationNode, Timer) == 0x20, "NotificationNode+0x20 Timer");
-static_assert(sizeof(NotificationNode) == 0x24, "NotificationNode sizeof 0x24");
+static_assert(offsetof(NotificationNode, Prev) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "NotificationNode Prev layout");
+static_assert(offsetof(NotificationNode, Mode) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "NotificationNode Mode layout");
+static_assert(offsetof(NotificationNode, WatcherA) == (sizeof(void*) == 4 ? 0x0c : 0x18),
+              "NotificationNode WatcherA layout");
+static_assert(offsetof(NotificationNode, WatcherB) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "NotificationNode WatcherB layout");
+static_assert(offsetof(NotificationNode, Field1C) == (sizeof(void*) == 4 ? 0x1c : 0x38),
+              "NotificationNode Field1C layout");
+static_assert(offsetof(NotificationNode, Timer) == (sizeof(void*) == 4 ? 0x20 : 0x3c),
+              "NotificationNode Timer layout");
+static_assert(sizeof(NotificationNode) == (sizeof(void*) == 4 ? 0x24 : 0x40),
+              "NotificationNode size layout");
 
 // One entry of IBehaviorManager's inline behavior-scoring scratch table (IBehaviorManager+0x10,
 // 21 entries). Recovered 2026-09-17 from UpdateBehaviorTick's own re-evaluation pass
@@ -1147,6 +1172,11 @@ public:
     // .text:062ac280-062ac287) -- retail has no default ctor.
     explicit IBehaviorManager(IObjRW* Owner);
     ~IBehaviorManager();
+
+    IObjRW* GetOwner() const
+    {
+        return const_cast<IObjRW*>(static_cast<IObjRW const*>(OwnerWatch.target()));
+    }
 
     // Exported methods (41 exports)
     COMMON_API bool allow_head_tracking();
@@ -1327,7 +1357,7 @@ public:
     // +0xD4: BehaviorTimerB (float)
     // +0xD8: BehaviorDirty (byte)
     // +0xDC: BehaviorTimerC (float)
-    // +0xF0: WatchablePtr (void*)
+    // +0xF0: owner BaseWatcher
     // +0xF8: Field0xF8 (byte, content-callback flag reconciliation -- see below)
     // +0xF9: LevelCameraFlag (byte)
     // +0xFC..+0x10F: DirectiveCallbacks[5] (5 pointers)
@@ -1415,8 +1445,7 @@ public:
     // .text:062d2840), which CEqObj::connect / disconnect / create_behavior_interface call
     // with the owner's CSimple+0xAC ObjectDb (or 0 on disconnect).
     IObjDB* ObjectDb;                   // +0xEC
-    void* WatchablePtr;                 // +0xF0
-    unsigned char OpaqueF4[4];          // +0xF4 .. +0xF7
+    BaseWatcher OwnerWatch;             // +0xF0
     // Reconciled "content-callback active" style flag (Common.dll.txt
     // 212042-212072, d309:common-port 2026-09-11): recomputed every tick as
     // (Sys+0x1434 [SystemManager::Targeting.AttackState, TargetManager+0x08,
@@ -1536,33 +1565,36 @@ public:
 // static_asserts removed — layout not yet fully verified. The notification-queue
 // fields added in this pass (2026-09-11, d294:common-port) are independently
 // hand-verified against IBehaviorManager+0x8 (Sys) staying put, so asserted here:
-static_assert(offsetof(IBehaviorManager, InSightsTargetId) == 0xE8, "IBehaviorManager+0xE8 InSightsTargetId");
-static_assert(offsetof(IBehaviorManager, NotificationQueueHead) == 0x15C,
-              "IBehaviorManager+0x15C NotificationQueueHead");
-static_assert(offsetof(IBehaviorManager, NotificationCount) == 0x160,
-              "IBehaviorManager+0x160 NotificationCount");
-static_assert(offsetof(IBehaviorManager, TickSuppressedFlag) == 0x170,
-              "IBehaviorManager+0x170 TickSuppressedFlag");
+static_assert(offsetof(IBehaviorManager, OwnerWatch) == (sizeof(void*) == 4 ? 0xf0 : 0x108),
+              "IBehaviorManager owner watcher layout");
+static_assert(offsetof(IBehaviorManager, InSightsTargetId) == (sizeof(void*) == 4 ? 0xe8 : 0xf8),
+              "IBehaviorManager InSightsTargetId layout");
+static_assert(offsetof(IBehaviorManager, NotificationQueueHead) == (sizeof(void*) == 4 ? 0x15c : 0x198),
+              "IBehaviorManager NotificationQueueHead layout");
+static_assert(offsetof(IBehaviorManager, NotificationCount) == (sizeof(void*) == 4 ? 0x160 : 0x1a0),
+              "IBehaviorManager NotificationCount layout");
+static_assert(offsetof(IBehaviorManager, TickSuppressedFlag) == (sizeof(void*) == 4 ? 0x170 : 0x1b0),
+              "IBehaviorManager TickSuppressedFlag layout");
 // BehaviorScores / BehaviorDispatchTable extents (2026-09-17, claude:common-tick-lane,
 // item 1553). These four asserts ARE the closed-arithmetic argument quoted in both members'
 // comments: each array is pinned at both ends by an independently confirmed neighbour, so a
 // wrong element count cannot compile.
-static_assert(offsetof(IBehaviorManager, BehaviorScores) == 0x10,
-              "IBehaviorManager+0x10 BehaviorScores");
-static_assert(offsetof(IBehaviorManager, ManeuverMask) == 0xB8,
-              "IBehaviorManager+0xB8 ManeuverMask -- pins BehaviorScores[21]'s end");
-static_assert(offsetof(IBehaviorManager, BehaviorDispatchTable) == 0x174,
-              "IBehaviorManager+0x174 BehaviorDispatchTable");
-static_assert(offsetof(IBehaviorManager, Flags1c8) == 0x1C8,
-              "IBehaviorManager+0x1C8 Flags1c8 -- pins BehaviorDispatchTable[21]'s end");
-static_assert(offsetof(IBehaviorManager, Field118) == 0x118,
-              "IBehaviorManager+0x118 Field118");
-static_assert(offsetof(IBehaviorManager, Field11c) == 0x11C,
-              "IBehaviorManager+0x11C Field11c");
-static_assert(offsetof(IBehaviorManager, ObjectDb) == 0xEC,
-              "IBehaviorManager+0xEC ObjectDb");
-static_assert(sizeof(IBehaviorManager) == 0x1CC,
-              "IBehaviorManager sizeof 0x1CC (CEqObj::create_behavior_interface, operator_new(0x1cc))");
+static_assert(offsetof(IBehaviorManager, BehaviorScores) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "IBehaviorManager BehaviorScores layout");
+static_assert(offsetof(IBehaviorManager, ManeuverMask) == (sizeof(void*) == 4 ? 0xb8 : 0xc8),
+              "IBehaviorManager ManeuverMask layout");
+static_assert(offsetof(IBehaviorManager, BehaviorDispatchTable) == (sizeof(void*) == 4 ? 0x174 : 0x1b8),
+              "IBehaviorManager BehaviorDispatchTable layout");
+static_assert(offsetof(IBehaviorManager, Flags1c8) == (sizeof(void*) == 4 ? 0x1c8 : 0x260),
+              "IBehaviorManager Flags1c8 layout");
+static_assert(offsetof(IBehaviorManager, Field118) == (sizeof(void*) == 4 ? 0x118 : 0x154),
+              "IBehaviorManager Field118 layout");
+static_assert(offsetof(IBehaviorManager, Field11c) == (sizeof(void*) == 4 ? 0x11c : 0x158),
+              "IBehaviorManager Field11c layout");
+static_assert(offsetof(IBehaviorManager, ObjectDb) == (sizeof(void*) == 4 ? 0xec : 0x100),
+              "IBehaviorManager ObjectDb layout");
+static_assert(sizeof(IBehaviorManager) == (sizeof(void*) == 4 ? 0x1cc : 0x268),
+              "IBehaviorManager size layout");
 
 // FUN_062d2830 (item 1547), Common.dll.txt 211484-211525, thiscall on the manager, `RET 4`.
 // Not exported and not a named retail method, so it is a free function here (a member of
@@ -1575,24 +1607,24 @@ static_assert(sizeof(IBehaviorManager) == 0x1CC,
 void ConnectBehaviorManagerObjectDb(IBehaviorManager* Self, IObjDB* ObjectDb);
 // AttackOverrideTimer/Period (2026-09-11, UpdateBehaviorTick real-body pass,
 // item 1553): hand-verified against IBehaviorManager+0x8 (Sys) staying put.
-static_assert(offsetof(IBehaviorManager, AttackOverrideTimer) == 0xE0,
-              "IBehaviorManager+0xE0 AttackOverrideTimer");
-static_assert(offsetof(IBehaviorManager, AttackOverridePeriod) == 0xE4,
-              "IBehaviorManager+0xE4 AttackOverridePeriod");
+static_assert(offsetof(IBehaviorManager, AttackOverrideTimer) == (sizeof(void*) == 4 ? 0xe0 : 0xf0),
+              "IBehaviorManager AttackOverrideTimer layout");
+static_assert(offsetof(IBehaviorManager, AttackOverridePeriod) == (sizeof(void*) == 4 ? 0xe4 : 0xf4),
+              "IBehaviorManager AttackOverridePeriod layout");
 // BehaviorTimerA/B/C, BehaviorDirty and Field0xF8 (2026-09-11, d309:common-port,
 // UpdateBehaviorTick real-body continuation, item 1553): hand-verified against
 // IBehaviorManager+0xC0 (CurrentBehaviorIndex) and +0xF9 (LevelCameraFlag)
 // staying put.
-static_assert(offsetof(IBehaviorManager, BehaviorTimerA) == 0xD0,
-              "IBehaviorManager+0xD0 BehaviorTimerA");
-static_assert(offsetof(IBehaviorManager, BehaviorTimerB) == 0xD4,
-              "IBehaviorManager+0xD4 BehaviorTimerB");
-static_assert(offsetof(IBehaviorManager, BehaviorDirty) == 0xD8,
-              "IBehaviorManager+0xD8 BehaviorDirty");
-static_assert(offsetof(IBehaviorManager, BehaviorTimerC) == 0xDC,
-              "IBehaviorManager+0xDC BehaviorTimerC");
-static_assert(offsetof(IBehaviorManager, Field0xF8) == 0xF8,
-              "IBehaviorManager+0xF8 Field0xF8");
+static_assert(offsetof(IBehaviorManager, BehaviorTimerA) == (sizeof(void*) == 4 ? 0xd0 : 0xe0),
+              "IBehaviorManager BehaviorTimerA layout");
+static_assert(offsetof(IBehaviorManager, BehaviorTimerB) == (sizeof(void*) == 4 ? 0xd4 : 0xe4),
+              "IBehaviorManager BehaviorTimerB layout");
+static_assert(offsetof(IBehaviorManager, BehaviorDirty) == (sizeof(void*) == 4 ? 0xd8 : 0xe8),
+              "IBehaviorManager BehaviorDirty layout");
+static_assert(offsetof(IBehaviorManager, BehaviorTimerC) == (sizeof(void*) == 4 ? 0xdc : 0xec),
+              "IBehaviorManager BehaviorTimerC layout");
+static_assert(offsetof(IBehaviorManager, Field0xF8) == (sizeof(void*) == 4 ? 0xf8 : 0x118),
+              "IBehaviorManager Field0xF8 layout");
 
 // ============================================================================
 // ScriptBehavior — serializable behavior description
@@ -1713,14 +1745,22 @@ public:
 static_assert(offsetof(ScriptBehavior, BehaviorId) == 0x00, "ScriptBehavior+0x00 id");
 static_assert(offsetof(ScriptBehavior, IdArray) == 0x18, "ScriptBehavior+0x18 ids");
 static_assert(offsetof(ScriptBehavior, StringArray) == 0x98, "ScriptBehavior+0x98 strings");
-static_assert(offsetof(ScriptBehavior, IdArrayCount) == 0x118, "ScriptBehavior+0x118 count");
-static_assert(offsetof(ScriptBehavior, StringArray2) == 0x11C, "ScriptBehavior+0x11C strings 2");
-static_assert(offsetof(ScriptBehavior, StringArray2Dword) == 0x19C, "ScriptBehavior+0x19C dwords 2");
-static_assert(offsetof(ScriptBehavior, StringArray2Count) == 0x21C, "ScriptBehavior+0x21C count 2");
-static_assert(offsetof(ScriptBehavior, NameFmtStr) == 0x22C, "ScriptBehavior+0x22C NameFmtStr");
-static_assert(offsetof(ScriptBehavior, DescFmtStr) == 0x244, "ScriptBehavior+0x244 DescFmtStr");
-static_assert(offsetof(ScriptBehavior, Field25c) == 0x25C, "ScriptBehavior+0x25C trailing dword");
-static_assert(sizeof(ScriptBehavior) == 0x260, "ScriptBehavior must be 0x260");
+static_assert(offsetof(ScriptBehavior, IdArrayCount) == (sizeof(void*) == 4 ? 0x118 : 0x198),
+              "ScriptBehavior IdArrayCount layout");
+static_assert(offsetof(ScriptBehavior, StringArray2) == (sizeof(void*) == 4 ? 0x11c : 0x1a0),
+              "ScriptBehavior StringArray2 layout");
+static_assert(offsetof(ScriptBehavior, StringArray2Dword) == (sizeof(void*) == 4 ? 0x19c : 0x2a0),
+              "ScriptBehavior StringArray2Dword layout");
+static_assert(offsetof(ScriptBehavior, StringArray2Count) == (sizeof(void*) == 4 ? 0x21c : 0x320),
+              "ScriptBehavior StringArray2Count layout");
+static_assert(offsetof(ScriptBehavior, NameFmtStr) == (sizeof(void*) == 4 ? 0x22c : 0x330),
+              "ScriptBehavior NameFmtStr layout");
+static_assert(offsetof(ScriptBehavior, DescFmtStr) == (sizeof(void*) == 4 ? 0x244 : 0x350),
+              "ScriptBehavior DescFmtStr layout");
+static_assert(offsetof(ScriptBehavior, Field25c) == (sizeof(void*) == 4 ? 0x25c : 0x370),
+              "ScriptBehavior Field25c layout");
+static_assert(sizeof(ScriptBehavior) == (sizeof(void*) == 4 ? 0x260 : 0x378),
+              "ScriptBehavior size layout");
 
 // ============================================================================
 // BehaviorTypes — static lookup table for behavior IDs/names

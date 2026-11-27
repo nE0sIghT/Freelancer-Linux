@@ -651,7 +651,7 @@ void CEqObj::disconnect(IObjRW* Watcher)
     // own null test on a pointer already known non-null.
     if (BehaviorMgr == nullptr)
         return;
-    if (ObjRwFromWatchable(BehaviorMgr->WatchablePtr) != Watcher)
+    if (BehaviorMgr->GetOwner() != Watcher)
         return;
     delete BehaviorMgr;
     BehaviorMgr = nullptr;
