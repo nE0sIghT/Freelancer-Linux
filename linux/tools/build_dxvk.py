@@ -32,6 +32,8 @@ def main():
                         help="DXVK Git checkout with initialized pinned submodules")
     parser.add_argument("--work-dir", required=True, type=Path,
                         help="new, empty build destination; never reuses source")
+    parser.add_argument("--sdl3-root", type=Path,
+                        help="SDL3 install prefix for the target architecture")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--arch", choices=("i686", "amd64"), default="i686")
     args = parser.parse_args()
@@ -61,6 +63,11 @@ def main():
     env["PKG_CONFIG_LIBDIR"] = f"/usr/lib/{triplet}/pkgconfig:/usr/share/pkgconfig"
     # Resolve SDL development packages for the selected target.
     env.pop("PKG_CONFIG_PATH", None)
+    if args.sdl3_root:
+        sdl3_pc = args.sdl3_root.resolve() / "lib" / "pkgconfig"
+        if not (sdl3_pc / "sdl3.pc").is_file():
+            parser.error(f"missing SDL3 pkg-config input: {sdl3_pc / 'sdl3.pc'}")
+        env["PKG_CONFIG_LIBDIR"] = f"{sdl3_pc}:{env['PKG_CONFIG_LIBDIR']}"
     for relative, expected in PINS.items():
         actual = subprocess.check_output(
             GIT + ["-C", str(source / relative), "rev-parse", "HEAD"],
@@ -73,6 +80,8 @@ def main():
     extracted.mkdir()
     manifest = {"pins": [], "commands": [], "architecture": args.arch,
                 "debug_symbols": True, "frame_pointers": True}
+    if args.sdl3_root:
+        manifest["sdl3_pc_sha256"] = hashlib.sha256((sdl3_pc / "sdl3.pc").read_bytes()).hexdigest()
 
     def run(command, log):
         with (work / log).open("wb") as output:
@@ -113,7 +122,7 @@ def main():
     cross.write_text(f"""[binaries]
 c = 'gcc'
 cpp = 'g++'
-pkg-config = 'pkg-config'
+pkgconfig = 'pkg-config'
 
 [host_machine]
 system = 'linux'
@@ -132,6 +141,7 @@ cpp_link_args = ['-m{bits}']
 """)
     run(["gcc", "--version"], "compiler.log")
     run(["meson", "--version"], "meson.log")
+    run(["pkg-config", "--modversion", "sdl3"], "sdl3-version.log")
     run(["meson", "setup", str(work / "build"), str(extracted),
          "--cross-file", str(cross), "--prefix", str(work / "install"),
          "--libdir", "lib", "--buildtype", "release", "--wrap-mode=nodownload",
