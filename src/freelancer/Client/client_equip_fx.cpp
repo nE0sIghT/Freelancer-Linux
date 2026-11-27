@@ -801,7 +801,7 @@ namespace
     // The ClientEquip base is published as FClientEquip (client_equip_fx.h); its members are
     // defined at the end of this file.
     using FCliEquipFxBase = FClientEquip;
-    static_assert(sizeof(FCliEquipFxBase) == 0x10, "CliEquipFxBase 0x10");
+    static_assert(sizeof(FCliEquipFxBase) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     // The code-0xa "the player lost this" test the equipment notifies inline (shield generator
     // 0x0052eb6e..0x0052ebc3, engine 0x00527f0b..0x00527f68, thruster, the launcher family):
@@ -1799,12 +1799,12 @@ namespace
         // parameter 0 of GetId()'s instance -- IEngine slot 50 (+0xc8). Dt is not read.
         void Tick(float Dt) override;
         // LAB_004313f0 (ICF-folded, also in 005c8cc8 / 005cacf8): `return [this+4]`.
-        int GetId() const override;
+        std::intptr_t GetId() const override;
 
-        int ChildIndex;                         // +0x04
+        std::intptr_t ChildIndex;              // Engine instance, -1 when unbound
         FCliTradeLaneEquipFx* Owner;            // +0x08 set by FUN_00516af0
     };
-    static_assert(sizeof(FTradeLaneRingChannel) == 0xc, "TLR channel 0xc");
+    static_assert(sizeof(FTradeLaneRingChannel) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
     // FUN_00516c30 layout 0x34, vtable PTR_FUN_005db904 {notify FUN_00531b20 (the base's),
     // scalar deleting dtor FUN_00516c10 (body FUN_00516bb0), Update LAB_00516ea0}.
@@ -1824,11 +1824,11 @@ namespace
         // spins the rings up while it is 0 and down otherwise.
         int ShipsUsingLane;
     };
-    static_assert(sizeof(FCliTradeLaneEquipFx) == 0x34, "TradeLaneFx 0x34");
-    static_assert(offsetof(FCliTradeLaneEquipFx, TlrLeft) == 0x10, "TLR left @+0x10");
-    static_assert(offsetof(FCliTradeLaneEquipFx, TlrRight) == 0x1c, "TLR right @+0x1c");
-    static_assert(offsetof(FCliTradeLaneEquipFx, SpinAngle) == 0x28, "TradeLane +0x28");
-    static_assert(offsetof(FCliTradeLaneEquipFx, ShipsUsingLane) == 0x30, "TradeLane +0x30");
+    static_assert(sizeof(FCliTradeLaneEquipFx) == (sizeof(void*) == 4 ? 0x34 : 0x60));
+    static_assert(offsetof(FCliTradeLaneEquipFx, TlrLeft) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+    static_assert(offsetof(FCliTradeLaneEquipFx, TlrRight) == (sizeof(void*) == 4 ? 0x1c : 0x38));
+    static_assert(offsetof(FCliTradeLaneEquipFx, SpinAngle) == (sizeof(void*) == 4 ? 0x28 : 0x50));
+    static_assert(offsetof(FCliTradeLaneEquipFx, ShipsUsingLane) == (sizeof(void*) == 4 ? 0x30 : 0x58));
 
     // DAT_005c77f4.
     float const kTradeLaneDegToRad = 0.01745329238474369f;
@@ -1836,12 +1836,10 @@ namespace
     void FTradeLaneRingChannel::Tick(float /*Dt*/)
     {
         float const Radians = Owner->SpinAngle * kTradeLaneDegToRad;
-        int const Id = GetId();                                      // vtable +0x04
-        DALib::Engine->SetJointParams(reinterpret_cast<void*>(static_cast<intptr_t>(Id)), 0,
-                                      &Radians);
+        DALib::Engine->SetJointParams(reinterpret_cast<void*>(GetId()), 0, &Radians);
     }
 
-    int FTradeLaneRingChannel::GetId() const
+    std::intptr_t FTradeLaneRingChannel::GetId() const
     {
         return ChildIndex;
     }
@@ -1864,7 +1862,7 @@ namespace
             char const* Text = "";
             if (Name != nullptr && Name->Text != nullptr)
                 Text = Name->Text;
-            int const ChildId = static_cast<int>(reinterpret_cast<ptrdiff_t>(Child));
+            auto const ChildId = reinterpret_cast<std::intptr_t>(Child);
             if (std::strcmp(Text, "TLR_Right") == 0)
             {
                 Wrapper->TlrRight.ChildIndex = ChildId;

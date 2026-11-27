@@ -156,7 +156,7 @@ CEGun::JointChannel::JointChannel()
 void CEGun::JointChannel::Bind(CEGun* NewOwner, long Instance)
 {
     Owner = NewOwner;                                             // 0629908b
-    EngineIndex = (int)(Instance);                     // 0629908e
+    EngineIndex = Instance;                            // 0629908e
     // 06299091..062990bc: IEngine+0xc4 GetInstanceRelative; non-null -> |[+0x4c] - [+0x50]|
     // FCOMP double 2pi (DAT_0639c9e0), TEST AH,0x1 / JNZ skips when below or unordered; the
     // fall-through (>= 2pi, a full-rotation joint) clears bLimited.
@@ -241,7 +241,7 @@ void CEGun::JointChannel::Tick(float Dt)
 }
 
 // .text:062a66a0: `MOV EAX,[this+8]; RET` (ICF-folded getter).
-int CEGun::JointChannel::GetId() const
+std::intptr_t CEGun::JointChannel::GetId() const
 {
     return EngineIndex;
 }

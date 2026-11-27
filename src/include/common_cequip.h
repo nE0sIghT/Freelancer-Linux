@@ -961,13 +961,13 @@ public:
         // engine joint and read it back.
         virtual void Tick(float Dt) override;
         // .text:062a66a0 (ICF-folded `MOV EAX,[this+8]; RET`): the joint's engine instance.
-        virtual int GetId() const override;
+        virtual std::intptr_t GetId() const override;
 
         // FUN_06299080 (__thiscall, RET 8): bind to an engine joint instance.
         void Bind(CEGun* NewOwner, long Instance);
 
         CEGun* Owner;                     // +0x04
-        int EngineIndex;                  // +0x08  -1 none
+        std::intptr_t EngineIndex;        // Engine instance, -1 when unbound
         // +0x0c: 1 = the joint has a limited range, so the angle delta is used as-is; cleared by
         // Bind when |min-max| >= 2pi (a full-rotation joint), which makes Tick wrap the delta
         // into (-pi, pi].
@@ -1067,22 +1067,22 @@ protected:
     static float const TARGET_POINT_VALID_TIME;
 };
 
-static_assert(sizeof(CEGun::JointChannel) == 0x1C, "CEGun::JointChannel sizeof 0x1C");
-static_assert(offsetof(CEGun::JointChannel, Owner) == 0x04, "JointChannel+4 owner");
-static_assert(offsetof(CEGun::JointChannel, EngineIndex) == 0x08, "JointChannel+8 instance");
-static_assert(offsetof(CEGun::JointChannel, bLimited) == 0x0c, "JointChannel+0xc limited");
-static_assert(offsetof(CEGun::JointChannel, Desired) == 0x10, "JointChannel+0x10 desired");
-static_assert(offsetof(CEGun::JointChannel, Current) == 0x14, "JointChannel+0x14 current");
-static_assert(offsetof(CEGun::JointChannel, bSettled) == 0x18, "JointChannel+0x18 settled");
-static_assert(sizeof(CEGun) == 0x270, "CEGun sizeof 0x270");
-static_assert(offsetof(CEGun, Yaw) == 0x1f4, "CEGun+0x1f4 yaw joint");
-static_assert(offsetof(CEGun, Pitch) == 0x210, "CEGun+0x210 pitch joint");
-static_assert(offsetof(CEGun, TurretFrame) == 0x22c, "CEGun+0x22c turret frame");
-static_assert(offsetof(CEGun, LockWatcher) == 0x250, "CEGun+0x250 lock watcher");
-static_assert(offsetof(CEGun, LockSubId) == 0x258, "CEGun+0x258 lock subid");
-static_assert(offsetof(CEGun, TargetPoint) == 0x25c, "CEGun+0x25c target point");
-static_assert(offsetof(CEGun, TargetPointAge) == 0x268, "CEGun+0x268 target age");
-static_assert(offsetof(CEGun, LockElapsed) == 0x26c, "CEGun+0x26c lock elapsed");
+static_assert(sizeof(CEGun::JointChannel) == (sizeof(void*) == 4 ? 0x1C : 0x28));
+static_assert(offsetof(CEGun::JointChannel, Owner) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(CEGun::JointChannel, EngineIndex) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(CEGun::JointChannel, bLimited) == (sizeof(void*) == 4 ? 0x0c : 0x18));
+static_assert(offsetof(CEGun::JointChannel, Desired) == (sizeof(void*) == 4 ? 0x10 : 0x1c));
+static_assert(offsetof(CEGun::JointChannel, Current) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(offsetof(CEGun::JointChannel, bSettled) == (sizeof(void*) == 4 ? 0x18 : 0x24));
+static_assert(sizeof(CEGun) == (sizeof(void*) == 4 ? 0x270 : 0x2c8));
+static_assert(offsetof(CEGun, Yaw) == (sizeof(void*) == 4 ? 0x1f4 : 0x228));
+static_assert(offsetof(CEGun, Pitch) == (sizeof(void*) == 4 ? 0x210 : 0x250));
+static_assert(offsetof(CEGun, TurretFrame) == (sizeof(void*) == 4 ? 0x22c : 0x278));
+static_assert(offsetof(CEGun, LockWatcher) == (sizeof(void*) == 4 ? 0x250 : 0x2a0));
+static_assert(offsetof(CEGun, LockSubId) == (sizeof(void*) == 4 ? 0x258 : 0x2b0));
+static_assert(offsetof(CEGun, TargetPoint) == (sizeof(void*) == 4 ? 0x25c : 0x2b4));
+static_assert(offsetof(CEGun, TargetPointAge) == (sizeof(void*) == 4 ? 0x268 : 0x2c0));
+static_assert(offsetof(CEGun, LockElapsed) == (sizeof(void*) == 4 ? 0x26c : 0x2c4));
 
 class CEShield;
 

@@ -357,7 +357,7 @@ void __cdecl Add(VChannel* Chan)
         Cur = Cur->Next;
     }
 
-    int ChanId = Chan->GetId();
+    const auto ChanId = Chan->GetId();
     if (ChanId == -1)
         return;  // Unbound channel, skip
 
@@ -374,7 +374,8 @@ void __cdecl Add(VChannel* Chan)
     // 0627d5f3..0627d621: Engine+0x80 GetInstanceUserData(Chan->GetId()) (a second GetId
     // call), Root = GetRoot(result). No null test on Engine or on the result: 0627d626 reads
     // the result's +4 unconditionally.
-    CObject* const InstObj = (CObject*)DALib::Engine->GetInstanceUserData((void*)(intptr_t)Chan->GetId());
+    auto* const InstObj = static_cast<CObject*>(
+        DALib::Engine->GetInstanceUserData(reinterpret_cast<void*>(Chan->GetId())));
     Entry->Sub.Root = GetRoot(InstObj);
 
     // 0627d624..0627d633: InstObj->EngineInstanceId compared with a third Chan->GetId().
