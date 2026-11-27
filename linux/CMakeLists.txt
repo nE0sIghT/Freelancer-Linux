@@ -248,9 +248,11 @@ if(FL_BUILD_LINUX_CORE)
   add_dependencies(freelancer fl-resource-data)
   # Stage only our source-controlled runtime configuration/data. No retail
   # executable components or game DATA are copied into the build tree.
+  set(fl_runtime_config)
   foreach(runtime_file DACOM.INI dacomsrv.ini freelancer.ini flconfigdatabase.txt)
-    configure_file("${PROJECT_SOURCE_DIR}/bin/${runtime_file}"
-      "${FL_BIN_DIR}/${runtime_file}" COPYONLY)
+    set(config_source "${PROJECT_SOURCE_DIR}/bin/${runtime_file}")
+    configure_file("${config_source}" "${FL_BIN_DIR}/${runtime_file}" COPYONLY)
+    list(APPEND fl_runtime_config "${config_source}")
   endforeach()
   # The two recovered Lua 3.2 runtimes have separate globals and implementations.
   # Hide their C symbols so ELF cannot interpose one VM into the other module.
@@ -276,6 +278,48 @@ if(FL_BUILD_LINUX_CORE)
   foreach(name ReadFile x86math EngBase system)
     target_link_libraries(${name} PRIVATE dacom)
   endforeach()
+
+  # RP8 requires the configured native DXVK backend. The AppImage component
+  # installs project output and runtime data explicitly, including DACOM modules.
+  if(TARGET RP8)
+    set(fl_appimage_targets
+      freelancer import-game-resources
+      fl-linux-platform fl-native-audio fl-native-acm movie ContentAPI fl-zlib
+      dacom DALib Common Server Content rpclocal
+      SoundManager SoundStreamer ReadFile x86math EngBase system
+      RendComp Shading flmaterials alchemy ximage Deformable2
+      imeui luaprofile Thorn RP8)
+    set_target_properties(${fl_appimage_targets} PROPERTIES INSTALL_RPATH "\$ORIGIN")
+    install(TARGETS ${fl_appimage_targets}
+      RUNTIME DESTINATION bin COMPONENT appimage EXCLUDE_FROM_ALL
+      LIBRARY DESTINATION bin COMPONENT appimage EXCLUDE_FROM_ALL)
+    # The IME settings are read from a project-built resource-only container.
+    install(FILES ${fl_runtime_config} "${FL_BIN_DIR}/imeui-data.dll"
+      DESTINATION bin COMPONENT appimage EXCLUDE_FROM_ALL)
+    install(FILES
+      tools/install_game_data.py tools/prepare_game_resources.py tools/generate_eula_text.py
+      DESTINATION tools COMPONENT appimage EXCLUDE_FROM_ALL)
+    install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
+      DESTINATION licenses/project COMPONENT appimage EXCLUDE_FROM_ALL)
+    foreach(dependency dr_libs pe-bliss2 native-linux)
+      install(FILES "${PROJECT_SOURCE_DIR}/third_party/${dependency}/LICENSE"
+        DESTINATION "licenses/${dependency}" COMPONENT appimage EXCLUDE_FROM_ALL)
+    endforeach()
+    install(FILES
+      "${PROJECT_SOURCE_DIR}/third_party/directx-headers/COPYING.MinGW-w64.txt"
+      "${PROJECT_SOURCE_DIR}/third_party/directx-headers/COPYING.LGPLv2.1"
+      DESTINATION licenses/directx-headers COMPONENT appimage EXCLUDE_FROM_ALL)
+    set(extra_data "${PROJECT_SOURCE_DIR}/DATA_EXTRA")
+    install(FILES
+      "${extra_data}/SHADERS/common.hlsli"
+      "${extra_data}/SHADERS/debug_depth.hlsl"
+      "${extra_data}/SHADERS/nebula_composite.hlsl"
+      "${extra_data}/SHADERS/nebula_volume.hlsl"
+      "${extra_data}/SHADERS/nebula_volume.hlsli"
+      DESTINATION DATA_EXTRA/SHADERS COMPONENT appimage EXCLUDE_FROM_ALL)
+    install(FILES "${extra_data}/VOLUMETRIC/volumetric.ini"
+      DESTINATION DATA_EXTRA/VOLUMETRIC COMPONENT appimage EXCLUDE_FROM_ALL)
+  endif()
 endif()
 
 if(BUILD_TESTING)

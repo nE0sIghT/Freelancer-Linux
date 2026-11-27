@@ -84,6 +84,29 @@ Pass `-DFL_FFMPEG_ROOT="$PWD/build/ffmpeg-minimal-i686/install"` when configurin
 
 ## AppImage ELF requirements
 
+With the native client and RP8 built, install the project payload to an empty
+directory. Use the matching build directory for each architecture.
+
+```sh
+cmake --install build/linux-core-x64 --component appimage --prefix "$PWD/build/appimage-project"
+```
+
+`linux/tools/stage_appimage.py` combines the project's installed payload with
+explicit lists of libraries and their license notices. Pass each list using
+`--dependencies`. Paths are relative to the manifest file.
+
+```json
+{
+  "libraries": {"libavformat.so.61": "ffmpeg/lib/libavformat.so.61"},
+  "licenses": {"ffmpeg/COPYING.LGPLv2.1": "ffmpeg/share/licenses/ffmpeg/COPYING.LGPLv2.1"}
+}
+```
+
+Select the architecture with `--architecture` and record the full source
+commit with `--source-sha`. The stager checks the ELF dependencies, then
+writes the stage with its provenance and file hashes. Adding shared libraries
+requires `patchelf` to set their `$ORIGIN` RUNPATH.
+
 `linux/tools/build_appimage.py` takes a prepared stage whose ELF executables
 and libraries are in `bin/` with `$ORIGIN` RUNPATHs. Pass the build's glibc
 baseline as `--max-glibc-version`. Supply the libraries intentionally left
