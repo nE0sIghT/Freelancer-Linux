@@ -217,8 +217,12 @@ public:
     int ModeCount;                                  // +0x950
     int CycleIndex[kPrefVideoModeCount];            // +0x954
     unsigned char bBigVram;         // +0x97c
+    int SelHeight;
+    int CurHeight;
 
 private:
+    bool VideoModeChanged() const;
+    void RestoreVideoMode();
     // FUN_004abdf0 (RET 4) -- hide / show the current page's row widgets.
     void SetRowsHidden(bool bHide);
     // FUN_004abfb0 -- show the set-key / confirm dialog.
@@ -270,7 +274,7 @@ private:
     // FUN_004b1450 (RET 0xc)
     void SetSliderOption(int Id, int Value, int Row);
     // FUN_004b1c00 (RET 8)
-    bool TryApplyVideoMode(int Width, unsigned char b32);
+    bool TryApplyVideoMode(int Width, int Height, unsigned char b32);
     // FUN_004b1d20 (RET 0xc)
     void SetToggleOption(int Id, int Value, int Row);
     // FUN_004b1f30 (RET 8)

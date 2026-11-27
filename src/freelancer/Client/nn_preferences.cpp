@@ -151,6 +151,7 @@ NnPreferences::NnPreferences()
     CaptureRow = FKeyRow();
     bCaptureAlt = 0; bConflictAlt = 0; bConflict = 0; ConflictRow = 0; ConflictCategory = 0; ConflictCommand = 0;
     FlipAngle = 0.0; FlipSpeed = 0.0; bFlipping = 0; bFlipHalf = 0; bClosingAnim = 0;
+    SelHeight = 0; CurHeight = 0;
     CreditsScroll = 0.0; CreditsSpeed = 0.0; CurWidth = 0; bCur32 = 0; ConfirmCountdown = 0.0; bApplyingPreset = 0;
     for (int Index = 0; Index < kPrefVideoModeCount; ++Index)
     {
@@ -553,6 +554,7 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
                     bCur32 = bSel32;
                     bVideoConfirm = 0;
                     CurWidth = SelWidth;
+                    CurHeight = SelHeight;
                     RefreshRows(0x536);
                 }
                 TakeSnapshot();
@@ -586,15 +588,14 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
             bVideoConfirm = 0;
             HideVideoConfirmDialog(this);
             CurWidth = SelWidth;
+            CurHeight = SelHeight;
             bCur32 = bSel32;
         }
         else if (Source == DialogCancelButton)
         {
-            TryApplyVideoMode(CurWidth, bCur32);
+            RestoreVideoMode();
             bVideoConfirm = 0;
             HideVideoConfirmDialog(this);
-            SelWidth = CurWidth;
-            bSel32 = bCur32;
         }
         else
         {
@@ -792,11 +793,26 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
                 {
                     Bpp = 0x20;
                 }
-                SelWidth = Width;
+                int Height = Width * 3 / 4;
+#ifdef FREELANCER_WIDESCREEN_SUPPORT
+                int DesktopWidth = 0;
+                int DesktopHeight = 0;
+                if (WidescreenGetDesktopSize(&DesktopWidth, &DesktopHeight))
+                {
+                    DisplaySettings DesktopMode = g_display;
+                    if (FindVideoMode(&DesktopMode, DesktopWidth, DesktopHeight, 32))
+                    {
+                        Width = DesktopWidth;
+                        Height = DesktopHeight;
+                        Bpp = 32;
+                    }
+                }
+#endif
                 int CycleValue = 0;
                 for (int Mode = 0; Mode < kPrefVideoModeCount; ++Mode)
                 {
-                    if (bModeAvail[Mode] != 0 && Modes[Mode].Width == Width && Modes[Mode].Bpp == Bpp)
+                    if (bModeAvail[Mode] != 0 && Modes[Mode].Width == Width &&
+                        Modes[Mode].Height == Height && Modes[Mode].Bpp == Bpp)
                     {
                         CycleValue = CycleIndex[Mode] == -1 ? 0 : CycleIndex[Mode];
                         break;
@@ -810,7 +826,7 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
                 }
                 if (Row >= 0)
                 {
-                    VideoModeCycle->SetProperty(0x37, 0, static_cast<uintptr_t>(ModeCount - 1));
+                    VideoModeCycle->SetProperty(0x37, 0, static_cast<uintptr_t>(std::max(0, ModeCount - 1)));
                     VideoModeCycle->SetProperty(0x38, static_cast<uintptr_t>(CycleValue), 0);
                     SetSliderOption(0x536, CycleValue, Row);
                 }
@@ -1153,6 +1169,7 @@ void NnPreferences::EnterInterfacePage()
         PageTexts[1]->TextColour = G_NnPaletteArgb_679ba4;
         return;
     }
+    ProbeModes(-1);
     RefreshRows(-1);
     TakeSnapshot();
     bDirty = 0;
@@ -1164,7 +1181,6 @@ void NnPreferences::EnterInterfacePage()
     ShowControl(Title);
     SetTextIds(Title, 0x68e);
     SetRowsHidden(false);
-    ProbeModes(-1);
 }
 
 void NnPreferences::EnterVideoPage()
@@ -1458,19 +1474,13 @@ namespace
     }
 
 #ifdef FREELANCER_WIDESCREEN_SUPPORT
-    // Port-only replacement for the ctor's fixed five resolutions (0x004a982f..0x004a98bc): every
-    // device resolution of at least 800x600 that is at least as wide as 4:3, ascending by width,
-    // at most kPrefVideoResolutionCount of them (the largest kept), then the same list at 32 bpp.
-    // The page keys its selection by width alone (SelWidth / CurWidth), so one height is kept
-    // per width: the one whose aspect is closest to the desktop's (1280x720 over 1280x960 on a
-    // 16:9 monitor). Unused entries get width -1, which FindVideoMode never matches.
+    // Deduplicate the device's refresh rates and formats by resolution. Keep the
+    // desktop and active modes when the device advertises more than the menu can hold.
     void BuildWidescreenModeTable(FPrefVideoMode* Modes)
     {
-        int DesktopWidth = 4;
-        int DesktopHeight = 3;
+        int DesktopWidth = 0;
+        int DesktopHeight = 0;
         WidescreenGetDesktopSize(&DesktopWidth, &DesktopHeight);
-        double const DesktopAspect =
-            static_cast<double>(DesktopWidth) / static_cast<double>(DesktopHeight);
 
         std::vector<FPrefVideoMode> Picked;
         unsigned int Count = 0;
@@ -1478,61 +1488,46 @@ namespace
         for (unsigned int Index = 0; Index < Count; ++Index)
         {
             FPipelineDisplayMode Mode{};
-            if (DALib::Pipeline->GetDisplayModeEnum(Index, &Mode) != 0)
+            if (DALib::Pipeline->GetDisplayModeEnum(Index, &Mode) != 0 || Mode.Format == 1)
                 continue;
-            if (Mode.Format == 1)
+            if (Mode.Width < 800 || Mode.Height < 600 || Mode.Width * 3 < Mode.Height * 4)
                 continue;
-            if (Mode.Width < 0x320 || Mode.Height < 0x258)
+            if (!g_display.fullscreen && DesktopWidth > 0 &&
+                (Mode.Width > DesktopWidth || Mode.Height > DesktopHeight))
                 continue;
-            if (Mode.Width * 3 < Mode.Height * 4)
-                continue;
-
-            double const Aspect = static_cast<double>(Mode.Width) / static_cast<double>(Mode.Height);
-            bool bSameWidth = false;
-            for (size_t Slot = 0; Slot < Picked.size(); ++Slot)
-            {
-                if (Picked[Slot].Width != Mode.Width)
-                    continue;
-                bSameWidth = true;
-                double const Held =
-                    static_cast<double>(Picked[Slot].Width) / static_cast<double>(Picked[Slot].Height);
-                if (fabs(Aspect - DesktopAspect) < fabs(Held - DesktopAspect))
-                    Picked[Slot].Height = Mode.Height;
-                break;
-            }
-            if (!bSameWidth)
-            {
-                FPrefVideoMode Entry;
-                Entry.Width = Mode.Width;
-                Entry.Height = Mode.Height;
-                Entry.Bpp = 0x10;
-                Picked.push_back(Entry);
-            }
+            Picked.push_back({Mode.Width, Mode.Height, 0});
         }
 
-        std::sort(Picked.begin(), Picked.end(),
-                  [](FPrefVideoMode const& A, FPrefVideoMode const& B) { return A.Width < B.Width; });
-        size_t First = 0;
-        if (Picked.size() > static_cast<size_t>(kPrefVideoResolutionCount))
-            First = Picked.size() - static_cast<size_t>(kPrefVideoResolutionCount);
+        auto const BySize = [](FPrefVideoMode const& A, FPrefVideoMode const& B)
+        {
+            return A.Width < B.Width || (A.Width == B.Width && A.Height < B.Height);
+        };
+        std::sort(Picked.begin(), Picked.end(), BySize);
+        Picked.erase(std::unique(Picked.begin(), Picked.end(),
+            [](FPrefVideoMode const& A, FPrefVideoMode const& B)
+            {
+                return A.Width == B.Width && A.Height == B.Height;
+            }), Picked.end());
+
+        if (Picked.size() > kPrefVideoResolutionCount)
+        {
+            std::stable_partition(Picked.begin(), Picked.end(),
+                [DesktopWidth, DesktopHeight](FPrefVideoMode const& Mode)
+                {
+                    return (Mode.Width != DesktopWidth || Mode.Height != DesktopHeight) &&
+                           (Mode.Width != g_display.width || Mode.Height != g_display.height);
+                });
+            Picked.erase(Picked.begin(), Picked.end() - kPrefVideoResolutionCount);
+            // The preferred entries were moved to the end before truncating.
+            std::sort(Picked.begin(), Picked.end(), BySize);
+        }
 
         for (int Index = 0; Index < kPrefVideoResolutionCount; ++Index)
         {
-            size_t const Source = First + static_cast<size_t>(Index);
-            if (Source < Picked.size())
-            {
-                Modes[Index].Width = Picked[Source].Width;
-                Modes[Index].Height = Picked[Source].Height;
-            }
-            else
-            {
-                Modes[Index].Width = -1;
-                Modes[Index].Height = -1;
-            }
-            Modes[Index + kPrefVideoResolutionCount].Width = Modes[Index].Width;
-            Modes[Index + kPrefVideoResolutionCount].Height = Modes[Index].Height;
-            Modes[Index].Bpp = 0x10;
-            Modes[Index + kPrefVideoResolutionCount].Bpp = 0x20;
+            FPrefVideoMode Mode = static_cast<size_t>(Index) < Picked.size()
+                ? Picked[Index] : FPrefVideoMode{-1, -1, 0};
+            Modes[Index] = {Mode.Width, Mode.Height, 16};
+            Modes[Index + kPrefVideoResolutionCount] = {Mode.Width, Mode.Height, 32};
         }
     }
 #endif
@@ -1985,9 +1980,9 @@ void NnPreferences::ShowConfirmDialog(bool bShow)
         SetRowsHidden(false);
         return;
     }
-    if (CurWidth != SelWidth || bCur32 != bSel32)
+    if (VideoModeChanged())
     {
-        if (TryApplyVideoMode(SelWidth, bSel32))
+        if (TryApplyVideoMode(SelWidth, SelHeight, bSel32))
         {
             bVideoConfirm = 1;
             wchar_t Text[0x40];
@@ -2024,10 +2019,8 @@ void NnPreferences::CancelChanges()
     {
         if (bVideoConfirm != 0)
         {
-            TryApplyVideoMode(CurWidth, bCur32);
-            bSel32 = bCur32;
+            RestoreVideoMode();
             bVideoConfirm = 0;
-            SelWidth = CurWidth;
             RefreshRows(0x536);
         }
         Revert(true);
@@ -2284,14 +2277,17 @@ void NnPreferences::SetSliderOption(int Id, int Value, int Row)
             // 0x004b17cb: the video mode cycle; a negative value ends the call (no dirty update).
             if (Value < 0)
                 return;
-            int Match = 0;
+            int Match = -1;
             for (int Mode = 0; Mode < kPrefVideoModeCount; ++Mode)
             {
                 if (CycleIndex[Mode] == Value)
                     Match = Mode;
             }
+            if (Match < 0)
+                return;
             FPrefVideoMode const Found = Modes[Match];
             SelWidth = Found.Width;
+            SelHeight = Found.Height;
             swprintf(Text, 0x40, L"%d x %d", Found.Width, Found.Height); // 0x005d5190
             if (bBigVram != 0)
             {
@@ -2358,30 +2354,44 @@ void NnPreferences::SetSliderOption(int Id, int Value, int Row)
     UpdateDirty(-1, -1.0f);
 }
 
-bool NnPreferences::TryApplyVideoMode(int Width, unsigned char b32)
+bool NnPreferences::VideoModeChanged() const
 {
-    // FUN_004b1c00 (RET 8): the first 0x28 bytes of DAT_00679bc0 on the stack.
-    DisplaySettings Mode;
-    memcpy(&Mode, &g_display, 0x28);
-    CurWidth = Mode.width;
-    bCur32 = static_cast<unsigned char>(Mode.color_bpp == 0x20);
-    int const Bpp = b32 != 0 ? 0x20 : 0x10;
-    Mode.width = 0;
-    Mode.height = 0;
-    Mode.color_bpp = Bpp;
-    for (int Index = 0; Index < kPrefVideoModeCount; ++Index)
-    {
-        if (bModeAvail[Index] == 0)
-            continue;
-        if (Modes[Index].Width != Width || Modes[Index].Bpp != Bpp)
-            continue;
-        FindVideoMode(&Mode, Modes[Index].Width, Modes[Index].Height, -1);
-        if (bInGame == 0)
-            ResetGameflowRoomLetterbox(); // FUN_00558d60(Width, Height) reads neither
-    }
-    if (Mode.width == 0 || Mode.height == 0)
+    return SelWidth != CurWidth || SelHeight != CurHeight || bSel32 != bCur32;
+}
+
+void NnPreferences::RestoreVideoMode()
+{
+    DisplaySettings Mode = g_display;
+    Mode.width = CurWidth;
+    Mode.height = CurHeight;
+    Mode.color_bpp = bCur32 != 0 ? 32 : 16;
+    SetRenderModeWithFallback(g_client.window, &Mode);
+    SelWidth = CurWidth = g_display.width;
+    SelHeight = CurHeight = g_display.height;
+    bSel32 = bCur32 = static_cast<unsigned char>(g_display.color_bpp == 32);
+}
+
+bool NnPreferences::TryApplyVideoMode(int Width, int Height, unsigned char b32)
+{
+    // FUN_004b1c00 (RET 8), extended to distinguish modes with the same width.
+    int const Bpp = b32 != 0 ? 32 : 16;
+    DisplaySettings Mode = g_display;
+    if (Width <= 0 || Height <= 0 || !FindVideoMode(&Mode, Width, Height, Bpp))
         return false;
-    SetRenderModeWithFallback(g_client.window, &Mode); // FUN_00424ce0(DAT_0067eca0, &Mode)
+    Mode.color_bpp = Bpp;
+
+    CurWidth = g_display.width;
+    CurHeight = g_display.height;
+    bCur32 = static_cast<unsigned char>(g_display.color_bpp == 32);
+    if (bInGame == 0)
+        ResetGameflowRoomLetterbox();
+    if (!SetRenderModeWithFallback(g_client.window, &Mode) ||
+        g_display.width != Width || g_display.height != Height || g_display.color_bpp != Bpp)
+    {
+        RestoreVideoMode();
+        return false;
+    }
+
     ConfirmCountdown = 10.0;
     return true;
 }
@@ -2414,7 +2424,7 @@ void NnPreferences::SetToggleOption(int Id, int Value, int Row)
     if (Id == 0x57e)
     {
         // 0x004b1e53: "apply video mode" -- ask to keep it, or redraw the rows.
-        if (TryApplyVideoMode(SelWidth, bSel32))
+        if (TryApplyVideoMode(SelWidth, SelHeight, bSel32))
         {
             bVideoConfirm = 1;
             wchar_t Text[0x40];
@@ -2442,7 +2452,7 @@ void NnPreferences::UpdateDirty(int Id, float Value)
     // snapshot, makes the page dirty.
     if (bSeedMode != 0)
         return;
-    bool bFound = CurWidth != SelWidth || bCur32 != bSel32;
+    bool bFound = VideoModeChanged();
     // The row copy: Id -1 and the three bytes 0 before the loop, overwritten only on pages 1..3.
     FPrefOption Row = BlankOption();
     for (int Index = 0; Index < 14 && !bFound; ++Index)
@@ -2544,18 +2554,33 @@ void NnPreferences::ShowRowTip(int Row)
 void NnPreferences::ProbeModes(int)
 {
     // FUN_004b2440 (RET 4; the argument is not read).
+#ifdef FREELANCER_WIDESCREEN_SUPPORT
+    BuildWidescreenModeTable(Modes);
+#endif
     DisplaySettings Mode;
     memcpy(&Mode, &g_display, 0x28);
     Mode.width = 0;
     Mode.height = 0;
     unsigned long VideoMemory = 0;
     DALib::Pipeline->QueryDeviceAbility(3, &VideoMemory);
-    VideoMemory >>= 20;
-    bBigVram = static_cast<unsigned char>(VideoMemory >= 0x11);
+    bool bCanUse32 = (VideoMemory >> 20) >= 0x11;
+#if defined(__linux__)
+    // Native RP8 may report unknown memory, and windowed rendering uses
+    // the desktop format regardless of the requested depth.
+    bCanUse32 = bCanUse32 || VideoMemory == 0 || g_display.color_bpp == 32;
+#endif
+    bBigVram = static_cast<unsigned char>(bCanUse32);
     ModeCount = 0;
     for (int Index = 0; Index < kPrefVideoModeCount; ++Index)
     {
         CycleIndex[Index] = -1;
+#if defined(__linux__)
+        if (!g_display.fullscreen && Modes[Index].Bpp != g_display.color_bpp)
+        {
+            bModeAvail[Index] = 0;
+            continue;
+        }
+#endif
         bModeAvail[Index] = static_cast<unsigned char>(
             FindVideoMode(&Mode, Modes[Index].Width, Modes[Index].Height, Modes[Index].Bpp));
         if (bModeAvail[Index] == 0)
@@ -2593,11 +2618,13 @@ void NnPreferences::Revert(bool bApply)
             if (Row.Id == 0x536)
             {
                 // 0x004b0740: back to the current video mode, every matching entry.
-                if (CurWidth == SelWidth && bCur32 == bSel32)
+                if (!VideoModeChanged())
                     continue;
+                bool bRestored = false;
                 for (int Mode = 0; Mode < kPrefVideoModeCount; ++Mode)
                 {
-                    if (bModeAvail[Mode] == 0 || Modes[Mode].Width != CurWidth)
+                    if (bModeAvail[Mode] == 0 || Modes[Mode].Width != CurWidth ||
+                        Modes[Mode].Height != CurHeight)
                         continue;
                     if (static_cast<int>(bCur32) != (Modes[Mode].Bpp == 0x20 ? 1 : 0))
                         continue;
@@ -2610,6 +2637,16 @@ void NnPreferences::Revert(bool bApply)
                     {
                         SetSliderOption(0x536, CycleIndex[Mode], -1);
                     }
+                    bRestored = true;
+                    break;
+                }
+                if (!bRestored)
+                {
+                    SelWidth = CurWidth;
+                    SelHeight = CurHeight;
+                    bSel32 = bCur32;
+                    if (bApply)
+                        RefreshRows(0x536);
                 }
                 continue;
             }
@@ -2818,19 +2855,22 @@ void NnPreferences::RefreshRows(int Id)
             SetPosition3(VideoBox, 0.0f, Y2, 0.0f);
             SetPosition3(VideoBox2, 0.0f, Y2, 0.0f);
             SetPosition3(VideoModeText, 0.0f, Y, 0.0f);
-            VideoModeCycle->SetProperty(0x37, 0, static_cast<uintptr_t>(ModeCount - 1));
+            VideoModeCycle->SetProperty(0x37, 0, static_cast<uintptr_t>(std::max(0, ModeCount - 1)));
 
             // 0x004b0fd7: the current display mode's entry (the last match wins).
             wchar_t ModeText[0x40];
             bool bFound = false;
+            bCur32 = static_cast<unsigned char>(g_display.color_bpp == 32);
             for (int Mode = 0; Mode < kPrefVideoModeCount; ++Mode)
             {
                 if (bModeAvail[Mode] == 0)
                     continue;
-                if (g_display.width != Modes[Mode].Width || g_display.color_bpp != Modes[Mode].Bpp)
+                if (g_display.width != Modes[Mode].Width || g_display.height != Modes[Mode].Height ||
+                    g_display.color_bpp != Modes[Mode].Bpp)
                     continue;
                 CurWidth = Modes[Mode].Width;
                 SelWidth = Modes[Mode].Width;
+                CurHeight = SelHeight = Modes[Mode].Height;
                 bSel32 = static_cast<unsigned char>(Modes[Mode].Bpp == 0x20);
                 swprintf(ModeText, 0x40, L"%d x %d", Modes[Mode].Width, Modes[Mode].Height); // 0x005d5190
                 VideoModeCycle->SetProperty(0x38, static_cast<uintptr_t>(CycleIndex[Mode]), 0);
@@ -2841,6 +2881,7 @@ void NnPreferences::RefreshRows(int Id)
                 // 0x004b10a3: none -- the display's own size, cycle at 0.
                 CurWidth = g_display.width;
                 SelWidth = g_display.width;
+                CurHeight = SelHeight = g_display.height;
                 bSel32 = static_cast<unsigned char>(g_display.color_bpp == 0x20);
                 swprintf(ModeText, 0x40, L"%d x %d", g_display.width, g_display.height);
                 VideoModeCycle->SetProperty(0x38, 0, 0);
@@ -2866,7 +2907,7 @@ void NnPreferences::RefreshRows(int Id)
             ShowControl(SmallButtonText[Index]);
             GetIdsStringWWithRawFallback(0x60b, Text, 0x40);
             SmallButtonText[Index]->SetProperty(0x1d, reinterpret_cast<uintptr_t>(Text), 0);
-            if (SelWidth == CurWidth && bSel32 == bCur32)
+            if (!VideoModeChanged())
             {
                 SmallButtonText[Index]->TextColour = G_NnPaletteArgb_679b94;
                 SmallButton[Index]->bUseColour = 1;
@@ -2967,9 +3008,7 @@ bool NnPreferences::Create(Win3D* NewParent, void* Data)
     bConflict = 0;
     bConfirmMode = 0;
 
-#ifdef FREELANCER_WIDESCREEN_SUPPORT
-    BuildWidescreenModeTable(Modes);
-#else
+#ifndef FREELANCER_WIDESCREEN_SUPPORT
     // 0x004a982f..0x004a98bc: the five resolutions at 16 bpp, copied to 5..9 at 32 bpp.
     int const kModeWidths[5] = {0x320, 0x400, 0x480, 0x500, 0x640};
     int const kModeHeights[5] = {0x258, 0x300, 0x360, 0x3c0, 0x4b0};
@@ -3026,8 +3065,8 @@ bool NnPreferences::Create(Win3D* NewParent, void* Data)
 
     // 0x004a9a94..0x004a9aee: a copy of the display mode (DAT_00679bc0, 10 dwords); 32 bpp
     // without the big-VRAM flag counts as 16.
-    SelWidth = 0;
-    CurWidth = 0;
+    SelWidth = CurWidth = 0;
+    SelHeight = CurHeight = 0;
     bCur32 = static_cast<unsigned char>(g_display.color_bpp == 0x20 ? 1 : 0);
     bSel32 = bCur32;
     if (bBigVram == 0 && bCur32 == 1)
