@@ -52,7 +52,7 @@ EngineObject::~EngineObject()
 void DACOM_API EngineObject::initialize_instance(long Inst)
 {
     // Listing 0xa9910. this+4 = FEngineInstance*.
-    EngineInstanceId = (int)Inst;
+    EngineInstanceId = Inst;
 }
 
 void DACOM_API EngineObject::create_instance(long Inst)

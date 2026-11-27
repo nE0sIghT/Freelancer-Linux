@@ -254,7 +254,7 @@ void CShip::init(CreateParms const& Parms)
     if (ShipArch->BayDoorAnim.Value[0] != '\0')
     {
         unsigned long const PlayId = DALib::Anim->PlayScript(Archetype->get_script_handle(),
-                                                             AsOpaqueDword(EngineInstanceId),
+                                                             reinterpret_cast<void*>(EngineInstanceId),
                                                              ShipArch->BayDoorAnim.Value,
                                                              nullptr, nullptr);
         BayAnim.Index = (int)PlayId;

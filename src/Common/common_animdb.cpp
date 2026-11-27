@@ -611,7 +611,7 @@ void __cdecl Update(float Dt)
     // Retail has no early-out and no null checks on Root, the member objects, DALib::Anim,
     // DALib::Engine or the math singleton; neither does this port.
 
-    std::vector<int> SeenIds;     // retail V1
+    std::vector<long> SeenIds;    // retail V1, engine instance handles
     std::vector<FAnimSub*> Subs;  // retail V2
 
     // ---- Phase A: the PlaybackId map (Common.dll.txt:58660-58735) ----------
@@ -619,7 +619,7 @@ void __cdecl Update(float Dt)
     {
         FAnimSub& Sub = It->second;
         // 0627de1a..0627de1c: [Root+4] read with no test.
-        int const InstanceId = Sub.Root->EngineInstanceId;
+        long const InstanceId = Sub.Root->EngineInstanceId;
         if (InsertUnique(SeenIds, InstanceId).second)
         {
             // Anim vtable +0x6c == IAnimation2 slot 27, MixerWalk. engbase.h
@@ -649,8 +649,8 @@ void __cdecl Update(float Dt)
 
     // ---- Phase C: Common.dll.txt:58804-58817 ------------------------------
     // Engine vtable +0x6c == IEngine slot 27, UpdateInstance(Instance, 0, 0).
-    for (std::vector<int>::const_iterator It = SeenIds.begin(); It != SeenIds.end(); ++It)
-        DALib::Engine->UpdateInstance((void*)(intptr_t)*It, 0, nullptr);
+    for (long InstanceId : SeenIds)
+        DALib::Engine->UpdateInstance(reinterpret_cast<void*>(InstanceId), 0, nullptr);
 
     // ---- Phase D: Common.dll.txt:58829-58938 ------------------------------
     std::vector<CObject*> Objs;  // retail V3

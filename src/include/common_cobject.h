@@ -53,7 +53,9 @@ struct FPartMapEntry
     long EngineInstanceId;              // +0x04
     unsigned char bShieldPart;          // +0x08 (+0x09..+0x0b: alignment, no reader)
 };
-static_assert(sizeof(FPartMapEntry) == 0xc, "FPartMapEntry is 0xc bytes");
+static_assert(sizeof(FPartMapEntry) == (sizeof(void*) == 4 ? 0x0c : 0x18));
+static_assert(offsetof(FPartMapEntry, EngineInstanceId) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(FPartMapEntry, bShieldPart) == (sizeof(void*) == 4 ? 0x08 : 0x10));
 
 namespace Archetype
 {
@@ -142,7 +144,7 @@ public:
     float const get_radius() const;
     void update_tree() const;
 
-    int EngineInstanceId; // +0x04  FEngineInstance* from initialize_instance
+    long EngineInstanceId; // FEngineInstance* carried by the engine's callback
     Matrix Orientation;   // +0x08  identity — IEngine+0xa0 / +0x98
     Vector WorldPosition; // +0x2c
     float Radius;         // +0x38
@@ -157,11 +159,13 @@ private:
     void set_centered_radius(float NewRadius, Vector const& Center);
 };
 
-static_assert(sizeof(EngineObject) == 0x4c, "EngineObject sizeof 0x4c");
-static_assert(offsetof(EngineObject, EngineInstanceId) == 0x04, "EngineObject+0x04 instance");
-static_assert(offsetof(EngineObject, Orientation) == 0x08, "EngineObject+0x08 matrix");
-static_assert(offsetof(EngineObject, WorldPosition) == 0x2c, "EngineObject+0x2c position");
-static_assert(offsetof(EngineObject, Radius) == 0x38, "EngineObject+0x38 radius");
+static_assert(sizeof(long) == sizeof(void*), "Engine instance callbacks carry a host pointer");
+static_assert(sizeof(EngineObject) == (sizeof(void*) == 4 ? 0x4c : 0x58));
+static_assert(offsetof(EngineObject, EngineInstanceId) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(EngineObject, Orientation) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(EngineObject, WorldPosition) == (sizeof(void*) == 4 ? 0x2c : 0x34));
+static_assert(offsetof(EngineObject, Radius) == (sizeof(void*) == 4 ? 0x38 : 0x40));
+static_assert(offsetof(EngineObject, InstanceFlags) == (sizeof(void*) == 4 ? 0x48 : 0x50));
 static_assert(offsetof(EngineObject, Orientation) + sizeof(Matrix) ==
                   offsetof(EngineObject, WorldPosition),
               "Orientation+WorldPosition overlay Transform");
