@@ -1,0 +1,31 @@
+FROM debian:bookworm-slim@sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f
+
+RUN dpkg --add-architecture i386 \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      ca-certificates git patch tar binutils file patchelf \
+      gcc-multilib g++-multilib clang-19 llvm-19 lld-19 \
+      make ninja-build meson nasm glslang-tools pkg-config python3-venv \
+      libboost1.81-dev mingw-w64-common zenity \
+      libwayland-bin wayland-protocols \
+      libfontconfig1-dev libfontconfig1-dev:i386 \
+      libfreetype-dev libfreetype-dev:i386 \
+      libmpg123-dev libmpg123-dev:i386 libexpat1-dev libexpat1-dev:i386 \
+      libasound2-dev libasound2-dev:i386 libpulse-dev libpulse-dev:i386 \
+      libpipewire-0.3-dev libpipewire-0.3-dev:i386 \
+      libdbus-1-dev libdbus-1-dev:i386 libudev-dev libudev-dev:i386 \
+      libx11-dev libx11-dev:i386 libxext-dev libxext-dev:i386 \
+      libxcursor-dev libxcursor-dev:i386 libxi-dev libxi-dev:i386 \
+      libxfixes-dev libxfixes-dev:i386 libxrandr-dev libxrandr-dev:i386 \
+      libwayland-dev libwayland-dev:i386 libxkbcommon-dev libxkbcommon-dev:i386 \
+      libdrm-dev libdrm-dev:i386 libdecor-0-dev libdecor-0-dev:i386 \
+      libgbm-dev libgbm-dev:i386 libegl-dev libegl-dev:i386 \
+      libgles-dev libgles-dev:i386 libgl-dev libgl-dev:i386 \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m venv /opt/freelancer-build \
+ && /opt/freelancer-build/bin/pip install --no-cache-dir --only-binary=:all: cmake==3.31.6
+
+ENV PATH="/opt/freelancer-build/bin:${PATH}"
+ENV CC=clang-19 CXX=clang++-19
+WORKDIR /work

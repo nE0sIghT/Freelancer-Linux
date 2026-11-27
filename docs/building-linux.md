@@ -84,6 +84,13 @@ Pass `-DFL_FFMPEG_ROOT="$PWD/build/ffmpeg-minimal-i686/install"` when configurin
 
 ## AppImage ELF requirements
 
+The release toolchain is defined in `linux/appimage/Containerfile`. Its
+Debian 12 base supports amd64 and i686 builds with a glibc 2.36 limit.
+Use `linux/tools/build_sdl3.py` with the pinned SDL and SDL_image checkouts
+for each architecture. Point `build_dxvk.py --sdl3-root` at that SDL install
+prefix. Add its `lib/pkgconfig` directory to `PKG_CONFIG_PATH` when configuring
+the client with CMake.
+
 With the native client and RP8 built, install the project payload to an empty
 directory. Use the matching build directory for each architecture.
 
