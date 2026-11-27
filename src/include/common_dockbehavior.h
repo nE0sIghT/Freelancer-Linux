@@ -719,7 +719,7 @@ public:
     struct GotoDirectiveHandle
     {
         AfterburnerIdea Idea;               // +0x00 (absolute +0x2dc)
-        void* NavPilotPtr;                  // +0x14 (absolute +0x2f0), the manager's Goto behavior
+        Behavior* NavPilotPtr;              // +0x14 (absolute +0x2f0), the manager's Goto behavior
     };
     GotoDirectiveHandle GotoDirective; // +0x2dc
 

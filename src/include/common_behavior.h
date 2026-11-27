@@ -176,17 +176,13 @@ float Behavior_InvokeManagerSlotD4(IObjInspect const* Obj, float Value, ThrustEq
 // Flags28 byte -- the same byte BaseFollowerBehavior_DefaultRequestFlag
 // (LAB_062cd630) sets bit 0x2 of, which this function then clears.
 //
-// The parameter stays `void*` rather than `Behavior*` for one honest reason: Flags28
-// is declared per derived class (BaseFollowerBehavior, DockBehavior, ...) and not on
-// the `Behavior` base, so there is no member to name yet. TODO: hoist Flags28 onto
-// Behavior and retype this, once one lane owns the whole family's layout.
-//
 // TWO OTHER CLAIMS IN THAT NOTE MEASURED WRONG. It says "only 2 callers, confirmed
 // via list_references"; a grep of the listing for `CALL FUN_062d21c0` finds five
 // (the recurring XREF-completeness trap). And it says both callers are "inside this
 // same unbuilt class ... ported once in a different, now-lost agent worktree" --
 // DockBehavior and GuideBehavior are both real, built classes today.
-void Behavior_ReleaseDirectiveTarget(void* Target);
+class Behavior;
+void Behavior_ReleaseDirectiveTarget(Behavior* Target);
 
 // FUN_062e5af0 (decomp-tracker item 1762). PORTED FOR REAL 2026-09-11
 // (d301:common-port). Sibling of Behavior_InvokeManagerSlotD4 immediately
@@ -1028,21 +1024,21 @@ static_assert(offsetof(BaseFollowerBehavior, BehaviorMgrPtr) == (sizeof(void*) =
 static_assert(offsetof(BaseFollowerBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "BaseFollowerBehavior::NavHelper offset");
 static_assert(offsetof(BaseFollowerBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "BaseFollowerBehavior::Flags28 offset");
 static_assert(offsetof(BaseFollowerBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "BaseFollowerBehavior::Flag29 offset");
-static_assert(offsetof(BaseFollowerBehavior, LeadWatcher) == 0x2c, "BaseFollowerBehavior::LeadWatcher offset");
-static_assert(offsetof(BaseFollowerBehavior, MatchThrottle) == 0x34, "BaseFollowerBehavior::MatchThrottle offset");
-static_assert(offsetof(BaseFollowerBehavior, Face) == 0x90, "BaseFollowerBehavior::Face offset");
-static_assert(offsetof(BaseFollowerBehavior, Move) == 0x150, "BaseFollowerBehavior::Move offset");
-static_assert(offsetof(BaseFollowerBehavior, BreakAway) == 0x1c8, "BaseFollowerBehavior::BreakAway offset");
-static_assert(offsetof(BaseFollowerBehavior, Afterburner) == 0x264, "BaseFollowerBehavior::Afterburner offset");
-static_assert(offsetof(BaseFollowerBehavior, DockDelegate) == 0x278, "BaseFollowerBehavior::DockDelegate offset");
-static_assert(offsetof(BaseFollowerBehavior, GotoDelegate) == 0x27c, "BaseFollowerBehavior::GotoDelegate offset");
-static_assert(offsetof(BaseFollowerBehavior, Flag280) == 0x280, "BaseFollowerBehavior::Flag280 offset");
-static_assert(offsetof(BaseFollowerBehavior, Flag285) == 0x285, "BaseFollowerBehavior::Flag285 offset");
-static_assert(offsetof(BaseFollowerBehavior, Field288) == 0x288, "BaseFollowerBehavior::Field288 offset");
-static_assert(offsetof(BaseFollowerBehavior, Flag28c) == 0x28c, "BaseFollowerBehavior::Flag28c offset");
-static_assert(offsetof(BaseFollowerBehavior, Offset290) == 0x290, "BaseFollowerBehavior::Offset290 offset");
-static_assert(offsetof(BaseFollowerBehavior, Field29c) == 0x29c, "BaseFollowerBehavior::Field29c offset");
-static_assert(sizeof(BaseFollowerBehavior) == 0x2a0, "BaseFollowerBehavior size (base slot 4 writes +0x29c)");
+static_assert(offsetof(BaseFollowerBehavior, LeadWatcher) == (sizeof(void*) == 4 ? 0x2c : 0x48), "BaseFollowerBehavior::LeadWatcher offset");
+static_assert(offsetof(BaseFollowerBehavior, MatchThrottle) == (sizeof(void*) == 4 ? 0x34 : 0x58), "BaseFollowerBehavior::MatchThrottle offset");
+static_assert(offsetof(BaseFollowerBehavior, Face) == (sizeof(void*) == 4 ? 0x90 : 0xd0), "BaseFollowerBehavior::Face offset");
+static_assert(offsetof(BaseFollowerBehavior, Move) == (sizeof(void*) == 4 ? 0x150 : 0x1b0), "BaseFollowerBehavior::Move offset");
+static_assert(offsetof(BaseFollowerBehavior, BreakAway) == (sizeof(void*) == 4 ? 0x1c8 : 0x258), "BaseFollowerBehavior::BreakAway offset");
+static_assert(offsetof(BaseFollowerBehavior, Afterburner) == (sizeof(void*) == 4 ? 0x264 : 0x318), "BaseFollowerBehavior::Afterburner offset");
+static_assert(offsetof(BaseFollowerBehavior, DockDelegate) == (sizeof(void*) == 4 ? 0x278 : 0x340), "BaseFollowerBehavior::DockDelegate offset");
+static_assert(offsetof(BaseFollowerBehavior, GotoDelegate) == (sizeof(void*) == 4 ? 0x27c : 0x348), "BaseFollowerBehavior::GotoDelegate offset");
+static_assert(offsetof(BaseFollowerBehavior, Flag280) == (sizeof(void*) == 4 ? 0x280 : 0x350), "BaseFollowerBehavior::Flag280 offset");
+static_assert(offsetof(BaseFollowerBehavior, Flag285) == (sizeof(void*) == 4 ? 0x285 : 0x355), "BaseFollowerBehavior::Flag285 offset");
+static_assert(offsetof(BaseFollowerBehavior, Field288) == (sizeof(void*) == 4 ? 0x288 : 0x358), "BaseFollowerBehavior::Field288 offset");
+static_assert(offsetof(BaseFollowerBehavior, Flag28c) == (sizeof(void*) == 4 ? 0x28c : 0x35c), "BaseFollowerBehavior::Flag28c offset");
+static_assert(offsetof(BaseFollowerBehavior, Offset290) == (sizeof(void*) == 4 ? 0x290 : 0x360), "BaseFollowerBehavior::Offset290 offset");
+static_assert(offsetof(BaseFollowerBehavior, Field29c) == (sizeof(void*) == 4 ? 0x29c : 0x36c), "BaseFollowerBehavior::Field29c offset");
+static_assert(sizeof(BaseFollowerBehavior) == (sizeof(void*) == 4 ? 0x2a0 : 0x370), "BaseFollowerBehavior size (base slot 4 writes +0x29c)");
 
 // ============================================================================
 // FormationBehavior -- RTTI ".?AVFormationBehavior@@" (COL 0639fb60 -> 063a8fb8), behavior
@@ -1101,11 +1097,11 @@ public:
     Vector FaceAxis2ac;              // +0x2ac
 };
 
-static_assert(offsetof(FormationBehavior, StandoffDistance2a0) == 0x2a0, "FormationBehavior::StandoffDistance2a0 offset");
-static_assert(offsetof(FormationBehavior, CruiseStandoffDistance2a4) == 0x2a4, "FormationBehavior::CruiseStandoffDistance2a4 offset");
-static_assert(offsetof(FormationBehavior, bDirectionSet2a8) == 0x2a8, "FormationBehavior::bDirectionSet2a8 offset");
-static_assert(offsetof(FormationBehavior, FaceAxis2ac) == 0x2ac, "FormationBehavior::FaceAxis2ac offset");
-static_assert(sizeof(FormationBehavior) == 0x2b8, "FormationBehavior size == retail operator_new argument at .text:062d1b67");
+static_assert(offsetof(FormationBehavior, StandoffDistance2a0) == (sizeof(void*) == 4 ? 0x2a0 : 0x370), "FormationBehavior::StandoffDistance2a0 offset");
+static_assert(offsetof(FormationBehavior, CruiseStandoffDistance2a4) == (sizeof(void*) == 4 ? 0x2a4 : 0x374), "FormationBehavior::CruiseStandoffDistance2a4 offset");
+static_assert(offsetof(FormationBehavior, bDirectionSet2a8) == (sizeof(void*) == 4 ? 0x2a8 : 0x378), "FormationBehavior::bDirectionSet2a8 offset");
+static_assert(offsetof(FormationBehavior, FaceAxis2ac) == (sizeof(void*) == 4 ? 0x2ac : 0x37c), "FormationBehavior::FaceAxis2ac offset");
+static_assert(sizeof(FormationBehavior) == (sizeof(void*) == 4 ? 0x2b8 : 0x388), "FormationBehavior size == retail operator_new argument at .text:062d1b67");
 
 // ============================================================================
 // FUN_062ec520 (Common.dll.txt 251690-251755), "is WantedId one of the ids in the owner's own

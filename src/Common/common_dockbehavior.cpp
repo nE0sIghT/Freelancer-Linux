@@ -118,14 +118,14 @@ int DockBehavior::SetModeFromFlags()
 // `MOV ECX,[ECX+0x2f0]; TEST ECX,ECX; JZ ret; ...; JMP [[ECX]+0x34 / +0x38]`.
 void DockBehavior::set_throttle(float Throttle)
 {
-    Behavior* const Pilot = static_cast<Behavior*>(GotoDirective.NavPilotPtr);
+    Behavior* const Pilot = GotoDirective.NavPilotPtr;
     if (Pilot != nullptr)
         Pilot->set_throttle(Throttle);
 }
 
 void DockBehavior::set_cruise(bool bOn)
 {
-    Behavior* const Pilot = static_cast<Behavior*>(GotoDirective.NavPilotPtr);
+    Behavior* const Pilot = GotoDirective.NavPilotPtr;
     if (Pilot != nullptr)
         Pilot->set_cruise(bOn);
 }
@@ -630,7 +630,7 @@ void DockBehavior::Disengage()
     // the pointer is cleared.
     if (GotoDirective.NavPilotPtr != nullptr)
     {
-        static_cast<Behavior*>(GotoDirective.NavPilotPtr)->Slot4();  // 062c393a
+        GotoDirective.NavPilotPtr->Slot4();  // 062c393a
         Behavior_ReleaseDirectiveTarget(GotoDirective.NavPilotPtr);  // 062c3943
         GotoDirective.NavPilotPtr = nullptr;                         // 062c3948
     }
@@ -774,7 +774,7 @@ int DockBehavior::CheckClearanceProgress()
 // calls are Behavior::set_direction / Behavior::Slot10.
 void DockBehavior::SubmitGotoDirective(Vector const& ReferencePoint)
 {
-    Behavior* const Pilot = static_cast<Behavior*>(GotoDirective.NavPilotPtr);
+    Behavior* const Pilot = GotoDirective.NavPilotPtr;
     if (Pilot == nullptr)                                            // 062c554c
         return;
 
@@ -902,7 +902,7 @@ void DockBehavior::EnterState(int NewState)
     if (NewState != 1 && ModeState320 == 1)
     {
         // 062c3d34-062c3d3c: the Goto pilot's Behavior slot 4, no null test in retail.
-        static_cast<Behavior*>(GotoDirective.NavPilotPtr)->Slot4();
+        GotoDirective.NavPilotPtr->Slot4();
         // 062c3d45: FUN_062d21c0 with ECX == NavPilotPtr's value.
         Behavior_ReleaseDirectiveTarget(GotoDirective.NavPilotPtr);
         GotoDirective.NavPilotPtr = nullptr;                         // 062c3d53
@@ -963,7 +963,7 @@ void DockBehavior::EnterState(int NewState)
         // 062c3e4b-062c3e6f: the Goto behavior's slot 10 with the op, its slot 3, then its
         // +0x36c byte cleared -- all on [this+0x2f0] with no null test (the old port had one).
         GotoBehavior* const Pilot = static_cast<GotoBehavior*>(
-            static_cast<Behavior*>(GotoDirective.NavPilotPtr));
+            GotoDirective.NavPilotPtr);
         Pilot->Slot10(&Op);                                          // 062c3e58 vtbl+0x28
         Pilot->Slot3();                                              // 062c3e63 vtbl+0x0c
         Pilot->Flag36c = 0;                                          // 062c3e6f
@@ -1371,7 +1371,7 @@ int DockBehavior::UpdateApproachTail()
         // 062c4921-062c493b: the Goto behavior's +0x1c tick delta = ours, then its slot 7
         // (vtable +0x1c); anything but 2 leaves through the default case. Retail tests
         // NavPilotPtr for null nowhere (the old port did, 2026-10-08).
-        Behavior* const Pilot = static_cast<Behavior*>(GotoDirective.NavPilotPtr);
+        Behavior* const Pilot = GotoDirective.NavPilotPtr;
         Pilot->SetTickDelta(DeltaTime); // Behavior's own member since the hoist (was raw +0x1c)
         if (Pilot->Slot7() != 2)
             return UpdateResult10;

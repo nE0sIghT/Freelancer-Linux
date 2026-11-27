@@ -191,21 +191,17 @@ int BaseFollowerBehavior::Slot7()
 
         // .text:062cb7a2-062cb832. Multiplayer only: when BOTH ends are player ships
         // with their +0x2bd flag set, their +0x1b4 group ids must both be non-zero and
-        // equal, otherwise this behavior refuses the tick. CShip's own confirmed
-        // bIsPlayer sits at +0x2bd (common_cobject.h); +0x1b4 is CShip::GroupId, read here
-        // by offset because FollowerPlayerShipOrNull hands back a CObject.
+        // equal, otherwise this behavior refuses the tick.
         if (!SinglePlayer())
         {
-            CObject const* const OwnerShip = FollowerPlayerShipOrNull(Owner->cobject());
-            CObject const* const LeaderShip = FollowerPlayerShipOrNull(Node->cobject());
+            CShip const* const OwnerShip = FollowerPlayerShipOrNull(Owner->cobject());
+            CShip const* const LeaderShip = FollowerPlayerShipOrNull(Node->cobject());
             if (OwnerShip != nullptr && LeaderShip != nullptr &&
-                *(reinterpret_cast<unsigned char const*>(OwnerShip) + 0x2bd) != 0 &&
-                *(reinterpret_cast<unsigned char const*>(LeaderShip) + 0x2bd) != 0)
+                OwnerShip->bIsPlayer != 0 &&
+                LeaderShip->bIsPlayer != 0)
             {
-                unsigned int const OwnerGroup =
-                    *reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(OwnerShip) + 0x1b4);
-                unsigned int const LeaderGroup =
-                    *reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(LeaderShip) + 0x1b4);
+                unsigned int const OwnerGroup = OwnerShip->GroupId;
+                unsigned int const LeaderGroup = LeaderShip->GroupId;
                 if (OwnerGroup == 0 || LeaderGroup == 0 || OwnerGroup != LeaderGroup)
                 {
                     UpdateResult10 = 3;

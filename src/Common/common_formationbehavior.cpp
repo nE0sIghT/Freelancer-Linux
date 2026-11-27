@@ -136,9 +136,7 @@ int FormationBehavior::Slot5(float Value)
     else
     {
         IObjRW* const Default = Rec->GetFormationLeader();          // 062cc064 FUN_062ecab0
-        LeadWatcher.set(Default != nullptr
-            ? reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char*>(Default) + 8)
-            : nullptr);
+        LeadWatcher.set(static_cast<Watchable const*>(Default));
     }
     if (ObjRwFromWatchable(const_cast<Watchable*>(LeadWatcher.target())) != nullptr)
         Result = 1;                                                 // 062cc09e
@@ -155,12 +153,8 @@ EvaluateResult FormationBehavior::evaluate(unsigned int Context)
     (void)Owner->get_target(Target);                                // 062cc0ed slot 0x74
 
     // 062cc0f0-062cc124: the owner's ship and its group id, or (0, 0).
-    CObject const* OwnShip = Owner->cobject();
-    unsigned int OwnGroup = 0;
-    if (OwnShip != nullptr && (static_cast<unsigned int>(OwnShip->ObjectClass) & 0x503u) == 0x503u)
-        OwnGroup = *reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(OwnShip) + 0x1b4);
-    else
-        OwnShip = nullptr;
+    CShip const* const OwnShip = FollowerPlayerShipOrNull(Owner->cobject());
+    const unsigned int OwnGroup = OwnShip != nullptr ? OwnShip->GroupId : 0;
 
     if (Target == nullptr)
         return EvalSkip;                                            // 062cc12c
@@ -172,14 +166,14 @@ EvaluateResult FormationBehavior::evaluate(unsigned int Context)
     // 062cc161-062cc1eb: multiplayer, both player ships -> their group ids must match.
     if (!SinglePlayer())
     {
-        CObject const* const A = FollowerPlayerShipOrNull(Owner->cobject());
-        CObject const* const B = FollowerPlayerShipOrNull(ObjInspectOf(Target)->cobject());
+        CShip const* const A = FollowerPlayerShipOrNull(Owner->cobject());
+        CShip const* const B = FollowerPlayerShipOrNull(ObjInspectOf(Target)->cobject());
         if (A != nullptr && B != nullptr &&
-            *(reinterpret_cast<unsigned char const*>(A) + 0x2bd) != 0 &&
-            *(reinterpret_cast<unsigned char const*>(B) + 0x2bd) != 0)
+            A->bIsPlayer != 0 &&
+            B->bIsPlayer != 0)
         {
-            unsigned int const GroupA = *reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(A) + 0x1b4);
-            unsigned int const GroupB = *reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(B) + 0x1b4);
+            unsigned int const GroupA = A->GroupId;
+            unsigned int const GroupB = B->GroupId;
             if (GroupA == 0 || GroupB == 0 || GroupA != GroupB)
                 return EvalSkip;
         }
@@ -224,13 +218,13 @@ EvaluateResult FormationBehavior::evaluate(unsigned int Context)
         return EvalSkip;
 
     // 062cc2b1-062cc2f8: against the owner's ship captured at the top.
-    CObject const* const TargetShip = FollowerPlayerShipOrNull(ObjInspectOf(Target)->cobject());
+    CShip const* const TargetShip = FollowerPlayerShipOrNull(ObjInspectOf(Target)->cobject());
     if (OwnShip != nullptr && TargetShip != nullptr &&
-        *(reinterpret_cast<unsigned char const*>(TargetShip) + 0x2bd) != 0)
+        TargetShip->bIsPlayer != 0)
     {
         if (OwnGroup == 0)
             return EvalSkip;
-        if (*reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(TargetShip) + 0x1b4) != OwnGroup)
+        if (TargetShip->GroupId != OwnGroup)
             return EvalSkip;
     }
 
@@ -341,9 +335,7 @@ void FormationBehavior::Slot27()
     // NavHelper is dereferenced with no null test.
     {
         IObjRW* const Directed = NavHelper->GunConvergenceStateBytes.GetFormationLeader(); // FUN_062ecab0
-        LeadWatcher.set(Directed != nullptr
-            ? reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char*>(Directed) + 8)
-            : nullptr);
+        LeadWatcher.set(static_cast<Watchable const*>(Directed));
     }
 
     // 062cc4a2-062cc4b1: two separate guards on the SAME raw slot -- `!= 0` then

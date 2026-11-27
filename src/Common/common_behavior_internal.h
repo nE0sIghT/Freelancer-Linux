@@ -15,11 +15,13 @@
 
 #include "common_systemmanager.h" // SystemManager, IObjRW, CObject
 
+struct CShip;
+
 namespace CmnBehavior
 {
     // IObjInspect::is_player on Sys->ExternalIface (no null tests, as retail).
     bool FollowerExternalIfaceIsPlayer(SystemManager* Sys);
 
     // `[obj+0x4c] & 0x503 == 0x503` -- the object if it is a ship, else null.
-    CObject const* FollowerPlayerShipOrNull(CObject const* Object);
+    CShip const* FollowerPlayerShipOrNull(CObject const* Object);
 }

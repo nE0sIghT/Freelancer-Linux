@@ -41,10 +41,9 @@ float Behavior_InvokeManagerSlotD4(IObjInspect const* Obj, float Value, ThrustEq
 // through the `RET` at .text:062d21ca. See common_behavior.h for the receiver proof
 // and for the three claims in the tracker note that did not survive re-measuring.
 // No null test, as retail: every call site has already called through the same pointer.
-void Behavior_ReleaseDirectiveTarget(void* Target)
+void Behavior_ReleaseDirectiveTarget(Behavior* Target)
 {
-    unsigned char* const Flags28 = reinterpret_cast<unsigned char*>(Target) + 0x28;
-    *Flags28 = static_cast<unsigned char>((*Flags28 & 0xfd) | 0x01);  // 062d21c3 / 062d21c5
+    Target->Flags28 = static_cast<unsigned char>((Target->Flags28 & 0xfd) | 0x01);
 }
 
 // FUN_062e5af0 (decomp-tracker item 1762). See common_behavior.h for the full
@@ -409,10 +408,8 @@ void Behavior::SetCruiseLock(int Value, int Mask)
 // IBehaviorManager and every subclass, which is not this pass's scope.
 void Behavior::set_afterburner(bool bOn)
 {
-    void* const NavHelper = GetNavHelper();
-
-    // 062d2114-062d213d: both out-bytes pre-cleared, then slot 0x5c on the -8 adjusted head.
-    void* const Head = *reinterpret_cast<void* const*>(static_cast<char*>(NavHelper) + 0x8);
+    // 062d2114-062d213d: fetch the ship watched by SystemManager.
+    auto* const Head = const_cast<Watchable*>(NavHelper->Watcher.target());
     bool bCruise = false;
     bool bTradeLane = false;
     (void)ObjInspectOf(ObjRwFromWatchable(Head))->is_cruise_active(bCruise, bTradeLane);
@@ -421,7 +418,7 @@ void Behavior::set_afterburner(bool bOn)
     if (bCruise && !bTradeLane)
         return;
 
-    ThrustManager* const Thrust = &((SystemManager*)NavHelper)->Thrust;
+    ThrustManager* const Thrust = &NavHelper->Thrust;
 
     if (!bOn)
     {
@@ -445,7 +442,7 @@ void Behavior::set_afterburner(bool bOn)
 // three exits all `RET 4`).
 void Behavior::slide_strafe_burst(StrafeDir Dir)
 {
-    ((SystemManager*)GetNavHelper())->Thrust.SetStrafeDir(Dir);
+    NavHelper->Thrust.SetStrafeDir(Dir);
 }
 
 // ============================================================================
@@ -467,11 +464,10 @@ bool CmnBehavior::FollowerExternalIfaceIsPlayer(SystemManager* Sys)
 // "[obj+0x4c] & mask == mask" object-class test (common_cobject.h documents the
 // 0x103 variant of the same idiom). Used at .text:062cb7bd and 062cb7e2 to reduce
 // a cobject() result to "a player-flavoured ship, else null".
-CObject const* CmnBehavior::FollowerPlayerShipOrNull(CObject const* Object)
+CShip const* CmnBehavior::FollowerPlayerShipOrNull(CObject const* Object)
 {
     if (Object == nullptr)
         return nullptr;
-    unsigned int const Class = *reinterpret_cast<unsigned int const*>(
-        reinterpret_cast<char const*>(Object) + 0x4c);
-    return ((Class & 0x503u) == 0x503u) ? Object : nullptr;
+    const auto Class = static_cast<unsigned int>(Object->ObjectClass);
+    return ((Class & 0x503u) == 0x503u) ? static_cast<CShip const*>(Object) : nullptr;
 }
