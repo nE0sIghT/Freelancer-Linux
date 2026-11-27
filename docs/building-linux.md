@@ -179,6 +179,14 @@ are retained. The setting survives device resets. This backend option currently
 requires editing the configuration of an unpacked runtime; an in-game control
 and user-profile integration have not been added.
 
+Native RP8 also accepts `MULTI_SAMPLE_TYPE = 0` (off) in that section.
+Values 2/4/8/16 request MSAA; the renderer selects the highest supported
+power-of-two count no larger than the request, checking both color and depth.
+Device creation/reset retries without MSAA if the optional configuration fails.
+Readback resolves the multisampled backbuffer before copying pixels to CPU
+memory. Windows keeps its existing presentation behavior. This is a backend
+setting; launcher/profile controls remain pending, as for AF.
+
 Pass `--host-allowlist linux/appimage/bookworm-host-libraries.txt` and
 `--max-glibc-version 2.36` to both staging and packaging. The system supplies
 glibc, compiler runtimes and the Wayland libraries shared with its graphics

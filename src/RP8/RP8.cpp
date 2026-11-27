@@ -1382,6 +1382,23 @@ void FDirectX8::ApplyAbilityOverrides()
 }
 
 #if defined(__linux__)
+// Native DXVK supports power-of-two sample counts. Both attachments must agree.
+D3DMULTISAMPLE_TYPE FDirectX8::PickMultiSample(D3DFORMAT Color, D3DFORMAT Depth,
+                                             BOOL Windowed)
+{
+    for (unsigned int Samples = 16; Samples >= 2; Samples /= 2)
+    {
+        if (Samples > RequestedMultiSample_) continue;
+        const auto Type = static_cast<D3DMULTISAMPLE_TYPE>(Samples);
+        if (D3d_->CheckDeviceMultiSampleType(AdapterIndex_, (D3DDEVTYPE)DeviceType_,
+                                            Color, Windowed, Type) >= 0 &&
+            D3d_->CheckDeviceMultiSampleType(AdapterIndex_, (D3DDEVTYPE)DeviceType_,
+                                            Depth, Windowed, Type) >= 0)
+            return Type;
+    }
+    return D3DMULTISAMPLE_NONE;
+}
+
 // Linux-only: [RenderPipeline] TEXTURE_MAX_ANISOTROPY. Fold the device
 // capability and the requested value into the device-effective state. Runs from
 // ApplyDeviceCaps, which the port calls both at startup and after CreateDevice, so a
@@ -2698,6 +2715,11 @@ GENRESULT DACOM_API FDirectX8::Startup(const char* SectionName)
                       &WantedMaxAnisotropy);
     RequestedMaxAnisotropy_ = WantedMaxAnisotropy > 1 && WantedMaxAnisotropy <= 0x7fffffffUL
                                   ? WantedMaxAnisotropy : 1;
+    unsigned long WantedSamples = 0;
+    ReadProfileNumber(Dacom, Parser_, SectionName, "MULTI_SAMPLE_TYPE", 0, &WantedSamples);
+    RequestedMultiSample_ = WantedSamples <= 0x7fffffffUL
+                                ? std::min(WantedSamples, 16UL) : 0;
+
 #endif
 
     // 06d07577: every enabled pipeline-state property is read into its node and stored as
@@ -3070,7 +3092,11 @@ GENRESULT DACOM_API FDirectX8::CreateBuffers(HWND Hwnd, int* Mode, int* OutMode)
     Present.BackBufferHeight = (UINT)(Desc->Height);
     Present.BackBufferFormat = BackBuffer;
     Present.BackBufferCount = BackBufferCount;
+#if defined(__linux__)
+    Present.MultiSampleType = PickMultiSample(BackBuffer, Depth, Windowed);
+#else
     Present.MultiSampleType = D3DMULTISAMPLE_NONE;
+#endif
     Present.SwapEffect = (D3DSWAPEFFECT)(SwapEffect);
     Present.hDeviceWindow = Hwnd;
     Present.Windowed = Windowed;
@@ -3096,9 +3122,20 @@ GENRESULT DACOM_API FDirectX8::CreateBuffers(HWND Hwnd, int* Mode, int* OutMode)
         {
             Hr = D3d_->CreateDevice(AdapterIndex_, (D3DDEVTYPE)(DeviceType_), Focus,
                                     CreateFlags_, &Present, &Device_);
-            if (Hr >= 0 || (CreateFlags_ & 0xC0) == 0)
-                break;
-            CreateFlags_ = (CreateFlags_ & 0xFFFFFF3Ful) | 0x20ul;
+            if (Hr >= 0) break;
+            if ((CreateFlags_ & 0xC0) != 0)
+            {
+                CreateFlags_ = (CreateFlags_ & 0xFFFFFF3Ful) | 0x20ul;
+                continue;
+            }
+#if defined(__linux__)
+            if (Present.MultiSampleType != D3DMULTISAMPLE_NONE)
+            {
+                Present.MultiSampleType = D3DMULTISAMPLE_NONE;
+                continue;
+            }
+#endif
+            break;
         }
         if (Hr < 0)
         {
@@ -3123,6 +3160,13 @@ GENRESULT DACOM_API FDirectX8::CreateBuffers(HWND Hwnd, int* Mode, int* OutMode)
     {
         // 06d091c7: Reset (+0x38)(&pp); failure -> 'create_device: %s' 0x8f4, return hr.
         Hr = Device_->Reset(&Present);
+#if defined(__linux__)
+        if (Hr < 0 && Present.MultiSampleType != D3DMULTISAMPLE_NONE)
+        {
+            Present.MultiSampleType = D3DMULTISAMPLE_NONE;
+            Hr = Device_->Reset(&Present);
+        }
+#endif
         if (Hr < 0)
         {
             FdumpHr("create_device: %s", Hr, 2292);
@@ -3523,6 +3567,23 @@ GENRESULT DACOM_API FDirectX8::LockBuffer(FRpLockedRect* Out)
     }
 
     // 06d0a475: CopyRects(Back, rect, rect != 0, [+0x134], NULL) (+0x70); hr < 0 -> FDUMP 0x9cd.
+#if defined(__linux__)
+    D3DSURFACE_DESC BackDesc{};
+    Hr = Back->GetDesc(&BackDesc);
+    if (Hr >= 0 && BackDesc.MultiSampleType != D3DMULTISAMPLE_NONE)
+    {
+        // Resolve into a single-sample GPU image before the image-to-buffer copy.
+        IDirect3DSurface8* Resolved = nullptr;
+        Hr = Device_->CreateRenderTarget(Width, Height, BackDesc.Format,
+                                         D3DMULTISAMPLE_NONE, FALSE, &Resolved);
+        if (Hr >= 0)
+            Hr = Device_->CopyRects(Back, SrcRects, RectCount, Resolved, nullptr);
+        if (Hr >= 0)
+            Hr = Device_->CopyRects(Resolved, nullptr, 0, LockBufferSurf_, nullptr);
+        if (Resolved) Resolved->Release();
+    }
+    else if (Hr >= 0)
+#endif
     Hr = Device_->CopyRects(Back, SrcRects, RectCount, LockBufferSurf_, nullptr);
     if (Hr < 0)
         FdumpHr("lock_buffer_copy: %s", Hr, 2509);

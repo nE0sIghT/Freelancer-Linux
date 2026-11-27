@@ -593,6 +593,7 @@ public:
     // MINF/MAGF anisotropic TextureFilterCaps bits with the requested value into the
     // device-effective state (Linux-port extension, not a retail function).
     void ApplyAnisotropyCaps(const D3DCAPS8* Caps);
+    D3DMULTISAMPLE_TYPE PickMultiSample(D3DFORMAT Color, D3DFORMAT Depth, BOOL Windowed);
     // Device-effective value of one texture-stage write: MAXANISOTROPY requests clamped to
     // the device maximum; LINEAR min/mag promoted to ANISOTROPIC where supported, explicit
     // ANISOTROPIC demoted to LINEAR where not; POINT/NONE and all other types unchanged.
@@ -689,6 +690,7 @@ public:
     // behavior). RequestedMaxAnisotropy_ is the ini value raised to at least 1; the device
     // maximum and the per-axis anisotropic filter caps come from ApplyDeviceCaps, which
     // derives the clamped EffectiveMaxAnisotropy_ used by the texture-stage choke points.
+    unsigned long RequestedMultiSample_ = 0;
     unsigned long RequestedMaxAnisotropy_ = 1;
     unsigned long DeviceMaxAnisotropy_ = 1;
     unsigned long EffectiveMaxAnisotropy_ = 1;
