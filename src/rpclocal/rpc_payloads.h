@@ -1733,29 +1733,24 @@ static_assert(sizeof(FPayloadClientMineAsteroid) == 0x1c, "MINEASTEROID payload 
 // the release image, and the ch3 dispatcher answers it with an FDUMP. Only the codecs'
 // widths are proven, so they stay Field_0xNN with the width they are read at.
 struct FPayloadClientDbgCreateShip {
-    unsigned int Field_0x00;        // +0x00  dword, 06db05c9 / 06db0ba0
-    unsigned int Field_0x04;        // +0x04  dword, 06db05f3 / 06db0bca
-    unsigned int Field_0x08;        // +0x08  dword, 06db061d / 06db0bf4
-    unsigned int Field_0x0c;        // +0x0c  dword, 06db0647 / 06db0c1e
-    unsigned int Field_0x10;        // +0x10  dword, 06db0671 / 06db0c48
-    Vector Field_0x14;              // +0x14  FUN_06d8f510
-    Vector Field_0x20;              // +0x20  FUN_06d8f510
-    Quaternion Orientation;         // +0x2c  FUN_06d8f4f0, ctor default {1,0,0,0}
-    unsigned int Field_0x3c;        // +0x3c  dword, 06db07a1 / 06db0d09
-    wchar_t* NameChars;             // +0x40  packet-owned, freed at 06db0503
-    unsigned int NameCharCount;     // +0x44  in wide characters
-    unsigned int BlockASize;        // +0x48  in bytes
-    unsigned int BlockBSize;        // +0x4c  in bytes
-    unsigned int Field_0x50;        // +0x50  dword, 06db097d / 06db0ed8
-    unsigned int Field_0x54;        // +0x54  dword, 06db09b1 / 06db0f04
-    unsigned int Field_0x58;        // +0x58  dword, 06db09e5 / 06db0f30
-    unsigned int Field_0x5c;        // +0x5c  dword, 06db0a19 / 06db0f5c
-    unsigned int DwordArrayCount;   // +0x60  element count, not a byte count
-    unsigned int* DwordArray;       // +0x64  packet-owned, freed at 06db053f
-    void* BlockA;                   // +0x68  packet-owned, freed at 06db0519
-    void* BlockB;                   // +0x6c  packet-owned, freed at 06db052c
+    unsigned int Field_0x00 = 0;
+    unsigned int Field_0x04 = 0;
+    unsigned int Field_0x08 = 0;
+    unsigned int Field_0x0c = 0;
+    unsigned int Field_0x10 = 0;
+    Vector Field_0x14{};
+    Vector Field_0x20{};
+    Quaternion Orientation{1.0f, 0.0f, 0.0f, 0.0f};
+    unsigned int Field_0x3c = 0;
+    std::u16string Name;
+    std::vector<unsigned char> BlockA;
+    std::vector<unsigned char> BlockB;
+    unsigned int Field_0x50 = 0;
+    unsigned int Field_0x54 = 0;
+    unsigned int Field_0x58 = 0;
+    unsigned int Field_0x5c = 0;
+    std::vector<unsigned int> DwordArray;
 };
-static_assert(sizeof(FPayloadClientDbgCreateShip) == 0x70, "DBGCREATESHIP payload 0x70");
 
 // ch3 0x25 FLPACKET_CLIENT_DBGDESTROYOBJECT, size 0x28 -> payload 0x08.
 // No sender anywhere in the release image: the only instruction in rpclocal that writes

@@ -2382,59 +2382,14 @@ static_assert(sizeof(FPacket_FLPACKET_CLIENT_TRADERESPONSE) == sizeof(FRpcClient
 // FLPACKET_CLIENT_DBGCREATESHIP -- id 0x30022, registered at 06d9f501.
 // Factory FUN_06d9f680: operator new(0x90) + ctor FUN_06da0e20. Vtable .rdata:06db5d54 =
 // { 06da0ea0, 06db0560, 06db0b30, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_CLIENT_DBGCREATESHIP : public FPacketBase {
+using FRpcClientDbgCreateShipPacket = FRpcValuePacket<FPayloadClientDbgCreateShip,
+    RpcEncodeClientDbgCreateShip, RpcDecodeClientDbgCreateShip>;
+
+class FPacket_FLPACKET_CLIENT_DBGCREATESHIP : public FRpcClientDbgCreateShipPacket {
 public:
-    FPacket_FLPACKET_CLIENT_DBGCREATESHIP() : FPacketBase(0x30022u) {
-        RpcPacketStoreField(this, 0x34u, 4, 0u);   // 06da0e34
-        RpcPacketStoreField(this, 0x38u, 4, 0u);   // 06da0e37
-        RpcPacketStoreField(this, 0x3cu, 4, 0u);   // 06da0e3a
-        RpcPacketStoreField(this, 0x40u, 4, 0u);   // 06da0e3d
-        RpcPacketStoreField(this, 0x44u, 4, 0u);   // 06da0e40
-        RpcPacketStoreField(this, 0x48u, 4, 0u);   // 06da0e43
-        RpcPacketStoreField(this, 0x4cu, 4, 0x3f800000u);   // 06da0e46
-        RpcPacketStoreField(this, 0x50u, 4, 0u);   // 06da0e4d
-        RpcPacketStoreField(this, 0x54u, 4, 0u);   // 06da0e50
-        RpcPacketStoreField(this, 0x58u, 4, 0u);   // 06da0e53
-        RpcPacketStoreField(this, 0x5cu, 4, 0u);   // 06da0e56
-        RpcPacketStoreField(this, 0x60u, 4, 0u);   // 06da0e59
-        RpcPacketStoreField(this, 0x64u, 4, 0u);   // 06da0e5c
-        RpcPacketStoreField(this, 0x68u, 4, 0u);   // 06da0e5f
-        RpcPacketStoreField(this, 0x6cu, 4, 0u);   // 06da0e62
-        RpcPacketStoreField(this, 0x84u, 4, 0u);   // 06da0e65
-        RpcPacketStoreField(this, 0x80u, 4, 0u);   // 06da0e6b
-        RpcPacketStoreField(this, 0x7cu, 4, 0u);   // 06da0e71
-        RpcPacketStoreField(this, 0x78u, 4, 0u);   // 06da0e74
-        RpcPacketStoreField(this, 0x74u, 4, 0u);   // 06da0e77
-        RpcPacketStoreField(this, 0x70u, 4, 0u);   // 06da0e7a
-        RpcPacketStoreField(this, 0x88u, 4, 0u);   // 06da0e7d
-        RpcPacketStoreField(this, 0x8cu, 4, 0u);   // 06da0e83
-    }
-    // FUN_06db0500
-    ~FPacket_FLPACKET_CLIENT_DBGCREATESHIP() override {
-        if (RpcPacketField<void*>(this, 0x60u) != nullptr) {   // 06db0503..06db0511
-            ::operator delete(RpcPacketField<void*>(this, 0x60u));
-        }
-        if (RpcPacketField<void*>(this, 0x88u) != nullptr) {   // 06db0519..06db0524
-            ::operator delete(RpcPacketField<void*>(this, 0x88u));
-        }
-        if (RpcPacketField<void*>(this, 0x8cu) != nullptr) {   // 06db052c..06db0537
-            ::operator delete(RpcPacketField<void*>(this, 0x8cu));
-        }
-        if (RpcPacketField<void*>(this, 0x84u) != nullptr) {   // 06db053f..06db054a
-            ::operator delete(RpcPacketField<void*>(this, 0x84u));
-        }
-    }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06db0560
-        return RpcEncodeClientDbgCreateShip(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06db0b30
-        return RpcDecodeClientDbgCreateShip(*this, Buffer, Size, OutLength);
-    }
-    unsigned char Body[0x70];   // +0x20
+    FPacket_FLPACKET_CLIENT_DBGCREATESHIP() : FRpcClientDbgCreateShipPacket(0x30022u) {}
 };
-static_assert(sizeof(FPacket_FLPACKET_CLIENT_DBGCREATESHIP) == 0x90u, "FLPACKET_CLIENT_DBGCREATESHIP is operator new(0x90)");
+static_assert(sizeof(FPacket_FLPACKET_CLIENT_DBGCREATESHIP) == sizeof(FRpcClientDbgCreateShipPacket));
 
 // FLPACKET_CLIENT_DBGLOADSYSTEM -- id 0x30023, registered at 06d9f517.
 // Factory FUN_06d9f6c0: operator new(0x28) + ctor FUN_06da0ec0. Vtable .rdata:06db5d64 =

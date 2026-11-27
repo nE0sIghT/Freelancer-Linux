@@ -44,6 +44,7 @@
 // SinglePlayer and SUBOBJ_ID_NONE come from common_misc.h.
 #include "common_misc.h"
 
+#include <limits>
 #include <cstddef>
 #include <cstring>
 #include <map>
@@ -3304,20 +3305,31 @@ unsigned int RpcDecodeCommonFireWeapon(FPacketBase& Packet, const unsigned char*
 // inventing a quantizer by analogy with FIREWEAPON would have put bytes on the wire
 // retail never writes.
 //
-// THE ZERO-COUNT SHORTCUT IS REAL AND IS IN BOTH DIRECTIONS. Each of the four blocks
-// is preceded by `TEST EAX,EAX ; JBE <past the block>` on the COUNT -- 06db07e2,
-// 06db0871, 06db08ff, 06db0a63 out and 06db0d3a, 06db0dc9, 06db0e58, 06db0f9a back --
-// so a count of zero consumes no bytes and, on the decode side, allocates nothing and
-// leaves the pointer as the constructor left it.
-//
-// TODO, the same open gap the create-object slots carry: retail's epilogue also
-// updates the per-type statistics record through FUN_06da16b0(packet+0x0c). The encode
-// side does count/total/max/average at record+0x00/+0x18/+0x10/+0x08 (06db0aee..
-// 06db0b1a) and the decode side at +0x04/+0x1c/+0x14/+0x0c (06db1035..06db106c),
-// against a cursor that the decoder biases by two because its header hook reads
-// nothing. No codec in this port reproduces it yet; it wants doing once for all of
-// them together.
-// ===========================================================================
+// Each of the four blocks is prefixed with its element count. The name uses
+// 16-bit code units, the two data blocks use bytes, and the last uses dwords.
+// Like the vector and quaternion fields, the blocks retain little-endian
+// element order on the native Linux targets.
+
+template<typename Block>
+static bool RpcPutDbgShipBlock(FRpcMarshalStream& Stream, const Block& Data) {
+    constexpr unsigned int ElementSize = sizeof(typename Block::value_type);
+    if (Data.size() > std::numeric_limits<unsigned int>::max() / ElementSize) {
+        return false;
+    }
+    const auto Count = static_cast<unsigned int>(Data.size());
+    return Stream.PutDword(Count) && Stream.PutBytes(Data.data(), Count * ElementSize);
+}
+
+template<typename Block>
+static bool RpcGetDbgShipBlock(FRpcMarshalStream& Stream, Block& Data, unsigned int Size) {
+    constexpr unsigned int ElementSize = sizeof(typename Block::value_type);
+    unsigned int Count = 0;
+    if (!Stream.GetDword(Count) || Count > (Size - Stream.Length()) / ElementSize) {
+        return false;
+    }
+    Data.resize(Count);
+    return Stream.GetBytes(Data.data(), Count * ElementSize);
+}
 
 // LAB_06db0560 -- DBGCREATESHIP, packet vtable +0x04.
 unsigned int RpcEncodeClientDbgCreateShip(FPacketBase& Packet, unsigned char** BufferHolder,
@@ -3354,29 +3366,10 @@ unsigned int RpcEncodeClientDbgCreateShip(FPacketBase& Packet, unsigned char** B
         return FRpcMarshalStream::kEncodeOverflow;
     }
 
-    // 06db07ab..06db0830: the wide name -- the CHARACTER count, then count*2 bytes.
-    // Retail does not null-check the pointer before the REP MOVS and neither does this,
-    // for the same reason the FIREWEAPON encoder does not check Hardpoints.Begin.
-    if (!Stream.PutDword(Wire->NameCharCount)) {
-        return FRpcMarshalStream::kEncodeOverflow;
-    }
-    if (Wire->NameCharCount != 0 &&
-        !Stream.PutBytes(Wire->NameChars, Wire->NameCharCount * 2u)) {
-        return FRpcMarshalStream::kEncodeOverflow;
-    }
-
-    // 06db0838..06db08be and 06db08c6..06db094c: two BYTE blocks, count then bytes.
-    if (!Stream.PutDword(Wire->BlockASize)) {
-        return FRpcMarshalStream::kEncodeOverflow;
-    }
-    if (Wire->BlockASize != 0 && !Stream.PutBytes(Wire->BlockA, Wire->BlockASize)) {
-        return FRpcMarshalStream::kEncodeOverflow;
-    }
-    if (!Stream.PutDword(Wire->BlockBSize)) {
-        return FRpcMarshalStream::kEncodeOverflow;
-    }
-    if (Wire->BlockBSize != 0 && !Stream.PutBytes(Wire->BlockB, Wire->BlockBSize)) {
-        return FRpcMarshalStream::kEncodeOverflow;
+    if (!RpcPutDbgShipBlock(Stream, Wire->Name) ||
+        !RpcPutDbgShipBlock(Stream, Wire->BlockA) ||
+        !RpcPutDbgShipBlock(Stream, Wire->BlockB)) {
+        return Packet.MarshalError = FRpcMarshalStream::kEncodeOverflow;
     }
 
     // 06db0954..06db0a19, four more plain dwords.
@@ -3387,14 +3380,8 @@ unsigned int RpcEncodeClientDbgCreateShip(FPacketBase& Packet, unsigned char** B
         return FRpcMarshalStream::kEncodeOverflow;
     }
 
-    // 06db0a4a..06db0ab9: the dword array -- the ELEMENT count (06db0a6a `SHL EAX,0x2`
-    // turns it into bytes), then count*4 bytes.
-    if (!Stream.PutDword(Wire->DwordArrayCount)) {
-        return FRpcMarshalStream::kEncodeOverflow;
-    }
-    if (Wire->DwordArrayCount != 0 &&
-        !Stream.PutBytes(Wire->DwordArray, Wire->DwordArrayCount * 4u)) {
-        return FRpcMarshalStream::kEncodeOverflow;
+    if (!RpcPutDbgShipBlock(Stream, Wire->DwordArray)) {
+        return Packet.MarshalError = FRpcMarshalStream::kEncodeOverflow;
     }
 
     // 06db0ac7 FUN_06da13c0 -- `XOR EAX,EAX ; RET 0xc`, the no-op trailer hook.
@@ -3406,12 +3393,6 @@ unsigned int RpcEncodeClientDbgCreateShip(FPacketBase& Packet, unsigned char** B
 }
 
 // LAB_06db0b30 -- DBGCREATESHIP, packet vtable +0x08.
-//
-// Retail allocates each block BEFORE the bounds check that guards the copy, and stores
-// the pointer either way -- 06db0d3f / 06db0dcc / 06db0e5b / 06db0fa0 all write the
-// packet field immediately after operator_new and only then advance the cursor. The
-// packet's destructor FUN_06db0500 is what frees it, so a half-decoded packet still
-// releases cleanly. The port keeps that order for the same reason.
 unsigned int RpcDecodeClientDbgCreateShip(FPacketBase& Packet, const unsigned char* Buffer,
                                           unsigned int Size, unsigned int* OutLength) {
     FPayloadClientDbgCreateShip* Wire =
@@ -3441,37 +3422,10 @@ unsigned int RpcDecodeClientDbgCreateShip(FPacketBase& Packet, const unsigned ch
         return FRpcMarshalStream::kDecodeOverrun;
     }
 
-    // 06db0d0c..06db0d91: the wide name.
-    if (!Stream.GetDword(Wire->NameCharCount)) {
-        return FRpcMarshalStream::kDecodeOverrun;
-    }
-    if (Wire->NameCharCount != 0) {
-        const unsigned int NameBytes = Wire->NameCharCount * 2u;   // 06db0d3c ADD EAX,EAX
-        Wire->NameChars = static_cast<wchar_t*>(
-            ::operator new(NameBytes, std::nothrow));              // 06db0d3f, untested
-        if (!Stream.GetBytes(Wire->NameChars, NameBytes)) {
-            return FRpcMarshalStream::kDecodeOverrun;
-        }
-    }
-
-    // 06db0d99..06db0e20 and 06db0e28..06db0eaf: the two byte blocks.
-    if (!Stream.GetDword(Wire->BlockASize)) {
-        return FRpcMarshalStream::kDecodeOverrun;
-    }
-    if (Wire->BlockASize != 0) {
-        Wire->BlockA = ::operator new(Wire->BlockASize, std::nothrow);  // 06db0dcc, untested
-        if (!Stream.GetBytes(Wire->BlockA, Wire->BlockASize)) {
-            return FRpcMarshalStream::kDecodeOverrun;
-        }
-    }
-    if (!Stream.GetDword(Wire->BlockBSize)) {
-        return FRpcMarshalStream::kDecodeOverrun;
-    }
-    if (Wire->BlockBSize != 0) {
-        Wire->BlockB = ::operator new(Wire->BlockBSize, std::nothrow);  // 06db0e5b, untested
-        if (!Stream.GetBytes(Wire->BlockB, Wire->BlockBSize)) {
-            return FRpcMarshalStream::kDecodeOverrun;
-        }
+    if (!RpcGetDbgShipBlock(Stream, Wire->Name, Size) ||
+        !RpcGetDbgShipBlock(Stream, Wire->BlockA, Size) ||
+        !RpcGetDbgShipBlock(Stream, Wire->BlockB, Size)) {
+        return Packet.MarshalError = FRpcMarshalStream::kDecodeOverrun;
     }
 
     if (!Stream.GetDword(Wire->Field_0x50) ||                    // 06db0eb7..06db0f64
@@ -3481,17 +3435,8 @@ unsigned int RpcDecodeClientDbgCreateShip(FPacketBase& Packet, const unsigned ch
         return FRpcMarshalStream::kDecodeOverrun;
     }
 
-    // 06db0f67..06db1000: the dword array.
-    if (!Stream.GetDword(Wire->DwordArrayCount)) {
-        return FRpcMarshalStream::kDecodeOverrun;
-    }
-    if (Wire->DwordArrayCount != 0) {
-        const unsigned int ArrayBytes = Wire->DwordArrayCount * 4u;  // 06db0f9c SHL EAX,2
-        Wire->DwordArray = static_cast<unsigned int*>(
-            ::operator new(ArrayBytes, std::nothrow));               // 06db0fa0, untested
-        if (!Stream.GetBytes(Wire->DwordArray, ArrayBytes)) {
-            return FRpcMarshalStream::kDecodeOverrun;
-        }
+    if (!RpcGetDbgShipBlock(Stream, Wire->DwordArray, Size)) {
+        return Packet.MarshalError = FRpcMarshalStream::kDecodeOverrun;
     }
 
     // 06db1014 FUN_06da13c0 again, the same no-op.
