@@ -88,14 +88,24 @@ The release toolchain is defined in `linux/appimage/Containerfile`. Its
 Debian 12 base supports amd64 and i686 builds with a glibc 2.36 limit.
 Use `linux/tools/build_sdl3.py` with the pinned SDL and SDL_image checkouts
 for each architecture. Point `build_dxvk.py --sdl3-root` at that SDL install
-prefix. Add its `lib/pkgconfig` directory to `PKG_CONFIG_PATH` when configuring
-the client with CMake.
+prefix.
 
-With the native client and RP8 built, install the project payload to an empty
-directory. Use the matching build directory for each architecture.
+Select the architecture and build the AppImage payload. This CMake target
+builds the client and the runtime modules included in the install component.
+Use the dependency prefixes for the architecture you selected.
 
 ```sh
-cmake --install build/linux-core-x64 --component appimage --prefix "$PWD/build/appimage-project"
+# For i686, use arch=i686, preset=linux-core and triplet=i386-linux-gnu.
+arch=amd64
+preset=linux-core-x64
+triplet=x86_64-linux-gnu
+build_dir="$PWD/build/appimage-$triplet"
+cmake --preset "$preset" -B "$build_dir" -DBUILD_TESTING=OFF \
+  -DFL_FFMPEG_ROOT="$FFMPEG_PREFIX" \
+  -DFL_DXVK_D3D8_LIBRARY="$DXVK_PREFIX/lib/libdxvk_d3d8.so" \
+  -DFL_PKG_CONFIG_LIBDIR="$SDL_PREFIX/lib/pkgconfig:/usr/lib/$triplet/pkgconfig:/usr/share/pkgconfig"
+cmake --build "$build_dir" --target appimage-payload --parallel
+cmake --install "$build_dir" --component appimage --prefix "$build_dir/project-install"
 ```
 
 `linux/tools/stage_appimage.py` combines the project's installed payload with
@@ -107,7 +117,7 @@ prefixes. Use the matching architecture for each prefix and pass the source
 tree prepared by `build_dxvk.py` for the DXVK notices.
 
 ```sh
-python3 linux/tools/bookworm_appimage_inputs.py --architecture amd64 \
+python3 linux/tools/bookworm_appimage_inputs.py --architecture "$arch" \
   --sdl "$SDL_PREFIX" --ffmpeg "$FFMPEG_PREFIX" \
   --dxvk "$DXVK_PREFIX" --dxvk-source "$DXVK_SOURCE" > appimage-dependencies.json
 ```
@@ -140,3 +150,21 @@ baseline as `--max-glibc-version`. Supply the libraries intentionally left
 to the system with `--host-allowlist`, one library filename per line.
 Dependencies outside this list must be present in the stage under the
 filenames the ELF loader requests. GNU `readelf` is required.
+
+Supply `APPIMAGETOOL`, the Type 2 `APPIMAGE_RUNTIME` for the selected
+architecture, and the PNG `APPIMAGE_ICON`. Run these commands from the root
+of the checkout used to build the client.
+
+```sh
+allowlist=linux/appimage/bookworm-host-libraries.txt
+python3 linux/tools/stage_appimage.py --architecture "$arch" \
+  --project-install "$build_dir/project-install" --output "$build_dir/stage" \
+  --debug-output "$build_dir/symbols" --source-sha "$(git rev-parse HEAD)" \
+  --dependencies appimage-dependencies.json \
+  --host-allowlist "$allowlist" --max-glibc-version 2.36
+APPIMAGE_EXTRACT_AND_RUN=1 python3 linux/tools/build_appimage.py \
+  --architecture "$arch" --stage "$build_dir/stage" \
+  --appimagetool "$APPIMAGETOOL" --runtime "$APPIMAGE_RUNTIME" \
+  --icon "$APPIMAGE_ICON" --output "$build_dir/Freelancer-Linux-$arch.AppImage" \
+  --host-allowlist "$allowlist" --max-glibc-version 2.36
+```

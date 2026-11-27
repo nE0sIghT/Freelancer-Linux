@@ -289,6 +289,7 @@ if(FL_BUILD_LINUX_CORE)
       SoundManager SoundStreamer ReadFile x86math EngBase system
       RendComp Shading flmaterials alchemy ximage Deformable2
       imeui luaprofile Thorn RP8)
+    add_custom_target(appimage-payload DEPENDS ${fl_appimage_targets})
     set_target_properties(${fl_appimage_targets} PROPERTIES INSTALL_RPATH "\$ORIGIN")
     install(TARGETS ${fl_appimage_targets}
       RUNTIME DESTINATION bin COMPONENT appimage EXCLUDE_FROM_ALL
