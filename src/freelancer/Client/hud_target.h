@@ -219,6 +219,8 @@ unsigned GetObjectIdsName(CObject const* Object);
 // Out cleared when there is none. Returns wcslen(Out->Text), 0 without a buffer. Callers:
 // 0x004756f8, 0x0048ab1f, 0x004cb85f, HUD_Target 0x004e4400.
 unsigned GetShipPilotName(CObject const* Object, FHudWideText* Out);
+// Full NPC caption for information/communications; falls back to the retail short name.
+unsigned GetFullShipPilotName(CObject const* Object, FHudWideText* Out);
 
 // FUN_0048dc10 (cdecl; retail NavMap) -- the nav-map sector of Pos into Out: the system's
 // NavMapScale (ISystem slot 20, 1.0 without a system) scales Pos; row = bands of 33333 from

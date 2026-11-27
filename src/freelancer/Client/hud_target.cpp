@@ -812,6 +812,23 @@ unsigned GetShipPilotName(CObject const* Object, FHudWideText* Out)
     return static_cast<unsigned>(wcslen(Out->Text));
 }
 
+unsigned GetFullShipPilotName(CObject const* Object, FHudWideText* Out)
+{
+    // FLSharp pilot_names_fix: get_pilot_name exposes Vibe's 23-character
+    // display-name copy; the caption builder can format the complete NPC name.
+    bool Built = false;
+    if (Object != nullptr &&
+        (static_cast<unsigned>(Object->ObjectClass) & 0x503u) == 0x503u)
+        Built = HudBuildObjectCaption(static_cast<CSimple const*>(Object), Out, 1, true);
+    // These callers assemble their text in the shared scratch buffers after
+    // this call, so discard the caption builder's intermediate strings.
+    G_NnTextScratchA[0] = 0;
+    G_NnTextScratchB[0] = 0;
+    if (Built && Out->Text != nullptr)
+        return static_cast<unsigned>(wcslen(Out->Text));
+    return GetShipPilotName(Object, Out);
+}
+
 void NavMapSectorName(Vector const* Pos, wchar_t* Out)
 {
     // FUN_0048dc10 (cdecl).

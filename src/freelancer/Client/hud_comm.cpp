@@ -1184,7 +1184,7 @@ void FCommChannel::Appearance(CObject* SpeakerObject, CObject* ReceiverUnused,
     {
         CObject* const Object = ObjectOfSimple(Watched);
         FHudWideText Pilot = {nullptr, 0};
-        if (GetShipPilotName(Object, &Pilot) != 0) // FUN_005472d0
+        if (GetFullShipPilotName(Object, &Pilot) != 0) // FUN_005472d0
         {
             wcscat(G_NnTextScratchB, Pilot.Text);
             LineCount = 1;

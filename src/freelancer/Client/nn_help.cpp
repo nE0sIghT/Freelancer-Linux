@@ -641,7 +641,7 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
         // 0x004756db..0x0047574e: the pilot (ids 0x454).
         IObjRW* const Player = static_cast<IObjRW*>(GetPlayerObjRW()); // EBP
         FHudWideText Pilot = {nullptr, 0};                             // [ESP+0x38]
-        GetShipPilotName(Target, &Pilot);
+        GetFullShipPilotName(Target, &Pilot);
         if (Pilot.Text != nullptr && Pilot.Text[0] != L'\0')
         {
             GetIdsStringWWithRawFallback(0x454, G_NnTextScratchA, Capacity);

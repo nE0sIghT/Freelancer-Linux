@@ -332,7 +332,7 @@ bool NeuroNetMissionMessage::Create(Win3D* NewParent, void* Data)
                     }
                 };
                 FPilotName Pilot = {{nullptr, 0}};
-                GetShipPilotName(Object, &Pilot.Name); // FUN_005472d0
+                GetFullShipPilotName(Object, &Pilot.Name); // FUN_005472d0
                 if (Pilot.Name.Text != nullptr && Pilot.Name.Text[0] != 0)
                 {
                     wcscpy(G_NnTextScratchB, Pilot.Name.Text);
