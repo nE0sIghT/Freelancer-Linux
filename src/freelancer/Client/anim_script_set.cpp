@@ -10,7 +10,8 @@
 #include "common_misc.h"
 #include "engine/engbase.h"
 
-#include <new>
+#include <climits>
+#include <memory>
 #include <string.h>
 
 namespace
@@ -60,20 +61,13 @@ void FAnimScriptSet::Reset()
 void FAnimScriptSet::Destroy()
 {
     // FUN_00555a90. 0x00555a9b..0x00555ab7: malloc_strfree every name.
-    int Index = 0;
-    for (Index = 0; Index < Count; ++Index)
-        malloc_strfree(&Names[Index]);
-    // 0x00555aba..0x00555add: both arrays.
     if (Names != nullptr)
     {
-        operator delete(Names);
-        Names = nullptr;
+        for (int Index = 0; Index < Count; ++Index)
+            malloc_strfree(&Names[Index]);
     }
-    if (Durations != nullptr)
-    {
-        operator delete(Durations);
-        Durations = nullptr;
-    }
+    delete[] Names;
+    delete[] Durations;
     // 0x00555ae0..0x00555afb: Count = 0, then Anim +0x10 (CloseScript) when there is a script.
     Count = 0;
     if (Script != 0xffffffffu)
@@ -105,17 +99,20 @@ int FAnimScriptSet::Find(char const* Name) const
 int FAnimScriptSet::Load(unsigned long NewScript)
 {
     // FUN_00555bf0. 0x00555bfa..0x00555bfd: both handles take the argument.
-    Script = NewScript;
-    LoadScript = NewScript;
-    if (NewScript != 0xffffffffu)
+    // EngBase returns a pointer-width -1 for a missing animation node.
+    Script = NewScript == ULONG_MAX || NewScript == 0 ? 0xffffffffu : NewScript;
+    LoadScript = Script;
+    if (Script != 0xffffffffu)
     {
         // 0x00555c03..0x00555c1a: count the names.
         Count = 0;
         DALib::Anim->EnumScriptNames(reinterpret_cast<void*>(&CountScriptName),
-                                     reinterpret_cast<void*>(NewScript), this);
+                                     reinterpret_cast<void*>(Script), this);
         // 0x00555c1d..0x00555c39: one pointer and one float per name.
-        Names = static_cast<char**>(operator new(static_cast<size_t>(Count) * 4));
-        Durations = static_cast<float*>(operator new(static_cast<size_t>(Count) * 4));
+        auto NewNames = std::make_unique<char*[]>(Count);
+        auto NewDurations = std::make_unique<float[]>(Count);
+        Names = NewNames.release();
+        Durations = NewDurations.release();
         FillCursor = 0;
         // 0x00555c40..0x00555c58: fill them.
         DALib::Anim->EnumScriptNames(reinterpret_cast<void*>(&FillScriptName),

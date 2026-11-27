@@ -19,18 +19,18 @@
 #include <string.h>
 
 // Layout: every field sits where FUN_00556280 / FUN_005564b0 write it.
-static_assert(offsetof(FRoomCamera, Viewport) == 0x04, "room camera ViewRect +0x04");
-static_assert(offsetof(FRoomCamera, HalfFovXDeg) == 0x14, "room camera +0x14");
-static_assert(offsetof(FRoomCamera, ZNear) == 0x1c, "room camera +0x1c");
-static_assert(offsetof(FRoomCamera, TanHalfFovX) == 0x24, "room camera +0x24");
-static_assert(offsetof(FRoomCamera, HalfWidth) == 0x30, "room camera +0x30");
-static_assert(offsetof(FRoomCamera, PlaneX) == 0x40, "room camera +0x40");
-static_assert(offsetof(FRoomCamera, PlaneY) == 0x4c, "room camera +0x4c");
-static_assert(offsetof(FRoomCamera, RefCount) == 0x58, "room camera +0x58");
-static_assert(offsetof(FRoomCamera, Orient) == 0x5c, "room camera Orient +0x5c");
-static_assert(offsetof(FRoomCamera, Pos) == 0x80, "room camera Pos +0x80");
-static_assert(offsetof(FRoomCamera, View) == 0x8c, "room camera View +0x8c");
-static_assert(sizeof(FRoomCamera) == 0xbc, "room camera operator_new(0xbc)");
+static_assert(offsetof(FRoomCamera, Viewport) == (sizeof(void*) == 4 ? 0x04 : 0x8), "room camera ViewRect +0x04");
+static_assert(offsetof(FRoomCamera, HalfFovXDeg) == (sizeof(void*) == 4 ? 0x14 : 0x18), "room camera +0x14");
+static_assert(offsetof(FRoomCamera, ZNear) == (sizeof(void*) == 4 ? 0x1c : 0x20), "room camera +0x1c");
+static_assert(offsetof(FRoomCamera, TanHalfFovX) == (sizeof(void*) == 4 ? 0x24 : 0x28), "room camera +0x24");
+static_assert(offsetof(FRoomCamera, HalfWidth) == (sizeof(void*) == 4 ? 0x30 : 0x34), "room camera +0x30");
+static_assert(offsetof(FRoomCamera, PlaneX) == (sizeof(void*) == 4 ? 0x40 : 0x44), "room camera +0x40");
+static_assert(offsetof(FRoomCamera, PlaneY) == (sizeof(void*) == 4 ? 0x4c : 0x50), "room camera +0x4c");
+static_assert(offsetof(FRoomCamera, RefCount) == (sizeof(void*) == 4 ? 0x58 : 0x60), "room camera +0x58");
+static_assert(offsetof(FRoomCamera, Orient) == (sizeof(void*) == 4 ? 0x5c : 0x68), "room camera Orient +0x5c");
+static_assert(offsetof(FRoomCamera, Pos) == (sizeof(void*) == 4 ? 0x80 : 0x8c), "room camera Pos +0x80");
+static_assert(offsetof(FRoomCamera, View) == (sizeof(void*) == 4 ? 0x8c : 0x98), "room camera View +0x8c");
+static_assert(sizeof(FRoomCamera) == (sizeof(void*) == 4 ? 0xbc : 0xc8), "room camera operator_new(0xbc)");
 
 namespace
 {
@@ -472,7 +472,8 @@ void FRoomCamera::SetOrientation(float const* Orient9)
 void FRoomCamera::SetTransform(float const* Transform12)
 {
     // LAB_00556bb0: MOVSD x 0xc into +0x5c -- the orientation and then the position.
-    memcpy(Orient, Transform12, sizeof(float) * 12);
+    memcpy(Orient, Transform12, sizeof(Orient));
+    memcpy(Pos, Transform12 + 9, sizeof(Pos));
 }
 
 FRoomCamera* RoomCameraConstruct(float const* PosOrient12, Rect const& Viewport,
