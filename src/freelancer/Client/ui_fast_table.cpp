@@ -693,11 +693,11 @@ void UiFastTable::SetTipMode(int Mode)
     }
 
     // 0x0058d896..0x0058d8c8: every record reset, keyed this + 1 + index, IdsAlt 0.
-    int Key = static_cast<int>(reinterpret_cast<intptr_t>(this)) + 1;
+    std::uintptr_t Key = reinterpret_cast<std::uintptr_t>(this) + 1;
     for (std::vector<FUiFastTableTip>::iterator It = Tips.begin(); It != Tips.end(); ++It)
     {
         ToolTipHoverReset(&It->Info); // FUN_004963a0
-        It->Info.Ids = Key;
+        It->Info.Ids = static_cast<std::intptr_t>(Key);
         It->Info.IdsAlt = 0;
         ++Key;
     }

@@ -88,16 +88,16 @@ private:
     TextWin& operator=(TextWin const&) = delete;
 };
 
-static_assert(sizeof(TextWin) == 0xec, "retail TextWin is 0xec bytes");
-static_assert(offsetof(TextWin, Text) == 0x7c, "TextWin +0x7c Font::String");
-static_assert(offsetof(TextWin, TextScale) == 0xb0, "TextWin +0xb0 scale");
-static_assert(offsetof(TextWin, Width) == 0xb4, "TextWin +0xb4 width");
-static_assert(offsetof(TextWin, Bounds) == 0xbc, "TextWin +0xbc bounds");
-static_assert(offsetof(TextWin, ColorIdle) == 0xcc, "TextWin +0xcc idle colour");
-static_assert(offsetof(TextWin, ColorInactive) == 0xdc, "TextWin +0xdc inactive colour");
-static_assert(offsetof(TextWin, FlagE0) == 0xe0, "TextWin +0xe0 flags");
-static_assert(offsetof(TextWin, bUsePalette) == 0xe6, "TextWin +0xe6");
-static_assert(offsetof(TextWin, FieldE8) == 0xe8, "TextWin +0xe8");
+static_assert(sizeof(TextWin) == (sizeof(void*) == 4 ? 0xec : 0x140));
+static_assert(offsetof(TextWin, Text) == (sizeof(void*) == 4 ? 0x7c : 0x98));
+static_assert(offsetof(TextWin, TextScale) == (sizeof(void*) == 4 ? 0xb0 : 0xe8));
+static_assert(offsetof(TextWin, Width) == (sizeof(void*) == 4 ? 0xb4 : 0xec));
+static_assert(offsetof(TextWin, Bounds) == (sizeof(void*) == 4 ? 0xbc : 0xf4));
+static_assert(offsetof(TextWin, ColorIdle) == (sizeof(void*) == 4 ? 0xcc : 0x108));
+static_assert(offsetof(TextWin, ColorInactive) == (sizeof(void*) == 4 ? 0xdc : 0x128));
+static_assert(offsetof(TextWin, FlagE0) == (sizeof(void*) == 4 ? 0xe0 : 0x130));
+static_assert(offsetof(TextWin, bUsePalette) == (sizeof(void*) == 4 ? 0xe6 : 0x136));
+static_assert(offsetof(TextWin, FieldE8) == (sizeof(void*) == 4 ? 0xe8 : 0x138));
 
 // FUN_004176c0 (cdecl, 8-byte return in EAX:EDX) -- a width/height at depth Z in world units
 // to screen units through the Win3D camera (+0x78 XScale, +0x7c YScale, +0xa4 ZNear).

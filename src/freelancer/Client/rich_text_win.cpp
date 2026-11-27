@@ -149,7 +149,7 @@ BaseRichTextWin::BaseRichTextWin()
     if (HoverInfo.CaptionW != nullptr && HoverInfo.CaptionW[0] != L'\0')
         HoverInfo.CaptionW[0] = L'\0';
     HoverInfo.bLive = 0;
-    HoverInfo.Ids = static_cast<int>(reinterpret_cast<intptr_t>(this));
+    HoverInfo.Ids = reinterpret_cast<std::intptr_t>(this);
     HoverInfo.IdsAlt = 0;
 
     bKeepScrolledToEnd = 0;

@@ -83,8 +83,8 @@ NnTextControl::NnTextControl()
     Field338 = -1;                  // 00589c7b
     Field33c = -1;                  // 00589c81
     Field340 = 0;
-    Field34c = 0;
-    Field350 = 0;
+    DrawContextArg = 0;
+    DrawChildArg = 0;
     Dword344 = 0;
     Byte35c = 0;
     bColourOverride = 0;
@@ -854,8 +854,8 @@ void NnTextControl::Draw()
         TextWinProjectPoint(World, &Origin.X, &Origin.Y);
     }
     FontStringDrawChildren(&Origin, FontString,
-                           reinterpret_cast<void*>(static_cast<intptr_t>(Field34c)),
-                           reinterpret_cast<void*>(static_cast<intptr_t>(Field350))); // 0058ad52
+                           reinterpret_cast<void*>(DrawContextArg),
+                           reinterpret_cast<void*>(DrawChildArg)); // 0058ad52
     Win3DDisable(kWin3DDepthTest); // 0058ad57
 }
 
@@ -928,8 +928,8 @@ intptr_t NnTextControl::SetProperty(int Msg, uintptr_t A, uintptr_t B)
         return 0;
     case 0x23:
         // caseD_23 0058b66e.
-        Field34c = static_cast<int>(A);
-        Field350 = static_cast<int>(B);
+        DrawContextArg = A;
+        DrawChildArg = B;
         return 0;
     case 0x24:
         // caseD_24 0058b570.

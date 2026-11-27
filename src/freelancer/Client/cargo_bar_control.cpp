@@ -472,7 +472,7 @@ void CargoBarControl::Update()
             FToolTipHoverInfo Info;
             ToolTipHoverInit(&Info);
             ToolTipHoverSetCaption(&Info, Text);
-            Info.Ids = static_cast<int>(reinterpret_cast<intptr_t>(this));
+            Info.Ids = reinterpret_cast<std::intptr_t>(this);
             Info.IdsAlt = 0;
             NnToolTipFeedHover(&Info);
         }
@@ -495,7 +495,7 @@ void CargoBarControl::Update()
             FToolTipHoverInfo Info;
             ToolTipHoverInit(&Info);
             ToolTipHoverSetCaption(&Info, Text);
-            Info.Ids = static_cast<int>(reinterpret_cast<intptr_t>(this));
+            Info.Ids = reinterpret_cast<std::intptr_t>(this);
             Info.IdsAlt = 0;
             NnToolTipFeedHover(&Info);
         }

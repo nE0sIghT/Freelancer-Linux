@@ -709,7 +709,7 @@ void FCharacterObject::Update(double DeltaSeconds)
     FToolTipHoverInfo Info;
     ToolTipHoverInit(&Info);
     ToolTipHoverSetCaption(&Info, DisplayName);
-    Info.Ids = static_cast<int>(reinterpret_cast<intptr_t>(this));
+    Info.Ids = reinterpret_cast<std::intptr_t>(this);
 
     // 0x00444c09..0x00444cb2: the corner on the Win3D camera's near plane (DAT_0067dc60 /
     // 0067dc64 centre, 0067dc70 / 0067dc74 scale, 0067dc9c znear), turned by its orientation

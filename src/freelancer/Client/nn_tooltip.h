@@ -58,7 +58,7 @@ public:
     // half extents (+0x148) and live byte (+0x154) into Out; nothing else of Out is written.
     void ReadHover(FToolTipHoverInfo* Out) const;
 
-    int HoverIds() const { return Hover_.Ids; }
+    std::intptr_t HoverIds() const { return Hover_.Ids; }
     unsigned char bHasText() const { return bHasText_; }
     unsigned char bFedThisFrame() const { return bFedThisFrame_; }
 

@@ -1540,7 +1540,7 @@ void NeuroNetNavMap::Update()
                     // 00494ffa..004951c1: the item's name, keyed by the item; fed only with a
                     // name.
                     Record.IdsAlt = Item->StridName;
-                    Record.Ids = static_cast<int>(reinterpret_cast<intptr_t>(Item));
+                    Record.Ids = reinterpret_cast<std::intptr_t>(Item);
                     NavMapPlaceHoverAtCursor(&Record);
                     if (Record.IdsAlt != 0)
                         NavMapSubmitHover(&Record);
@@ -1601,7 +1601,7 @@ void NeuroNetNavMap::Update()
                         FToolTipHoverInfo Record;
                         ToolTipHoverInit(&Record);
                         Record.IdsAlt = Zone->GetName(); // IZone +0x84
-                        Record.Ids = static_cast<int>(reinterpret_cast<intptr_t>(Zone));
+                        Record.Ids = reinterpret_cast<std::intptr_t>(Zone);
                         NavMapPlaceHoverAtCursor(&Record);
                         if (Record.IdsAlt != 0)
                             NavMapSubmitHover(&Record);

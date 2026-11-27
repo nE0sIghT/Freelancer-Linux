@@ -478,7 +478,7 @@ void WinControl::ShowToolTip()
     FToolTipHoverInfo Info;
     Info.AuxField = 0;                // +0x44
     Info.bLive = 0;                   // +0x60
-    Info.Ids = static_cast<int>(reinterpret_cast<intptr_t>(this)); // +0x00
+    Info.Ids = reinterpret_cast<std::intptr_t>(this); // +0x00
     Info.IdsAlt = ToolTipIds;         // +0x04 <- +0xcc
     NnToolTipFeedHover(&Info);        // FUN_004be370
 

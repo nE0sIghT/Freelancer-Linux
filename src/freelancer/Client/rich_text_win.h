@@ -204,24 +204,24 @@ private:
     BaseRichTextWin& operator=(BaseRichTextWin const&) = delete;
 };
 
-static_assert(sizeof(BaseRichTextWin) == 0x488, "retail BaseRichTextWin is 0x488 bytes");
-static_assert(offsetof(BaseRichTextWin, NormWidth) == 0x330, "BaseRichTextWin +0x330");
-static_assert(offsetof(BaseRichTextWin, WorldRect) == 0x338, "BaseRichTextWin +0x338");
-static_assert(offsetof(BaseRichTextWin, ScreenRect) == 0x348, "BaseRichTextWin +0x348");
-static_assert(offsetof(BaseRichTextWin, PixelWidth) == 0x358, "BaseRichTextWin +0x358");
-static_assert(offsetof(BaseRichTextWin, List368) == 0x368, "BaseRichTextWin +0x368");
-static_assert(offsetof(BaseRichTextWin, LayoutList) == 0x374, "BaseRichTextWin +0x374");
-static_assert(offsetof(BaseRichTextWin, Trc) == 0x384, "BaseRichTextWin +0x384");
-static_assert(offsetof(BaseRichTextWin, Surface) == 0x3d4, "BaseRichTextWin +0x3d4");
-static_assert(offsetof(BaseRichTextWin, Image) == 0x3ec, "BaseRichTextWin +0x3ec");
-static_assert(offsetof(BaseRichTextWin, ScrollBarV) == 0x3f0, "BaseRichTextWin +0x3f0");
-static_assert(offsetof(BaseRichTextWin, bLayoutDirty) == 0x400, "BaseRichTextWin +0x400");
-static_assert(offsetof(BaseRichTextWin, FrameColor) == 0x403, "BaseRichTextWin +0x403");
-static_assert(offsetof(BaseRichTextWin, AlignMode) == 0x408, "BaseRichTextWin +0x408");
-static_assert(offsetof(BaseRichTextWin, HoverInfo) == 0x40c, "BaseRichTextWin +0x40c");
-static_assert(offsetof(BaseRichTextWin, bToolTipEnabled) == 0x470, "BaseRichTextWin +0x470");
-static_assert(offsetof(BaseRichTextWin, Alpha) == 0x474, "BaseRichTextWin +0x474");
-static_assert(offsetof(BaseRichTextWin, AttachOffset) == 0x47c, "BaseRichTextWin +0x47c");
+static_assert(sizeof(BaseRichTextWin) == (sizeof(void*) == 4 ? 0x488 : 0x560));
+static_assert(offsetof(BaseRichTextWin, NormWidth) == (sizeof(void*) == 4 ? 0x330 : 0x370));
+static_assert(offsetof(BaseRichTextWin, WorldRect) == (sizeof(void*) == 4 ? 0x338 : 0x378));
+static_assert(offsetof(BaseRichTextWin, ScreenRect) == (sizeof(void*) == 4 ? 0x348 : 0x388));
+static_assert(offsetof(BaseRichTextWin, PixelWidth) == (sizeof(void*) == 4 ? 0x358 : 0x398));
+static_assert(offsetof(BaseRichTextWin, List368) == (sizeof(void*) == 4 ? 0x368 : 0x3a8));
+static_assert(offsetof(BaseRichTextWin, LayoutList) == (sizeof(void*) == 4 ? 0x374 : 0x3c0));
+static_assert(offsetof(BaseRichTextWin, Trc) == (sizeof(void*) == 4 ? 0x384 : 0x3e0));
+static_assert(offsetof(BaseRichTextWin, Surface) == (sizeof(void*) == 4 ? 0x3d4 : 0x460));
+static_assert(offsetof(BaseRichTextWin, Image) == (sizeof(void*) == 4 ? 0x3ec : 0x488));
+static_assert(offsetof(BaseRichTextWin, ScrollBarV) == (sizeof(void*) == 4 ? 0x3f0 : 0x490));
+static_assert(offsetof(BaseRichTextWin, bLayoutDirty) == (sizeof(void*) == 4 ? 0x400 : 0x4a8));
+static_assert(offsetof(BaseRichTextWin, FrameColor) == (sizeof(void*) == 4 ? 0x403 : 0x4ab));
+static_assert(offsetof(BaseRichTextWin, AlignMode) == (sizeof(void*) == 4 ? 0x408 : 0x4b0));
+static_assert(offsetof(BaseRichTextWin, HoverInfo) == (sizeof(void*) == 4 ? 0x40c : 0x4b8));
+static_assert(offsetof(BaseRichTextWin, bToolTipEnabled) == (sizeof(void*) == 4 ? 0x470 : 0x548));
+static_assert(offsetof(BaseRichTextWin, Alpha) == (sizeof(void*) == 4 ? 0x474 : 0x54c));
+static_assert(offsetof(BaseRichTextWin, AttachOffset) == (sizeof(void*) == 4 ? 0x47c : 0x554));
 
 class RichTextWin : public BaseRichTextWin
 {
@@ -260,9 +260,9 @@ private:
     RichTextWin& operator=(RichTextWin const&) = delete;
 };
 
-static_assert(sizeof(RichTextWin) == 0x498, "UIRichTextWin allocates 0x498 (FUN_0059cbd0)");
-static_assert(offsetof(RichTextWin, Content) == 0x488, "RichTextWin +0x488");
-static_assert(offsetof(RichTextWin, LayoutFlag) == 0x494, "RichTextWin +0x494");
+static_assert(sizeof(RichTextWin) == (sizeof(void*) == 4 ? 0x498 : 0x580));
+static_assert(offsetof(RichTextWin, Content) == (sizeof(void*) == 4 ? 0x488 : 0x560));
+static_assert(offsetof(RichTextWin, LayoutFlag) == (sizeof(void*) == 4 ? 0x494 : 0x578));
 
 // Retail RichTextEditWin (RTTI .?AVRichTextEditWin@@ : RichTextWin, Event::Handler), the
 // editable rich text box. ctor FUN_0057b8d0, scalar deleting dtor FUN_0057bb10, vftable
