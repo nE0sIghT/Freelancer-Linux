@@ -71,13 +71,13 @@ struct FTriMeshGroup
     unsigned long Bucket;              // +0x3C hook-up sort key 0..4 (IMaterial flags)
 };
 
-static_assert(sizeof(FTriMeshGroup) == 0x40, "TriMesh face group is 0x40 bytes");
+static_assert(sizeof(FTriMeshGroup) == (sizeof(void*) == 4 ? 0x40 : 0x80));
 
 // The UV0 animation block at archetype +0x8C (seven dwords, zeroed by the ctor and the reset).
 struct FTriMeshUvAnim
 {
     unsigned long LookupCount;  // +0x00 (+0x8C) "UV0_anim_lookup" entries
-    long* Lookup;               // +0x04 (+0x90) vertex slot per entry, -1 = skip
+    std::int32_t* Lookup;       // Signed 32-bit vertex slots from disk, -1 = skip.
     unsigned long FrameCount;   // +0x08 (+0x94) "UV0_frame_count"
     float* Frames;              // +0x0C (+0x98) "UV0_anim": LookupCount (u, v) pairs per frame
     float Fps;                  // +0x10 (+0x9C) "UV0_fps"
@@ -85,7 +85,7 @@ struct FTriMeshUvAnim
     float Period;               // +0x18 (+0xA4) (FrameCount - 1) / Fps
 };
 
-static_assert(sizeof(FTriMeshUvAnim) == 0x1C, "TriMesh UV0 animation block is 0x1C bytes");
+static_assert(sizeof(FTriMeshUvAnim) == (sizeof(void*) == 4 ? 0x1C : 0x38));
 
 
 // Group-level helpers (cdecl / thiscall in retail).

@@ -24,7 +24,7 @@
 
 static int IrcHandleOk(void* Handle)
 {
-    if (Handle == nullptr || Handle == (void*)G_HandleFail)
+    if (Handle == nullptr || Handle == G_HandleFail)
         return 0;
     return 1;
 }
@@ -115,15 +115,15 @@ public:
     }
 
     // formerly Slot4
-    int DACOM_API CloneHandle(void* /*Handle*/) override
+    void* DACOM_API CloneHandle(void* /*Handle*/) override
     {
-        return (int)G_HandleFail;
+        return G_HandleFail;
     }
 
     // formerly Slot6
     int DACOM_API QueryHandle(void* Handle, const char* Iid, void** Out) override
     {
-        if (Handle == nullptr || Handle == (void*)G_HandleFail)
+        if (Handle == nullptr || Handle == G_HandleFail)
             return -1;
         IDAComponent* Object = (IDAComponent*)Handle;
         return Object->QueryInterface(Iid, Out);
@@ -132,7 +132,7 @@ public:
     // formerly Slot7
     int DACOM_API CreateMeshInstance(void* /*InstId*/, void* Handle) override
     {
-        if (Handle == nullptr || Handle == (void*)G_HandleFail)
+        if (Handle == nullptr || Handle == G_HandleFail)
             return 0;
         return 1;
     }
@@ -182,7 +182,7 @@ public:
     // formerly Slot13
     int DACOM_API GetBounds(void* Handle, float /*Lod*/, void* /*Out*/) override
     {
-        if (Handle == nullptr || Handle == (void*)G_HandleFail)
+        if (Handle == nullptr || Handle == G_HandleFail)
             return 0;
         return 1;
     }
@@ -190,7 +190,7 @@ public:
     // formerly Slot14
     int DACOM_API GetCentroid(void* Handle, float /*Lod*/, void* /*Out*/) override
     {
-        if (Handle == nullptr || Handle == (void*)G_HandleFail)
+        if (Handle == nullptr || Handle == G_HandleFail)
             return 0;
         return 1;
     }
@@ -843,14 +843,14 @@ public:
     // LAB_06c214d0 (RET 8): handle -1 or 0 -> -1. The clone (FUN_06c24aa0) writes into the
     // cleared argument slot; a negative result or a null clone -> -1, else the clone.
     // formerly Slot4
-    int DACOM_API CloneHandle(void* Handle) override
+    void* DACOM_API CloneHandle(void* Handle) override
     {
-        if (Handle == (void*)G_HandleFail || Handle == nullptr)
-            return (int)G_HandleFail;
+        if (Handle == G_HandleFail || Handle == nullptr)
+            return G_HandleFail;
         FTriMeshArch* Clone = nullptr;
         if (((FTriMeshArch*)Handle)->Clone(&Clone) < 0 || Clone == nullptr)
-            return (int)G_HandleFail;
-        return (int)((intptr_t)Clone);
+            return G_HandleFail;
+        return Clone;
     }
 
     // formerly Slot7
@@ -893,22 +893,22 @@ public:
         return 0;
     }
 
-    int DACOM_API Claim(void* File) override
+    void* DACOM_API Claim(void* File) override
     {
         FTriMeshArch* Arch = new FTriMeshArch();
         if (Arch->ResetMesh() >= 0 &&
             Arch->Load((IFileSystem*)File, G_Pipeline, G_VbManager,
                        G_MaterialLibrary, Tristrips) >= 0)
-            return (int)((intptr_t)Arch);
+            return Arch;
         delete Arch;
-        return (int)G_HandleFail;
+        return G_HandleFail;
     }
 
     // FUN_06c21510 (RET 8): a handle other than -1 and 0 gets the dtor FUN_06c22550 and free --
     // no reference count. EAX is not set on the way out; the port returns 0.
     int DACOM_API DestroyHandle(void* Handle) override
     {
-        if (Handle == (void*)G_HandleFail || Handle == nullptr)
+        if (Handle == G_HandleFail || Handle == nullptr)
             return 0;
         delete (FTriMeshArch*)Handle;
         return 0;
@@ -2357,7 +2357,7 @@ public:
     // formerly Slot7
     int DACOM_API CreateMeshInstance(void* InstId, void* Handle) override
     {
-        if (Handle == nullptr || Handle == (void*)G_HandleFail)
+        if (Handle == nullptr || Handle == G_HandleFail)
             return 0;
         FSphereHandle* Sphere = (FSphereHandle*)Handle;
         // FUN_06c2af00: operator new(0xBC) (null -> -1) + FUN_06c2b110, then FUN_06c2b230 Init;
@@ -2403,24 +2403,24 @@ public:
         return 0;
     }
 
-    int DACOM_API Claim(void* File) override
+    void* DACOM_API Claim(void* File) override
     {
         FSphereHandle* Handle = new (std::nothrow) FSphereHandle();
         if (Handle == nullptr)
-            return -1;
+            return G_HandleFail;
         if (Handle->ResetChecked() >= 0 &&
             Handle->Load((IFileSystem*)File, G_Pipeline, G_VbManager,
                          G_MaterialLibrary) >= 0)
-            return (int)((intptr_t)Handle);
+            return Handle;
         delete Handle;
-        return -1;
+        return G_HandleFail;
     }
 
     // FUN_06c29b90 (RET 8): a handle other than -1 and 0 gets the archetype dtor FUN_06c2a970
     // and free -- no reference count. EAX is not set on the way out; the port returns 0.
     int DACOM_API DestroyHandle(void* Handle) override
     {
-        if (Handle == nullptr || Handle == (void*)G_HandleFail)
+        if (Handle == nullptr || Handle == G_HandleFail)
             return 0;
         delete (FSphereHandle*)Handle;
         return 0;

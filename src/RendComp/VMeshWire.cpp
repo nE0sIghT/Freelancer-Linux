@@ -136,7 +136,7 @@ public:
     };
 
     // Stored instances retain their own references.
-    std::map<int, FVmeshWireInstance*> Archetypes;
+    std::map<std::intptr_t, FVmeshWireInstance*> Archetypes;
     IDAComponent* Outer;        // +0x18 AGGDESC+8, or &Inner when not aggregated
     FInner Inner;
 #if defined(__linux__)
@@ -146,7 +146,7 @@ public:
     // Releases every value, then drops the nodes (the map clear in LAB_06c306c0).
     void ClearArchetypes()
     {
-        std::map<int, FVmeshWireInstance*>::iterator It = Archetypes.begin();
+        std::map<std::intptr_t, FVmeshWireInstance*>::iterator It = Archetypes.begin();
         while (It != Archetypes.end())
         {
             if (It->second != nullptr)
@@ -157,9 +157,9 @@ public:
     }
 
     // FUN_06c2fe10 range erase: every value in the range is released.
-    void EraseArchetype(int Key)
+    void EraseArchetype(std::intptr_t Key)
     {
-        std::map<int, FVmeshWireInstance*>::iterator It = Archetypes.find(Key);
+        std::map<std::intptr_t, FVmeshWireInstance*>::iterator It = Archetypes.find(Key);
         if (It == Archetypes.end())
             return;
         if (It->second != nullptr)
@@ -345,8 +345,8 @@ int DACOM_API FVMeshWire::CreateArchetype(void* Archetype, void* FileSystem)
     Wire->Blob = (FVwireDataHeader*)Blob;
     if (Result >= 0)
     {
-        const int Key = (int)((intptr_t)Archetype);
-        std::pair<std::map<int, FVmeshWireInstance*>::iterator, bool> Inserted =
+        const auto Key = reinterpret_cast<std::intptr_t>(Archetype);
+        std::pair<std::map<std::intptr_t, FVmeshWireInstance*>::iterator, bool> Inserted =
             Archetypes.insert(std::make_pair(Key, (FVmeshWireInstance*)nullptr));
         FVmeshWireInstance*& Slot = Inserted.first->second;
         if (Slot != Wire)
@@ -370,13 +370,13 @@ int DACOM_API FVMeshWire::CreateArchetype(void* Archetype, void* FileSystem)
 // set on either path in retail; 0 here.
 int DACOM_API FVMeshWire::DuplicateArchetype(void* NewArchetype, void* OldArchetype)
 {
-    const int OldKey = (int)((intptr_t)OldArchetype);
-    std::map<int, FVmeshWireInstance*>::iterator Found = Archetypes.find(OldKey);
+    const auto OldKey = reinterpret_cast<std::intptr_t>(OldArchetype);
+    std::map<std::intptr_t, FVmeshWireInstance*>::iterator Found = Archetypes.find(OldKey);
     if (Found == Archetypes.end())
         return 0;
     FVmeshWireInstance* Shared = Found->second;
-    const int NewKey = (int)((intptr_t)NewArchetype);
-    std::pair<std::map<int, FVmeshWireInstance*>::iterator, bool> Inserted =
+    const auto NewKey = reinterpret_cast<std::intptr_t>(NewArchetype);
+    std::pair<std::map<std::intptr_t, FVmeshWireInstance*>::iterator, bool> Inserted =
         Archetypes.insert(std::make_pair(NewKey, (FVmeshWireInstance*)nullptr));
     FVmeshWireInstance*& Slot = Inserted.first->second;
     if (Slot != nullptr)
@@ -394,7 +394,7 @@ int DACOM_API FVMeshWire::DuplicateArchetype(void* NewArchetype, void* OldArchet
 // retail; 0 here.
 int DACOM_API FVMeshWire::DestroyArchetype(void* Archetype)
 {
-    EraseArchetype((int)((intptr_t)Archetype));
+    EraseArchetype(reinterpret_cast<std::intptr_t>(Archetype));
     return 0;
 }
 
@@ -404,8 +404,8 @@ int DACOM_API FVMeshWire::QueryArchetype(void* Archetype, const char* Name, void
 {
     if (std::strcmp(Name, Iids::VMeshWire) != 0)
         return -1;
-    std::map<int, FVmeshWireInstance*>::iterator Found =
-        Archetypes.find((int)((intptr_t)Archetype));
+    std::map<std::intptr_t, FVmeshWireInstance*>::iterator Found =
+        Archetypes.find(reinterpret_cast<std::intptr_t>(Archetype));
     if (Found == Archetypes.end())
         return -1;
     Found->second->AddRef();

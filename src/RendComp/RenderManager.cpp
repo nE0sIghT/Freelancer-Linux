@@ -26,14 +26,14 @@ static const unsigned long kDrawKeepCurrent = 0x80;    // draw the current LOD
 static const unsigned long kDrawNoCull = 0x100;        // skip ICamera ClassifySphere, rank 4
 static const unsigned long kDrawNoChildren = 0x2000;   // do not recurse into child instances
 
-// The archetype map (retail VC6 std::map<int, FLodSet> at +8, head +0xC, helpers FUN_06c34170 /
+// The archetype map (retail VC6 std::map<std::intptr_t, FLodSet> at +8, head +0xC, helpers FUN_06c34170 /
 // 06c34380 / 06c34ab0 / 06c2a270). Every lookup in the listing is lower_bound plus a key compare,
 // i.e. find.
-typedef std::map<int, FLodSet> FArchetypeMap;
+typedef std::map<std::intptr_t, FLodSet> FArchetypeMap;
 
-static int ArchetypeKey(void* Handle)
+static std::intptr_t ArchetypeKey(void* Handle)
 {
-    return (int)((intptr_t)Handle);
+    return reinterpret_cast<std::intptr_t>(Handle);
 }
 
 static void* const kNoArchetype = (void*)((intptr_t)-1);
@@ -120,9 +120,9 @@ public:
     FRenderManagerAggregate Aggregate;
 #endif
 
-    FLodSet* FindSet(int Id);
-    int MultiLevel(int Id, void* File);
-    int WalkPlugins(int Id, void* File);
+    FLodSet* FindSet(std::intptr_t Id);
+    int MultiLevel(std::intptr_t Id, void* File);
+    int WalkPlugins(std::intptr_t Id, void* File);
     int LoadPlugins();
     int UnloadPlugins();
     int SetParentFromDesc(FEngineComponentDesc* Desc);
@@ -204,8 +204,8 @@ FRenderManager::~FRenderManager()
     for (FArchetypeMap::const_iterator It = Archetypes.begin(); It != Archetypes.end(); ++It)
     {
         char Line[256];
-        _snprintf(Line, sizeof(Line), "RenderMgr: dtor: Archetype %d has dangling render data\n",
-                  It->first);
+        _snprintf(Line, sizeof(Line), "RenderMgr: dtor: Archetype %p has dangling render data\n",
+                  reinterpret_cast<void*>(It->first));
         Line[sizeof(Line) - 1] = '\0';
         RendCompFdumpAt(kFdumpNotice, G_FileRenderMgr, 0xBF, Line); // file = 06c37a38
     }
@@ -403,7 +403,7 @@ int FRenderManager::LoadPlugins()
 
             // 06c33a39 / 06c33b28..06c33b38.
             FRenderPluginDesc Desc;
-            Desc.Size = 0x10;
+            Desc.Size = sizeof(Desc);
             Desc.Name = Line;
             Desc.Parent = Parent;
             Desc.Engine = G_Engine;
@@ -456,7 +456,7 @@ int DACOM_API FRenderManager::Initialize()
     return (LoadPlugins() >= 0) ? 0 : -1;
 }
 
-FLodSet* FRenderManager::FindSet(int Id)
+FLodSet* FRenderManager::FindSet(std::intptr_t Id)
 {
     FArchetypeMap::iterator Found = Archetypes.find(Id);
     if (Found == Archetypes.end())
@@ -464,7 +464,7 @@ FLodSet* FRenderManager::FindSet(int Id)
     return &Found->second;
 }
 
-int FRenderManager::MultiLevel(int Id, void* FileArg)
+int FRenderManager::MultiLevel(std::intptr_t Id, void* FileArg)
 {
     IFileSystem* File = (IFileSystem*)FileArg;
     FFileSystemDesc Desc;
@@ -534,10 +534,10 @@ int FRenderManager::MultiLevel(int Id, void* FileArg)
         }
         for (FPluginNode* Walk = PluginSentinel.Next; Walk != &PluginSentinel; Walk = Walk->Next)
         {
-            const int Claimed = Walk->Plugin->Claim(Level);
-            if (Claimed != -1)
+            void* Claimed = Walk->Plugin->Claim(Level);
+            if (Claimed != G_HandleFail)
             {
-                Set.Entries[Index].Handle = (void*)((intptr_t)Claimed);
+                Set.Entries[Index].Handle = Claimed;
                 Set.Entries[Index].Plugin = Walk->Plugin;
                 bClaimed = true;
             }
@@ -568,21 +568,21 @@ int FRenderManager::MultiLevel(int Id, void* FileArg)
 // FUN_06c33fe0 (thiscall, RET 8: Id, File). The archetype's set must be in the map (else -1).
 // The first plugin in list order whose Claim (+0xC) is not -1 becomes the only LOD: one entry
 // {handle, plugin}, switch {0, 1e6} (0x49742400). No claimant -> -1.
-int FRenderManager::WalkPlugins(int Id, void* File)
+int FRenderManager::WalkPlugins(std::intptr_t Id, void* File)
 {
     FArchetypeMap::iterator Found = Archetypes.find(Id);
     if (Found == Archetypes.end())
         return -1;
     for (FPluginNode* Walk = PluginSentinel.Next; Walk != &PluginSentinel; Walk = Walk->Next)
     {
-        const int Claimed = Walk->Plugin->Claim(File);
-        if (Claimed == -1)
+        void* Claimed = Walk->Plugin->Claim(File);
+        if (Claimed == G_HandleFail)
             continue;
         FLodSet& Set = Found->second;
         LodSetResize(Set, 1);
         Set.Switch[0] = 0.0f;
         Set.Switch[1] = G_DefaultLodDistance;
-        Set.Entries[0].Handle = (void*)((intptr_t)Claimed);
+        Set.Entries[0].Handle = Claimed;
         Set.Entries[0].Plugin = Walk->Plugin;
         return 0;
     }
@@ -594,7 +594,7 @@ int FRenderManager::WalkPlugins(int Id, void* File)
 // 1. Both failing erase the entry again -> 0.
 int DACOM_API FRenderManager::CreateArchetype(void* Arg1, void* Arg2)
 {
-    const int Id = ArchetypeKey(Arg1);
+    const auto Id = ArchetypeKey(Arg1);
     std::pair<FArchetypeMap::iterator, bool> Inserted =
         Archetypes.insert(FArchetypeMap::value_type(Id, FLodSet()));
     if (!Inserted.second)
@@ -622,8 +622,7 @@ int DACOM_API FRenderManager::DuplicateArchetype(void* Arg1, void* Arg2)
     for (int Index = 0; Index < Count; ++Index)
     {
         FLodEntry& Entry = Dest.Entries[Index];
-        Entry.Handle = (void*)((intptr_t)(
-            Entry.Plugin->CloneHandle(Source->second.Entries[Index].Handle)));
+        Entry.Handle = Entry.Plugin->CloneHandle(Source->second.Entries[Index].Handle);
     }
     return 0;
 }
@@ -1065,7 +1064,7 @@ int DACOM_API FRenderManager::QueryGeometryAtLod(void* A, void* B, void* C, void
     FLodSet* Set = FindSet(ArchetypeKey(A));
     if (Set == nullptr)
         return 0;
-    const int LodIndex = ArchetypeKey(B);
+    const int LodIndex = static_cast<int>(reinterpret_cast<std::intptr_t>(B));
     if (LodIndex >= Set->LodCount)
         return 0;
     FLodEntry& Entry = Set->Entries[LodIndex];

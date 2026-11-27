@@ -262,7 +262,7 @@ float* TransformPoint3(float* Dest3, const float* Matrix12, const float* Vec3)
 GENRESULT DACOM_API PluginFactoryCreate(FDacomFactory* This, AGGDESC* Desc, void** Out)
 {
     FRenderPluginDesc* Extended = (FRenderPluginDesc*)Desc;
-    if (Extended->Size != 0x10 || std::strcmp(Extended->Name, This->Name) != 0)
+    if (Extended->Size != sizeof(FRenderPluginDesc) || std::strcmp(Extended->Name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;

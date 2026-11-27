@@ -838,7 +838,7 @@ int DACOM_API FVMeshPartRenderable::CopyIndices(unsigned short** Dest, int Count
 // VMesh render plugin.
 static bool VMeshHandleValid(void* Handle)
 {
-    return Handle != (void*)G_HandleFail && Handle != nullptr;
+    return Handle != G_HandleFail && Handle != nullptr;
 }
 
 class FVMeshPlugin : public IRenderComponent
@@ -880,12 +880,11 @@ public:
         return 0;
     }
 
-    int DACOM_API Claim(void* FileArg) override
+    void* DACOM_API Claim(void* FileArg) override
     {
         IFileSystem* File = (IFileSystem*)FileArg;
-        int Handle = -1;
         if (File->OpenNode("VMeshPart") == 0)
-            return Handle;
+            return G_HandleFail;
         // Retail calls the claim on a null part when operator new(0x90) fails; the throwing
         // new is the C++ form of that (no null test either way).
         FVMeshPart* Part = new FVMeshPart();
@@ -893,24 +892,19 @@ public:
         {
             delete Part;
             File->OpenNode(".."); // 06c2d799: DAT_06c37250 = ".." (2E 2E 00)
-            return Handle;
+            return G_HandleFail;
         }
-        Handle = (int)((intptr_t)Part);
         File->OpenNode(".."); // 06c2d7c8
-        return Handle;
+        return Part;
     }
 
     // LAB_06c2d7e0: FUN_06c31070 (clone, not implemented: NOTICE 0x211, -7) -> -1.
     // formerly Slot4
-    int DACOM_API CloneHandle(void* /*Handle*/) override
+    void* DACOM_API CloneHandle(void* /*Handle*/) override
     {
-        void* Clone = nullptr;
         RendCompFdumpAt(kFdumpNotice, G_FileVMPartArch, 0x211,
                         "VMPartArch clone: not implemented");
-        const int Result = (int)0xFFFFFFF9;
-        if (Result < 0 || Clone == nullptr)
-            return -1;
-        return (int)((intptr_t)Clone);
+        return G_HandleFail;
     }
 
     // FUN_06c2d820 (RET 8): a valid handle is destroyed. EAX is not set in retail; 0 here.
@@ -1078,7 +1072,7 @@ public:
 GENRESULT DACOM_API VMeshPluginFactoryCreate(FDacomFactory* This, AGGDESC* Desc, void** Out)
 {
     FRenderPluginDesc* Extended = (FRenderPluginDesc*)Desc;
-    if (Extended->Size != 0x10 || std::strcmp(Extended->Name, This->Name) != 0)
+    if (Extended->Size != sizeof(FRenderPluginDesc) || std::strcmp(Extended->Name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;

@@ -46,7 +46,7 @@ static const char* const G_FileSphereMeshArchetype =
     "C:\\work\\builds\\dalibs\\dalibs-build\\build\\Src\\RendComp\\SphereMesh\\SphereMeshArchetype.cpp";
 
 static const unsigned long G_RegisterPriority = 0x80000000;
-static const unsigned long G_HandleFail = 0xFFFFFFFF;
+inline void* const G_HandleFail = reinterpret_cast<void*>(std::intptr_t{-1});
 static const float G_DefaultLodDistance = 1000000.0f;
 
 struct FDacomFactory;
@@ -88,7 +88,7 @@ struct FRenderPluginDesc
     IEngine* Engine;            // +0x0C DAT_06c37d4c
 };
 
-static_assert(sizeof(FRenderPluginDesc) == 0x10, "render plugin AGGDESC 0x10");
+static_assert(sizeof(FRenderPluginDesc) == 4 * sizeof(void*));
 
 struct FPluginNode
 {
@@ -167,10 +167,10 @@ struct FVmeshKey
     unsigned long Crc;
 };
 
-static_assert(offsetof(FVmeshData, Group) == 0x28, "VMeshData+0x28 group");
-static_assert(offsetof(FVmeshData, Header) == 0x34, "VMeshData+0x34 header");
-static_assert(sizeof(FVmeshData) == 0x38, "VMeshData 0x38");
-static_assert(sizeof(FVmeshGroup) == 0x28, "VMesh group 0x28");
+static_assert(offsetof(FVmeshData, Group) == (sizeof(void*) == 4 ? 0x28 : 0x50));
+static_assert(offsetof(FVmeshData, Header) == (sizeof(void*) == 4 ? 0x34 : 0x60));
+static_assert(sizeof(FVmeshData) == (sizeof(void*) == 4 ? 0x38 : 0x68));
+static_assert(sizeof(FVmeshGroup) == (sizeof(void*) == 4 ? 0x28 : 0x50));
 
 // FDUMP(Flags, "%s(%d) : <severity>:General:%s", File, Line, Message) exactly as retail pushes it.
 void RendCompFdumpAt(int Flags, const char* File, int Line, const char* Message);

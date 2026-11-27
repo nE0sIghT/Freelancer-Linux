@@ -8,6 +8,7 @@
 
 #include "TriMesh.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -428,7 +429,7 @@ static GENRESULT TriMeshReadInt(IFileSystem* File, const char* Name, unsigned lo
     const int Handle = File->OpenByDesc(&Desc);
     if (Handle != -1)
     {
-        unsigned long Value = 0;
+        std::uint32_t Value;
         unsigned long ReadCount = 0;
         if (File->Read((unsigned long)Handle, &Value, 4, &ReadCount, 0) != 0 && ReadCount == 4)
         {
@@ -2071,8 +2072,8 @@ static void TriMeshDenseMap(long* Map, long Count, long Sentinel)
 
 static long* TriMeshNewMap(unsigned long Count)
 {
-    long* Map = (long*)new unsigned char[Count * 4];
-    std::memset(Map, 0xFF, Count * 4);
+    auto* Map = new long[Count];
+    std::fill_n(Map, Count, -1L);
     return Map;
 }
 
@@ -2176,12 +2177,12 @@ static int TriMeshCompactInto(FTriMeshGroup** List, int GroupCount, const FRpVer
         NormalsUsed == Source->Normal.Count && Tex0Used == Source->Tex[0].Count &&
         Tex1Used == Source->Tex[1].Count && ColorsUsed == Source->Diffuse.Count)
     {
-        delete[] (const unsigned char*)VertexMap;
-        delete[] (const unsigned char*)PositionMap;
-        delete[] (const unsigned char*)NormalMap;
-        delete[] (const unsigned char*)Tex0Map;
-        delete[] (const unsigned char*)Tex1Map;
-        delete[] (const unsigned char*)ColorMap;
+        delete[] VertexMap;
+        delete[] PositionMap;
+        delete[] NormalMap;
+        delete[] Tex0Map;
+        delete[] Tex1Map;
+        delete[] ColorMap;
         for (int GroupIndex = 0; GroupIndex < GroupCount; ++GroupIndex)
             List[GroupIndex]->Rebase();
         return -1;
@@ -2221,12 +2222,12 @@ static int TriMeshCompactInto(FTriMeshGroup** List, int GroupCount, const FRpVer
     if (ColorMap != nullptr)
         TriMeshCompactStream(&Source->Diffuse, SourceCount, &Dest->Diffuse, VerticesUsed, ColorsUsed,
                              VertexMap, ColorMap);
-    delete[] (const unsigned char*)VertexMap;
-    delete[] (const unsigned char*)PositionMap;
-    delete[] (const unsigned char*)NormalMap;
-    delete[] (const unsigned char*)Tex0Map;
-    delete[] (const unsigned char*)Tex1Map;
-    delete[] (const unsigned char*)ColorMap;
+    delete[] VertexMap;
+    delete[] PositionMap;
+    delete[] NormalMap;
+    delete[] Tex0Map;
+    delete[] Tex1Map;
+    delete[] ColorMap;
     return 0;
 }
 
@@ -2253,7 +2254,7 @@ int FTriMeshArch::PrivatizeCursorGroup()
 int FTriMeshArch::ShareGroupVertices(bool bAll)
 {
     const size_t Size = (Groups.data() == nullptr) ? 0 : Groups.size();
-    FTriMeshGroup** Shared = (FTriMeshGroup**)new unsigned char[Size * 4];
+    auto** Shared = new FTriMeshGroup*[Size];
     int SharedCount = 0;
     for (size_t Index = 0; Index < Groups.size(); ++Index)
     {
@@ -2276,7 +2277,7 @@ int FTriMeshArch::ShareGroupVertices(bool bAll)
             std::memcpy(&Vertices, &Compacted, sizeof(Vertices));
         }
     }
-    delete[] (const unsigned char*)Shared;
+    delete[] Shared;
     return 0;
 }
 
@@ -2553,7 +2554,7 @@ int FTriMeshArch::SplitByPlane(const float* Plane, float PlaneD, unsigned char S
         }
 
         const int Triangles = (int)(Source->IndexCount / 3);
-        unsigned long* Classes = (unsigned long*)new unsigned char[(unsigned long)Triangles * 4];
+        auto* Classes = new unsigned long[Triangles];
         for (int Triangle = 0; Triangle < Triangles; ++Triangle)
         {
             const unsigned long Class = Source->ClassifyTriangle(Triangle, Plane, PlaneD);
@@ -2623,7 +2624,7 @@ int FTriMeshArch::SplitByPlane(const float* Plane, float PlaneD, unsigned char S
             Back->ReleaseResources();
             delete Back;
         }
-        delete[] (const unsigned char*)Classes;
+        delete[] Classes;
         if (bStrip != 0)
         {
             delete[] (const unsigned char*)Source->Indices;
@@ -2807,7 +2808,7 @@ void FTriMeshGroup::ClipStraddling(FTriMeshGroup* Front, FTriMeshGroup* Back, co
     float MidPosition[3] = { 0.0f, 0.0f, 0.0f };
     float MidTex0[2] = { 0.0f, 0.0f };
     float MidTex1[2] = { 0.0f, 0.0f };
-    unsigned long MidColor = 0;
+    std::uint32_t MidColor = 0;
     const unsigned char* Mid = (const unsigned char*)MidPosition;
     const unsigned char* MidT0 = (const unsigned char*)MidTex0;
     const unsigned char* MidT1 = (const unsigned char*)MidTex1;
@@ -2925,8 +2926,10 @@ void FTriMeshGroup::ClipStraddling(FTriMeshGroup* Front, FTriMeshGroup* Back, co
             const unsigned char* C[3];
             for (int Index = 0; Index < 3; ++Index)
                 C[Index] = TriMeshStreamElement(&SourceDesc->Diffuse, Corner[Index]);
-            MidColor = (*(const unsigned long*)C[EdgeLeft] +
-                        *(const unsigned long*)C[EdgeRight]) >> 1;
+            std::uint32_t Left, Right;
+            std::memcpy(&Left, C[EdgeLeft], sizeof(Left));
+            std::memcpy(&Right, C[EdgeRight], sizeof(Right));
+            MidColor = (Left + Right) >> 1;
             if (Cut == 2)
             {
                 ColorA[0] = C[0]; ColorA[1] = MidC; ColorA[2] = C[2];
