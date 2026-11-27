@@ -9,6 +9,8 @@
 // Base in-flight camera. FSpaceCamera implements the common 20-method ICamera prefix;
 // FGameCamera and the concrete camera modes derive from it.
 
+#include <cstddef>
+
 #include "common_misc.h"
 
 struct FSpaceCamera;
@@ -41,9 +43,8 @@ enum ESpaceCameraSlot
     kCamSlotSetProperty       = 0x4c   // FUN_0040f5f0  "fovx" / "fovy" / "znear" / "zfar"
 };
 
-// Retail object layout, byte for byte with FUN_0040f150. Everything is a raw float array so
-// this header stays independent of Common's Vector/Matrix (and of whatever is being changed
-// there); the offsets are what matters for a faithful port.
+// Retail offsets below describe the 32-bit layout in FUN_0040f150. The native
+// layout follows the ICamera vptr width and keeps the matrix and vector as floats.
 struct FSpaceCamera : ICamera
 {
     GENRESULT DACOM_API QueryInterface(char const* Iid, void** Out) override;
@@ -96,10 +97,11 @@ struct FSpaceCamera : ICamera
     unsigned char Pad0BD[3];
 };
 
-// The base ctor's highest write is the byte at +0xbc, and the third-person camera derived from
-// it puts its own first field at +0xc0 (FUN_00518af0 reads the watched object from there), so
-// the base subobject is exactly 0xc0 bytes.
-static_assert(sizeof(FSpaceCamera) == 0xc0, "FSpaceCamera must be 0xc0");
+static_assert(sizeof(FSpaceCamera) == (sizeof(void*) == 4 ? 0xc0 : 0xc8),
+              "native FSpaceCamera layout");
+static_assert(offsetof(FSpaceCamera, ViewPos) ==
+                  offsetof(FSpaceCamera, View) + sizeof(FSpaceCamera::View),
+              "GetViewTransform exposes the matrix followed by its translation");
 
 inline ICamera* AsCamera(FSpaceCamera* Cam) { return Cam; }
 

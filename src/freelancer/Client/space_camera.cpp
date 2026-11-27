@@ -928,9 +928,12 @@ int DACOM_API FSpaceCamera::Project(float* OutX, float* OutY, float* OutZ, float
     // world transform at +0x04 (orientation + position, one FTransform).
     if (G_CameraMathEngine == nullptr)
         G_CameraMathEngine = Acquire3DMathEngine();
+    FTransform CameraWorld;
+    memcpy(&CameraWorld.Rotation, this->World, sizeof(CameraWorld.Rotation));
+    CameraWorld.Translation = {this->WorldPos[0], this->WorldPos[1], this->WorldPos[2]};
+    const FVector Point{World[0], World[1], World[2]};
     FVector Local;
-    G_CameraMathEngine->InverseTransform(Local, *reinterpret_cast<FTransform const*>(this->World),
-                                         *reinterpret_cast<FVector const*>(World));
+    G_CameraMathEngine->InverseTransform(Local, CameraWorld, Point);
 
     // 0x0040ff7f: FLD ZNear, FCHS, FCOMP z, TEST AH,0x1 / JNZ -- C0 (below or unordered)
     // returns 0, so only -ZNear >= z (ordered) projects; a point exactly on the near plane
@@ -1035,9 +1038,11 @@ float const* DACOM_API FSpaceCamera::GetViewTransform()
     {
         if (G_CameraMathEngine == nullptr)
             G_CameraMathEngine = Acquire3DMathEngine();
+        FMatrix Rotation;
+        memcpy(&Rotation, this->World, sizeof(Rotation));
+        const FVector Position{this->WorldPos[0], this->WorldPos[1], this->WorldPos[2]};
         FVector Out;
-        G_CameraMathEngine->TransposeTransform(Out, *reinterpret_cast<FMatrix const*>(this->World),
-                                               *reinterpret_cast<FVector const*>(this->WorldPos));
+        G_CameraMathEngine->TransposeTransform(Out, Rotation, Position);
 
         const float* R = this->World;
         float* V = this->View;
