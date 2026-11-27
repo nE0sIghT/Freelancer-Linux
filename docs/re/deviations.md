@@ -390,3 +390,15 @@ Other controls and Windows retain their original hit testing. This correction
 does not change cursor coordinates or display viewports. The synthetic caption
 case in `native-client-display-mode` covers a point inside the caption and one
 below it at two projection scales; actual menu validation remains separate.
+
+### Native image uploads and window events (IMAGE-UPLOAD-EVENTS, 2026-11-27)
+
+Linux Image BMP/TGA loading waits for BigImage creation and texture uploads on
+an exclusive worker while the SDL main thread pumps events. The same bounded
+wait already covered image reads; synchronous uploads left a gap between the
+startup `splash image` and `first splash frame` checkpoints. The caller keeps
+pixel storage and descriptors alive until completion. The main thread does not
+dispatch game input or render another frame during this wait. Windows retains
+synchronous creation. Actual synthetic TGA loading through ReadFile/ximage/RP8
+completed under X11; the reported GNOME/Wayland transition remains a separate
+user acceptance check.

@@ -40,8 +40,11 @@ static_assert(sizeof(void*) != 4 || offsetof(Image, BigImage) == 0x14, "Image +0
 namespace
 {
 #if defined(__linux__)
+    // The caller waits until completion and keeps descriptors/pixels alive.
+    // Only the worker accesses the image/pipeline; the main thread services
+    // SDL events without dispatching game messages or rendering another frame.
     template<class Read>
-    auto ReadImageWhilePumpingEvents(Read ReadImage)
+    auto RunImageWorkWhilePumpingEvents(Read ReadImage)
     {
         if (!SDL_IsMainThread() || !SDL_WasInit(SDL_INIT_VIDEO))
             return ReadImage();
@@ -316,7 +319,7 @@ bool Image::LoadBmp(char const* Path)
             LoadImageA(nullptr, FullPath.c_str(), IMAGE_BITMAP, 0, 0, 0x2010));
     };
 #if defined(__linux__)
-    HBITMAP const Bitmap = ReadImageWhilePumpingEvents(ReadBitmap);
+    HBITMAP const Bitmap = RunImageWorkWhilePumpingEvents(ReadBitmap);
 #else
     HBITMAP const Bitmap = ReadBitmap();
 #endif
@@ -364,8 +367,17 @@ bool Image::LoadBmp(char const* Path)
             Desc.DrawTile = &ScreenQuadDrawBigImageTile;
 
             Release(); // 0x00565392..0x0056539a
-            if (DALib::Dacom->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc),
-                                             reinterpret_cast<void**>(&BigImage)) == 0)
+            const auto CreateImage = [this, &Desc] {
+                return DALib::Dacom->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc),
+                                                    reinterpret_cast<void**>(&BigImage));
+            };
+#if defined(__linux__)
+            TraceLoadingWindowStage("image texture upload");
+            const auto CreateResult = RunImageWorkWhilePumpingEvents(CreateImage);
+#else
+            const auto CreateResult = CreateImage();
+#endif
+            if (CreateResult == 0)
             {
                 bResult = true;
             }
@@ -416,7 +428,7 @@ bool Image::LoadTga(char const* Path)
         FImageMappedFile Mapped(SubFs);
         const auto OpenImage = [&Mapped, Path] { return Mapped.Open(Path, 0xffffffffu); };
 #if defined(__linux__)
-        const int OpenResult = ReadImageWhilePumpingEvents(OpenImage);
+        const int OpenResult = RunImageWorkWhilePumpingEvents(OpenImage);
 #else
         const int OpenResult = OpenImage();
 #endif
@@ -472,8 +484,17 @@ bool Image::LoadTga(char const* Path)
                 ImageDesc.DrawTile = &ScreenQuadDrawBigImageTile;
 
                 Release(); // 0x005656ef..0x005656f7
-                if (DALib::Dacom->CreateInstance(reinterpret_cast<AGGDESC*>(&ImageDesc),
-                                                 reinterpret_cast<void**>(&BigImage)) == 0)
+                const auto CreateImage = [this, &ImageDesc] {
+                    return DALib::Dacom->CreateInstance(reinterpret_cast<AGGDESC*>(&ImageDesc),
+                                                        reinterpret_cast<void**>(&BigImage));
+                };
+#if defined(__linux__)
+                TraceLoadingWindowStage("image texture upload");
+                const auto CreateResult = RunImageWorkWhilePumpingEvents(CreateImage);
+#else
+                const auto CreateResult = CreateImage();
+#endif
+                if (CreateResult == 0)
                 {
                     bResult = true;
                 }
