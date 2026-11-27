@@ -302,3 +302,8 @@ APPIMAGE_EXTRACT_AND_RUN=1 python3 linux/tools/build_appimage.py \
   --icon "$APPIMAGE_ICON" --output "$build_dir/$artifact.AppImage" \
   --host-allowlist "$allowlist" --max-glibc-version 2.36
 ```
+
+Shared native edit controls support Ctrl+C (copy current field) and Ctrl+V
+(paste at caret), using the desktop clipboard. Pasting follows the same case,
+character-filter and maximum-length rules as typing. Selection editing is not
+added by this change.

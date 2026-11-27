@@ -43,6 +43,7 @@
 #include "wire_controls.h"
 
 #include "common_csys.h"           // RotateMatrix
+#include "common_id.h"             // CreateID (test-sound availability lookup)
 #include "common_ini.h"            // INI_Reader
 #include "common_server.h"         // IServer::ReqDifficultyScale (slot 87)
 #include "common_misc.h"           // SinglePlayer
@@ -63,6 +64,40 @@
 #if defined(__linux__)
 #include "linux_port/path_util.h"
 #endif
+
+namespace
+{
+    // FLSharp more_test_sounds (BC46/FLSharp src/test_sounds.cpp @
+    // f58ed01823ab9bee9edf5ffe8ded54cf11780007, MIT): vanilla DATA registers the
+    // "ui_interface_test" / "ui_ambiance_test" slots but defines no archetype for
+    // them. Retail reached the play with a null archetype and faulted; upstream
+    // caches availability and skips, warning at most once per sound.
+    // Natively the slot play is already null-safe (LookupClientSoundArch answers
+    // null with the 0x168 warning, Acquire/Play guard null), so nothing crashes;
+    // the cache reproduces upstream's at-most-once warning instead of the native
+    // per-attempt spew while a slider is held, and makes the skip explicit.
+    bool IsUiTestSoundAvailable(unsigned int Slot)
+    {
+        char const* const Name = GetUiSoundSlotName(Slot);
+        if (Name == nullptr)
+            return false;
+        ID_String NicknameId;
+        NicknameId.Id = CreateID(Name);
+        return LookupClientSoundArch(&NicknameId) != nullptr;
+    }
+
+    bool IsInterfaceTestSoundAvailable()
+    {
+        static bool const Available = IsUiTestSoundAvailable(0x21); // "ui_interface_test"
+        return Available;
+    }
+
+    bool IsAmbienceTestSoundAvailable()
+    {
+        static bool const Available = IsUiTestSoundAvailable(0x22); // "ui_ambiance_test"
+        return Available;
+    }
+}
 
 // Retail DAT_006721d0 -- WINFACTORY<NN_Preferences> (LAB_004a9270 -> FUN_004b28e0; Create
 // FUN_004b2950; atexit LAB_004a9290 -> FUN_00579380).
@@ -685,6 +720,9 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
     if (Msg == 0x29)
     {
         // 0x004acb2c: a slider released on the audio page stops its preview sound.
+        // FLSharp more_test_sounds: the interface (0x583 -> slot 0x21) and
+        // ambience (0x584 -> slot 0x22) previews already start on adjust; stop
+        // them alongside the three other previews when the slider is released.
         if (CurPage != 3)
             return 0;
         for (int Index = 0; Index < 14; ++Index)
@@ -697,6 +735,10 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
                 StopUiSoundSlot(0x1f);
             if (OptionsB[Index].Id == 0x539)
                 StopUiSoundSlot(0x20);
+            if (OptionsB[Index].Id == 0x583)
+                StopUiSoundSlot(0x21);
+            if (OptionsB[Index].Id == 0x584)
+                StopUiSoundSlot(0x22);
         }
         return 0;
     }
@@ -1042,6 +1084,10 @@ bool NnPreferences::KeyEvent(unsigned Key, unsigned char* Modifiers)
     StopUiSoundSlot(0x1e);
     StopUiSoundSlot(0x1f);
     StopUiSoundSlot(0x20);
+    // FLSharp more_test_sounds: the interface/ambience previews must stop
+    // here too (upstream StopMusicTestSound hook sites include this exit path).
+    StopUiSoundSlot(0x21);
+    StopUiSoundSlot(0x22);
     return true;
 }
 
@@ -1959,6 +2005,9 @@ void NnPreferences::TakeSnapshot()
     StopUiSoundSlot(0x1e);
     StopUiSoundSlot(0x1f);
     StopUiSoundSlot(0x20);
+    // FLSharp more_test_sounds: stop the interface/ambience previews too.
+    StopUiSoundSlot(0x21);
+    StopUiSoundSlot(0x22);
 }
 
 void NnPreferences::ShowConfirmDialog(bool bShow)
@@ -2249,13 +2298,13 @@ void NnPreferences::SetSliderOption(int Id, int Value, int Row)
         else if (Id == 0x583)
         {
             // 0x004b1956
-            if (Row >= 0)
+            if (Row >= 0 && IsInterfaceTestSoundAvailable())
                 PlayUiSoundSlotFlag1(0x21);
         }
         else if (Id == 0x584)
         {
             // 0x004b1938
-            if (Row >= 0)
+            if (Row >= 0 && IsAmbienceTestSoundAvailable())
                 PlayUiSoundSlotFlag1(0x22);
         }
     }
@@ -2679,6 +2728,10 @@ void NnPreferences::Revert(bool bApply)
     StopUiSoundSlot(0x1e);
     StopUiSoundSlot(0x1f);
     StopUiSoundSlot(0x20);
+    // FLSharp more_test_sounds: stop the interface/ambience previews on every
+    // revert/apply exit as well (upstream StopMusicTestSound hook sites).
+    StopUiSoundSlot(0x21);
+    StopUiSoundSlot(0x22);
 }
 
 namespace

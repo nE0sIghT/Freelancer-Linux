@@ -30,6 +30,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wctype.h>
+#include <string>
+#if defined(__linux__)
+#include <SDL3/SDL.h>
+#endif
 
 namespace
 {
@@ -1336,6 +1340,69 @@ bool RichTextEditWin::OnKeyDown(FHudCmdRecord const* Record)
     bool bResult = false;
     if (Record->Byte18 == 0)
         return bResult;
+
+#if defined(__linux__)
+    // Native copy/paste counterpart of FLSharp's shared input-box feature.
+    // Clipboard text is UTF-8; the edit cells and OnChar use UTF-16 code units.
+    if ((Record->Modifiers & 0xc) != 0 && Record->Key == 'C')
+    {
+        if (!Cells.empty())
+        {
+            std::string Units;
+            Units.reserve((Cells.size() + 1) * 2);
+            for (auto const& Cell : Cells)
+            {
+                unsigned Ch = static_cast<unsigned>(Cell.Ch);
+                if (Ch > 0xffffu && Ch <= 0x10ffffu)
+                {
+                    Ch -= 0x10000u;
+                    const unsigned High = 0xd800u + (Ch >> 10);
+                    Units.push_back(static_cast<char>(High & 0xff));
+                    Units.push_back(static_cast<char>(High >> 8));
+                    Ch = 0xdc00u + (Ch & 0x3ffu);
+                }
+                Units.push_back(static_cast<char>(Ch & 0xff));
+                Units.push_back(static_cast<char>((Ch >> 8) & 0xff));
+            }
+            Units.append(2, '\0');
+            char* Text = SDL_iconv_string("UTF-8", "UTF-16LE", Units.data(), Units.size());
+            if (Text != nullptr)
+            {
+                SDL_SetClipboardText(Text);
+                SDL_free(Text);
+            }
+        }
+        return true;
+    }
+    if ((Record->Modifiers & 0xc) != 0 && Record->Key == 'V')
+    {
+        if (bEditable != 0)
+        {
+            char* Text = SDL_GetClipboardText();
+            if (Text != nullptr)
+            {
+                char* Units = SDL_iconv_string("UTF-16LE", "UTF-8", Text, SDL_strlen(Text) + 1);
+                if (Units != nullptr)
+                {
+                    for (std::size_t Offset = 0;
+                         MaxLength == 0 || Cells.size() < static_cast<unsigned>(MaxLength);
+                         Offset += 2)
+                    {
+                        unsigned const Ch = static_cast<unsigned char>(Units[Offset]) |
+                            (static_cast<unsigned>(static_cast<unsigned char>(Units[Offset + 1])) << 8);
+                        if (Ch == 0) break;
+                        FHudCmdRecord Typed = {};
+                        Typed.Arg10 = Ch;
+                        OnChar(&Typed);
+                    }
+                    SDL_free(Units);
+                }
+                SDL_free(Text);
+            }
+        }
+        return true;
+    }
+#endif
 
     // 0x0057c9da..0x0057c9e6: nothing is edited unless +0x4a0 == +0x4a4.
     if (Field_0x4a0 == Field_0x4a4)

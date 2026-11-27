@@ -305,3 +305,16 @@ Native adaptations of FLSharp at
 Affected i686 objects compile; game navigation and post-undocking appearance
 remain player acceptance. Shared waypoint storage and camera/HUD layouts stay
 unchanged. Source notices are in `third_party/flsharp`.
+
+### Edit shortcuts and audio previews
+
+Linux RichTextEditWin-based controls support Ctrl+C/Ctrl+V through SDL, with
+existing input rules preserved. A native-control check covered Cyrillic and
+supplementary-character copying plus filtered, case-converted, length-limited
+pasting. Game input focus and desktop Wayland clipboard use await player review.
+
+Interface/ambience slider previews already had start triggers. They now stop on
+release, page exit and revert/apply paths. Missing optional test archetypes are
+skipped after a single lookup rather than repeatedly requested while dragging.
+Vanilla DATA does not define both optional preview sounds, so this does not add
+audio assets or promise a new sample where no sound is defined.

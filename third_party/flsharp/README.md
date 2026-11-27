@@ -30,3 +30,13 @@ and ignore the player marker when snapping a waypoint/best-path target.
 Maneuver buttons refresh as the frame becomes visible after undocking. These
 behaviors are adapted from `607fb19004774d5afa5d632d5ecda8c1e2c01577`,
 `src/waypoint.cpp` and `src/maneuver_frame.cpp` (BC46).
+
+Linux Ctrl+C/Ctrl+V in shared edit controls uses SDL clipboard APIs and the
+existing typed-character path (case/filter/length rules). Counterpart of
+`src/copy_paste.cpp` at `607fb19004774d5afa5d632d5ecda8c1e2c01577`; no Win32
+clipboard allocation or hook code imported.
+
+Optional interface/ambience audio previews stop on slider release and options
+exit; unavailable test archetypes are checked once instead of retried each
+slider update. Adapted from `src/test_sounds.cpp` at
+`f58ed01823ab9bee9edf5ffe8ded54cf11780007` (BC46).
