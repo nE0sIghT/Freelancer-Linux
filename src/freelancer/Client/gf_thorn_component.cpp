@@ -19,21 +19,29 @@ namespace
 {
     char const* const GScriptBaseFile = "E:\\FL\\Scratch\\Source\\Client\\Gf\\ScriptBase.cpp";
 
-    // The QueryInterface table at 0x005cca20: {IID, facet offset}, null-terminated. An offset
-    // with the high bit set would name a field holding the facet pointer (LAB_004500d0
-    // 0x00450141 JNS); none of retail's nine entries uses it.
+    template <typename Facet>
+    IDAComponent* ThornFacet(FThornComponent* Component)
+    {
+        return static_cast<Facet*>(Component);
+    }
+
+    // The retail QI table at 0x005cca20 selects these nine direct bases.
     struct FThornFacetEntry
     {
         char const* Iid;
-        unsigned long Offset;
+        IDAComponent* (*GetFacet)(FThornComponent*);
     };
 
-    FThornFacetEntry const G_ThornFacetTable[] = {
-        {Iids::CompoundControl, 0x00},     {Iids::SoundControl, 0x04},
-        {Iids::IKControl, 0x08},           {Iids::GeoTransformControl, 0x0c},
-        {Iids::CameraControl, 0x10},       {Iids::D3DLightControl, 0x14},
-        {Iids::PSysControl, 0x18},         {Iids::FogControl, 0x1c},
-        {Iids::ReverbControl, 0x20},       {nullptr, 0},
+    constexpr FThornFacetEntry G_ThornFacetTable[] = {
+        {Iids::CompoundControl, ThornFacet<ICompoundControl>},
+        {Iids::SoundControl, ThornFacet<ISoundControl>},
+        {Iids::IKControl, ThornFacet<IIKControl>},
+        {Iids::GeoTransformControl, ThornFacet<IGeoTransformControl>},
+        {Iids::CameraControl, ThornFacet<ICameraControl>},
+        {Iids::D3DLightControl, ThornFacet<ID3DLightControl>},
+        {Iids::PSysControl, ThornFacet<IPSysControl>},
+        {Iids::FogControl, ThornFacet<IFogControl>},
+        {Iids::ReverbControl, ThornFacet<IReverbControl>},
     };
 
     long InstanceHandle(void* Instance)
@@ -71,19 +79,12 @@ FThornComponent::~FThornComponent()
 // LAB_004500d0 (RET 0xc).
 GENRESULT DACOM_API FThornComponent::QueryInterface(const char* Iid, void** Out)
 {
-    unsigned char* Base = reinterpret_cast<unsigned char*>(static_cast<ICompoundControl*>(this));
-    int Index = 0;
-    for (; G_ThornFacetTable[Index].Iid != nullptr; ++Index)
+    for (const FThornFacetEntry& Entry : G_ThornFacetTable)
     {
-        if (std::strcmp(G_ThornFacetTable[Index].Iid, Iid) != 0)
+        if (std::strcmp(Entry.Iid, Iid) != 0)
             continue;
 
-        unsigned long const Offset = G_ThornFacetTable[Index].Offset;
-        IDAComponent* Facet = nullptr;
-        if ((Offset & 0x80000000u) != 0)
-            Facet = *reinterpret_cast<IDAComponent**>(Base + (Offset & 0x7fffffffu));
-        else
-            Facet = reinterpret_cast<IDAComponent*>(Base + Offset);
+        IDAComponent* Facet = Entry.GetFacet(this);
         Facet->AddRef();
         *Out = Facet;
         return GR_OK;
