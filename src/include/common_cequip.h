@@ -278,10 +278,10 @@ private:
     CEquip();
 };
 
-static_assert(sizeof(CEquip) == 0x20, "CEquip sizeof 0x20");
-static_assert(offsetof(CEquip, Owner) == 0x04, "CEquip+0x04 owner");
-static_assert(offsetof(CEquip, Arch) == 0x0c, "CEquip+0x0c arch");
-static_assert(offsetof(CEquip, Type) == 0x14, "CEquip+0x14 type");
+static_assert(sizeof(CEquip) == (sizeof(void*) == 4 ? 0x20 : 0x38));
+static_assert(offsetof(CEquip, Owner) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(CEquip, Arch) == (sizeof(void*) == 4 ? 0x0c : 0x18));
+static_assert(offsetof(CEquip, Type) == (sizeof(void*) == 4 ? 0x14 : 0x24));
 
 class COMMON_API CInternalEquip : public CEquip
 {
@@ -300,6 +300,9 @@ public:
     static CInternalEquip* __cdecl cast(CEquip* Equip);
     static CInternalEquip const* __cdecl cast(CEquip const* Equip);
 };
+
+// CInternalEquip adds no fields (retail restamps only the vtable): sizeof tracks CEquip.
+static_assert(sizeof(CInternalEquip) == (sizeof(void*) == 4 ? 0x20 : 0x38));
 
 // Listing CExternalEquip 0x28. Hardpoint CacheString +0x20, connection index +0x24 = -1.
 // Connect: StringAlloc + GetParentConnector(true) = FindHardpoint(owner instance, hp).
@@ -372,9 +375,9 @@ public:
     int ConnectionIndex;              // +0x24  -1
 };
 
-static_assert(sizeof(CExternalEquip) == 0x28, "CExternalEquip sizeof 0x28");
-static_assert(offsetof(CExternalEquip, HardpointName) == 0x20, "CExternalEquip+0x20 hp");
-static_assert(offsetof(CExternalEquip, ConnectionIndex) == 0x24, "CExternalEquip+0x24 index");
+static_assert(sizeof(CExternalEquip) == (sizeof(void*) == 4 ? 0x28 : 0x48));
+static_assert(offsetof(CExternalEquip, HardpointName) == (sizeof(void*) == 4 ? 0x20 : 0x38));
+static_assert(offsetof(CExternalEquip, ConnectionIndex) == (sizeof(void*) == 4 ? 0x24 : 0x40));
 
 // Listing CAttachmentObj / CNonPhys 0x10 / CPhys 8. vtable+4 GetRootIndex, +0x10 Connect.
 // Retail's own vftable ??_7CAttachmentObj@@6B@ (.rdata:0639c6b0) is the deleting dtor
@@ -420,8 +423,10 @@ public:
     // +0x0e..+0x0f: alignment padding; retail never writes or copies it.
 };
 
-static_assert(sizeof(CNonPhysAttachment) == 0x10, "CNonPhysAttachment sizeof 0x10");
-static_assert(offsetof(CNonPhysAttachment, EngineInstanceId) == 0x04, "CNonPhys+0x04 instance");
+static_assert(sizeof(CNonPhysAttachment) == (sizeof(void*) == 4 ? 0x10 : 0x18));
+static_assert(offsetof(CNonPhysAttachment, EngineInstanceId) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(CNonPhysAttachment, HpCrc) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(CNonPhysAttachment, CachedShieldFlag) == (sizeof(void*) == 4 ? 0x0d : 0x15));
 
 class COMMON_API CPhysAttachment : public CAttachmentObj
 {
@@ -439,8 +444,8 @@ public:
     CObject* EquipObject;             // +0x04
 };
 
-static_assert(sizeof(CPhysAttachment) == 8, "CPhysAttachment sizeof 8");
-static_assert(offsetof(CPhysAttachment, EquipObject) == 0x04, "CPhys+0x04 CObject");
+static_assert(offsetof(CPhysAttachment, EquipObject) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(sizeof(CPhysAttachment) == (sizeof(void*) == 4 ? 0x08 : 0x10));
 
 // Listing CAttachedEquip 0x4c. Ctor Arch->load (slot 3). Connect: CNonPhys if parent
 // UserData+0x58 CRC list hits hp, else CPhys. GetRootIndex = attachment instance.
@@ -515,10 +520,10 @@ public:
     mutable Vector BoundCenter;         // +0x40
 };
 
-static_assert(sizeof(CAttachedEquip) == 0x4c, "CAttachedEquip sizeof 0x4c");
-static_assert(offsetof(CAttachedEquip, Attachment) == 0x28, "CAttachedEquip+0x28 attachment");
-static_assert(offsetof(CAttachedEquip, HitPts) == 0x30, "CAttachedEquip+0x30 hit_pts");
-static_assert(offsetof(CAttachedEquip, BoundCenter) == 0x40, "CAttachedEquip+0x40 bound center");
+static_assert(sizeof(CAttachedEquip) == (sizeof(void*) == 4 ? 0x4c : 0x78));
+static_assert(offsetof(CAttachedEquip, Attachment) == (sizeof(void*) == 4 ? 0x28 : 0x48));
+static_assert(offsetof(CAttachedEquip, HitPts) == (sizeof(void*) == 4 ? 0x30 : 0x58));
+static_assert(offsetof(CAttachedEquip, BoundCenter) == (sizeof(void*) == 4 ? 0x40 : 0x68));
 
 class COMMON_API CECargo : public CInternalEquip
 {
