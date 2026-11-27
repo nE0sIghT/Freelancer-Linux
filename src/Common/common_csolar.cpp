@@ -629,7 +629,12 @@ CEquip* CSolar::alloc_equip(unsigned short EquipId, Archetype::Equipment* Arch, 
     // gates/holes) special-cases trade-lane equipment this way; everything else falls
     // through to the shared CEqObj::alloc_equip.
     // .text:062b7f1d-062b7f26: Arch vt+0x10 get_class_type, no null test.
-    if (Arch->get_class_type() == Archetype::AClassTradeLane)
+    const auto ClassType = Arch->get_class_type();
+    // Vanilla dreadnought station loadouts retain their ship engine. Solars
+    // cannot install CEEngine; preserve the rejection without a spurious warning.
+    if (ClassType == Archetype::AClassEngine)
+        return nullptr;
+    if (ClassType == Archetype::AClassTradeLane)
     {
         // 062b7f2f..062b7f6f: operator new(0x20) (CEquip's, malloc); a null block skips the
         // constructor and falls through to CEqObj::alloc_equip below.
