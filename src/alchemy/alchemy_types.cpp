@@ -61,7 +61,7 @@ namespace AlchemyImpl
     bool FAleChunk::OpenChunk(IFileSystem* Fs, const char* Name, unsigned char bWrite)
     {
         Filesys = Fs;
-        Handle = 0xFFFFFFFF;
+        Handle = InvalidHandle;
         FFileSystemDesc Desc;
         std::memset(&Desc, 0, sizeof(Desc));
         Desc.Size = kFileSystemDescExtendedSize;
@@ -73,26 +73,28 @@ namespace AlchemyImpl
         Desc.Flags = kAleFileFlags;
         Desc.Field30 = 0xFFFFFFFF;
         const int Result = Filesys->OpenByDesc(&Desc);
-        Handle = static_cast<unsigned long>(Result);
         if (Result == -1)
         {
             FDUMP(0x100001, "%s(%d) : ERROR:General:%s", "alchemy.cpp", 0x1E,
-                  "Couldn't create write chunk\n");
+                  bWrite != 0 ? "Couldn't create write chunk\n" : "Couldn't open read chunk\n");
             return false;
         }
+        Handle = static_cast<std::uint32_t>(Result);
         return true;
     }
 
     void FAleChunk::CloseChunk()
     {
-        if (Handle == 0xFFFFFFFF)
+        if (Handle == InvalidHandle)
             return;
         Filesys->CloseFile(Handle);
-        Handle = 0xFFFFFFFF;
+        Handle = InvalidHandle;
     }
 
     int FAleChunk::ReadBytes(void* Buffer, unsigned long Size)
     {
+        if (Handle == InvalidHandle)
+            return -1;
         unsigned long Bytes = 0xFFFFFFFF;
         const int Ok = Filesys->Read(Handle, Buffer, Size, &Bytes, 0);
         if (Ok == 0)
@@ -102,6 +104,8 @@ namespace AlchemyImpl
 
     int FAleChunk::WriteBytes(const void* Buffer, unsigned long Size)
     {
+        if (Handle == InvalidHandle)
+            return -1;
         unsigned long Bytes = 0xFFFFFFFF;
         const int Ok = Filesys->Write(
             Handle, Buffer, Size, &Bytes, nullptr);

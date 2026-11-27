@@ -615,11 +615,12 @@ namespace AlchemyImpl
     // No QI: the caller supplies its live FileSystem interface.
     struct FAleChunk
     {
+        static constexpr std::uint32_t InvalidHandle = 0xffffffffu;
         IFileSystem* Filesys;
-        unsigned long Handle;
+        std::uint32_t Handle;
         unsigned char bEntered_;
 
-        FAleChunk() : Filesys(nullptr), Handle(0xFFFFFFFF), bEntered_(0) {}
+        FAleChunk() : Filesys(nullptr), Handle(InvalidHandle), bEntered_(0) {}
         ~FAleChunk() { CloseChunk(); }
 
         int OpenNode(const char* Name);
