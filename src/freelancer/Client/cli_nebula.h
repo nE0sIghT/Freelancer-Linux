@@ -25,10 +25,65 @@
 // Also allocated by TexturePanels::Load for nested [Clouds] / Exterior panels.
 struct FNebulaClouds
 {
-    unsigned char Raw[0x12c];
+    FNebulaClouds();
+    ~FNebulaClouds();
+    FNebulaClouds(FNebulaClouds const&) = delete;
+    FNebulaClouds& operator=(FNebulaClouds const&) = delete;
+
+    unsigned char** Puffs;
+    int RequestedPuffCount;
+    float CountDetail;
+    int PuffCount;
+    int VisibilityBudget;
+    int ActivePuffCount;
+    FTexShape* LightningShapes[4];
+    FTexShape* PuffShapes[8];
+    float PuffWeights[8];
+    int ShapeCount;
+    float PanelNormal[3];
+    Vector PuffColors[2];
+    float LightningColor[3];
+    float LightningGap;
+    float LightningDuration;
+    float LightningSize;
+    float PuffRadius;
+    float RadiusDetail;
+    float PuffDrift;
+    float MaxAlpha;
+    float CameraOffset;
+    float NearFadeReach;
+    float MaxDistance;
+    Universe::IZoneImmersion const* Owner;
+    float LocalLightRange;
+    float LocalLightColor[3];
+    unsigned UnusedD8;
+    float LightningIntensity;
+    float VisibilityFade;
+    float NearFadeStart;
+    float NearFadeEnd;
+    unsigned char HasPuffs;
+    unsigned char PadED[3];
+    unsigned UnusedF0;
+    float Center[3];
+    float SpawnRadius;
+    float FullVisibility;
+    float BudgetVisibility;
+    float UnrestrictedVisibility;
+    int NoCloudBlend;
+    int ZWriteClouds;
+    int DisableClouds;
+    int DisableWisps;
+    int DisableLightningBolts;
+    int DisableLightningFlash;
+    int DisableBatcher;
 };
 
-static_assert(sizeof(FNebulaClouds) == 0x12c, "Clouds component 0x12c");
+static_assert(sizeof(FNebulaClouds) == (sizeof(void*) == 4 ? 0x12c : 0x170));
+static_assert(offsetof(FNebulaClouds, LightningShapes) == (sizeof(void*) == 4 ? 0x18 : 0x20));
+static_assert(offsetof(FNebulaClouds, PuffShapes) == (sizeof(void*) == 4 ? 0x28 : 0x40));
+static_assert(offsetof(FNebulaClouds, PuffWeights) == (sizeof(void*) == 4 ? 0x48 : 0x80));
+static_assert(offsetof(FNebulaClouds, Owner) == (sizeof(void*) == 4 ? 0xc4 : 0x100));
+static_assert(offsetof(FNebulaClouds, HasPuffs) == (sizeof(void*) == 4 ? 0xec : 0x12c));
 
 // DAT_00679860 -- SpaceTerrainRenderComp.cpp's lazily filled I3DMathEngine (FUN_005b73e0 on
 // first use). Readers: FUN_0054c8b0 (0x0054cb06, the band rings in cli_asteroid.cpp),
@@ -36,10 +91,8 @@ static_assert(sizeof(FNebulaClouds) == 0x12c, "Clouds component 0x12c");
 struct I3DMathEngine;
 extern I3DMathEngine* G_CloudsMath;
 
-void NebulaCloudsConstruct(FNebulaClouds* Clouds);                 // FUN_00550180
 void NebulaCloudsParseIni(FNebulaClouds* Clouds, class INI_Reader& Reader,
                           FShapeDB* Shapes); // FUN_00550240
-void NebulaCloudsReleaseBits(FNebulaClouds* Clouds);               // FUN_005501e0 / 00550cf0
 void NebulaCloudsRebuildBits(FNebulaClouds* Clouds);               // FUN_00550b60 (+ FUN_00550040)
 void NebulaCloudsApplyDetail(FNebulaClouds* Clouds, float Detail); // FUN_005524a0
 void NebulaCloudsRegenExcluded(FNebulaClouds* Clouds, void* ExclusionCtx); // FUN_005513b0
@@ -47,7 +100,6 @@ void NebulaCloudsRegenExcluded(FNebulaClouds* Clouds, void* ExclusionCtx); // FU
 // drift, move; active count at +0x14. Camera is an ICamera (vt+0x0c / vt+0x10).
 void NebulaCloudsUpdate(FNebulaClouds* Clouds, void* Camera, float Dt, float Visibility,
                         Exclusion::NebulaExclusionZoneMgr* ExclusionMgr);
-void NebulaCloudsDestroy(FNebulaClouds* Clouds, unsigned char Flags);
 
 struct FNebulaCloudsListNode
 {

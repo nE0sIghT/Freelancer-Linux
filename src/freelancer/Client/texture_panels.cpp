@@ -31,6 +31,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <memory>
 #include <new>
 
 namespace
@@ -366,6 +367,7 @@ namespace
             FTexturePanelsListNode* const Next = Node->Next;
             Node->Prev->Next = Node->Next;
             Node->Next->Prev = Node->Prev;
+            delete Node->Clouds;
             operator delete(Node);
             Owner->ListCount -= 1;
             Node = Next;
@@ -450,19 +452,7 @@ void FTexturePanels::Clear()
     if (bLoaded == 0)
         return;
 
-    // 0050b17f..0050b1ab: every clouds object gets FUN_005501e0 and is freed; the node keeps
-    // its (now dangling) pointer until the erase below.
-    FTexturePanelsListNode* const Sentinel = ListSentinel;
-    for (FTexturePanelsListNode* N = Sentinel->Next; N != Sentinel; N = N->Next)
-    {
-        if (N->Clouds != nullptr)
-        {
-            NebulaCloudsReleaseBits(N->Clouds);
-            operator delete(N->Clouds);
-        }
-    }
-    // 0050b1ad..0050b1dc: every node erased, +0x6c counting down.
-    ListUnlinkAndDelete(Sentinel, this);
+    ListUnlinkAndDelete(ListSentinel, this);
 
     // 0050b1de..0050b1f0: the ring mesh (+0x38) and the pieces (+0x40) are freed but neither
     // pointer is cleared, and +0x34 / +0x3c keep their values. Clear runs from Load (which
@@ -1056,15 +1046,14 @@ void FTexturePanels::Load(char const* IniPath,
                 // 0050a735..0050a7e8: new FNebulaClouds (0x12c, FUN_00550180), parsed from this
                 // section against the ring's own ShapeDB (FUN_00550240), owner at +0xc4, the three
                 // floats below, then appended to the +0x68 list (FUN_005999b0) and +0x6c bumped.
-                FNebulaClouds* const Clouds =
-                    static_cast<FNebulaClouds*>(operator new(sizeof(FNebulaClouds)));
-                NebulaCloudsConstruct(Clouds);
-                NebulaCloudsParseIni(Clouds, Reader, &Shapes);
-                *reinterpret_cast<FTexturePanels**>(Clouds->Raw + 0xc4) = this;
-                *reinterpret_cast<float*>(Clouds->Raw + 0x104) = 0.5f; // 0x3f000000
-                *reinterpret_cast<float*>(Clouds->Raw + 0x108) = 0.9f; // 0x3f666666
-                *reinterpret_cast<float*>(Clouds->Raw + 0x10c) = 1.1f; // 0x3f8ccccd
-                PushCloudsNode(this, Clouds);
+                auto Clouds = std::make_unique<FNebulaClouds>();
+                NebulaCloudsParseIni(Clouds.get(), Reader, &Shapes);
+                Clouds->Owner = this;
+                Clouds->FullVisibility = 0.5f; // 0x3f000000
+                Clouds->BudgetVisibility = 0.9f; // 0x3f666666
+                Clouds->UnrestrictedVisibility = 1.1f; // 0x3f8ccccd
+                PushCloudsNode(this, Clouds.get());
+                Clouds.release();
             }
         } while (Reader.read_header());
     }
@@ -1290,7 +1279,6 @@ namespace
 // its orientation, the pipeline, the vertex-buffer manager, the puff table or a puff.
 void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* ExclusionCtx)
 {
-    unsigned char* const B = Clouds->Raw;
     ICamera* const Cam = static_cast<ICamera*>(Camera);
 
     // 0x00551524..0x0055153c: camera byte +0xbc -> FUN_005513b0(arg2).
@@ -1298,11 +1286,11 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
         NebulaCloudsRegenExcluded(Clouds, ExclusionCtx);
 
     // 0x00551541..0x0055155f: +0xec, the active count +0x14 and the first shape +0x28.
-    if (B[0xec] == 0)
+    if (Clouds->HasPuffs == 0)
         return;
-    if (*reinterpret_cast<int*>(B + 0x14) == 0)
+    if (Clouds->ActivePuffCount == 0)
         return;
-    if (*reinterpret_cast<FTexShape**>(B + 0x28) == nullptr)
+    if (Clouds->PuffShapes[0] == nullptr)
         return;
 
     // 0x00551565..0x00551593: camera slot 4 (+0x10) -> twelve dwords copied into a local
@@ -1317,7 +1305,7 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
 
     // 0x005515c0..0x00551608: C1 = N x W (N = +0x6c), each component FSTP'd as a float, through
     // FUN_00422b80.
-    float* const N = reinterpret_cast<float*>(B + 0x6c);
+    float* const N = Clouds->PanelNormal;
     float C1[3];
     C1[0] = static_cast<float>(static_cast<double>(W.Z) * N[1] - static_cast<double>(W.Y) * N[2]);
     C1[1] = static_cast<float>(static_cast<double>(W.X) * N[2] - static_cast<double>(W.Z) * N[0]);
@@ -1346,10 +1334,10 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
     // 0x005516d1..0x00551713: R = +0x100; the "ahead" threshold float(+0xb8 * 0.8f)
     // (DAT_005d8d40); the vertex total +0xc * 6; the inner radius float(R * 0.7f) (DAT_005d8e80);
     // the written-vertex counter.
-    float const Radius = *reinterpret_cast<float*>(B + 0x100);
+    float const Radius = Clouds->SpawnRadius;
     float const AheadThreshold =
-        static_cast<float>(static_cast<double>(*reinterpret_cast<float*>(B + 0xb8)) * 0.8f);
-    int const VertTotal = *reinterpret_cast<int*>(B + 0xc) * 6;
+        static_cast<float>(static_cast<double>(Clouds->CameraOffset) * 0.8f);
+    int const VertTotal = Clouds->PuffCount * 6;
     float const InnerRadius = static_cast<float>(static_cast<double>(Radius) * 0.7f);
     int VertCount = 0;
 
@@ -1364,7 +1352,7 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
     // 0x0055173a..0x005517a9: the first shape's alpha probe, cached in its +0x04 while negative.
     // FUN_005b7010(0) seeds the id, TextureLib slot 23 (+0x5c, GetGroupPixelFormat) on the
     // shape's record fills it (result untested), then FUN_00552420, zero-extended into +0x04.
-    FTexShape* const Shape0 = *reinterpret_cast<FTexShape**>(B + 0x28);
+    FTexShape* const Shape0 = Clouds->PuffShapes[0];
     if (Shape0->Field04 < 0)
     {
         int Fmt = PixelFormatFromD3D(0);
@@ -1471,20 +1459,20 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
     float const InnerSq = static_cast<float>(static_cast<double>(InnerRadius) * InnerRadius);
     float const InvRing =
         static_cast<float>(1.0f / (static_cast<double>(RadiusSq) - InnerSq));
-    float const NearLo = *reinterpret_cast<float*>(B + 0xe4);
-    float const NearHi = *reinterpret_cast<float*>(B + 0xe8);
+    float const NearLo = Clouds->NearFadeStart;
+    float const NearHi = Clouds->NearFadeEnd;
     float const InvNear = static_cast<float>(1.0f / (static_cast<double>(NearHi) - NearLo));
 
     FVertexMemoryLock Desc = {}; // [ESP+0xa0]: VB wrapper, FVF, start vertex, bits
-    unsigned char** const Table = *reinterpret_cast<unsigned char***>(B);
+    unsigned char** const Table = Clouds->Puffs;
     // 0x00551b2e..0x00551b57 and 0x005522d8..0x005522f1: the count +0xc is re-read at every
     // iteration's test; the table pointer is read once and stepped.
-    for (int I = 0; I < *reinterpret_cast<int*>(B + 0xc); ++I)
+    for (int I = 0; I < Clouds->PuffCount; ++I)
     {
         // 0x00551b68..0x00551b8e: alpha float(+0xb4 * +0xe0); the puff must have +0x50 set and
         // +0x51 clear.
-        float Alpha = static_cast<float>(static_cast<double>(*reinterpret_cast<float*>(B + 0xb4)) *
-                                         *reinterpret_cast<float*>(B + 0xe0));
+        float Alpha = static_cast<float>(static_cast<double>(Clouds->MaxAlpha) *
+                                         Clouds->VisibilityFade);
         unsigned char* const Puff = Table[I];
         if (Puff[0x50] == 0 || Puff[0x51] != 0)
             continue;
@@ -1508,7 +1496,7 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
             float T[3];
             T[0] = 0.0f;
             T[1] = 0.0f;
-            T[2] = -*reinterpret_cast<float*>(B + 0xb8);
+            T[2] = -Clouds->CameraOffset;
             float D[3];
             Win3DVec3Sub(D, T, &VP.X);
             double const Dist2 = (static_cast<double>(D[2]) * D[2] + static_cast<double>(D[1]) * D[1]) +
@@ -1527,9 +1515,9 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
 
         // 0x00551cd6..0x00551d11: Wisp = (+0x90 * puff +0x3c) * +0xdc (FUN_00411d60 twice).
         float Wisp1[3];
-        ScaleVec3(Wisp1, reinterpret_cast<float*>(B + 0x90), *reinterpret_cast<float*>(Puff + 0x3c));
+        ScaleVec3(Wisp1, Clouds->LightningColor, *reinterpret_cast<float*>(Puff + 0x3c));
         float Wisp2[3];
-        ScaleVec3(Wisp2, Wisp1, *reinterpret_cast<float*>(B + 0xdc));
+        ScaleVec3(Wisp2, Wisp1, Clouds->LightningIntensity);
 
         // 0x00551d16..0x00551d3d: the size puff +0x18; alpha2 = alpha; TEST AH,0x41 / JNP ->
         // skipped when puff +0x54 is less than or equal to +0xe4.
@@ -1555,7 +1543,7 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
         // 0x00551d90..0x00551e18: with +0x124 zero, +0xdc strictly positive (TEST AH,0x41 / JNE)
         // and puff +0x38 not less than 0 (TEST AH,1 / JNE skips on less or unordered), the wisp
         // is added (FUN_004d7270) and each channel not ordered-less than 1 is set to 1.0f.
-        if (*reinterpret_cast<int*>(B + 0x124) == 0 && *reinterpret_cast<float*>(B + 0xdc) > 0.0f &&
+        if (Clouds->DisableLightningFlash == 0 && Clouds->LightningIntensity > 0.0f &&
             *reinterpret_cast<float*>(Puff + 0x38) >= 0.0f)
         {
             Vec3AddInPlace(Col, Wisp2);
@@ -1621,7 +1609,7 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
 
         // 0x00552014..0x00552021: shape +0x28[puff +0x1c]; a null shape skips the puff.
         FTexShape const* const Shape =
-            *reinterpret_cast<FTexShape**>(B + 0x28 + *reinterpret_cast<int*>(Puff + 0x1c) * 4);
+            Clouds->PuffShapes[*reinterpret_cast<int*>(Puff + 0x1c)];
         if (Shape == nullptr)
             continue;
 

@@ -37,6 +37,7 @@
 #include <list>
 #include <map>
 #include <math.h>
+#include <memory>
 #include <new>
 #include <stdint.h>
 #include <stdarg.h>
@@ -345,34 +346,15 @@ namespace
     // FUN_00550180
     float const kCloudsRandScale = 3.0517578125e-05f; // DAT_005caeec = 1/32768
 
-    void LocalNebulaCloudsConstruct(FNebulaClouds* Clouds)
-    {
-        // FUN_00550180 (thiscall): only these fields; the rest of the 0x12c block keeps what
-        // operator new left there until the [Clouds] parse. The zeroed local vector at
-        // [ESP+4..0xc] is an inlined empty ctor that nothing reads.
-        unsigned char* const R = Clouds->Raw;
-        *reinterpret_cast<float*>(R + 0x8) = 1.0f;
-        *reinterpret_cast<float*>(R + 0xac) = 1.0f;
-        *reinterpret_cast<int*>(R + 0xf4) = 0;
-        *reinterpret_cast<int*>(R + 0xf8) = 0;
-        *reinterpret_cast<int*>(R + 0xfc) = 0;
-        *reinterpret_cast<int*>(R + 0x0) = 0;
-        *reinterpret_cast<int*>(R + 0x4) = 0;
-        *reinterpret_cast<int*>(R + 0xc) = 0;
-        *reinterpret_cast<int*>(R + 0xc4) = 0;
-        R[0xec] = 0;
-        *reinterpret_cast<int*>(R + 0x128) = 0;
-    }
-
     // The detail pair both FUN_00552530 and FUN_005524a0 compute, on the FPU: a = 1.0f - d;
     // +0x08 = float(0.5f * a + d); +0xac = float((1.0f - e) * 0.707f + e), e = 1.0f - a * a
     // (0.707f is DAT_005e0e10).
     void CloudsDetailFactors(FNebulaClouds* Clouds, float Detail)
     {
         double const A = 1.0f - static_cast<double>(Detail);
-        *reinterpret_cast<float*>(Clouds->Raw + 0x8) = static_cast<float>(0.5f * A + Detail);
+        Clouds->CountDetail = static_cast<float>(0.5f * A + Detail);
         double const Ease = 1.0f - A * A;
-        *reinterpret_cast<float*>(Clouds->Raw + 0xac) =
+        Clouds->RadiusDetail =
             static_cast<float>((1.0f - Ease) * 0.707f + Ease);
     }
 
@@ -387,27 +369,12 @@ namespace
     // +0x00. No test of the table pointer; +0x04 / +0xec are left alone.
     void LocalNebulaCloudsFreePuffTable(FNebulaClouds* Clouds)
     {
-        unsigned char* const R = Clouds->Raw;
-        for (int I = 0; I < *reinterpret_cast<int*>(R + 0xc); ++I)
-        {
-            void** const Table = *reinterpret_cast<void***>(R);
-            if (Table[I] != nullptr)
-                operator delete(Table[I]);
-            (*reinterpret_cast<void***>(R))[I] = nullptr;
-        }
-        operator delete(*reinterpret_cast<void**>(R));
-        *reinterpret_cast<void**>(R) = nullptr;
-    }
-
-    // FUN_005501e0 (thiscall): with +0xec set, the FUN_00550cf0 body, then +0x04 = 0 and
-    // +0xec = 0.
-    void LocalNebulaCloudsReleaseBits(FNebulaClouds* Clouds)
-    {
-        if (Clouds->Raw[0xec] == 0)
+        if (Clouds->Puffs == nullptr)
             return;
-        LocalNebulaCloudsFreePuffTable(Clouds);
-        *reinterpret_cast<int*>(Clouds->Raw + 4) = 0;
-        Clouds->Raw[0xec] = 0;
+        for (int I = 0; I < Clouds->PuffCount; ++I)
+            operator delete(Clouds->Puffs[I]);
+        delete[] Clouds->Puffs;
+        Clouds->Puffs = nullptr;
     }
 
     // FUN_00550040 (thiscall on the puff, RET 0x18): Sample, Scale, Min, Max, Weights, Count.
@@ -468,27 +435,25 @@ namespace
     // FUN_00550b60 (thiscall): rebuild the puff table while +0xec is set.
     void LocalNebulaCloudsRebuildBits(FNebulaClouds* Clouds)
     {
-        unsigned char* const R = Clouds->Raw;
-        if (R[0xec] == 0)
+        if (Clouds->HasPuffs == 0)
             return;
 
         // 0x00550b75..0x00550bb1: an existing table (the one pointer tested here) is freed as
         // in FUN_00550cf0.
-        if (*reinterpret_cast<void**>(R) != nullptr)
+        if (Clouds->Puffs != nullptr)
             LocalNebulaCloudsFreePuffTable(Clouds);
 
         // 0x00550bb7..0x00550bd4: +0x0c = ftol(+0x04 * +0x08 + 0.5f); +0x00 = operator new
         // (count << 2), not tested.
         int const Count = static_cast<int>(
-            static_cast<double>(*reinterpret_cast<int*>(R + 4)) * *reinterpret_cast<float*>(R + 8) +
+            static_cast<double>(Clouds->RequestedPuffCount) * Clouds->CountDetail +
             0.5f);
-        *reinterpret_cast<int*>(R + 0xc) = Count;
-        void** const Table =
-            static_cast<void**>(operator new(static_cast<unsigned>(Count) << 2));
-        *reinterpret_cast<void***>(R) = Table;
+        Clouds->PuffCount = Count;
+        unsigned char** const Table = new unsigned char*[Count]{};
+        Clouds->Puffs = Table;
 
         // 0x00550be8..0x00550cdf: per puff (the count re-read every step).
-        for (int I = 0; I < *reinterpret_cast<int*>(R + 0xc); ++I)
+        for (int I = 0; I < Clouds->PuffCount; ++I)
         {
             // 0x00550c00..0x00550c1a: a 0x58 block, +0x50 / +0x51 = 0 only on a non-null one.
             unsigned char* Puff = static_cast<unsigned char*>(operator new(0x58));
@@ -501,15 +466,15 @@ namespace
 
             // 0x00550c1c..0x00550c54: Common random_inside_sphere(+0x100), then FUN_00550040
             // with float(+0xa8 * +0xac), the box +0x78 / +0x84, the weights +0x48 and +0x68.
-            Vector const Sample = random_inside_sphere(*reinterpret_cast<float*>(R + 0x100));
-            float const Scale = *reinterpret_cast<float*>(R + 0xa8) * *reinterpret_cast<float*>(R + 0xac);
-            LocalNebulaCloudsFillPuff(Puff, Sample, Scale, *reinterpret_cast<Vector*>(R + 0x78),
-                                      *reinterpret_cast<Vector*>(R + 0x84),
-                                      reinterpret_cast<float*>(R + 0x48),
-                                      *reinterpret_cast<int*>(R + 0x68));
+            Vector const Sample = random_inside_sphere(Clouds->SpawnRadius);
+            float const Scale = Clouds->PuffRadius * Clouds->RadiusDetail;
+            LocalNebulaCloudsFillPuff(Puff, Sample, Scale, Clouds->PuffColors[0],
+                                      Clouds->PuffColors[1],
+                                      Clouds->PuffWeights,
+                                      Clouds->ShapeCount);
 
             // 0x00550c59..0x00550c79: the drift, random_inside_sphere(+0xb0), at +0x44.
-            Vector const Drift = random_inside_sphere(*reinterpret_cast<float*>(R + 0xb0));
+            Vector const Drift = random_inside_sphere(Clouds->PuffDrift);
             *reinterpret_cast<float*>(Puff + 0x44) = Drift.x;
             *reinterpret_cast<float*>(Puff + 0x48) = Drift.y;
             *reinterpret_cast<float*>(Puff + 0x4c) = Drift.z;
@@ -517,7 +482,7 @@ namespace
             // 0x00550c7c..0x00550cc1: +0xa0 FCOMP 0.0f, TEST AH,0x41 / JNZ -- <= 0 or unordered
             // gives +0x38 = -1.0f; otherwise float((double(-0.8f) (0x005e0df8) - rand * c *
             // double(0.7f) (0x005db0b8)) * +0x9c).
-            if (!(*reinterpret_cast<float*>(R + 0xa0) > 0.0f))
+            if (!(Clouds->LightningDuration > 0.0f))
             {
                 *reinterpret_cast<float*>(Puff + 0x38) = -1.0f;
             }
@@ -527,7 +492,7 @@ namespace
                 *reinterpret_cast<float*>(Puff + 0x38) = static_cast<float>(
                     (-0.800000011920929 -
                      static_cast<double>(RPhase) * kCloudsRandScale * 0.699999988079071) *
-                    *reinterpret_cast<float*>(R + 0x9c));
+                    Clouds->LightningGap);
             }
             // 0x00550cc8: +0x50 = 1.
             Puff[0x50] = 1;
@@ -573,39 +538,38 @@ namespace
     void LocalNebulaCloudsUpdate(FNebulaClouds* Clouds, void* Camera, float Dt, float Visibility,
                                  Exclusion::NebulaExclusionZoneMgr* ExclusionMgr)
     {
-        unsigned char* const C = Clouds->Raw;
         // 00550d49: nothing to do until the puff table was built.
-        if (C[0xec] == 0)
+        if (Clouds->HasPuffs == 0)
             return;
 
         // 00550d57..00550d89: budget = ftol(visibility / +0x108 * count), clamped to [0, count].
-        int const PuffCount = *reinterpret_cast<int*>(C + 0xc);
+        int const PuffCount = Clouds->PuffCount;
         int Budget = static_cast<int>(static_cast<double>(Visibility) /
-                                      static_cast<double>(*reinterpret_cast<float*>(C + 0x108)) *
+                                      static_cast<double>(Clouds->BudgetVisibility) *
                                       static_cast<double>(PuffCount));
-        *reinterpret_cast<int*>(C + 0x10) = Budget;
+        Clouds->VisibilityBudget = Budget;
         if (Budget < 0)
-            *reinterpret_cast<int*>(C + 0x10) = 0;
+            Clouds->VisibilityBudget = 0;
         else if (Budget > PuffCount)
-            *reinterpret_cast<int*>(C + 0x10) = PuffCount;
+            Clouds->VisibilityBudget = PuffCount;
 
         // 00550d8c..00550ddb: fade. FCOMP +0x104 / TEST AH,0x41 / JNZ: only visibility above
         // +0x104 gives 1.0; then FCOMP 0.0 / TEST AH,0x41 / JP: an ordered visibility <= 0
         // gives 0.0; everything else (including unordered) divides.
-        float const FullVisibility = *reinterpret_cast<float*>(C + 0x104);
+        float const FullVisibility = Clouds->FullVisibility;
         if (Visibility > FullVisibility)
-            *reinterpret_cast<float*>(C + 0xe0) = 1.0f;
+            Clouds->VisibilityFade = 1.0f;
         else if (Visibility <= 0.0f)
-            *reinterpret_cast<float*>(C + 0xe0) = 0.0f;
+            Clouds->VisibilityFade = 0.0f;
         else
-            *reinterpret_cast<float*>(C + 0xe0) = Visibility / FullVisibility;
+            Clouds->VisibilityFade = Visibility / FullVisibility;
 
         // 00550de1..00550e24: +0xb8 = +0xbc + R (R = +0x100), the cull threshold R*R*1.02,
         // and the local vector (0, 0, -(+0xbc + R)).
         ICamera* const Cam = static_cast<ICamera*>(Camera);
-        float const Radius = *reinterpret_cast<float*>(C + 0x100);
-        float const Ahead = *reinterpret_cast<float*>(C + 0xbc) + Radius;
-        *reinterpret_cast<float*>(C + 0xb8) = Ahead;
+        float const Radius = Clouds->SpawnRadius;
+        float const Ahead = Clouds->NearFadeReach + Radius;
+        Clouds->CameraOffset = Ahead;
         float CullDistSq = static_cast<float>(static_cast<double>(Radius) * Radius *
                                               static_cast<double>(kCloudsCullSlack));
         FVector AheadLocal;
@@ -618,20 +582,20 @@ namespace
         FTransform const* const CamXf = reinterpret_cast<FTransform const*>(Cam->GetOrientation());
         FVector Centre;
         AcquireCloudsMath()->TransformXform(Centre, *CamXf, AheadLocal);
-        *reinterpret_cast<float*>(C + 0xf4) = Centre.X;
-        *reinterpret_cast<float*>(C + 0xf8) = Centre.Y;
-        *reinterpret_cast<float*>(C + 0xfc) = Centre.Z;
+        Clouds->Center[0] = Centre.X;
+        Clouds->Center[1] = Centre.Y;
+        Clouds->Center[2] = Centre.Z;
 
-        unsigned char** const Table = *reinterpret_cast<unsigned char***>(C);
+        unsigned char** const Table = Clouds->Puffs;
 
         // 00550e6f..00550f16: pass 1 over every puff.
         int Active = 0;
-        for (int I = 0; I < *reinterpret_cast<int*>(C + 0xc); ++I)
+        for (int I = 0; I < Clouds->PuffCount; ++I)
         {
             unsigned char* const Puff = Table[I];
             // 00550e80..00550e9b: FCOMP 0.0 / TEST AH,0x41 / JP -- an ordered fade <= 0
             // deactivates every puff.
-            if (*reinterpret_cast<float*>(C + 0xe0) <= 0.0f)
+            if (Clouds->VisibilityFade <= 0.0f)
             {
                 Puff[0x50] = 0;
                 Puff[0x51] = 1;
@@ -640,11 +604,11 @@ namespace
                 continue;
             // 00550ea8..00550f09: an active puff further than the cull radius from the centre
             // is deactivated (TEST AH,0x41 / JNZ keeps <= and unordered), the rest are counted.
-            double const Dx = static_cast<double>(*reinterpret_cast<float*>(C + 0xf4)) -
+            double const Dx = static_cast<double>(Clouds->Center[0]) -
                               *reinterpret_cast<float*>(Puff + 0x0);
-            double const Dy = static_cast<double>(*reinterpret_cast<float*>(C + 0xf8)) -
+            double const Dy = static_cast<double>(Clouds->Center[1]) -
                               *reinterpret_cast<float*>(Puff + 0x4);
-            double const Dz = static_cast<double>(*reinterpret_cast<float*>(C + 0xfc)) -
+            double const Dz = static_cast<double>(Clouds->Center[2]) -
                               *reinterpret_cast<float*>(Puff + 0x8);
             double const DistSq = Dz * Dz + Dy * Dy + Dx * Dx;
             if (DistSq > CullDistSq)
@@ -659,18 +623,18 @@ namespace
         // 00550f1c..00550f2a: the same local now holds +0xc8 squared; the drift pass below
         // lowers it to the nearest anchor distance. Nothing reads the result.
         float NearestDistSq = static_cast<float>(
-            static_cast<double>(*reinterpret_cast<float*>(C + 0xc8)) *
-            *reinterpret_cast<float*>(C + 0xc8));
+            static_cast<double>(Clouds->LocalLightRange) *
+            Clouds->LocalLightRange);
 
         // 00550f30..00550f8b: bubble sort of the table by the float at +0x54, repeated until a
         // pass makes no swap. DAT_006140b0 != 0: swap when left < right (TEST AH,0x5 / JP
         // skips >=, == and unordered); == 0: swap when left > right (TEST AH,0x41 / JNZ).
         for (;;)
         {
-            if (*reinterpret_cast<int*>(C + 0xc) <= 1)
+            if (Clouds->PuffCount <= 1)
                 break;
             int Swaps = 0;
-            for (int J = 1; J < *reinterpret_cast<int*>(C + 0xc); ++J)
+            for (int J = 1; J < Clouds->PuffCount; ++J)
             {
                 unsigned char* const Left = Table[J - 1];
                 unsigned char* const Right = Table[J];
@@ -689,26 +653,26 @@ namespace
         }
 
         // 00550f8d..00551396: pass 2 -- respawn, drift, move.
-        for (int I = 0; I < *reinterpret_cast<int*>(C + 0xc); ++I)
+        for (int I = 0; I < Clouds->PuffCount; ++I)
         {
             // 00550fa8..00550fbc: an inactive puff respawns while fewer than the budget are
             // active (signed JGE).
-            if (Table[I][0x50] == 0 && Active < *reinterpret_cast<int*>(C + 0x10))
+            if (Table[I][0x50] == 0 && Active < Clouds->VisibilityBudget)
             {
                 // 00550fc2..00551026: on the sphere of radius R around the centre.
-                float const SpawnRadius = *reinterpret_cast<float*>(C + 0x100);
+                float const SpawnRadius = Clouds->SpawnRadius;
                 Vector const OnSphere = random_on_unit_sphere();
                 float const Sz = static_cast<float>(static_cast<double>(SpawnRadius) * OnSphere.z);
                 float* const Pos = reinterpret_cast<float*>(Table[I]);
                 Pos[0] = static_cast<float>(static_cast<double>(SpawnRadius) * OnSphere.x +
-                                            *reinterpret_cast<float*>(C + 0xf4));
+                                            Clouds->Center[0]);
                 Pos[1] = static_cast<float>(static_cast<double>(SpawnRadius) * OnSphere.y +
-                                            *reinterpret_cast<float*>(C + 0xf8));
+                                            Clouds->Center[1]);
                 Pos[2] = static_cast<float>(static_cast<double>(Sz) +
-                                            *reinterpret_cast<float*>(C + 0xfc));
+                                            Clouds->Center[2]);
 
                 // 00551029..00551057: velocity random_inside_sphere(+0xb0) -> +0x44.
-                Vector const Vel = random_inside_sphere(*reinterpret_cast<float*>(C + 0xb0));
+                Vector const Vel = random_inside_sphere(Clouds->PuffDrift);
                 *reinterpret_cast<float*>(Table[I] + 0x44) = Vel.x;
                 *reinterpret_cast<float*>(Table[I] + 0x48) = Vel.y;
                 *reinterpret_cast<float*>(Table[I] + 0x4c) = Vel.z;
@@ -718,14 +682,13 @@ namespace
                 // for the density at the new position (vt[0], __thiscall), and only a density
                 // above 0.0 (TEST AH,0x41 / JNZ) accepts.
                 bool bAccept = true;
-                if (!(Visibility >= *reinterpret_cast<float*>(C + 0x10c)))
+                if (!(Visibility >= Clouds->UnrestrictedVisibility))
                 {
-                    Universe::IZoneImmersion const* const Owner = *(Universe::IZoneImmersion const**)(C + 0xc4);
+                    Universe::IZoneImmersion const* const Owner = Clouds->Owner;
                     if (Owner == nullptr)
                         bAccept = false;
                     else
                     {
-                        using FDensity = float(__thiscall*)(void*, float const*);
                         float const Density =
                             (float)Owner->GetImmersion(*(Vector const*)Pos);
                         if (!(static_cast<double>(Density) > 0.0))
@@ -759,7 +722,7 @@ namespace
                 continue;
 
             float* const Timer = reinterpret_cast<float*>(Puff + 0x38);
-            float const Period = *reinterpret_cast<float*>(C + 0xa0);
+            float const Period = Clouds->LightningDuration;
             // 005510fa..0055110b: TEST AH,0x41 / JNZ -- no drift unless the period is above 0.
             if (Period > 0.0f)
             {
@@ -773,7 +736,7 @@ namespace
                     // 00551132..00551189: with +0xc8 above 0, the squared distance of the drift
                     // anchor (+0x20) from the camera lowers NearestDistSq (TEST AH,0x5 / JP
                     // keeps >= and unordered).
-                    if (*reinterpret_cast<float*>(C + 0xc8) > 0.0f)
+                    if (Clouds->LocalLightRange > 0.0f)
                     {
                         float const* const CamPos = Cam->GetPosition();
                         double const Ax = static_cast<double>(*reinterpret_cast<float*>(Puff + 0x20)) - CamPos[0];
@@ -791,7 +754,7 @@ namespace
                         *Timer = static_cast<float>(
                             (kCloudsDriftBase -
                              static_cast<double>(R) * kCloudsRandScale * kCloudsDriftSpan) *
-                            *reinterpret_cast<float*>(C + 0x9c));
+                            Clouds->LightningGap);
                     }
                 }
                 else if (*Timer >= 0.0f)
@@ -860,22 +823,21 @@ namespace
         }
 
         // 0055139c..005513a2.
-        *reinterpret_cast<int*>(C + 0x14) = Active;
+        Clouds->ActivePuffCount = Active;
     }
 
     // FUN_005513b0 (thiscall, RET 4, arg the nebula's exclusion manager): re-seed every puff of
     // the table around the clouds centre (+0xf4..+0xfc). No test of `this`, the table or a puff.
     void LocalNebulaCloudsRegenExcluded(FNebulaClouds* Clouds, void* ExclusionCtx)
     {
-        unsigned char* const R = Clouds->Raw;
         Exclusion::NebulaExclusionZoneMgr* const ExclMgr =
             static_cast<Exclusion::NebulaExclusionZoneMgr*>(ExclusionCtx);
         // 0x005513b6..0x005514ee: for i < +0x0c (re-read each step).
-        for (int I = 0; I < *reinterpret_cast<int*>(R + 0xc); ++I)
+        for (int I = 0; I < Clouds->PuffCount; ++I)
         {
-            unsigned char* const Puff = static_cast<unsigned char*>((*reinterpret_cast<void***>(R))[I]);
+            unsigned char* const Puff = Clouds->Puffs[I];
             // 0x005513d7 / LAB_005514cb: past the active count (+0x10) -> hidden, flagged.
-            if (I >= *reinterpret_cast<int*>(R + 0x10))
+            if (I >= Clouds->VisibilityBudget)
             {
                 Puff[0x50] = 0;
                 Puff[0x51] = 1;
@@ -884,20 +846,20 @@ namespace
 
             // 0x005513e0..0x0055144a: position = centre + random_inside_sphere(+0x100) (float
             // sums), drift = random_inside_sphere(+0xb0).
-            Vector const Sample = random_inside_sphere(*reinterpret_cast<float*>(R + 0x100));
-            *reinterpret_cast<float*>(Puff + 0x0) = *reinterpret_cast<float*>(R + 0xf4) + Sample.x;
-            *reinterpret_cast<float*>(Puff + 0x4) = *reinterpret_cast<float*>(R + 0xf8) + Sample.y;
-            *reinterpret_cast<float*>(Puff + 0x8) = *reinterpret_cast<float*>(R + 0xfc) + Sample.z;
-            Vector const Drift = random_inside_sphere(*reinterpret_cast<float*>(R + 0xb0));
+            Vector const Sample = random_inside_sphere(Clouds->SpawnRadius);
+            *reinterpret_cast<float*>(Puff + 0x0) = Clouds->Center[0] + Sample.x;
+            *reinterpret_cast<float*>(Puff + 0x4) = Clouds->Center[1] + Sample.y;
+            *reinterpret_cast<float*>(Puff + 0x8) = Clouds->Center[2] + Sample.z;
+            Vector const Drift = random_inside_sphere(Clouds->PuffDrift);
             *reinterpret_cast<float*>(Puff + 0x44) = Drift.x;
             *reinterpret_cast<float*>(Puff + 0x48) = Drift.y;
             *reinterpret_cast<float*>(Puff + 0x4c) = Drift.z;
 
             // 0x0055144d..0x0055146c: the zone (+0xc4; null counts as outside) slot 0 on the
             // position, FCOMP 0.0, TEST AH,0x41 / JNZ -- only strictly above 0 is inside.
-            Universe::IZone const* const Zone = *reinterpret_cast<Universe::IZone**>(R + 0xc4);
-            if (Zone == nullptr ||
-                !(Zone->GetImmersion(*reinterpret_cast<Vector const*>(Puff)) > 0.0))
+            Universe::IZoneImmersion const* const Owner = Clouds->Owner;
+            if (Owner == nullptr ||
+                !(Owner->GetImmersion(*reinterpret_cast<Vector const*>(Puff)) > 0.0))
             {
                 // LAB_005514be.
                 Puff[0x50] = 0;
@@ -923,44 +885,34 @@ namespace
         }
     }
 
-    // FUN_00506f00 (thiscall, RET 4): FUN_005501e0, then free when bit 0 of the flags is set.
-    // No test of `this`.
-    void LocalNebulaCloudsDestroy(FNebulaClouds* Clouds, unsigned char Flags)
-    {
-        LocalNebulaCloudsReleaseBits(Clouds);
-        if ((Flags & 1u) != 0)
-            operator delete(Clouds);
-    }
-
     // FUN_00550240 (thiscall, RET 8) -- the [Clouds] section: (reader, the owner's ShapeDB --
     // nebula +0x04 at 0x0050545c, TexturePanels +0x04 at 0x0050a75d). No test of `this`.
     void LocalNebulaCloudsParseIni(FNebulaClouds* Clouds, INI_Reader& Reader, FShapeDB* Shapes)
     {
-        unsigned char* const R = Clouds->Raw;
 
         // 0x0055024a..0x0055025e: an existing puff table is freed (FUN_00550cf0), +0x04 and
         // +0xec cleared.
-        if (R[0xec] != 0)
+        if (Clouds->HasPuffs != 0)
         {
             LocalNebulaCloudsFreePuffTable(Clouds);
-            *reinterpret_cast<int*>(R + 4) = 0;
-            R[0xec] = 0;
+            Clouds->RequestedPuffCount = 0;
+            Clouds->HasPuffs = 0;
         }
 
         // 0x00550264..0x00550350: the defaults (+0x11c, +0x128, +0x90..+0x98 and +0x18..+0x44
         // are left as they are).
-        *reinterpret_cast<int*>(R + 0x114) = 0;
-        *reinterpret_cast<int*>(R + 0x110) = 0;
-        *reinterpret_cast<int*>(R + 0x124) = 0;
-        *reinterpret_cast<int*>(R + 0x120) = 0;
-        *reinterpret_cast<int*>(R + 0x118) = 0;
-        *reinterpret_cast<int*>(R + 0x74) = 0;
-        *reinterpret_cast<float*>(R + 0x6c) = 1.0f;
-        *reinterpret_cast<float*>(R + 0x70) = 1.0f;
+        Clouds->ZWriteClouds = 0;
+        Clouds->NoCloudBlend = 0;
+        Clouds->DisableLightningFlash = 0;
+        Clouds->DisableLightningBolts = 0;
+        Clouds->DisableClouds = 0;
+        Clouds->PanelNormal[2] = 0;
+        *Clouds->PanelNormal = 1.0f;
+        Clouds->PanelNormal[1] = 1.0f;
         {
             // 0x00550290..0x005502dc: (+0x6c, +0x70, +0x74) normalised -- 1.0f / sqrt((x^2 + y^2)
             // + z^2) on the FPU, no zero test.
-            float* const N = reinterpret_cast<float*>(R + 0x6c);
+            float* const N = Clouds->PanelNormal;
             double const Inv = 1.0f / sqrt((static_cast<double>(N[0]) * N[0] +
                                             static_cast<double>(N[1]) * N[1]) +
                                            static_cast<double>(N[2]) * N[2]);
@@ -968,23 +920,23 @@ namespace
             N[1] = static_cast<float>(Inv * N[1]);
             N[2] = static_cast<float>(Inv * N[2]);
         }
-        *reinterpret_cast<float*>(R + 0xa4) = 1.0f;
-        *reinterpret_cast<float*>(R + 0xdc) = 1.0f;
-        *reinterpret_cast<float*>(R + 0xa8) = 50.0f;
-        *reinterpret_cast<float*>(R + 0xb4) = 0.75f;
-        *reinterpret_cast<int*>(R + 0xa0) = 0;
-        *reinterpret_cast<int*>(R + 0xb0) = 0;
-        *reinterpret_cast<float*>(R + 0xc0) = 1500.0f;
-        *reinterpret_cast<int*>(R + 0xc8) = 0;
-        *reinterpret_cast<int*>(R + 0x68) = 0;
+        Clouds->LightningSize = 1.0f;
+        Clouds->LightningIntensity = 1.0f;
+        Clouds->PuffRadius = 50.0f;
+        Clouds->MaxAlpha = 0.75f;
+        Clouds->LightningDuration = 0;
+        Clouds->PuffDrift = 0;
+        Clouds->MaxDistance = 1500.0f;
+        Clouds->LocalLightRange = 0;
+        Clouds->ShapeCount = 0;
         for (int I = 0; I < 8; ++I)
-            reinterpret_cast<float*>(R + 0x48)[I] = 1.0f; // REP STOSD with 0x3f800000
-        *reinterpret_cast<float*>(R + 0xe4) = 50.0f;
-        *reinterpret_cast<float*>(R + 0xe8) = 100.0f;
-        *reinterpret_cast<float*>(R + 0x104) = BitsToFloat(0x3dcccccd);
-        *reinterpret_cast<float*>(R + 0x108) = BitsToFloat(0x3e99999a);
-        *reinterpret_cast<float*>(R + 0x10c) = BitsToFloat(0x3e99999a);
-        *reinterpret_cast<int*>(R + 0xf0) = 0;
+            Clouds->PuffWeights[I] = 1.0f; // REP STOSD with 0x3f800000
+        Clouds->NearFadeStart = 50.0f;
+        Clouds->NearFadeEnd = 100.0f;
+        Clouds->FullVisibility = BitsToFloat(0x3dcccccd);
+        Clouds->BudgetVisibility = BitsToFloat(0x3e99999a);
+        Clouds->UnrestrictedVisibility = BitsToFloat(0x3e99999a);
+        Clouds->UnusedF0 = 0;
 
         // [ESP+0x14]: how many puff_colora / puff_colorb keys were taken (at most two).
         int ColorCount = 0;
@@ -992,11 +944,11 @@ namespace
         {
             if (Reader.is_value("puff_count"))
             {
-                *reinterpret_cast<int*>(R + 4) = static_cast<int>(Reader.get_value_float(0));
+                Clouds->RequestedPuffCount = static_cast<int>(Reader.get_value_float(0));
             }
             else if (Reader.is_value("puff_radius"))
             {
-                *reinterpret_cast<float*>(R + 0xa8) = Reader.get_value_float(0);
+                Clouds->PuffRadius = Reader.get_value_float(0);
             }
             else if (Reader.is_value("puff_colora") || Reader.is_value("puff_colorb"))
             {
@@ -1007,17 +959,9 @@ namespace
                 {
                     float Color[3];
                     ReadColor255(Reader, Color);
-                    float* const Dest = reinterpret_cast<float*>(R + 0x78 + ColorCount * 0xc);
-                    Dest[0] = Color[0];
-                    Dest[1] = Color[1];
-                    Dest[2] = Color[2];
+                    Clouds->PuffColors[ColorCount] = {Color[0], Color[1], Color[2]};
                     if (ColorCount == 0)
-                    {
-                        float* const Second = reinterpret_cast<float*>(R + 0x84);
-                        Second[0] = Dest[0];
-                        Second[1] = Dest[1];
-                        Second[2] = Dest[2];
-                    }
+                        Clouds->PuffColors[1] = Clouds->PuffColors[0];
                     ++ColorCount;
                 }
             }
@@ -1026,7 +970,7 @@ namespace
                 // 0x005503e5..0x005504a2: at most eight (+0x68). A miss is the ShapeDB warning
                 // and then this file's own error (SpaceTerrainRenderComp.cpp:0x523, the value
                 // string re-read and the reader's file name); the null shape is stored anyway.
-                if (*reinterpret_cast<int*>(R + 0x68) < 8)
+                if (Clouds->ShapeCount < 8)
                 {
                     char const* const Name = Reader.get_value_string();
                     FTexShape* const Shape = Shapes->Find(Name);
@@ -1039,15 +983,15 @@ namespace
                               "E:\\FL\\Scratch\\Source\\Client\\Space\\SpaceTerrainRenderComp.cpp",
                               0x523, Reader.get_value_string(), File);
                     }
-                    reinterpret_cast<FTexShape**>(R + 0x28)[*reinterpret_cast<int*>(R + 0x68)] =
+                    Clouds->PuffShapes[Clouds->ShapeCount] =
                         Shape;
-                    ++*reinterpret_cast<int*>(R + 0x68);
+                    ++Clouds->ShapeCount;
                 }
             }
             else if (Reader.is_value("puff_weights"))
             {
-                for (int I = 0; I < *reinterpret_cast<int*>(R + 0x68); ++I)
-                    reinterpret_cast<float*>(R + 0x48)[I] = Reader.get_value_float(I);
+                for (int I = 0; I < Clouds->ShapeCount; ++I)
+                    Clouds->PuffWeights[I] = Reader.get_value_float(I);
             }
             else if (Reader.is_value("puff_opacity"))
             {
@@ -1055,11 +999,11 @@ namespace
             }
             else if (Reader.is_value("puff_max_alpha"))
             {
-                *reinterpret_cast<float*>(R + 0xb4) = Reader.get_value_float(0);
+                Clouds->MaxAlpha = Reader.get_value_float(0);
             }
             else if (Reader.is_value("puff_drift"))
             {
-                *reinterpret_cast<float*>(R + 0xb0) = Reader.get_value_float(0);
+                Clouds->PuffDrift = Reader.get_value_float(0);
             }
             else if (Reader.is_value("lightning_shape"))
             {
@@ -1079,128 +1023,128 @@ namespace
                         memcpy(Buf, Src, Len);
                         Buf[Len] = '\0';
                     }
-                    reinterpret_cast<FTexShape**>(R + 0x18)[I] = Shapes->Find(Buf);
+                    Clouds->LightningShapes[I] = Shapes->Find(Buf);
                 }
             }
             else if (Reader.is_value("lightning_color"))
             {
-                ReadColor255(Reader, reinterpret_cast<float*>(R + 0x90));
+                ReadColor255(Reader, Clouds->LightningColor);
             }
             else if (Reader.is_value("lightning_gap"))
             {
-                *reinterpret_cast<float*>(R + 0x9c) = Reader.get_value_float(0);
+                Clouds->LightningGap = Reader.get_value_float(0);
             }
             else if (Reader.is_value("lightning_duration"))
             {
-                *reinterpret_cast<float*>(R + 0xa0) = Reader.get_value_float(0);
+                Clouds->LightningDuration = Reader.get_value_float(0);
             }
             else if (Reader.is_value("lightning_size"))
             {
-                *reinterpret_cast<float*>(R + 0xa4) = Reader.get_value_float(0);
+                Clouds->LightningSize = Reader.get_value_float(0);
             }
             else if (Reader.is_value("llight_range"))
             {
-                *reinterpret_cast<float*>(R + 0xc8) = Reader.get_value_float(0);
+                Clouds->LocalLightRange = Reader.get_value_float(0);
             }
             else if (Reader.is_value("llight_color"))
             {
-                ReadColor255(Reader, reinterpret_cast<float*>(R + 0xcc));
+                ReadColor255(Reader, Clouds->LocalLightColor);
             }
             else if (Reader.is_value("lightning_intensity"))
             {
-                *reinterpret_cast<float*>(R + 0xdc) = Reader.get_value_float(0);
+                Clouds->LightningIntensity = Reader.get_value_float(0);
             }
             else if (Reader.is_value("max_distance"))
             {
-                *reinterpret_cast<float*>(R + 0xc0) = Reader.get_value_float(0);
+                Clouds->MaxDistance = Reader.get_value_float(0);
             }
             else if (Reader.is_value("near_fade_distance"))
             {
                 // 0x005507fb..0x00550867: +0xe4 / +0xe8; a second value strictly below the first
                 // (FCOMP, TEST AH,5 / JP) warns and swaps the two.
-                *reinterpret_cast<float*>(R + 0xe4) = Reader.get_value_float(0);
-                *reinterpret_cast<float*>(R + 0xe8) = Reader.get_value_float(1);
-                if (*reinterpret_cast<float*>(R + 0xe8) < *reinterpret_cast<float*>(R + 0xe4))
+                Clouds->NearFadeStart = Reader.get_value_float(0);
+                Clouds->NearFadeEnd = Reader.get_value_float(1);
+                if (Clouds->NearFadeEnd < Clouds->NearFadeStart)
                 {
                     FDUMP(0x100002, "%s(%d) : *** WARNING: %s",
                           "E:\\FL\\Scratch\\Source\\Client\\Space\\SpaceTerrainRenderComp.cpp",
                           0x555, "near_fade_distances are flipped");
-                    float const Far = *reinterpret_cast<float*>(R + 0xe8);
-                    *reinterpret_cast<float*>(R + 0xe8) = *reinterpret_cast<float*>(R + 0xe4);
-                    *reinterpret_cast<float*>(R + 0xe4) = Far;
+                    float const Far = Clouds->NearFadeEnd;
+                    Clouds->NearFadeEnd = Clouds->NearFadeStart;
+                    Clouds->NearFadeStart = Far;
                 }
             }
             else if (Reader.is_value("no_cloud_blend"))
             {
-                *reinterpret_cast<int*>(R + 0x110) = static_cast<int>(Reader.get_value_float(0));
+                Clouds->NoCloudBlend = static_cast<int>(Reader.get_value_float(0));
             }
             else if (Reader.is_value("zwrite_clouds"))
             {
-                *reinterpret_cast<int*>(R + 0x114) = static_cast<int>(Reader.get_value_float(0));
+                Clouds->ZWriteClouds = static_cast<int>(Reader.get_value_float(0));
             }
             else if (Reader.is_value("disable_clouds"))
             {
-                *reinterpret_cast<int*>(R + 0x118) = static_cast<int>(Reader.get_value_float(0));
+                Clouds->DisableClouds = static_cast<int>(Reader.get_value_float(0));
             }
             else if (Reader.is_value("disable_wisps"))
             {
-                *reinterpret_cast<int*>(R + 0x11c) = static_cast<int>(Reader.get_value_float(0));
+                Clouds->DisableWisps = static_cast<int>(Reader.get_value_float(0));
             }
             else if (Reader.is_value("disable_lightning_flash"))
             {
-                *reinterpret_cast<int*>(R + 0x124) = static_cast<int>(Reader.get_value_float(0));
+                Clouds->DisableLightningFlash = static_cast<int>(Reader.get_value_float(0));
             }
             else if (Reader.is_value("disable_lightning_bolts"))
             {
-                *reinterpret_cast<int*>(R + 0x120) = static_cast<int>(Reader.get_value_float(0));
+                Clouds->DisableLightningBolts = static_cast<int>(Reader.get_value_float(0));
             }
             else if (Reader.is_value("disable_batcher"))
             {
-                *reinterpret_cast<int*>(R + 0x128) = static_cast<int>(Reader.get_value_float(0));
+                Clouds->DisableBatcher = static_cast<int>(Reader.get_value_float(0));
             }
         }
 
         // 0x00550a27..0x00550a6d: +0xec = 1; the weights normalised -- the sum on the FPU, each
         // = float((1.0f / sum) * weight), no zero test, the count re-read each step.
-        R[0xec] = 1;
+        Clouds->HasPuffs = 1;
         {
-            float* const Weights = reinterpret_cast<float*>(R + 0x48);
-            int const WeightCount = *reinterpret_cast<int*>(R + 0x68);
+            float* const Weights = Clouds->PuffWeights;
+            int const WeightCount = Clouds->ShapeCount;
             double Sum = 0.0f;
             for (int I = 0; I < WeightCount; ++I)
                 Sum += Weights[I];
             if (WeightCount > 0)
             {
                 double const InvSum = 1.0f / Sum;
-                for (int I = 0; I < *reinterpret_cast<int*>(R + 0x68); ++I)
+                for (int I = 0; I < Clouds->ShapeCount; ++I)
                     Weights[I] = static_cast<float>(InvSum * Weights[I]);
             }
         }
 
         // 0x00550a6a..0x00550a8f: +0x0c = +0x10 = +0x04; +0x100 = float(+0xc0 * 0.5f + +0xa8);
         // FUN_00550b60.
-        *reinterpret_cast<int*>(R + 0xc) = *reinterpret_cast<int*>(R + 4);
-        *reinterpret_cast<int*>(R + 0x10) = *reinterpret_cast<int*>(R + 4);
-        *reinterpret_cast<float*>(R + 0x100) = static_cast<float>(
-            static_cast<double>(*reinterpret_cast<float*>(R + 0xc0)) * 0.5f +
-            *reinterpret_cast<float*>(R + 0xa8));
+        Clouds->PuffCount = Clouds->RequestedPuffCount;
+        Clouds->VisibilityBudget = Clouds->RequestedPuffCount;
+        Clouds->SpawnRadius = static_cast<float>(
+            static_cast<double>(Clouds->MaxDistance) * 0.5f +
+            Clouds->PuffRadius);
         LocalNebulaCloudsRebuildBits(Clouds);
 
         // 0x00550a94..0x00550b42: +0xbc, the near-fade reach. Only a +0xe4 strictly above 0
         // (TEST AH,0x41 / JNZ) computes it; otherwise +0xbc = 0.
-        float const NearFade = *reinterpret_cast<float*>(R + 0xe4);
+        float const NearFade = Clouds->NearFadeStart;
         if (!(NearFade > 0.0f))
         {
-            *reinterpret_cast<int*>(R + 0xbc) = 0;
+            Clouds->NearFadeReach = 0;
             return;
         }
         // T = tan(double 0.6108652551968893 (0x005e0be0)); A = float(+0x100 * 0.8f / T -
         // +0xe4); B = (T * +0xe4 + +0xa8 * 1.2f) * 1.25f on the FPU.
         double const Tan = tan(0.6108652551968893);
-        double const Reach = *reinterpret_cast<float*>(R + 0x100);
+        double const Reach = Clouds->SpawnRadius;
         float const A = static_cast<float>(Reach * 0.8f / Tan - NearFade);
         double const BReach =
-            (Tan * NearFade + static_cast<double>(*reinterpret_cast<float*>(R + 0xa8)) * 1.2f) *
+            (Tan * NearFade + static_cast<double>(Clouds->PuffRadius) * 1.2f) *
             1.25f;
         // FCOM +0x100, TEST AH,0x41 / JNZ: B strictly above the reach takes A; otherwise
         // sqrt(reach^2 - B^2).
@@ -1215,9 +1159,9 @@ namespace
         // +0xbc = float(X + +0xe4 - +0x100); FCOMP 0.0, TEST AH,5 / JP: an ordered "less"
         // becomes 0.
         double const Result = (X + NearFade) - Reach;
-        *reinterpret_cast<float*>(R + 0xbc) = static_cast<float>(Result);
+        Clouds->NearFadeReach = static_cast<float>(Result);
         if (Result < 0.0)
-            *reinterpret_cast<int*>(R + 0xbc) = 0;
+            Clouds->NearFadeReach = 0;
     }
 
     // FUN_00504e60's clouds-list insert, 0x00505477..0x005054ac: FUN_0042a7e0 buys a node linked
@@ -1795,9 +1739,15 @@ namespace
 
 } // anonymous namespace
 
-void NebulaCloudsConstruct(FNebulaClouds* Clouds)
+FNebulaClouds::FNebulaClouds()
+    : Puffs(nullptr), RequestedPuffCount(0), CountDetail(1.0f), PuffCount(0),
+      RadiusDetail(1.0f), Owner(nullptr), HasPuffs(0), Center{}, DisableBatcher(0)
 {
-    LocalNebulaCloudsConstruct(Clouds);
+}
+
+FNebulaClouds::~FNebulaClouds()
+{
+    LocalNebulaCloudsFreePuffTable(this);
 }
 
 void NebulaCloudsSetDetail(FNebulaClouds* Clouds, float Detail)
@@ -1808,11 +1758,6 @@ void NebulaCloudsSetDetail(FNebulaClouds* Clouds, float Detail)
 void NebulaCloudsApplyDetail(FNebulaClouds* Clouds, float Detail)
 {
     LocalNebulaCloudsApplyDetail(Clouds, Detail);
-}
-
-void NebulaCloudsReleaseBits(FNebulaClouds* Clouds)
-{
-    LocalNebulaCloudsReleaseBits(Clouds);
 }
 
 void NebulaCloudsRebuildBits(FNebulaClouds* Clouds)
@@ -1829,11 +1774,6 @@ void NebulaCloudsUpdate(FNebulaClouds* Clouds, void* Camera, float Dt, float Vis
                         Exclusion::NebulaExclusionZoneMgr* ExclusionMgr)
 {
     LocalNebulaCloudsUpdate(Clouds, Camera, Dt, Visibility, ExclusionMgr);
-}
-
-void NebulaCloudsDestroy(FNebulaClouds* Clouds, unsigned char Flags)
-{
-    LocalNebulaCloudsDestroy(Clouds, Flags);
 }
 
 void NebulaCloudsParseIni(FNebulaClouds* Clouds, INI_Reader& Reader, FShapeDB* Shapes)
@@ -1898,17 +1838,12 @@ void FNebulaEffect::Load(char const* FilePath, char const* ZoneName)
                 // 0x00505413..0x005054af: a 0x12c clouds object (the ctor FUN_00550180 only
                 // on a non-null block), FUN_00552530(detail), FUN_00550240(reader, ShapeDB
                 // +0x04), +0xc4 = the zone, then the list insert. Nothing else is tested.
-                void* const Mem = operator new(sizeof(FNebulaClouds));
-                FNebulaClouds* Clouds = nullptr;
-                if (Mem != nullptr)
-                {
-                    Clouds = static_cast<FNebulaClouds*>(Mem);
-                    LocalNebulaCloudsConstruct(Clouds);
-                }
-                LocalNebulaCloudsSetDetail(Clouds, G_NebulaDetail);
-                LocalNebulaCloudsParseIni(Clouds, Reader, NebulaShapes(This));
-                *reinterpret_cast<Universe::IZone**>(Clouds->Raw + 0xc4) = This->Zone;
-                CloudsListPush(This, Clouds);
+                auto Clouds = std::make_unique<FNebulaClouds>();
+                LocalNebulaCloudsSetDetail(Clouds.get(), G_NebulaDetail);
+                LocalNebulaCloudsParseIni(Clouds.get(), Reader, NebulaShapes(This));
+                Clouds->Owner = This->Zone;
+                CloudsListPush(This, Clouds.get());
+                Clouds.release();
             }
             else if (Reader.is_header("ObjectFog"))
             {
@@ -2516,10 +2451,9 @@ FNebulaEffectCompanion::~FNebulaEffectCompanion()
 
 FNebulaCloudsListStorage::FNebulaCloudsListStorage()
 {
-    void* ListSent = operator new(0xc);
-    *static_cast<void**>(ListSent) = ListSent;
-    *reinterpret_cast<void**>(static_cast<unsigned char*>(ListSent) + 4) = ListSent;
-    Sentinel = static_cast<FNebulaCloudsListNode*>(ListSent);
+    Sentinel = new FNebulaCloudsListNode{nullptr, nullptr, nullptr};
+    Sentinel->Next = Sentinel;
+    Sentinel->Prev = Sentinel;
     Count = 0;
 }
 
@@ -2529,10 +2463,11 @@ FNebulaCloudsListStorage::~FNebulaCloudsListStorage()
     while (Node != Sentinel)
     {
         FNebulaCloudsListNode* const Next = Node->Next;
+        delete Node->Clouds;
         operator delete(Node);
         Node = Next;
     }
-    operator delete(Sentinel);
+    delete Sentinel;
     Sentinel = nullptr;
     Count = 0;
 }
@@ -3014,10 +2949,9 @@ void FNebulaEffect::Update(void* Camera, float Dt)
         FNebulaCloudsListNode* const Sentinel = Nebula->Clouds.Sentinel;
         for (FNebulaCloudsListNode* N = Sentinel->Next; N != Sentinel; N = N->Next)
         {
-            unsigned char const* const C = N->Clouds->Raw;
             double const Reach =
-                static_cast<double>(*reinterpret_cast<float const*>(C + 0xc0)) * 0.5f +
-                *reinterpret_cast<float const*>(C + 0xa8);
+                static_cast<double>(N->Clouds->MaxDistance) * 0.5f +
+                N->Clouds->PuffRadius;
             if (Reach > Nebula->Fog.MaxCloudsReach)
                 Nebula->Fog.MaxCloudsReach = static_cast<float>(Reach);
         }
@@ -3747,16 +3681,10 @@ void FNebulaEffect::Shutdown()
     FNebulaCloudsListNode* N = Sentinel->Next;
     while (N != Sentinel)
     {
-        if (N->Clouds != nullptr)
-            LocalNebulaCloudsDestroy(N->Clouds, 1);
-        N = N->Next;
-    }
-    N = Sentinel->Next;
-    while (N != Sentinel)
-    {
         FNebulaCloudsListNode* const Next = N->Next;
         N->Prev->Next = N->Next;
         N->Next->Prev = N->Prev;
+        delete N->Clouds;
         operator delete(N);
         --Nebula->Clouds.Count;
         N = Next;

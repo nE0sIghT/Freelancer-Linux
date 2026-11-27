@@ -1295,26 +1295,23 @@ namespace
         FNebulaCloudsListNode* const Sentinel = Nebula->Clouds.Sentinel;
         if (Sentinel == nullptr || Sentinel->Next == Sentinel || Sentinel->Next->Clouds == nullptr)
             return;
-        unsigned char const* const C = Sentinel->Next->Clouds->Raw;
-        float Value = 0.0f;
-        memcpy(&Value, C + 0xa8, sizeof(float));
-        if (Value > 1.0f)
-            Out->PuffRadius = Value;
-        memcpy(&Out->Drift, C + 0xb0, sizeof(float));
-        memcpy(&Out->MaxAlpha, C + 0xb4, sizeof(float));
-        memcpy(&Out->NearFadeA, C + 0xe4, sizeof(float));
-        memcpy(&Out->NearFadeB, C + 0xe8, sizeof(float));
-        float ColourA[3];
-        float ColourB[3];
-        memcpy(ColourA, C + 0x78, sizeof(ColourA));
-        memcpy(ColourB, C + 0x84, sizeof(ColourB));
-        if (ColourA[0] + ColourA[1] + ColourA[2] > 0.0f)
+        FNebulaClouds const& Clouds = *Sentinel->Next->Clouds;
+        if (Clouds.PuffRadius > 1.0f)
+            Out->PuffRadius = Clouds.PuffRadius;
+        Out->Drift = Clouds.PuffDrift;
+        Out->MaxAlpha = Clouds.MaxAlpha;
+        Out->NearFadeA = Clouds.NearFadeStart;
+        Out->NearFadeB = Clouds.NearFadeEnd;
+        Vector const& A = Clouds.PuffColors[0];
+        Vector const& B = Clouds.PuffColors[1];
+        if (A.x + A.y + A.z > 0.0f)
         {
-            for (int Channel = 0; Channel < 3; ++Channel)
-            {
-                Out->ColourA[Channel] = Clamp(ColourA[Channel], 0.0f, 1.0f);
-                Out->ColourB[Channel] = Clamp(ColourB[Channel], 0.0f, 1.0f);
-            }
+            Out->ColourA[0] = Clamp(A.x, 0.0f, 1.0f);
+            Out->ColourA[1] = Clamp(A.y, 0.0f, 1.0f);
+            Out->ColourA[2] = Clamp(A.z, 0.0f, 1.0f);
+            Out->ColourB[0] = Clamp(B.x, 0.0f, 1.0f);
+            Out->ColourB[1] = Clamp(B.y, 0.0f, 1.0f);
+            Out->ColourB[2] = Clamp(B.z, 0.0f, 1.0f);
         }
     }
 
@@ -2550,14 +2547,11 @@ namespace
         FNebulaCloudsListNode* const Sentinel = Nebula->Clouds.Sentinel;
         if (Sentinel != nullptr && Sentinel->Next != Sentinel && Sentinel->Next->Clouds != nullptr)
         {
-            unsigned char const* const C = Sentinel->Next->Clouds->Raw;
-            float Gap = 0.0f;
-            float Duration = 0.0f;
-            float Intensity = 0.0f;
-            memcpy(&Gap, C + 0x9c, sizeof(float));
-            memcpy(&Duration, C + 0xa0, sizeof(float));
-            memcpy(&Intensity, C + 0xdc, sizeof(float));
-            memcpy(CloudColour, C + 0x90, sizeof(CloudColour));
+            FNebulaClouds const& Clouds = *Sentinel->Next->Clouds;
+            float const Gap = Clouds.LightningGap;
+            float const Duration = Clouds.LightningDuration;
+            float const Intensity = Clouds.LightningIntensity;
+            memcpy(CloudColour, Clouds.LightningColor, sizeof(CloudColour));
             if (Gap > 0.0f && Duration > 0.0f)
             {
                 Out->Gap = (double)(Gap) / kCloudLightningSources;
