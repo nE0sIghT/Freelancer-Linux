@@ -227,55 +227,38 @@ namespace
         return Vb->SelectVb(*Handle) == 0;
     }
 
-    // The two vertex layouts: FVF 0x42 {position, diffuse} (0x10 bytes) and FVF 0x142
-    // {position, diffuse, uv} (0x18 bytes).
-    struct FNavMapColorVertex
-    {
-        float X;
-        float Y;
-        float Z;
-        unsigned long Diffuse;
-    };
-    struct FNavMapTexVertex
-    {
-        float X;
-        float Y;
-        float Z;
-        unsigned long Diffuse;
-        float U;
-        float V;
-    };
-
     // The source descriptors (all dwords zeroed, then Flags 2, the streams and the FVF).
-    FRpVertexSrcDesc MakeColorDesc(unsigned char const* Vertices, int Count)
+    FRpVertexSrcDesc MakeColorDesc(const FNavMapColorVertex* Vertices, int Count)
     {
         FRpVertexSrcDesc Desc;
         memset(&Desc, 0, sizeof(Desc));
         Desc.Flags = 2;
-        Desc.Position.Base = Vertices;
+        const auto* Bytes = reinterpret_cast<const unsigned char*>(Vertices);
+        Desc.Position.Base = Bytes;
         Desc.Position.ByteSize = 0xc;
-        Desc.Position.Stride = 0x10;
-        Desc.Diffuse.Base = Vertices + 0xc;
+        Desc.Position.Stride = sizeof(FNavMapColorVertex);
+        Desc.Diffuse.Base = Bytes + offsetof(FNavMapColorVertex, Diffuse);
         Desc.Diffuse.ByteSize = 4;
-        Desc.Diffuse.Stride = 0x10;
+        Desc.Diffuse.Stride = sizeof(FNavMapColorVertex);
         Desc.SrcFvf = 0x42;
         Desc.SrcCount = static_cast<unsigned>(Count);
         return Desc;
     }
-    FRpVertexSrcDesc MakeTexDesc(unsigned char const* Vertices, int Count)
+    FRpVertexSrcDesc MakeTexDesc(const FNavMapTexVertex* Vertices, int Count)
     {
         FRpVertexSrcDesc Desc;
         memset(&Desc, 0, sizeof(Desc));
         Desc.Flags = 2;
-        Desc.Position.Base = Vertices;
+        const auto* Bytes = reinterpret_cast<const unsigned char*>(Vertices);
+        Desc.Position.Base = Bytes;
         Desc.Position.ByteSize = 0xc;
-        Desc.Position.Stride = 0x18;
-        Desc.Diffuse.Base = Vertices + 0xc;
+        Desc.Position.Stride = sizeof(FNavMapTexVertex);
+        Desc.Diffuse.Base = Bytes + offsetof(FNavMapTexVertex, Diffuse);
         Desc.Diffuse.ByteSize = 4;
-        Desc.Diffuse.Stride = 0x18;
-        Desc.Tex[0].Base = Vertices + 0x10;
+        Desc.Diffuse.Stride = sizeof(FNavMapTexVertex);
+        Desc.Tex[0].Base = Bytes + offsetof(FNavMapTexVertex, U);
         Desc.Tex[0].ByteSize = 8;
-        Desc.Tex[0].Stride = 0x18;
+        Desc.Tex[0].Stride = sizeof(FNavMapTexVertex);
         Desc.SrcFvf = 0x142;
         Desc.SrcCount = static_cast<unsigned>(Count);
         return Desc;
@@ -1811,7 +1794,7 @@ bool NeuroNetNavMap::BuildZoneShading()
     ShadeCacheSystem = CurrentSystem->GetId();
     ShadeCacheZoneFilter = G_NavMapZoneFilter;
     ShadeCacheFilterMode = G_NavMapFilterMode;
-    FNavMapColorVertex* Vertex = reinterpret_cast<FNavMapColorVertex*>(ShadeVertices);
+    FNavMapColorVertex* Vertex = ShadeVertices;
     ShadeVertexCount = 0;
     ShadeIndexCount = 0;
     FNavMapFrame const Frame = MakeZoneFrame(this);
@@ -2185,7 +2168,7 @@ bool NeuroNetNavMap::BuildTerrainPatches()
     TerrainIndexCount = 0;
     TerrainPatchCount = 0;
     int PreviousShape = -1;
-    FNavMapTexVertex* Vertex = reinterpret_cast<FNavMapTexVertex*>(TerrainVertices);
+    FNavMapTexVertex* Vertex = TerrainVertices;
 
     for (int ZoneIndex = 0; ZoneIndex < ZoneCount; ++ZoneIndex)
     {
@@ -2457,7 +2440,7 @@ bool NeuroNetNavMap::BuildTradeLanes()
     if (SegmentCount <= 0)
         return true;
 
-    FNavMapTexVertex* Vertex = reinterpret_cast<FNavMapTexVertex*>(TradeLaneVertices);
+    FNavMapTexVertex* Vertex = TradeLaneVertices;
     unsigned short* const Index16 = TradeLaneIndices;
     for (int Segment = 0; Segment < SegmentCount; ++Segment)
     {

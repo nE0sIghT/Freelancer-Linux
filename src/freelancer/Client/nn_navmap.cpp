@@ -300,18 +300,18 @@ NeuroNetNavMap::NeuroNetNavMap()
     }
 
     // 0048e469..0048e50a: the six scratch buffers and their counters.
-    TradeLaneVertices = static_cast<unsigned char*>(operator new(0x6000));
+    TradeLaneVertices = new FNavMapTexVertex[1024];
     TradeLaneIndices = static_cast<unsigned short*>(operator new(0x1800));
     TradeLaneVertexCount = 0;
     TradeLaneIndexCount = 0;
-    TerrainVertices = static_cast<unsigned char*>(operator new(0x9000));
+    TerrainVertices = new FNavMapTexVertex[1536];
     TerrainIndices = static_cast<unsigned short*>(operator new(0x2400));
     TerrainVertexCount = 0;
     TerrainIndexCount = 0;
     TerrainZoneCount = 0;
     ShadeZoneCount = 0;
     TerrainRecheckTimer = 1.0f; // DAT_005d2ecc
-    ShadeVertices = static_cast<unsigned char*>(operator new(0x17700));
+    ShadeVertices = new FNavMapColorVertex[6000];
     ShadeIndices = static_cast<unsigned short*>(operator new(0x8ca0));
     ShadeVertexCount = 0;
     ShadeIndexCount = 0;
@@ -346,15 +346,15 @@ NeuroNetNavMap::~NeuroNetNavMap()
 {
     // FUN_0048e650.
     // 0048e693..0048e711: the six scratch buffers.
-    operator delete(TerrainVertices);
+    delete[] TerrainVertices;
     TerrainVertices = nullptr;
     operator delete(TerrainIndices);
     TerrainIndices = nullptr;
-    operator delete(ShadeVertices);
+    delete[] ShadeVertices;
     ShadeVertices = nullptr;
     operator delete(ShadeIndices);
     ShadeIndices = nullptr;
-    operator delete(TradeLaneVertices);
+    delete[] TradeLaneVertices;
     TradeLaneVertices = nullptr;
     operator delete(TradeLaneIndices);
     TradeLaneIndices = nullptr;
