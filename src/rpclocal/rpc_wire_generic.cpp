@@ -364,9 +364,6 @@ unsigned int RpcEncodeWireDwordPair(FPacketBase& Packet, unsigned char** BufferH
 // 0x06d95d40 -- Decode.
 unsigned int RpcDecodeWireDwordPair(FPacketBase& Packet, const unsigned char* Buffer,
                                     unsigned int Size, unsigned int* OutLength) {
-    FPayloadServerDwordPair* Wire =
-        reinterpret_cast<FPayloadServerDwordPair*>(Packet.Payload());
-
     FRpcMarshalStream Stream(Packet, const_cast<unsigned char*>(Buffer), Size);
     if (Stream.Failed()) {
         return Stream.GetError();                                      // 06d95d79
@@ -375,11 +372,11 @@ unsigned int RpcDecodeWireDwordPair(FPacketBase& Packet, const unsigned char* Bu
     if (!Stream.GetDword(Scratch)) {
         return Stream.GetError();                                      // 06d95d9e
     }
-    Wire->Field_0x00 = Scratch;                                        // 06d95dad
+    std::memcpy(Packet.Payload(), &Scratch, sizeof(Scratch));                                        // 06d95dad
     if (!Stream.GetDword(Scratch)) {
         return Stream.GetError();                                      // 06d95dcc
     }
-    Wire->Field_0x04 = Scratch;                                        // 06d95dda
+    std::memcpy(Packet.Payload() + sizeof(Scratch), &Scratch, sizeof(Scratch));                                        // 06d95dda
     if (Stream.Failed()) {
         return Stream.GetError();                                      // 06d95dee
     }
