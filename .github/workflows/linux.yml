@@ -4,6 +4,13 @@ on:
   push:
   pull_request:
 
+env:
+  GIT_CONFIG_COUNT: '2'
+  GIT_CONFIG_KEY_0: gc.auto
+  GIT_CONFIG_VALUE_0: '0'
+  GIT_CONFIG_KEY_1: maintenance.auto
+  GIT_CONFIG_VALUE_1: 'false'
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -16,7 +23,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install foundation dependencies
         run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang g++-multilib python3
-      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - run: ctest --preset ${{ matrix.preset }}
 
@@ -47,6 +54,7 @@ jobs:
             libboost1.83-dev fonts-dejavu-core lame xvfb xauth zenity unrtf \
             "libexpat1-dev$TARGET_PACKAGE_SUFFIX" \
             "libfreetype-dev$TARGET_PACKAGE_SUFFIX" "libfontconfig-dev$TARGET_PACKAGE_SUFFIX" \
+            "libgtk-3-dev$TARGET_PACKAGE_SUFFIX" \
             "libsdl3-dev$TARGET_PACKAGE_SUFFIX" "libsdl3-image-dev$TARGET_PACKAGE_SUFFIX" \
             "mesa-vulkan-drivers$TARGET_PACKAGE_SUFFIX" \
             "libmpg123-dev$TARGET_PACKAGE_SUFFIX" "libasound2-dev$TARGET_PACKAGE_SUFFIX" \
