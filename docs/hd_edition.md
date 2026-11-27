@@ -363,3 +363,12 @@ The FLSharp equipment-light fix toggles existing ring light equips on shield
 state transitions. It replaces the failing clear/recreate path, while keeping
 initial effect creation and ring runtime updates. Native client i686 Release
 compiles; disrupt/restore behavior in game is not claimed from compilation.
+
+### Equipment infocard refresh
+
+After an inventory page rebuild recurses, only the settled nested pass writes
+its infocard. Buying the last copy clears the vanished dealer-row selection,
+so its neighbour is not implicitly selected by the rebuild. This adapts
+FLSharp's equip_stats behavior without instruction patches, extra window
+fields or a fixed refresh-count delay. Native i686 client objects compile;
+visual mount/unmount/purchase validation is not inferred from the build.

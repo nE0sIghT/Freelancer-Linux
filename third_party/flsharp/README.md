@@ -65,3 +65,9 @@ objects through their existing Activate notifications, instead of clearing
 and attempting to recreate their effects. Adapted from `src/trade_lane_lights.cpp`
 at `f58ed01823ab9bee9edf5ffe8ded54cf11780007` (BC46). Shield-state counter updates,
 initial lane effects and ring-runtime tail remain unchanged.
+
+Equipment infocard refresh suppresses the stale outer pass after inventory
+pagination recurses. When a purchase exhausts dealer stock, the removed row's
+selection is cleared immediately. Adapted from `src/equip_stats.cpp` at
+`607fb19004774d5afa5d632d5ecda8c1e2c01577` (BC46). The native implementation
+uses list/selection state instead of upstream's timed two-pass dealer gate.

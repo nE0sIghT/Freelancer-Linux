@@ -1480,6 +1480,9 @@ void NnInventory::BuyFromDealer(int Count)
         // 0047eb50..0047eb63: the last one gone with the info card up -- clear the card.
         if (Entry->Stock == 0 && InfoCardFacts != nullptr) // +0x398
             ClearInfoCard(); // FUN_0047e9e0
+        // The removed row must not select its neighbour during the list rebuild.
+        if (Entry->Stock == 0)
+            Dealer->SelectedIndex = -1;
 
         // 0047eb68..0047ecc7: where the good goes. [ESP+0x13] -- whether the good takes hold
         // space -- starts 1.
@@ -4548,6 +4551,7 @@ void NnInventory::RefreshItemList(EquipDescList const* List, int Arg2, unsigned 
 
     // 0047dead..0047df94: the row count changed: select the focused item, rescale the scroll
     // bar, keep the focus on the page, then build the list again.
+    bool bPassRecursed = false;
     if (Counter != Field3c8)
     {
         SelectedIndex = -1;
@@ -4582,6 +4586,7 @@ void NnInventory::RefreshItemList(EquipDescList const* List, int Arg2, unsigned 
         // 0047df74..0047df94
         Field3c8 = Counter;
         RefreshItemList(List, Arg2, bArg3);
+        bPassRecursed = true;
     }
 
     // 0047df99..0047dffe: +0x4e0 (the card shows the ship) holds on an own inventory with no
@@ -4599,6 +4604,13 @@ void NnInventory::RefreshItemList(EquipDescList const* List, int Arg2, unsigned 
         Field4e0 = 1;
 
     // 0047e005..0047e0a4: the info card.
+    // FLSharp equip_stats: the nested pass already displayed the settled page.
+    // This outer pass still holds the previous page's FirstSelected pointer.
+    if (bPassRecursed)
+    {
+        Field948 = SUBOBJ_ID_NONE;
+        return;
+    }
     if (Field4e0 != 0)
     {
         ShowInfoCard(Ship.ShipArchId, 0);
