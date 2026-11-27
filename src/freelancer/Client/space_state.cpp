@@ -581,6 +581,10 @@ void SpaceAppLoadCamerasIni(SpaceApp* App)
                 Camera = SpaceCameraOf(&App->RearView);
             else if (Reader.is_header("DeathCamera"))
                 Camera = SpaceCameraOf(&App->Death);
+            else if (Reader.is_header("ChaseCamera"))
+                // Legacy section shipped in vanilla DATA; no controller reads it.
+                // Keep ignoring it instead of warning on every space transition.
+                continue;
             else
             {
                 // 0x005499b8..0x005499e0: space.cpp line 0x17e.
