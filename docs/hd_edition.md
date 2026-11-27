@@ -356,3 +356,10 @@ Manual trade-button rendering occurs only alongside the animated background
 when normal HUD drawing is bypassed, preventing a duplicate draw during the
 opening transition. Visibility checks remain. Linux i686 client objects build;
 visual validation with a player selected in multiplayer remains pending.
+
+### Trade-lane lights
+
+The FLSharp equipment-light fix toggles existing ring light equips on shield
+state transitions. It replaces the failing clear/recreate path, while keeping
+initial effect creation and ring runtime updates. Native client i686 Release
+compiles; disrupt/restore behavior in game is not claimed from compilation.

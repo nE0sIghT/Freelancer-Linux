@@ -1379,14 +1379,17 @@ unsigned char TradeLaneSolarLaneSwitch(FClientGameobj* SolarGo, unsigned char bS
     else
         *ShipCount = *ShipCount + 1;
 
-    // 0x00516965..0x00516978: ships still on it -> the host's effect list cleared of the effects
-    // whose arch holds 0x28 (FUN_004fd0d0(0x28)); none left -> the lane one-shots again
-    // (FUN_00516d10).
-    if (*ShipCount != 0)
-        CliEffectListClear(&Wrapper->Host->EffectList,
-                           reinterpret_cast<void*>(static_cast<std::uintptr_t>(0x28)));
-    else
-        CliTradeLaneEquipFxAttachLaneEffects(Wrapper);
+    // FLSharp trade_lane_lights: toggle equipment lights instead of removing
+    // their effects and trying to recreate them after disruption. The legacy
+    // ShipCount name denotes the shield-state counter; zero means restored.
+    CEqObj* const Owner = Wrapper->Equip->GetOwner();
+    CEquipTraverser Lights(EquipTypeLight);
+    for (CEquip* Equip = Owner->EquipManager.Traverse(Lights); Equip != nullptr;
+         Equip = Owner->EquipManager.Traverse(Lights))
+    {
+        if (CELightEquip* Light = CELightEquip::cast(Equip))
+            Light->Activate(*ShipCount == 0);
+    }
 
     // 0x0051697d..0x00516ada: for the side-1 node, then the side-0 node, of this ring (looked up,
     // never created): +0x1d = "no ship is using the lane"; while ships use it, the node's

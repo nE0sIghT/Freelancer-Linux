@@ -59,3 +59,9 @@ Current Information substitutes localized None (IDS3022) for the empty
 fc_uk_grp display name (IDS197510), without changing faction identities.
 Adapted from `src/blank_faction.cpp` at
 `607fb19004774d5afa5d632d5ecda8c1e2c01577` (BC46).
+
+Trade-lane disruption/restoration toggles the ring solar's CELightEquip
+objects through their existing Activate notifications, instead of clearing
+and attempting to recreate their effects. Adapted from `src/trade_lane_lights.cpp`
+at `f58ed01823ab9bee9edf5ffe8ded54cf11780007` (BC46). Shield-state counter updates,
+initial lane effects and ring-runtime tail remain unchanged.
