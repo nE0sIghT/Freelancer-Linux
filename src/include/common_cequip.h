@@ -1135,10 +1135,14 @@ public:
                                         // instead of trusting the Dt parameter it's passed.
 };
 
-static_assert(sizeof(CEShieldGenerator) == 0x60, "CEShieldGenerator sizeof 0x60");
-static_assert(offsetof(CEShieldGenerator, LinkedShield) == 0x4c, "CEShieldGenerator+0x4c");
-static_assert(offsetof(CEShieldGenerator, Opaque50Value) == 0x50, "CEShieldGenerator+0x50");
-static_assert(offsetof(CEShieldGenerator, LastUpdateTime) == 0x58, "CEShieldGenerator+0x58");
+static_assert(sizeof(CEShieldGenerator) == (sizeof(void*) == 4 ? 0x60 : 0x90),
+              "CEShieldGenerator size layout");
+static_assert(offsetof(CEShieldGenerator, LinkedShield) == (sizeof(void*) == 4 ? 0x4c : 0x78),
+              "CEShieldGenerator LinkedShield layout");
+static_assert(offsetof(CEShieldGenerator, Opaque50Value) == (sizeof(void*) == 4 ? 0x50 : 0x80),
+              "CEShieldGenerator Opaque50Value layout");
+static_assert(offsetof(CEShieldGenerator, LastUpdateTime) == (sizeof(void*) == 4 ? 0x58 : 0x88),
+              "CEShieldGenerator LastUpdateTime layout");
 
 // Listing CEShield operator_new(0x88). Type 0x100. Built in link_shields, not alloc_equip.
 // Listing CEShield operator_new(0x88). Type 0x100. Built in link_shields, not alloc_equip.
@@ -1185,7 +1189,12 @@ public:
     int IntruderCount;  // +0x0c  -1 while torn down, 0 after Attach, +1/-1 per intruder
 };
 
-static_assert(sizeof(CEShieldIntruderChecker) == 0x10, "CEShieldIntruderChecker 0x10");
+static_assert(sizeof(CEShieldIntruderChecker) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "CEShieldIntruderChecker size layout");
+static_assert(offsetof(CEShieldIntruderChecker, Phantom) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "CEShieldIntruderChecker phantom handle layout");
+static_assert(offsetof(CEShieldIntruderChecker, IntruderCount) == (sizeof(void*) == 4 ? 0x0c : 0x18),
+              "CEShieldIntruderChecker count layout");
 
 class COMMON_API CEShield : public CAttachedEquip
 {
@@ -1304,17 +1313,28 @@ public:
     CEShieldIntruderChecker* IntruderChecker; // +0x80
 };
 
-static_assert(sizeof(CEShield) == 0x88, "CEShield sizeof 0x88");
-static_assert(offsetof(CEShield, bOnline) == 0x4c, "CEShield+0x4c online flag");
-static_assert(offsetof(CEShield, CurrentHitPoints) == 0x50, "CEShield+0x50 hit points");
-static_assert(offsetof(CEShield, OfflineEndTime) == 0x58, "CEShield+0x58 offline end time");
-static_assert(offsetof(CEShield, MissionFlagCopy) == 0x60, "CEShield+0x60 mission flag copy");
-static_assert(offsetof(CEShield, Gens) == 0x64, "CEShield+0x64 gens vector");
-static_assert(offsetof(CEShield, DominantGenArch) == 0x70, "CEShield+0x70 dominant gen arch");
-static_assert(offsetof(CEShield, OfflineThreshold) == 0x74, "CEShield+0x74 offline threshold");
-static_assert(offsetof(CEShield, OfflineRebuildTime) == 0x78, "CEShield+0x78 offline rebuild");
-static_assert(offsetof(CEShield, MaxHitPoints) == 0x7c, "CEShield+0x7c max hit points");
-static_assert(offsetof(CEShield, IntruderChecker) == 0x80, "CEShield+0x80 intruder checker");
+static_assert(sizeof(CEShield) == (sizeof(void*) == 4 ? 0x88 : 0xc0),
+              "CEShield size layout");
+static_assert(offsetof(CEShield, bOnline) == (sizeof(void*) == 4 ? 0x4c : 0x74),
+              "CEShield bOnline layout");
+static_assert(offsetof(CEShield, CurrentHitPoints) == (sizeof(void*) == 4 ? 0x50 : 0x78),
+              "CEShield CurrentHitPoints layout");
+static_assert(offsetof(CEShield, OfflineEndTime) == (sizeof(void*) == 4 ? 0x58 : 0x80),
+              "CEShield OfflineEndTime layout");
+static_assert(offsetof(CEShield, MissionFlagCopy) == (sizeof(void*) == 4 ? 0x60 : 0x88),
+              "CEShield MissionFlagCopy layout");
+static_assert(offsetof(CEShield, Gens) == (sizeof(void*) == 4 ? 0x64 : 0x90),
+              "CEShield Gens layout");
+static_assert(offsetof(CEShield, DominantGenArch) == (sizeof(void*) == 4 ? 0x70 : 0xa0),
+              "CEShield DominantGenArch layout");
+static_assert(offsetof(CEShield, OfflineThreshold) == (sizeof(void*) == 4 ? 0x74 : 0xa8),
+              "CEShield OfflineThreshold layout");
+static_assert(offsetof(CEShield, OfflineRebuildTime) == (sizeof(void*) == 4 ? 0x78 : 0xac),
+              "CEShield OfflineRebuildTime layout");
+static_assert(offsetof(CEShield, MaxHitPoints) == (sizeof(void*) == 4 ? 0x7c : 0xb0),
+              "CEShield MaxHitPoints layout");
+static_assert(offsetof(CEShield, IntruderChecker) == (sizeof(void*) == 4 ? 0x80 : 0xb8),
+              "CEShield IntruderChecker layout");
 
 // Two bases, per retail's ??_7CEThruster@@6BCAttachedEquip@@@ (.rdata 0639d744) and
 // ??_7CEThruster@@6BCPhysControllerEquip@@@ (.rdata 0639d710): the ctor (.text:0629d159-
