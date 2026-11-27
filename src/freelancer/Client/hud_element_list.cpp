@@ -19,6 +19,7 @@
 #include "input_manager.h"
 #include "nn_ui_pulse.h"
 #include "player_behavior.h"
+#include "player_spawn.h"
 #include "space_letterbox.h"
 #include "texture_shapes.h"
 #include "tooltip_hover.h"
@@ -57,24 +58,6 @@ namespace
     I3DMathEngine* G_HudSteerMath = nullptr;
 
     char const kHudCpp[] = "E:\\FL\\Scratch\\Source\\Client\\space\\HUD.cpp"; // .rdata 0x005d6dcc
-
-    // 0x004c868d .. 0x004c86b1 (and the same lines in FUN_004c7cb0): the player's IObjRW from
-    // FUN_0054baf0, `+ 0xc` tested against null, the CEqObj* at [+0x10], and the ship class
-    // test ([CObject+0x4c] & 0x503) == 0x503.
-    CEqObj* HudPlayerShip()
-    {
-        void* const ObjRW = GetPlayerObjRW();
-        // `ADD EAX,0xc / TEST EAX,EAX`: an IObjRW* of -0xc is the other "no object" value.
-        if (ObjRW == nullptr || ObjRW == reinterpret_cast<void*>(static_cast<intptr_t>(-0xc)))
-            return nullptr;
-        CEqObj* const EqObj =
-            *reinterpret_cast<CEqObj**>(static_cast<unsigned char*>(ObjRW) + 0x10);
-        if (EqObj == nullptr)
-            return nullptr;
-        if ((static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) != 0x503u)
-            return nullptr;
-        return EqObj;
-    }
 
     // The cursor Y block repeated at 0x004c8745 and 0x004c8885: with the mouse-flight lock on
     // (FUN_0045a470 clear and DAT_0067354c set) or the hold timer past 0.25s, "INVERSE MOUSE"
@@ -194,12 +177,8 @@ void HUDItem::Shutdown()
 
 void HUDItem::SetTarget(IObjRW* NewTarget)
 {
-    // FUN_004c81a0: the Watchable is IObjRW + 8 (null stays null); set_pointer only when it
-    // differs from the one watched, which is BaseWatcher::set.
-    Watchable const* const Watched = (NewTarget == nullptr)
-        ? nullptr
-        : reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char const*>(NewTarget) + 8);
-    Target.set(Watched);
+    // FUN_004c81a0: watch the IObjRW's Watchable base when a target is present.
+    Target.set(static_cast<Watchable const*>(NewTarget));
 }
 
 void HUDItem::Render(FSpaceCamera* Camera, float DeltaSeconds)
@@ -623,13 +602,13 @@ void HUD_Steer::Render(FSpaceCamera* Camera, float DeltaSeconds)
     // interface byte +0x168 when it has one, then a tradelane ride or the letterbox hides it.
     // Without a ship the arrow stays enabled.
     unsigned char bShow = 1;
-    CEqObj* const Ship = HudPlayerShip();
+    CShip* const Ship = static_cast<CShip*>(GetPlayerShipObject());
     if (Ship != nullptr)
     {
         IBehaviorManager* const Behavior = Ship->get_behavior_interface();
         if (Behavior != nullptr)
-            bShow = reinterpret_cast<unsigned char const*>(Behavior)[0x168];
-        if (static_cast<CShip*>(Ship)->is_using_tradelane())
+            bShow = Behavior->Opaque168[0];
+        if (Ship->is_using_tradelane())
             bShow = 0;
         else if (IsLetterboxVisible())
             bShow = 0;

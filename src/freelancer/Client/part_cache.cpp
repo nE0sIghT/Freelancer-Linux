@@ -150,20 +150,12 @@ void PartCacheEntryConstruct(FPartCacheEntry* Entry)
     Entry->Field1A = 0;
 }
 
-// FUN_004058e0 (thiscall, no test of the cache): the count-prefixed entry array through the
-// vector destructor iterator (FUN_004058b0 per 0x1c record), then the merged index buffer.
+// FUN_004058e0: release each entry's buffers, the entry array and the merged index buffer.
 void PartCacheClear(FPartCache* Cache)
 {
-    FPartCacheEntry* Entries = Cache->Entries;
-    if (Entries != nullptr)
-    {
-        unsigned* Prefix = reinterpret_cast<unsigned*>(Entries) - 1;
-        unsigned Count = *Prefix;
-        unsigned Index = 0;
-        for (; Index < Count; ++Index)
-            PartCacheEntryDestroy(Entries + Index);
-        operator delete(Prefix);
-    }
+    for (unsigned Index = 0; Index < Cache->PartCount; ++Index)
+        PartCacheEntryDestroy(Cache->Entries + Index);
+    delete[] Cache->Entries;
     operator delete(Cache->MergedIndices);
     Cache->Entries = nullptr;
     Cache->PartCount = 0;
@@ -525,22 +517,7 @@ bool PartCacheBuild(FPartCache* Cache, void* Instance, unsigned Tag)
 
     IEngine* Engine = DALib::Engine;
 
-    // 0x00405b42..0x00405b7f: FUN_004058e0's body inlined -- tear down any prior contents.
-    if (Cache->Entries != nullptr)
-    {
-        unsigned* Prefix = reinterpret_cast<unsigned*>(Cache->Entries) - 1;
-        unsigned Count = *Prefix;
-        unsigned Index = 0;
-        for (; Index < Count; ++Index)
-            PartCacheEntryDestroy(Cache->Entries + Index);
-        operator delete(Prefix);
-    }
-    operator delete(Cache->MergedIndices);
-    Cache->Entries = nullptr;
-    Cache->PartCount = 0;
-    Cache->TotalIndices = 0;
-    Cache->TotalVertices = 0;
-    Cache->MergedIndices = nullptr;
+    PartCacheClear(Cache);
 
     // Save current transform, force identity, UpdateInstance.
     FTransform SavedTransform;
@@ -553,32 +530,19 @@ bool PartCacheBuild(FPartCache* Cache, void* Instance, unsigned Tag)
     Engine->UpdateInstance(Instance, 0, nullptr);
 
     // Count related instances (root + children). First cursor is -1 (listing 00405c30).
-    Cache->PartCount = 1;
+    unsigned PartCount = 1;
     void* Child = Engine->GetRelatedInstance(Instance, 0, kInvalid);
     while (Child != kInvalid)
     {
-        Cache->PartCount += 1;
+        ++PartCount;
         Child = Engine->GetRelatedInstance(Instance, 0, Child);
     }
 
-    unsigned PartCount = Cache->PartCount;
-    unsigned* Prefix = static_cast<unsigned*>(
-        operator new(static_cast<std::size_t>(PartCount) * sizeof(FPartCacheEntry) + 4U));
-    FPartCacheEntry* Entries = nullptr;
-    if (Prefix != nullptr)
-    {
-        *Prefix = PartCount;
-        Entries = reinterpret_cast<FPartCacheEntry*>(Prefix + 1);
-        unsigned Index = 0;
-        for (; Index < PartCount; ++Index)
-            PartCacheEntryConstruct(Entries + Index);
-    }
-
-    // 0x00405cb6..0x00405cde: no test of the array -- retail writes the root record through it
-    // whatever operator new returned.
+    FPartCacheEntry* const Entries = new FPartCacheEntry[PartCount];
+    for (unsigned Index = 0; Index < PartCount; ++Index)
+        PartCacheEntryConstruct(Entries + Index);
     Cache->Entries = Entries;
-    Cache->TotalVertices = 0;
-    Cache->TotalIndices = 0;
+    Cache->PartCount = PartCount;
 
     // Root entry.
     Entries[0].Tag = Tag;

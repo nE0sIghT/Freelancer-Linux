@@ -20,8 +20,7 @@
 struct IVMeshWire;
 struct IMesh;
 
-// One part record — retail size 0x1c (LAB_00405f80 ctor).
-#pragma pack(push, 1)
+// The vertex is passed to the renderer as a fixed-size record.
 struct FPartCacheVertex
 {
     float X;
@@ -30,6 +29,7 @@ struct FPartCacheVertex
     unsigned Tag;
 };
 
+// CPU-only part state. Offsets describe the 32-bit retail record.
 struct FPartCacheEntry
 {
     unsigned VertexCount;           // +0x00
@@ -43,15 +43,14 @@ struct FPartCacheEntry
     unsigned char Field1A;          // +0x1A  ctor=0
     unsigned char bSkipWeightTest;  // +0x1B  IMesh path weight cull gate
 };
-#pragma pack(pop)
-
-static_assert(sizeof(FPartCacheEntry) == 0x1C, "FPartCacheEntry 0x1C");
+static_assert(sizeof(FPartCacheEntry) == (sizeof(void*) == 4 ? 0x1c : 0x30),
+              "native FPartCacheEntry storage");
 static_assert(sizeof(FPartCacheVertex) == 0x10, "FPartCacheVertex 0x10");
 
 // Root cache object — retail layout at consumer+0x3a0.
 struct FPartCache
 {
-    FPartCacheEntry* Entries;       // +0x00  points past VC6 array count prefix
+    FPartCacheEntry* Entries;       // +0x00
     unsigned PartCount;             // +0x04
     unsigned TotalIndices;          // +0x08
     unsigned TotalVertices;         // +0x0C
