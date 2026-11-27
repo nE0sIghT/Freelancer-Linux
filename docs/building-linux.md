@@ -200,7 +200,12 @@ character models, icons/HUD backgrounds, DATA draw-distance overrides and HQ Mus
 Downloads are pinned to source commits and verified against Git blob IDs;
 original files are backed up for removal. Texture packs also update existing
 language DATA overlays. HQ Music replaces 88 shared tracks in each language tree, preserving music.ini,
-voices and effects. Text resource conversion remains pending.
+voices and effects. English Text Strings Revision downloads pinned `.frc` source
+files and overlays seven native `.flres` modules. It preserves resource IDs,
+untouched string slots, non-text resources and all localized resource packs.
+No Windows resource compiler or resource DLL is installed. Deselecting the pack
+restores original files. The RDL is checked with the native parser; in-game text
+layout and appearance remain player acceptance.
 The anti-aliasing, anisotropic-filtering and log-level selectors persist their
 selections; warnings are the default verbosity.
 

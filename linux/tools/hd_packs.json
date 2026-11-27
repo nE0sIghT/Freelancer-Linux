@@ -5316,7 +5316,64 @@
       "commit": "ab65087e4efcf7ec95d7ae4471331f0cfc82f8f3",
       "attribution": "Text Strings Revision by BC46 (C.S. Melis), MIT license (c) 2021 C.S. Melis; based on Jason Hood's Freelancer Patch and Freelancer Resource Compiler, with contributions by Buck Danny, DragonFire and Skotty; from the FLHDE organization\n\nMIT License\n\nCopyright (c) 2021 C.S. Melis\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
       "localized_assets": false,
-      "files": []
+      "files": [
+        {
+          "path": "resources/resources.frc",
+          "target": "RESOURCES/resources.flres",
+          "size": 379465,
+          "blob": "2e4eb89f4bad72a2106b137bc1049b7fed8a05a9",
+          "format": "frc",
+          "module_index": 0
+        },
+        {
+          "path": "resources/infocards.frc",
+          "target": "RESOURCES/infocards.flres",
+          "size": 253572,
+          "blob": "46ac7ed1f1fc2987c3edd98861a55e76dc06d3bc",
+          "format": "frc",
+          "module_index": 1
+        },
+        {
+          "path": "resources/misctext.frc",
+          "target": "RESOURCES/misctext.flres",
+          "size": 808923,
+          "blob": "bc989b5afccd7b21d97c012c88fd132ad26dfbf4",
+          "format": "frc",
+          "module_index": 2
+        },
+        {
+          "path": "resources/nameresources.frc",
+          "target": "RESOURCES/nameresources.flres",
+          "size": 220566,
+          "blob": "fa62ac385f7dc132bf07b14955c347a1109a1776",
+          "format": "frc",
+          "module_index": 3
+        },
+        {
+          "path": "resources/equipresources.frc",
+          "target": "RESOURCES/equipresources.flres",
+          "size": 177389,
+          "blob": "037a58ea3d0dc6c1fdd2a8d03b1219a4e4f43961",
+          "format": "frc",
+          "module_index": 4
+        },
+        {
+          "path": "resources/offerbriberesources.frc",
+          "target": "RESOURCES/offerbriberesources.flres",
+          "size": 66774,
+          "blob": "58dbd21973e27ea578f291cad551a002e2212f08",
+          "format": "frc",
+          "module_index": 5
+        },
+        {
+          "path": "resources/misctextinfo2.frc",
+          "target": "RESOURCES/misctextinfo2.flres",
+          "size": 110071,
+          "blob": "8d18620eca7b3cae642f274e4b687b77548db170",
+          "format": "frc",
+          "module_index": 6
+        }
+      ]
     },
     {
       "id": "hq-music",

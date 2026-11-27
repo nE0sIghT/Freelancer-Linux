@@ -272,3 +272,21 @@ Source repository: https://github.com/BC46/FLSharp . Adapted code retains the
 MIT notice in `third_party/flsharp/LICENSE`. This is a first batch, not the full
 JFLP/flplusplus/FLSharp inventory. Binary-only JFLP features require individual
 behavior specifications; no plugin DLLs are executed or shipped.
+
+### English text revision
+
+The launcher installs seven client Text Strings Revision modules from
+`FLHDE/freelancer-text-strings-revision@ab65087e4efcf7ec95d7ae4471331f0cfc82f8f3`
+by compiling the downloaded `.frc` text into existing native `.flres` packs.
+The converter implements FRC text syntax used by that pinned corpus; it is not
+a replacement for arbitrary PE resource compilation. IDs remain in their
+original module indices. English string slots and RDL entries are overlaid;
+other resources and language packs are retained, with backups for removal.
+Server and HD-only resource modules are excluded until their consumers exist.
+
+FRC format reference is Jason Hood's `external/frc_readme.txt`, pinned blob
+`84184f4204d420913de999a7178fffb0dc3d3df7`. Native output follows
+`linux/src/resource_pack.cpp`. No upstream compiler source/binary was imported.
+The actual pinned source corpus was installed into a temporary real-resource
+copy, parsed by native resource/RDL readers, and removed with original hashes
+restored. Visual text layout remains player acceptance.

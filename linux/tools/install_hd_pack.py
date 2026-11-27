@@ -113,7 +113,17 @@ def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: Non
             staged = []
             targets = set()
             for index, item in enumerate(items):
-                relative = data_relative(item['target'])
+                format = item.get('format', 'file')
+                if format not in ('file', 'frc'):
+                    raise ValueError(f'Unknown pack file format: {format}')
+                if format == 'frc':
+                    relative = Path(item['target'])
+                    if (relative.is_absolute() or '..' in relative.parts or
+                        len(relative.parts) != 2 or relative.parts[0] != 'RESOURCES' or
+                        relative.suffix != '.flres'):
+                        raise ValueError('FRC output must be a native RESOURCES/*.flres pack')
+                else:
+                    relative = data_relative(item['target'])
                 payload = work / str(index)
                 url = ('https://raw.githubusercontent.com/' + pack['repository'] + '/' +
                        pack['commit'] + '/' + quote(item['path'], safe='/'))
@@ -131,7 +141,7 @@ def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: Non
                 if remaining or blob.hexdigest() != item['blob']:
                     raise RuntimeError(f'Download does not match the pinned pack: {item["path"]}')
                 roots = [game]
-                if pack.get('localized_assets', False):
+                if format != 'frc' and pack.get('localized_assets', False):
                     languages = game / 'languages'
                     if languages.is_dir():
                         roots.extend(p for p in languages.iterdir() if (p / 'DATA').is_dir())
@@ -142,6 +152,14 @@ def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: Non
                         raise RuntimeError(f'Duplicate target in pack: {target_key}')
                     targets.add(target_key.lower())
                     selected = payload
+                    if format == 'frc':
+                        if not target.is_file():
+                            raise RuntimeError(f'Original English resource pack is unavailable: {target}')
+                        selected = work / f'{index}-converted.flres'
+                        converter = Path(__file__).with_name('frc2flres.py')
+                        subprocess.run([sys.executable, converter, payload, selected,
+                                        '--original', target, '--expect-module',
+                                        str(item['module_index'])], check=True)
                     if root != game and item.get('preserve_localized_audio'):
                         if not target.is_file():
                             raise RuntimeError(f'Original localized intro is unavailable: {target}')
