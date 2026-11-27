@@ -1,4 +1,4 @@
-// Independent full configuration and controlling-lifetime acceptance; no game data.
+// Independent component lifetime acceptance; character DATA checks are opt-in.
 #include "dacom.h"
 #include "engine/engbase.h"
 #include "system.h"
@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 #include <cstring>
+#include <cstdint>
 
 static void require(bool ok, const char* reason) {
     if (!ok) { std::fprintf(stderr, "engine aggregation: %s\n", reason); std::abort(); }
@@ -95,6 +96,94 @@ static void check_part_load_recovery(IDeformable* deform)
     std::filesystem::remove_all(root);
 }
 
+static void check_character_transform_lifetime(IEngine* engine, IDeformable* deform)
+{
+
+    const char* character_data = std::getenv("FL_TEST_CHARACTER_DATA");
+    if (!character_data || !*character_data)
+        return;
+    const std::filesystem::path data(character_data);
+    auto make_character = [&](const char* body, const char* head) {
+        std::string paths[2]{(data/body).string(), (data/head).string()};
+        FDeformLodDesc lods[2][16]{};
+        FDeformPartDesc parts[2]{};
+        for (int n=0; n<2; ++n) {
+            parts[n].Path = paths[n].c_str();
+            parts[n].LodCount = 16;
+            parts[n].Lods = lods[n];
+            parts[n].LodLimit = n == 0 ? 0xffffffffu : 2;
+        }
+        FDeformPartTable table{2, parts};
+        void* actor = nullptr;
+        require(deform->Create(&actor, &table, nullptr, nullptr, nullptr) == GR_OK && actor,
+                "create actual body and head");
+        return actor;
+    };
+    auto update = [&](void* actor) {
+        int bone = -1;
+        require(deform->GetFirstBone(actor, &bone) == GR_OK && bone != -1, "root bone");
+        auto* root_instance = reinterpret_cast<void*>(static_cast<intptr_t>(bone));
+        require(engine->UpdateInstance(root_instance, 0, nullptr) == GR_OK,
+                "recompose live bone hierarchy");
+    };
+    for (int i = 0; i < 12; ++i) {
+        void* trent = make_character("BODIES/pl_trent_body.dfm", "HEADS/pi_pirate5_head.dfm");
+        void* juni = make_character("BODIES/li_hatcher_body.dfm", "HEADS/pl_female4_head.dfm");
+        for (int k = 0; k < 20; ++k) {
+            update(trent);
+            update(juni);
+        }
+        require(deform->Destroy(trent) == GR_OK, "destroy Trent");
+        update(juni);
+        require(deform->Destroy(juni) == GR_OK, "destroy Juni");
+    }
+    std::puts("twelve paired skeleton creation and teardown rounds passed");
+
+    void* actor = make_character("BODIES/pl_trent_body.dfm", "HEADS/pi_pirate5_head.dfm");
+    int bone = -1;
+    require(deform->GetFirstBone(actor, &bone) == GR_OK && bone != -1, "actor root");
+    auto* actor_root = reinterpret_cast<void*>(static_cast<intptr_t>(bone));
+    void* child = engine->GetRelatedInstance(actor_root, 0, G_InvalidEngineHandle);
+    require(child != G_InvalidEngineHandle, "compound actor has a child");
+    FEngineName name{"external", 0x1234};
+    void* archetype = engine->CreateCompoundArchetype(&name);
+    require(archetype != G_InvalidEngineHandle, "synthetic external archetype");
+    void* external = engine->CreateInstance(archetype, nullptr);
+    engine->ReleaseHandle(archetype);
+    require(external && external != G_InvalidEngineHandle, "synthetic external parent");
+    FEngineJointWord payload[G_EngineJointPayloadDwords]{};
+    const float identity[]{1,0,0,0,1,0,0,0,1};
+    std::memcpy(payload+7, identity, sizeof(identity));
+    require(engine->DestroyJoint(actor_root, child) == 1, "unlink owned bone from actor");
+    require(engine->CreateJoint(external, child, payload) == 1, "attach it to live external parent");
+    require(engine->UpdateInstance(external, 0, nullptr) == GR_OK, "compose reattached bone");
+    void* original = nullptr;
+    require(engine->GetInstanceTransformObject(child, &original) == GR_OK && original,
+            "read externally owned bone transform");
+    auto* borrowed = static_cast<IInstanceTransform*>(original);
+    float world_before[12], local_before[3];
+    std::memcpy(world_before, borrowed->GetMatrix(child), sizeof(world_before));
+    std::memcpy(local_before, borrowed->GetPosition(child), sizeof(local_before));
+    void* descendant = engine->GetRelatedInstance(child, 0, G_InvalidEngineHandle);
+    require(deform->Destroy(actor) == GR_OK, "destroy actor holding bone transform");
+    require(engine->GetRelatedInstance(external, 0, G_InvalidEngineHandle) == child,
+            "bone reparenting preserves external hierarchy ownership");
+    void* surviving = nullptr;
+    require(engine->GetInstanceTransformObject(child, &surviving) == GR_OK && surviving,
+            "read surviving bone transform");
+    require(surviving != original, "surviving bone must release the freed holder transform");
+    auto* owned = static_cast<IInstanceTransform*>(surviving);
+    require(std::memcmp(world_before, owned->GetMatrix(child), sizeof(world_before)) == 0 &&
+            std::memcmp(local_before, owned->GetPosition(child), sizeof(local_before)) == 0,
+            "transform replacement preserves world and local pose");
+    require(engine->GetRelatedInstance(child, 0, G_InvalidEngineHandle) == descendant,
+            "transform replacement preserves the surviving bone subtree");
+    require(engine->UpdateInstance(external, 0, nullptr) == GR_OK, "recompose surviving parent");
+    require(engine->DestroyInstance(external) == GR_OK, "destroy surviving parent");
+    std::puts("detached bone ownership passed");
+
+}
+
 int main(int argc, char** argv) {
     require(argc == 2, "module directory");
     const auto modules = std::filesystem::absolute(argv[1]);
@@ -137,8 +226,10 @@ int main(int argc, char** argv) {
             const auto added = held[i]->AddRef();
             require(added > 1 && held[i]->Release() == added - 1, "balanced delegated facet reference");
         }
-        if (iteration == 0)
+        if (iteration == 0) {
             check_part_load_recovery(static_cast<IDeformable*>(held[1]));
+            check_character_transform_lifetime(engine, static_cast<IDeformable*>(held[1]));
+        }
         // The caller releases its engine reference while all four facets remain live.
         require(engine->Release() >= 4, "held facets keep the engine alive");
         for (auto* facet : held) {

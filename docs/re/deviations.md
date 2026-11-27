@@ -362,3 +362,19 @@ The font word wrapper consumes one glyph when the line is narrower than that
 glyph. The recovered implementation instead repeatedly emitted empty lines
 without consuming input. This applies on both platforms and prevents a hang;
 ordinary widths retain their existing wrapping behavior.
+
+## Deformable bone transform lifetime (DEFORMABLE-BONE-LIFETIME, 2026-11-27)
+
+Retail's FBoneRuntime Release at 0x065f16a0 is empty, and holder destruction
+at 0x065f1470 frees BoneSlots directly. The native implementation invalidates
+the matching instance back-reference on Release. Before freeing BoneSlots it
+replaces transforms of surviving instances with engine-owned transforms through
+IEngine::SetInstanceTransform. The engine copies their local/world pose.
+External hierarchy ownership is preserved, including reparented bones.
+
+This prevents instances from retaining a transform in a freed holder array.
+Normal root-first character teardown is unchanged. Remove when a verified
+ownership contract guarantees no surviving instance can refer to that array.
+The optional FL_TEST_CHARACTER_DATA fixture in native_engine_facet_lifetime.cpp
+covers repeated paired actors and a bone reparented outside its character.
+This component reproducer does not prove the cause of a desktop save-load crash.

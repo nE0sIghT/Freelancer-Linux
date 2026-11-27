@@ -95,6 +95,17 @@ The probe prints the loaded systems and bases and checks connect, login and
 shutdown through the native local server. It creates a temporary profile so
 the test account stays separate from your saves.
 
+To check character transform lifetime with installed game data, run the
+component fixture with the optional character directory. It checks twelve
+paired actor lifecycles and a bone reparented outside its original character.
+It does not load a saved game or validate menu interaction.
+
+```sh
+cmake --build --preset linux-core --target native-engine-facet-lifetime
+FL_TEST_CHARACTER_DATA=/path/to/game/DATA/CHARACTERS SDL_AUDIODRIVER=dummy \
+  build/linux-core/tests/native-engine-facet-lifetime build/linux-core/bin
+```
+
 Native builds keep debug symbols and frame pointers by default, including Release (`FL_NATIVE_DEBUG_INFO=ON`). When preparing diagnostic artifacts, check the DWARF sections with `readelf -S` and the build ID with `readelf -n`.
 
 ## FFmpeg for release bundles

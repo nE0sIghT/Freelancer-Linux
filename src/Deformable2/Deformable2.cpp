@@ -1845,6 +1845,14 @@ static void DestroyLodHolderBody(FLodHolder* Holder)
         return;
     if (Holder->BoneSlots != nullptr)
     {
+        // A bone reparented outside the character can outlive this holder.
+        // Replace its borrowed transform before releasing the backing array.
+        for (int Index = 0; Index < Holder->Skeleton->BoneCount; ++Index)
+        {
+            FBoneRuntime& Slot = Holder->BoneSlots[Index];
+            if (Slot.Instance != G_InvalidEngineHandle)
+                G_Engine->SetInstanceTransform(Slot.Instance, nullptr);
+        }
         delete[] (unsigned char*)Holder->BoneSlots;
         Holder->BoneSlots = nullptr;
     }
@@ -1945,7 +1953,8 @@ static bool LoadSkeleton(FSkeleton* Skel, const char* Name, IFileSystem* Fs)
 
 // --- FBoneRuntime : IInstanceTransform, vtable PTR_LAB_066010a0 (14 slots) ---
 // Every slot is stdcall with the engine instance as its first argument (EngBase pushes it);
-// only slot 0 uses it. None of them tests `this` or a pointer argument.
+// Init binds the instance. Release invalidates the matching back-reference so a
+// destroyed or rebound instance cannot be visited during holder cleanup.
 
 // FUN_065f16a0 (1 instruction, RET 8): slots 1 and 2, and the ICF-shared empty body of
 // several IEngineComponent slots. EAX is not set; the port answers 0.
@@ -1991,6 +2000,8 @@ GENRESULT DACOM_API FBoneRuntime::AddRef(void* InInstance)
 // FUN_065f16a0, slot 2.
 GENRESULT DACOM_API FBoneRuntime::Release(void* InInstance)
 {
+    if (Instance == InInstance)
+        Instance = G_InvalidEngineHandle;
     return (GENRESULT)(BoneRuntimeRet8(this, InInstance));
 }
 
