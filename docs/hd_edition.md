@@ -85,9 +85,9 @@ both the base DATA and installed localized DATA variants. Resource-string
 containers need a separate conversion step and are not handled as executable
 modules by this DATA-only backend.
 
-Four synthetic functional fixtures cover install/restore, download failure,
-rollback after a replacement failure, and restoring overlapping packs in
-reverse order. This proves the backend operations on small synthetic files,
+Five synthetic functional fixtures cover install/restore, download failure,
+rollback after a replacement failure, recovery of an interrupted transaction,
+and restoring overlapping packs in reverse order. This proves the backend operations on small synthetic files,
 not HD pack compatibility or game image quality. The real catalog and launcher
 pack-selection UI remain pending; no HD assets were added to this repository.
 

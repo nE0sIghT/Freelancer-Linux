@@ -69,6 +69,18 @@ class PackInstall(unittest.TestCase):
         self.assertFalse(list(self.game.rglob('*.fl-hd-new')))
         self.assertFalse(list((self.game / '.freelancer-hd').glob('.pending-*')))
 
+    def test_next_operation_recovers_interrupted_install(self):
+        install_pack(self.game, self.pack, opener=self.open)
+        state = self.game / '.freelancer-hd'
+        (state / 'fixture').rename(state / '.pending-fixture')
+        other = dict(self.pack, id='second', files=self.pack['files'][1:])
+        install_pack(self.game, other, opener=self.open)
+        self.assertEqual((self.game / 'data/images/a.txm').read_bytes(), b'original')
+        self.assertEqual((self.game / 'languages/ru/DATA/images/a.txm').read_bytes(), b'original-ru')
+        self.assertFalse((state / '.pending-fixture').exists())
+        remove_pack(self.game, 'second')
+        self.assert_original()
+
     def test_overlapping_packs_restore_in_reverse_order(self):
         install_pack(self.game, self.pack, opener=self.open)
         other = dict(self.pack, id='second')
