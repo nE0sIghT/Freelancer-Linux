@@ -29,6 +29,7 @@ namespace
 {
     // The shift on the Win3D camera now, and the camera state it replaced.
     float G_HudShift = 0.0f;
+    unsigned G_SurfaceGeneration = 0;
     float G_BaseScreenCenterX = 0.0f;
     float G_BaseView[9] = {};
     float G_BaseViewPos[3] = {};
@@ -213,8 +214,15 @@ void WidescreenHudCursorRay(float* OutRay3)
     OutRay3[2] = static_cast<float>(World.Z * Inverse);
 }
 
+void WidescreenHudResetCameraShift()
+{
+    SetShift(0.0f);
+    ++G_SurfaceGeneration;
+}
+
 FWidescreenHudShiftScope::FWidescreenHudShiftScope(float ShiftPx, bool bDrawIn)
-    : PreviousShift(G_HudShift)
+    : SurfaceGeneration(G_SurfaceGeneration)
+    , PreviousShift(G_HudShift)
     , bDraw(bDrawIn)
     , bChanged(ShiftPx != G_HudShift)
 {
@@ -229,7 +237,7 @@ FWidescreenHudShiftScope::FWidescreenHudShiftScope(float ShiftPx, bool bDrawIn)
 
 FWidescreenHudShiftScope::~FWidescreenHudShiftScope()
 {
-    if (!bChanged)
+    if (SurfaceGeneration != G_SurfaceGeneration || !bChanged)
         return;
     if (bDraw)
         FlushQueuedWin3DBatches();

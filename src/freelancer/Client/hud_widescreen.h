@@ -38,6 +38,10 @@ float WidescreenHudShiftPixelsFor(Win3D const* Object);
 // The shift currently applied to the Win3D camera (0 outside any scope).
 float WidescreenHudCurrentShift();
 
+// Remove the outgoing shift before resetting the camera viewport. Existing
+// scopes must not restore snapshots belonging to the previous surface.
+void WidescreenHudResetCameraShift();
+
 // While a shift is applied: Out12 = In12 with the shift's shear in front (row 0 minus s times
 // row 2, the same as the Win3D view gets), for modelviews bound without a camera; false (Out12
 // untouched) when no shift is applied. A flat matrix (z rows zero) comes out unchanged.
@@ -59,6 +63,7 @@ public:
     FWidescreenHudShiftScope& operator=(FWidescreenHudShiftScope const&) = delete;
 
 private:
+    unsigned SurfaceGeneration;
     float PreviousShift;
     bool bDraw;
     bool bChanged;

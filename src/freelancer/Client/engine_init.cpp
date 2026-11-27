@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "globals.h"
+#include "hud_widescreen.h"
 #include "widescreen.h"   // port-only (FREELANCER_WIDESCREEN_SUPPORT)
 #include "win_factory.h"   // WinFactoryCreate (FUN_0059db20)
 #include "character_info.h"
@@ -735,6 +736,9 @@ bool RenderMgrCreateBuffers(HWND Hwnd, const DisplaySettings* Mode, DisplaySetti
     // 0x00424bf1 FUN_004180c0(w, h) -- cdecl, both arguments unread: font device reset (layout
     // generation bump, number-face glyphs dropped, GDI scratch rebuilt).
     FontDeviceReset();
+#ifdef FREELANCER_WIDESCREEN_SUPPORT
+    WidescreenHudResetCameraShift();
+#endif
     // FUN_0059dcc0(w, h): the UI scene camera viewport {0, 0, w - 1, h - 1}.
     {
         int ViewRect[4];
