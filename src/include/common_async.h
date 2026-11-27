@@ -47,7 +47,8 @@ namespace Async
         bool bDeleteWhenDone; // +0x04
         HANDLE hEvent;        // +0x08
     };
-    static_assert(sizeof(Action) == 0x0C, "Async::Action sizeof 0x0C");
+    static_assert(sizeof(Action) == (sizeof(void*) == 4 ? 0x0c : 0x18));
+    static_assert(offsetof(Action, hEvent) == 2 * sizeof(void*));
 
     // 0x062fd580 ?AddWork@Async@@YA_NPAUAction@1@@Z. Unless the action deletes itself when
     // done, creates a fresh auto-reset, unsignaled event into Work->hEvent (unconditionally --
