@@ -1226,7 +1226,7 @@ GENRESULT FMaterial::InitializeOwnedSchema()
 namespace
 {
     // FUN_06eb3450 / FUN_06eb3510: scalar output is committed only on full success.
-    GENRESULT ReadSinglePassWord(IFileSystem* FileSystem, const char* Name, unsigned long* Output,
+    GENRESULT ReadSinglePassWord(IFileSystem* FileSystem, const char* Name, std::uint32_t* Output,
                                  bool bFloat = false)
     {
         FFileSystemDesc Desc;
@@ -1234,7 +1234,7 @@ namespace
         const int Handle = FileSystem->OpenByDesc((FFileSystemDesc*)(&Desc));
         if (Handle == -1)
             return GR_GENERIC;
-        unsigned long ReadValue;
+        std::uint32_t ReadValue;
         unsigned long BytesRead;
         const int ReadResult = FileSystem->Read(Handle, &ReadValue, sizeof(ReadValue), &BytesRead, 0);
         const bool bSuccess = ReadResult != 0 && BytesRead == sizeof(ReadValue);
@@ -1306,6 +1306,45 @@ namespace
     }
 }
 
+namespace
+{
+    unsigned int GetPropertyWordCount(unsigned long Type)
+    {
+        return Type == 3 ? 3 : Type == 4 ? 4 : 1;
+    }
+
+    void ReadPropertyWords(FShadingPropertyValue& Value, const void* Source)
+    {
+        std::uint32_t Words[4];
+        const unsigned int Count = GetPropertyWordCount(Value.Type);
+        std::memcpy(Words, Source, Count * sizeof(Words[0]));
+        Value.Payload0 = Words[0];
+        if (Count >= 3)
+        {
+            Value.Payload1 = Words[1];
+            Value.Payload2 = Words[2];
+        }
+        if (Count == 4)
+            Value.Payload3 = Words[3];
+    }
+
+    void WritePropertyWords(const FShadingPropertyValue& Value, void* Destination)
+    {
+        // Only read the payload words defined by the active tag.
+        std::uint32_t Words[4];
+        const unsigned int Count = GetPropertyWordCount(Value.Type);
+        Words[0] = static_cast<std::uint32_t>(Value.Payload0);
+        if (Count >= 3)
+        {
+            Words[1] = static_cast<std::uint32_t>(Value.Payload1);
+            Words[2] = static_cast<std::uint32_t>(Value.Payload2);
+        }
+        if (Count == 4)
+            Words[3] = static_cast<std::uint32_t>(Value.Payload3);
+        std::memcpy(Destination, Words, Count * sizeof(Words[0]));
+    }
+}
+
 GENRESULT FMaterial::LoadDeclaredSchema(IFileSystem* FileSystem)
 {
     // LAB_06eb1370: walk the actual schema in order; no aliases or early texture resolve.
@@ -1323,17 +1362,24 @@ GENRESULT FMaterial::LoadDeclaredSchema(IFileSystem* FileSystem)
         switch (Value.Type)
         {
         case 1:
-            // 13f2..146b opens the named FileSystem leaf and reads one dword.
-            Result = ReadSinglePassWord(FileSystem, Record.Name, &Value.Payload0);
-            break;
         case 2:
-            Result = ReadSinglePassWord(FileSystem, Record.Name, &Value.Payload0, true);
+        {
+            std::uint32_t Word;
+            Result = ReadSinglePassWord(FileSystem, Record.Name, &Word, Value.Type == 2);
+            if (Result >= 0)
+                Value.Payload0 = Word;
             break;
+        }
         case 3:
         case 4:
-            Result = ReadSinglePassVector(FileSystem, Record.Name, Value.Type == 3 ? 3 : 4,
-                                          &Value.Payload0, nullptr);
+        {
+            std::uint32_t Words[4];
+            Result = ReadSinglePassVector(FileSystem, Record.Name, GetPropertyWordCount(Value.Type),
+                                          Words, nullptr);
+            if (Result >= 0)
+                ReadPropertyWords(Value, Words);
             break;
+        }
         case 5:
         case 7:
         {
@@ -1350,7 +1396,7 @@ GENRESULT FMaterial::LoadDeclaredSchema(IFileSystem* FileSystem)
         case 8:
         case 9:
         {
-            unsigned long Packed;
+            std::uint32_t Packed;
             Result = ReadSinglePassWord(FileSystem, Record.Name, &Packed);
             if (Result >= 0)
             {
@@ -1420,7 +1466,7 @@ GENRESULT DACOM_API FMaterial::SaveProperties(void* FileSystem)
             continue;
         FShadingPropertyValue Value = {};
         Value.Type = Record.Current.Type;
-        const unsigned long* Target = (const unsigned long*)(GetParameterAddress(Index));
+        const void* Target = GetParameterAddress(Index);
         if (Target == nullptr)
         {
             Value.ReleaseOwnedPayload();
@@ -1429,20 +1475,20 @@ GENRESULT DACOM_API FMaterial::SaveProperties(void* FileSystem)
         }
         switch (Value.Type)
         {
-        case 4:
-            Value.Payload3 = Target[3];
-            [[fallthrough]];
+        case 2:
         case 3:
-            Value.Payload2 = Target[2];
-            Value.Payload1 = Target[1];
-            [[fallthrough]];
+        case 4:
+            ReadPropertyWords(Value, Target);
+            break;
         default:
-            Value.Payload0 = Target[0];
+            Value.Payload0 = *static_cast<const unsigned long*>(Target);
             break;
         case 5:
         case 7:
+            Value.Assign(Value.Type, *static_cast<const char* const*>(Target));
+            break;
         case 6:
-            Value.Assign(Value.Type, (const void*)(Target[0]));
+            Value.Assign(Value.Type, *static_cast<IDAComponent* const*>(Target));
             break;
         }
         GENRESULT WriteResult = GR_OK;
@@ -1450,13 +1496,15 @@ GENRESULT DACOM_API FMaterial::SaveProperties(void* FileSystem)
         {
         case 1:
         case 2:
-            WriteResult = WriteMaterialPropertyBytes(Files, Record.Name, &Value.Payload0, 4);
-            break;
         case 3:
         case 4:
-            WriteResult = WriteMaterialPropertyBytes(Files, Record.Name, &Value.Payload0,
-                                                     Value.Type == 3 ? 12 : 16);
+        {
+            std::uint32_t Words[4];
+            WritePropertyWords(Value, Words);
+            WriteResult = WriteMaterialPropertyBytes(Files, Record.Name, Words,
+                                                     GetPropertyWordCount(Value.Type) * sizeof(Words[0]));
             break;
+        }
         case 5:
         case 7:
         {
@@ -1468,7 +1516,7 @@ GENRESULT DACOM_API FMaterial::SaveProperties(void* FileSystem)
         case 8:
         case 9:
         {
-            unsigned long Packed = 0;
+            std::uint32_t Packed = 0;
             ReadSinglePassWord(Files, Record.Name, &Packed); // Read failure is ignored.
             if (Value.Type == 8)
                 Packed = (Packed & ~0xF0UL) | ((Value.Payload0 << 4) & 0xF0UL);
@@ -2649,19 +2697,15 @@ GENRESULT DACOM_API FMaterial::GetParameterValue(unsigned long Index, void* InOu
     switch (Result->Type)
     {
     case 1:
-    case 2:
     case 8:
     case 9:
     case 10:
         Result->Payload0 = *(unsigned long*)Target;
         break;
-    case 4:
-        Result->Payload3 = ((unsigned long*)Target)[3];
-        [[fallthrough]];
+    case 2:
     case 3:
-        Result->Payload2 = ((unsigned long*)Target)[2];
-        Result->Payload1 = ((unsigned long*)Target)[1];
-        Result->Payload0 = ((unsigned long*)Target)[0];
+    case 4:
+        ReadPropertyWords(*Result, Target);
         break;
     case 5:
     case 7:
@@ -2867,22 +2911,18 @@ GENRESULT __thiscall FMaterial::StoreParameterValue(unsigned long Index, void* E
     void* Target = GetParameterAddress(Index);
     if (Target != nullptr)
     {
-        unsigned long* Words = (unsigned long*)Target;
         switch (Typed->Type)
         {
-        case 4:
-            Words[3] = Typed->Payload3;
-            [[fallthrough]];
-        case 3:
-            Words[2] = Typed->Payload2;
-            Words[1] = Typed->Payload1;
-            [[fallthrough]];
-        case 1:
         case 2:
+        case 3:
+        case 4:
+            WritePropertyWords(*Typed, Target);
+            break;
+        case 1:
         case 8:
         case 9:
         case 10:
-            Words[0] = Typed->Payload0;
+            *static_cast<unsigned long*>(Target) = Typed->Payload0;
             break;
         case 5:
         case 7:
