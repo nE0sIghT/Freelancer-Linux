@@ -126,3 +126,36 @@ cursor, camera, light limit, etc.) and the new flplusplus keys (`touchpad_suppor
 `confine_cursor`, `vsync`, `max_fps`, `direct_ips`). Installer options not applied in the
 installation (LevelRequirements, AdvWideHUD, SkippableCutscenes, TopDownTargetView,
 Windowed/Borderless, DoNotPauseOnAltTab) are candidates for runtime settings.
+
+## DLSS feasibility checkpoint (2026-11-27)
+
+This is an integration assessment, not implemented DLSS support. The examined
+public SDK is NVIDIA DLSS `v310.9.16`, commit
+[`9981c6350dc58c0ce21f024fd65e31e851c31689`](https://github.com/NVIDIA/DLSS/tree/9981c6350dc58c0ce21f024fd65e31e851c31689).
+The SDK tree supplies Linux x86_64 and aarch64 libraries, not Linux i686
+libraries. Our main client and its native DXVK are i686. A 64-bit SDK library
+cannot be loaded into that process; a separate graphics process or an amd64
+client would be an architectural change. Neither has been selected, and the
+amd64 pause remains in force.
+
+Separate the features rather than treating the DLSS name as one switch:
+
+| Feature | Engine/backend work and evidence |
+|---|---|
+| Super Resolution / DLAA | The public Vulkan helper accepts color/output images, depth, motion vectors, jitter and reset state. RP8 currently presents D3D8 rendering through DXVK and has no NGX resource bridge or motion-vector pass. Implement previous-frame camera/object/skinning data, jitter, history resets and a Vulkan resource/queue lifetime contract before evaluating image quality. |
+| Frame Generation | A distinct integration, with presentation timing and UI composition requirements; Super Resolution integration would not prove this works. The examined SDK includes separate `dlssg` interfaces/libraries. |
+| Ray Reconstruction | Separate `dlssd` interfaces/libraries; the existing raster lighting path does not supply a ray-tracing denoiser integration. |
+| DLSS 5 neural rendering | NVIDIA's September 22 article describes frame color, engine motion vectors and per-scene controls. The examined public SDK tag does not contain a `dlssnr` library or neural-rendering helper. Availability of a separate supported Linux package and its contract remain unverified. |
+
+Sources: [Vulkan helper at the pinned SDK commit](https://github.com/NVIDIA/DLSS/blob/9981c6350dc58c0ce21f024fd65e31e851c31689/include/nvsdk_ngx_helpers_vk.h),
+[NVIDIA DLSS 5 integration overview](https://developer.nvidia.com/blog/whats-new-for-game-developers-dlss-5-with-3d-guided-neural-rendering-nvidia-ace-updates-and-new-rtx-kit-capabilities/).
+
+The SDK is distributed under the [NVIDIA RTX SDKs license](https://github.com/NVIDIA/DLSS/blob/9981c6350dc58c0ce21f024fd65e31e851c31689/LICENSE.txt),
+not the project's own license. Redistribution and source notices must follow
+that agreement if an integration is selected. No SDK source or binaries were
+added to this repository or AppImage for this assessment.
+
+Next deliverable: identify the supported neural-rendering SDK package, then
+choose a process architecture before writing an SDK-loading prototype. A menu
+checkbox, DLL replacement, or Vulkan presentation alone would not implement
+these engine inputs. Preserve native rendering as the fallback.
