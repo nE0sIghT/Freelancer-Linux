@@ -30,7 +30,8 @@ struct FEffectTypeInfo
     float PbubbleNear;        // +0x20
     float PbubbleFar;         // +0x24
 };
-static_assert(sizeof(FEffectTypeInfo) == 0x28, "EffectTypeInfo 0x28");
+static_assert(sizeof(FEffectTypeInfo) == (sizeof(void*) == 4 ? 0x28 : 0x30),
+              "native effect type table row");
 
 // One EffectLOD row: max_lod_screen_size / min_lod_screen_size / min_screen_size.
 struct FEffectLodSizes

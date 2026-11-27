@@ -2426,7 +2426,8 @@ namespace
         if (Light != nullptr)
         {
             EngineLightSetType((FEngineLight*)Light, 1, true);
-            EngineLightSetColorBytesAlt((FEngineLight*)Light, &Arch->LgtColorR);
+            unsigned char const RGB[3] = {Arch->LgtColorR, Arch->LgtColorG, Arch->LgtColorB};
+            EngineLightSetColorBytesAlt((FEngineLight*)Light, RGB);
             EngineLightSetRadius((FEngineLight*)Light, Arch->LgtRadius);
             if (!GameLightEnable((FEngineLight*)Light))
             {

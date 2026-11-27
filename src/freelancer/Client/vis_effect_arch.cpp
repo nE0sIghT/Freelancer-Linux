@@ -17,6 +17,7 @@
 #include "readfile.h"
 
 #include <map>
+#include <memory>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -30,8 +31,6 @@ namespace
 {
     static const float kColorScale = 0.003921569f; // 1/255
     static const float kBrightMin = 0.01f;
-    static const unsigned kBrightMinBits = 0x3c23d70a; // 0.01f
-    static const unsigned kOneBits = 0x3f800000;       // 1.0f
 
     // DAT_006164b0 -- the EffectArch registry, a std::map keyed by the nickname's CreateID
     // (unsigned compare, FUN_0052c7a0 / FUN_0046d6d0) holding operator-new'd EffectArchs.
@@ -172,20 +171,6 @@ namespace
         Vis->TextureSlots.clear();
     }
 
-    // FUN_0042e430 — default TrailAppearance / BeamEffectArch (all 1.0f).
-    void BeamArchInitDefaults(FBeamEffectArch* Arch)
-    {
-        memset(Arch, 0, sizeof(*Arch));
-        Arch->Nickname = nullptr;
-        Arch->SegmentMode = 0;
-        Arch->UvModeV = 0;
-        Arch->UvModeU = 0;
-        float* F = &Arch->ColorCoreR;
-        int Index = 0;
-        for (Index = 0; Index < 28; ++Index)
-            F[Index] = 1.0f;
-    }
-
     // FUN_0042e920 — clamp lengths vs core_width and brightness to [0.01, 1].
     void BeamArchClamp(FBeamEffectArch* Arch)
     {
@@ -205,34 +190,21 @@ namespace
             Arch->RadiusTip = Arch->RadiusNear;
 
         if (Arch->IntensityScale0 < kBrightMin)
-        {
-            unsigned Bits = kBrightMinBits;
-            Arch->IntensityScale0 = *reinterpret_cast<float*>(&Bits);
-        }
+            Arch->IntensityScale0 = kBrightMin;
         else if (Arch->IntensityScale0 > 1.0f)
-        {
-            unsigned Bits = kOneBits;
-            Arch->IntensityScale0 = *reinterpret_cast<float*>(&Bits);
-        }
+            Arch->IntensityScale0 = 1.0f;
 
         if (Arch->IntensityScale1 < kBrightMin)
-        {
-            unsigned Bits = kBrightMinBits;
-            Arch->IntensityScale1 = *reinterpret_cast<float*>(&Bits);
-            return;
-        }
-        if (Arch->IntensityScale1 > 1.0f)
-        {
-            unsigned Bits = kOneBits;
-            Arch->IntensityScale1 = *reinterpret_cast<float*>(&Bits);
-        }
+            Arch->IntensityScale1 = kBrightMin;
+        else if (Arch->IntensityScale1 > 1.0f)
+            Arch->IntensityScale1 = 1.0f;
     }
 
-    void WriteRgb255(float* Dest, float R, float G, float B)
+    void ReadBeamColor(INI_Reader& Reader, float& Red, float& Green, float& Blue)
     {
-        Dest[0] = R * kColorScale;
-        Dest[1] = G * kColorScale;
-        Dest[2] = B * kColorScale;
+        Red = Reader.get_value_float(0) * kColorScale;
+        Green = Reader.get_value_float(1) * kColorScale;
+        Blue = Reader.get_value_float(2) * kColorScale;
     }
 
     // FUN_0042e4a0 — one INI value into an open BeamSpear/Bolt arch.
@@ -240,38 +212,32 @@ namespace
     {
         if (Reader->is_value("tip_color"))
         {
-            WriteRgb255(&Arch->ColorCoreR, Reader->get_value_float(0), Reader->get_value_float(1),
-                        Reader->get_value_float(2));
+            ReadBeamColor(*Reader, Arch->ColorCoreR, Arch->ColorCoreG, Arch->ColorCoreB);
             return true;
         }
         if (Reader->is_value("tail_color"))
         {
-            WriteRgb255(&Arch->ColorMidR, Reader->get_value_float(0), Reader->get_value_float(1),
-                        Reader->get_value_float(2));
+            ReadBeamColor(*Reader, Arch->ColorMidR, Arch->ColorMidG, Arch->ColorMidB);
             return true;
         }
         if (Reader->is_value("core_color"))
         {
-            WriteRgb255(&Arch->ColorOuterR, Reader->get_value_float(0), Reader->get_value_float(1),
-                        Reader->get_value_float(2));
+            ReadBeamColor(*Reader, Arch->ColorOuterR, Arch->ColorOuterG, Arch->ColorOuterB);
             return true;
         }
         if (Reader->is_value("sec_core_color"))
         {
-            WriteRgb255(&Arch->ColorBand1R, Reader->get_value_float(0), Reader->get_value_float(1),
-                        Reader->get_value_float(2));
+            ReadBeamColor(*Reader, Arch->ColorBand1R, Arch->ColorBand1G, Arch->ColorBand1B);
             return true;
         }
         if (Reader->is_value("outter_color"))
         {
-            WriteRgb255(&Arch->ColorTipR, Reader->get_value_float(0), Reader->get_value_float(1),
-                        Reader->get_value_float(2));
+            ReadBeamColor(*Reader, Arch->ColorTipR, Arch->ColorTipG, Arch->ColorTipB);
             return true;
         }
         if (Reader->is_value("sec_outter_color"))
         {
-            WriteRgb255(&Arch->ColorBand2R, Reader->get_value_float(0), Reader->get_value_float(1),
-                        Reader->get_value_float(2));
+            ReadBeamColor(*Reader, Arch->ColorBand2R, Arch->ColorBand2G, Arch->ColorBand2B);
             return true;
         }
         if (Reader->is_value("tip_length"))
@@ -348,16 +314,7 @@ namespace
         // value from FUN_0042e430 (0x0042ed55), the pair built (FUN_0042efc0) and inserted
         // unless the key is present (FUN_0042f720); the node's value (+0x10) either way. An
         // existing entry is returned untouched.
-        std::map<std::string, FBeamEffectArch, FAleNameLess>::iterator Found =
-            G_BeamArches.find(std::string(Nickname));
-        if (Found != G_BeamArches.end())
-            return &Found->second;
-        FBeamEffectArch Defaults;
-        BeamArchInitDefaults(&Defaults);
-        std::pair<std::map<std::string, FBeamEffectArch, FAleNameLess>::iterator, bool> Inserted =
-            G_BeamArches.insert(
-                std::pair<std::string const, FBeamEffectArch>(std::string(Nickname), Defaults));
-        return &Inserted.first->second;
+        return &G_BeamArches.try_emplace(Nickname).first->second;
     }
 
     // FUN_0042e850 (cdecl) -- one [BeamSpear] / [BeamBolt] section; both headers reach it from
@@ -663,11 +620,10 @@ namespace
     // FUN_0040eac0's [Effect] branch (0x0040eb4a..0x0040ec93).
     void LoadEffectSection(INI_Reader* Reader, bool bReload)
     {
-        // 0x0040eb4a..0x0040eba9: operator new(0x58) and the inlined FUN_0040e250 (a failed
-        // new leaves a null arch, which the value loop then writes through, as retail).
-        FEffectArch* const Arch = static_cast<FEffectArch*>(operator new(sizeof(FEffectArch)));
-        if (Arch != nullptr)
-            EffectArchConstruct(Arch);
+        // 0x0040eb4a..0x0040eba9: allocate the archetype and run FUN_0040e250.
+        auto Pending = std::make_unique<FEffectArch>();
+        FEffectArch* const Arch = Pending.get();
+        EffectArchConstruct(Arch);
 
         // 0x0040ebab..0x0040ebd6: every value through FUN_0040e300.
         while (Reader->read_value())
@@ -677,7 +633,10 @@ namespace
         std::pair<std::map<unsigned, FEffectArch*>::iterator, bool> const Inserted =
             G_EffectArchs.insert(std::make_pair(Arch->NicknameId, Arch));
         if (Inserted.second)
+        {
+            Pending.release();
             return;
+        }
 
         // 0x0040ec04..0x0040ec46: the key exists -- a reload merges into the registered arch
         // (FUN_0040e6e0), otherwise the second version is refused with a warning.
@@ -694,11 +653,7 @@ namespace
         }
 
         // 0x0040ec49..0x0040ec8e: the unused copy destroyed (inlined FUN_0040e2a0) and freed.
-        if (Arch != nullptr)
-        {
-            EffectArchDestruct(Arch);
-            operator delete(Arch);
-        }
+        EffectArchDestruct(Arch);
     }
 
     // FUN_0042e290 (cdecl) -- once (DAT_00667e14), with an FxRuntime: IFxRuntime +0x10 and
@@ -878,7 +833,7 @@ void EffectArchShutdown()
         if (Arch == nullptr)
             continue;
         EffectArchDestruct(Arch);
-        operator delete(Arch);
+        delete Arch;
     }
 
     // 0x0040efee..0x0040f073: every node erased (FUN_0040f0d0 for the whole tree, else

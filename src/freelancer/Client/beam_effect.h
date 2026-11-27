@@ -20,40 +20,41 @@
 // builders already read them (SegmentMode / UvMode* = type / head|trail_texture).
 struct FBeamEffectArch
 {
-    char* Nickname;            // +0x00  StringAlloc'd (CacheString in retail)
-    int SegmentMode;           // +0x04  0=BeamSpear → single, 1=BeamBolt → multi
-    int UvModeV;               // +0x08  head_texture: star=1 → V∈{0,.5}, else {.5,1}
-    int UvModeU;               // +0x0C  trail_texture: thin=1 → U∈{0,.45}, else {.55,1}
-    float ColorCoreR;          // +0x10  tip_color
-    float ColorCoreG;          // +0x14
-    float ColorCoreB;          // +0x18
-    float ColorMidR;           // +0x1C  tail_color
-    float ColorMidG;           // +0x20
-    float ColorMidB;           // +0x24
-    float ColorOuterR;         // +0x28  core_color
-    float ColorOuterG;         // +0x2C
-    float ColorOuterB;         // +0x30
-    float ColorBand1R;         // +0x34  sec_core_color
-    float ColorBand1G;         // +0x38
-    float ColorBand1B;         // +0x3C
-    float ColorTipR;           // +0x40  outter_color
-    float ColorTipG;           // +0x44
-    float ColorTipB;           // +0x48
-    float ColorBand2R;         // +0x4C  sec_outter_color
-    float ColorBand2G;         // +0x50
-    float ColorBand2B;         // +0x54
-    float IntensityScale0;     // +0x58  head_brightness
-    float IntensityScale1;     // +0x5C  trail_brightness
-    float Radius0;             // +0x60  tip_length
-    float Radius1;             // +0x64  tail_length
-    float RadiusMid;           // +0x68  core_length
-    float RadiusNear;          // +0x6C  core_width
-    float SecCoreWidth;        // +0x70  sec_core_width (FUN_0042e920 Bolt clamp)
-    float RadiusTip;           // +0x74  head_width
-    float RadiusNearAlt;       // +0x78  flash_size
-    float Pad7C;               // +0x7C  defaulted 1.0 in FUN_0042e430
+    char* Nickname = nullptr;            // +0x00  StringAlloc'd (CacheString in retail)
+    int SegmentMode = 0;           // +0x04  0=BeamSpear → single, 1=BeamBolt → multi
+    int UvModeV = 0;               // +0x08  head_texture: star=1 → V∈{0,.5}, else {.5,1}
+    int UvModeU = 0;               // +0x0C  trail_texture: thin=1 → U∈{0,.45}, else {.55,1}
+    float ColorCoreR = 1.0f;          // +0x10  tip_color
+    float ColorCoreG = 1.0f;          // +0x14
+    float ColorCoreB = 1.0f;          // +0x18
+    float ColorMidR = 1.0f;           // +0x1C  tail_color
+    float ColorMidG = 1.0f;           // +0x20
+    float ColorMidB = 1.0f;           // +0x24
+    float ColorOuterR = 1.0f;         // +0x28  core_color
+    float ColorOuterG = 1.0f;         // +0x2C
+    float ColorOuterB = 1.0f;         // +0x30
+    float ColorBand1R = 1.0f;         // +0x34  sec_core_color
+    float ColorBand1G = 1.0f;         // +0x38
+    float ColorBand1B = 1.0f;         // +0x3C
+    float ColorTipR = 1.0f;           // +0x40  outter_color
+    float ColorTipG = 1.0f;           // +0x44
+    float ColorTipB = 1.0f;           // +0x48
+    float ColorBand2R = 1.0f;         // +0x4C  sec_outter_color
+    float ColorBand2G = 1.0f;         // +0x50
+    float ColorBand2B = 1.0f;         // +0x54
+    float IntensityScale0 = 1.0f;     // +0x58  head_brightness
+    float IntensityScale1 = 1.0f;     // +0x5C  trail_brightness
+    float Radius0 = 1.0f;             // +0x60  tip_length
+    float Radius1 = 1.0f;             // +0x64  tail_length
+    float RadiusMid = 1.0f;           // +0x68  core_length
+    float RadiusNear = 1.0f;          // +0x6C  core_width
+    float SecCoreWidth = 1.0f;        // +0x70  sec_core_width (FUN_0042e920 Bolt clamp)
+    float RadiusTip = 1.0f;           // +0x74  head_width
+    float RadiusNearAlt = 1.0f;       // +0x78  flash_size
+    float Pad7C = 1.0f;               // +0x7C  defaulted 1.0 in FUN_0042e430
 };
-static_assert(sizeof(FBeamEffectArch) == 0x80, "BeamEffectArch 0x80");
+static_assert(sizeof(FBeamEffectArch) == (sizeof(void*) == 4 ? 0x80 : 0x88),
+              "native beam effect archetype");
 
 // Retail object through FUN_004f9540's last write at +0x80.
 // Transform at +0x10; BaseWatcher at +0x44 (FUN_004f9450 ADD ECX,0x44).
