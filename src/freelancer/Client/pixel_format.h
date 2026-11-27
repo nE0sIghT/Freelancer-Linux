@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 // Retail PixelFormat helpers (0x005b7000..0x005b70d7) and their two .data tables. Every
 // BigImage descriptor, texture-format query and display-mode record in the exe identifies a
 // pixel format by the small integer id these tables index.
@@ -20,28 +22,28 @@
 // One colour channel of a descriptor.
 struct FPixelFormatChannel
 {
-    unsigned long Bits;  // +0x00
-    unsigned long Mask;  // +0x04
-    unsigned long Shift; // +0x08
-    unsigned long Loss;  // +0x0c -- 8 - Bits
+    std::uint32_t Bits;  // +0x00
+    std::uint32_t Mask;  // +0x04
+    std::uint32_t Shift; // +0x08
+    std::uint32_t Loss;  // +0x0c -- 8 - Bits
 };
 
 // DAT_00615ec8 entry.
 struct FPixelFormatDesc
 {
-    unsigned long Id;             // +0x00
-    unsigned long Bpp;            // +0x04
+    std::uint32_t Id;             // +0x00
+    std::uint32_t Bpp;            // +0x04
     FPixelFormatChannel Red;      // +0x08
     FPixelFormatChannel Green;    // +0x18
     FPixelFormatChannel Blue;     // +0x28
     FPixelFormatChannel Alpha;    // +0x38
-    unsigned long HasAlpha;       // +0x48 -- FUN_005b7050 reads its low byte
+    std::uint32_t HasAlpha;       // +0x48 -- FUN_005b7050 reads its low byte
 };
 
 static_assert(sizeof(FPixelFormatDesc) == 0x4c, "retail PixelFormat descriptor is 0x4c bytes");
 
 // FUN_005b7000 -- DAT_00615e70, the 0x16-entry D3DFORMAT array.
-unsigned long* PixelFormatGetD3DFormats();
+std::uint32_t* PixelFormatGetD3DFormats();
 
 // FUN_005b7010 (cdecl) -- the id whose D3DFORMAT equals D3DFormat, or 0 when none does. Every
 // caller seeds a format id with FUN_005b7010(0), i.e. id 0.

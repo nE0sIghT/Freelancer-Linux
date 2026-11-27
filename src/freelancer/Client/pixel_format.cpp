@@ -10,7 +10,7 @@ namespace
 {
     // DAT_00615e70 (.data, 0x58 bytes): D3DFORMAT per id; ids 10..21 are FourCC codes
     // ('DXT1'..'DXT5' first). Read verbatim from the PE bytes.
-    unsigned long G_PixelFormatD3D[0x16] = {
+    std::uint32_t G_PixelFormatD3D[0x16] = {
         0,          41,         20,         23,         24,         26,
         25,         21,         22,         0,          827611204,  844388420,
         861165636,  877942852,  894720068,  1347371332, 1414480196, 1094795588,
@@ -43,7 +43,7 @@ namespace
         {0xe, 0, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, 1}};
 }
 
-unsigned long* PixelFormatGetD3DFormats()
+std::uint32_t* PixelFormatGetD3DFormats()
 {
     // FUN_005b7000: MOV EAX,DAT_00615e70.
     return G_PixelFormatD3D;
@@ -52,7 +52,7 @@ unsigned long* PixelFormatGetD3DFormats()
 int PixelFormatFromD3D(unsigned long D3DFormat)
 {
     // FUN_005b7010: linear scan of the 0x16 entries, the index on a match, else 0.
-    unsigned long const* const Formats = PixelFormatGetD3DFormats();
+    std::uint32_t const* const Formats = PixelFormatGetD3DFormats();
     for (int Index = 0; Index < 0x16; ++Index)
     {
         if (Formats[Index] == D3DFormat)
