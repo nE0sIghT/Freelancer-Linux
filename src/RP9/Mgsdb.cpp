@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "Mgsdb.h"
+#include <cstdint>
 #include "msvcrt_compat.h"
 
 #include <windows.h>
@@ -35,58 +36,56 @@ namespace
         return C == '>' || C == '<' || C == '!' || C == '=' || C == ' ' || C == '\r' || C == '\t';
     }
 
-    // FUN_06d23e0a's caps keys: object+0x488 + offset in D3DCAPS8 (06d23e4a..06d24b8e). RP8
-    // lists the raw offsets; here they are the FRp9Caps8 members at those offsets (pinned by
-    // the static_asserts in Rp9D3d8Types.h). "MaxTextureHeight" (0x5C) has no key, as in RP8.
+    // FUN_06d23e0a's caps keys name DWORD fields of the D3D8-compatible caps.
     struct FMgsdbCapsKey
     {
         const char* Name;
-        unsigned int CapsOffset;
+        DWORD FRp9Caps8::*Member;
     };
 
     const FMgsdbCapsKey kMgsdbCapsKeys[] = {
-        {"Caps", offsetof(FRp9Caps8, Caps)},
-        {"Caps2", offsetof(FRp9Caps8, Caps2)},
-        {"Caps3", offsetof(FRp9Caps8, Caps3)},
-        {"PresentationIntervals", offsetof(FRp9Caps8, PresentationIntervals)},
-        {"CursorCaps", offsetof(FRp9Caps8, CursorCaps)},
-        {"DevCaps", offsetof(FRp9Caps8, DevCaps)},
-        {"PrimitiveMiscCaps", offsetof(FRp9Caps8, PrimitiveMiscCaps)},
-        {"RasterCaps", offsetof(FRp9Caps8, RasterCaps)},
-        {"ZCmpCaps", offsetof(FRp9Caps8, ZCmpCaps)},
-        {"SrcBlendCaps", offsetof(FRp9Caps8, SrcBlendCaps)},
-        {"DestBlendCaps", offsetof(FRp9Caps8, DestBlendCaps)},
-        {"AlphaCmpCaps", offsetof(FRp9Caps8, AlphaCmpCaps)},
-        {"ShadeCaps", offsetof(FRp9Caps8, ShadeCaps)},
-        {"TextureCaps", offsetof(FRp9Caps8, TextureCaps)},
-        {"TextureFilterCaps", offsetof(FRp9Caps8, TextureFilterCaps)},
-        {"CubeTextureFilterCaps", offsetof(FRp9Caps8, CubeTextureFilterCaps)},
-        {"VolumeTextureFilterCaps", offsetof(FRp9Caps8, VolumeTextureFilterCaps)},
-        {"TextureAddressCaps", offsetof(FRp9Caps8, TextureAddressCaps)},
-        {"VolumeTextureAddressCaps", offsetof(FRp9Caps8, VolumeTextureAddressCaps)},
-        {"LineCaps", offsetof(FRp9Caps8, LineCaps)},
-        {"MaxTextureWidth", offsetof(FRp9Caps8, MaxTextureWidth)},
-        {"MaxVolumeExtent", offsetof(FRp9Caps8, MaxVolumeExtent)},
-        {"MaxTextureRepeat", offsetof(FRp9Caps8, MaxTextureRepeat)},
-        {"MaxTextureAspectRatio", offsetof(FRp9Caps8, MaxTextureAspectRatio)},
-        {"MaxAnisotropy", offsetof(FRp9Caps8, MaxAnisotropy)},
-        {"StencilCaps", offsetof(FRp9Caps8, StencilCaps)},
-        {"FVFCaps", offsetof(FRp9Caps8, FVFCaps)},
-        {"TextureOpCaps", offsetof(FRp9Caps8, TextureOpCaps)},
-        {"MaxTextureBlendStages", offsetof(FRp9Caps8, MaxTextureBlendStages)},
-        {"MaxSimultaneousTextures", offsetof(FRp9Caps8, MaxSimultaneousTextures)},
-        {"VertexProcessingCaps", offsetof(FRp9Caps8, VertexProcessingCaps)},
-        {"MaxActiveLights", offsetof(FRp9Caps8, MaxActiveLights)},
-        {"MaxUserClipPlanes", offsetof(FRp9Caps8, MaxUserClipPlanes)},
-        {"MaxVertexBlendMatrices", offsetof(FRp9Caps8, MaxVertexBlendMatrices)},
-        {"MaxVertexBlendMatrixIndex", offsetof(FRp9Caps8, MaxVertexBlendMatrixIndex)},
-        {"MaxPrimitiveCount", offsetof(FRp9Caps8, MaxPrimitiveCount)},
-        {"MaxVertexIndex", offsetof(FRp9Caps8, MaxVertexIndex)},
-        {"MaxStreams", offsetof(FRp9Caps8, MaxStreams)},
-        {"MaxStreamStride", offsetof(FRp9Caps8, MaxStreamStride)},
-        {"VertexShaderVersion", offsetof(FRp9Caps8, VertexShaderVersion)},
-        {"MaxVertexShaderConst", offsetof(FRp9Caps8, MaxVertexShaderConst)},
-        {"PixelShaderVersion", offsetof(FRp9Caps8, PixelShaderVersion)},
+        {"Caps", &FRp9Caps8::Caps},
+        {"Caps2", &FRp9Caps8::Caps2},
+        {"Caps3", &FRp9Caps8::Caps3},
+        {"PresentationIntervals", &FRp9Caps8::PresentationIntervals},
+        {"CursorCaps", &FRp9Caps8::CursorCaps},
+        {"DevCaps", &FRp9Caps8::DevCaps},
+        {"PrimitiveMiscCaps", &FRp9Caps8::PrimitiveMiscCaps},
+        {"RasterCaps", &FRp9Caps8::RasterCaps},
+        {"ZCmpCaps", &FRp9Caps8::ZCmpCaps},
+        {"SrcBlendCaps", &FRp9Caps8::SrcBlendCaps},
+        {"DestBlendCaps", &FRp9Caps8::DestBlendCaps},
+        {"AlphaCmpCaps", &FRp9Caps8::AlphaCmpCaps},
+        {"ShadeCaps", &FRp9Caps8::ShadeCaps},
+        {"TextureCaps", &FRp9Caps8::TextureCaps},
+        {"TextureFilterCaps", &FRp9Caps8::TextureFilterCaps},
+        {"CubeTextureFilterCaps", &FRp9Caps8::CubeTextureFilterCaps},
+        {"VolumeTextureFilterCaps", &FRp9Caps8::VolumeTextureFilterCaps},
+        {"TextureAddressCaps", &FRp9Caps8::TextureAddressCaps},
+        {"VolumeTextureAddressCaps", &FRp9Caps8::VolumeTextureAddressCaps},
+        {"LineCaps", &FRp9Caps8::LineCaps},
+        {"MaxTextureWidth", &FRp9Caps8::MaxTextureWidth},
+        {"MaxVolumeExtent", &FRp9Caps8::MaxVolumeExtent},
+        {"MaxTextureRepeat", &FRp9Caps8::MaxTextureRepeat},
+        {"MaxTextureAspectRatio", &FRp9Caps8::MaxTextureAspectRatio},
+        {"MaxAnisotropy", &FRp9Caps8::MaxAnisotropy},
+        {"StencilCaps", &FRp9Caps8::StencilCaps},
+        {"FVFCaps", &FRp9Caps8::FVFCaps},
+        {"TextureOpCaps", &FRp9Caps8::TextureOpCaps},
+        {"MaxTextureBlendStages", &FRp9Caps8::MaxTextureBlendStages},
+        {"MaxSimultaneousTextures", &FRp9Caps8::MaxSimultaneousTextures},
+        {"VertexProcessingCaps", &FRp9Caps8::VertexProcessingCaps},
+        {"MaxActiveLights", &FRp9Caps8::MaxActiveLights},
+        {"MaxUserClipPlanes", &FRp9Caps8::MaxUserClipPlanes},
+        {"MaxVertexBlendMatrices", &FRp9Caps8::MaxVertexBlendMatrices},
+        {"MaxVertexBlendMatrixIndex", &FRp9Caps8::MaxVertexBlendMatrixIndex},
+        {"MaxPrimitiveCount", &FRp9Caps8::MaxPrimitiveCount},
+        {"MaxVertexIndex", &FRp9Caps8::MaxVertexIndex},
+        {"MaxStreams", &FRp9Caps8::MaxStreams},
+        {"MaxStreamStride", &FRp9Caps8::MaxStreamStride},
+        {"VertexShaderVersion", &FRp9Caps8::VertexShaderVersion},
+        {"MaxVertexShaderConst", &FRp9Caps8::MaxVertexShaderConst},
+        {"PixelShaderVersion", &FRp9Caps8::PixelShaderVersion},
     };
 }
 
@@ -526,7 +525,7 @@ const char* FMgsdbDatabase::EvaluateIf()
         {
             if (Match(kMgsdbCapsKeys[Index].Name))
             {
-                Current = *(const unsigned long*)((const unsigned char*)&Caps_ + kMgsdbCapsKeys[Index].CapsOffset);
+                Current = Caps_.*kMgsdbCapsKeys[Index].Member;
                 Cursor_ += strlen(kMgsdbCapsKeys[Index].Name);
                 bFound = true;
                 break;
@@ -658,7 +657,7 @@ const char* FMgsdbDatabase::EvaluateIf()
     {
         if (Op >= 2)
             return "Only == or != allowed";
-        unsigned long Guid[4];
+        std::uint32_t Guid[4];
         const unsigned long W1 = ReadGuidWord();
         if (W1 == 0xFFFFFFFF)
             return "Invalid GUID";
@@ -695,7 +694,7 @@ const char* FMgsdbDatabase::EvaluateIf()
         if (B4 == 0xFFFFFFFF)
             return "Invalid GUID";
         Guid[3] = B4 * 0x10000 + B3;
-        const bool bEqual = memcmp(Guid, &Ident_.DeviceIdentifier, 0x10) == 0;
+        const bool bEqual = memcmp(Guid, &Ident_.DeviceIdentifier, sizeof(Guid)) == 0;
         if (Op == 0)
             return bEqual ? kMgsdbTrue : nullptr;
         return bEqual ? nullptr : kMgsdbTrue;

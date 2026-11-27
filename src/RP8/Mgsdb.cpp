@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "Mgsdb.h"
+#include <cstdint>
 #include "msvcrt_compat.h"
 
 #include <windows.h>
@@ -35,56 +36,56 @@ namespace
         return C == '>' || C == '<' || C == '!' || C == '=' || C == ' ' || C == '\r' || C == '\t';
     }
 
-    // FUN_06d23e0a's caps keys: object+0x488 + offset in D3DCAPS8 (06d23e4a..06d24b8e).
+    // FUN_06d23e0a's caps keys name DWORD fields of D3DCAPS8.
     struct FMgsdbCapsKey
     {
         const char* Name;
-        unsigned int CapsOffset;
+        DWORD D3DCAPS8::*Member;
     };
 
     const FMgsdbCapsKey kMgsdbCapsKeys[] = {
-        {"Caps", 0x08},
-        {"Caps2", 0x0C},
-        {"Caps3", 0x10},
-        {"PresentationIntervals", 0x14},
-        {"CursorCaps", 0x18},
-        {"DevCaps", 0x1C},
-        {"PrimitiveMiscCaps", 0x20},
-        {"RasterCaps", 0x24},
-        {"ZCmpCaps", 0x28},
-        {"SrcBlendCaps", 0x2C},
-        {"DestBlendCaps", 0x30},
-        {"AlphaCmpCaps", 0x34},
-        {"ShadeCaps", 0x38},
-        {"TextureCaps", 0x3C},
-        {"TextureFilterCaps", 0x40},
-        {"CubeTextureFilterCaps", 0x44},
-        {"VolumeTextureFilterCaps", 0x48},
-        {"TextureAddressCaps", 0x4C},
-        {"VolumeTextureAddressCaps", 0x50},
-        {"LineCaps", 0x54},
-        {"MaxTextureWidth", 0x58},
-        {"MaxVolumeExtent", 0x60},
-        {"MaxTextureRepeat", 0x64},
-        {"MaxTextureAspectRatio", 0x68},
-        {"MaxAnisotropy", 0x6C},
-        {"StencilCaps", 0x88},
-        {"FVFCaps", 0x8C},
-        {"TextureOpCaps", 0x90},
-        {"MaxTextureBlendStages", 0x94},
-        {"MaxSimultaneousTextures", 0x98},
-        {"VertexProcessingCaps", 0x9C},
-        {"MaxActiveLights", 0xA0},
-        {"MaxUserClipPlanes", 0xA4},
-        {"MaxVertexBlendMatrices", 0xA8},
-        {"MaxVertexBlendMatrixIndex", 0xAC},
-        {"MaxPrimitiveCount", 0xB4},
-        {"MaxVertexIndex", 0xB8},
-        {"MaxStreams", 0xBC},
-        {"MaxStreamStride", 0xC0},
-        {"VertexShaderVersion", 0xC4},
-        {"MaxVertexShaderConst", 0xC8},
-        {"PixelShaderVersion", 0xCC},
+        {"Caps", &D3DCAPS8::Caps},
+        {"Caps2", &D3DCAPS8::Caps2},
+        {"Caps3", &D3DCAPS8::Caps3},
+        {"PresentationIntervals", &D3DCAPS8::PresentationIntervals},
+        {"CursorCaps", &D3DCAPS8::CursorCaps},
+        {"DevCaps", &D3DCAPS8::DevCaps},
+        {"PrimitiveMiscCaps", &D3DCAPS8::PrimitiveMiscCaps},
+        {"RasterCaps", &D3DCAPS8::RasterCaps},
+        {"ZCmpCaps", &D3DCAPS8::ZCmpCaps},
+        {"SrcBlendCaps", &D3DCAPS8::SrcBlendCaps},
+        {"DestBlendCaps", &D3DCAPS8::DestBlendCaps},
+        {"AlphaCmpCaps", &D3DCAPS8::AlphaCmpCaps},
+        {"ShadeCaps", &D3DCAPS8::ShadeCaps},
+        {"TextureCaps", &D3DCAPS8::TextureCaps},
+        {"TextureFilterCaps", &D3DCAPS8::TextureFilterCaps},
+        {"CubeTextureFilterCaps", &D3DCAPS8::CubeTextureFilterCaps},
+        {"VolumeTextureFilterCaps", &D3DCAPS8::VolumeTextureFilterCaps},
+        {"TextureAddressCaps", &D3DCAPS8::TextureAddressCaps},
+        {"VolumeTextureAddressCaps", &D3DCAPS8::VolumeTextureAddressCaps},
+        {"LineCaps", &D3DCAPS8::LineCaps},
+        {"MaxTextureWidth", &D3DCAPS8::MaxTextureWidth},
+        {"MaxVolumeExtent", &D3DCAPS8::MaxVolumeExtent},
+        {"MaxTextureRepeat", &D3DCAPS8::MaxTextureRepeat},
+        {"MaxTextureAspectRatio", &D3DCAPS8::MaxTextureAspectRatio},
+        {"MaxAnisotropy", &D3DCAPS8::MaxAnisotropy},
+        {"StencilCaps", &D3DCAPS8::StencilCaps},
+        {"FVFCaps", &D3DCAPS8::FVFCaps},
+        {"TextureOpCaps", &D3DCAPS8::TextureOpCaps},
+        {"MaxTextureBlendStages", &D3DCAPS8::MaxTextureBlendStages},
+        {"MaxSimultaneousTextures", &D3DCAPS8::MaxSimultaneousTextures},
+        {"VertexProcessingCaps", &D3DCAPS8::VertexProcessingCaps},
+        {"MaxActiveLights", &D3DCAPS8::MaxActiveLights},
+        {"MaxUserClipPlanes", &D3DCAPS8::MaxUserClipPlanes},
+        {"MaxVertexBlendMatrices", &D3DCAPS8::MaxVertexBlendMatrices},
+        {"MaxVertexBlendMatrixIndex", &D3DCAPS8::MaxVertexBlendMatrixIndex},
+        {"MaxPrimitiveCount", &D3DCAPS8::MaxPrimitiveCount},
+        {"MaxVertexIndex", &D3DCAPS8::MaxVertexIndex},
+        {"MaxStreams", &D3DCAPS8::MaxStreams},
+        {"MaxStreamStride", &D3DCAPS8::MaxStreamStride},
+        {"VertexShaderVersion", &D3DCAPS8::VertexShaderVersion},
+        {"MaxVertexShaderConst", &D3DCAPS8::MaxVertexShaderConst},
+        {"PixelShaderVersion", &D3DCAPS8::PixelShaderVersion},
     };
 }
 
@@ -527,7 +528,7 @@ const char* FMgsdbDatabase::EvaluateIf()
         {
             if (Match(kMgsdbCapsKeys[Index].Name))
             {
-                Current = *(const unsigned long*)((const unsigned char*)&Caps_ + kMgsdbCapsKeys[Index].CapsOffset);
+                Current = Caps_.*kMgsdbCapsKeys[Index].Member;
                 Cursor_ += strlen(kMgsdbCapsKeys[Index].Name);
                 bFound = true;
                 break;
@@ -659,7 +660,7 @@ const char* FMgsdbDatabase::EvaluateIf()
     {
         if (Op >= 2)
             return "Only == or != allowed";
-        unsigned long Guid[4];
+        std::uint32_t Guid[4];
         const unsigned long W1 = ReadGuidWord();
         if (W1 == 0xFFFFFFFF)
             return "Invalid GUID";
@@ -696,7 +697,7 @@ const char* FMgsdbDatabase::EvaluateIf()
         if (B4 == 0xFFFFFFFF)
             return "Invalid GUID";
         Guid[3] = B4 * 0x10000 + B3;
-        const bool bEqual = memcmp(Guid, &Ident_.DeviceIdentifier, 0x10) == 0;
+        const bool bEqual = memcmp(Guid, &Ident_.DeviceIdentifier, sizeof(Guid)) == 0;
         if (Op == 0)
             return bEqual ? kMgsdbTrue : nullptr;
         return bEqual ? nullptr : kMgsdbTrue;
