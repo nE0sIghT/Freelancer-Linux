@@ -28,6 +28,7 @@
 //   * four types deliver out of file-static storage instead of a stack temporary.
 
 #include "rpc_payloads.h"
+#include "portable_utf16.h"
 #include "rpc_containers.h"
 #include "rpc_iclient.h"
 // ch2 0x4d LOADHINT serializes a CostumeHint through its own virtuals, exactly as retail
@@ -47,6 +48,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <iterator>
 #include <new>
 
 // ---------------------------------------------------------------------------
@@ -1970,6 +1972,17 @@ static bool DeliverSetDirective(const FPacketBase* Packet, IClient* Client, ICha
 // Retail drops arg+0x0c on the floor: Reputation::Vibe::Get fills it (Server.dll.c:89958)
 // and no sender field ever reads it. Reproduced.
 // ===========================================================================
+static std::vector<::Reputation::Relation> RpcRelationListValues(const FRpcRelationList& List) {
+    std::vector<::Reputation::Relation> Values;
+    Values.reserve(List.Size);
+    for (auto* Node = List.Head->Next; Node != List.Head; Node = Node->Next) {
+        if (Node->Value != nullptr) {
+            Values.push_back({Node->Value->Field_0x00, RpcArgToFloat(Node->Value->Field_0x04)});
+        }
+    }
+    return Values;
+}
+
 static bool MarshalSetReputation(FPacketBase* Packet, const FRpcArg* Args,
                                  unsigned int ArgCount) {
     const FServerSetReputationInfo* Source =
@@ -1988,24 +2001,10 @@ static bool MarshalSetReputation(FPacketBase* Packet, const FRpcArg* Args,
     Wire->NameABuffer = RpcFlattenFmtStr(Source->NameA, Wire->NameASize);
     Wire->NameBBuffer = RpcFlattenFmtStr(Source->NameB, Wire->NameBSize);
 
-    // 06d88e3f..06d88e52 wcslen(src+0x48), unbounded, then FUN_06d92710(src+0x48, len):
-    // `if (src == 0 || len == 0) return` (06d92716 / 06d92720) -- an empty name ships no
-    // block and leaves the constructor's null -- else operator new((len+1)*4), bare
-    // (06d92731): retail allocates FOUR bytes per wchar_t and copies (len+1)*2 bytes,
-    // terminator included (06d92743), so the block is twice the size it needs. Reproduced.
-    const wchar_t* NameSource = Source->DisplayName;
-    unsigned int NameChars = 0;
-    while (NameSource[NameChars] != L'\0') {
-        ++NameChars;
-    }
-    if (NameChars != 0) {
-        const unsigned int Total = NameChars + 1;
-        wchar_t* NameBlock = static_cast<wchar_t*>(::operator new(Total * 4, std::nothrow));
-        for (unsigned int i = 0; i < Total; ++i) {
-            NameBlock[i] = NameSource[i];
-        }
-        Wire->DisplayName = NameBlock;                       // 06d9273e
-        Wire->DisplayNameLength = Total;                     // 06d92750
+    const auto NameChars = PortableUtf16::Length(Source->DisplayName, std::size(Source->DisplayName));
+    Wire->DisplayName = PortableUtf16::Encode({Source->DisplayName, NameChars});
+    if (!Wire->DisplayName.empty()) {
+        Wire->DisplayName.push_back(u'\0');
     }
 
     // 06d88e57..06d88ece: a stack list (FUN_06d8cb20), one bare new(8) copy per relation
@@ -2019,16 +2018,16 @@ static bool MarshalSetReputation(FPacketBase* Packet, const FRpcArg* Args,
     const unsigned int Count = Source->RelationCount;
     for (unsigned int i = 0; i < Count; ++i) {
         // Reputation::Relation -> its wire view FRpcRelation (same two dwords).
+        const auto& Relation = Source->Relations[i];
         RpcRelationListPushBack(List,
-            reinterpret_cast<const FRpcRelation&>(Source->Relations[i]));
+            {Relation.GroupId, static_cast<unsigned int>(RpcArgFloatBits(Relation.Feeling))});
     }
     Wire->Attitude = Source->Attitude;                       // 06d88ede..06d88ee9 <- arg+0x04
     return true;
 }
 
 static bool DeliverSetReputation(const FPacketBase* Packet, IClient* Client, IChatClient*) {
-    const FPayloadServerSetReputation Wire =
-        RpcPayloadRead<FPayloadServerSetReputation>(Packet, 0);
+    const auto& Wire = *reinterpret_cast<const FPayloadServerSetReputation*>(Packet->Payload());
 
     FServerSetReputationInfo Info;
     Info.VibeHandle = (int)Wire.VibeHandle;                  // 06d8142b -> S+0x50
@@ -2047,58 +2046,14 @@ static bool DeliverSetReputation(const FPacketBase* Packet, IClient* Client, ICh
     RpcUnflattenFmtStr(Info.NameA, Wire.NameABuffer, Wire.NameASize);   // 06d8145a
     RpcUnflattenFmtStr(Info.NameB, Wire.NameBBuffer, Wire.NameBSize);   // 06d8146b
 
-    // 06d8146d..06d81483 `if (packet+0x64) wcscpy(local, packet+0x64) else local[0]=0`,
-    // the wcscpy unbounded, as retail's.
-    if (Wire.DisplayName != nullptr) {
-        wcscpy(Info.DisplayName, Wire.DisplayName);
-    }
+    const auto Name = PortableUtf16::Decode(Wire.DisplayName);
+    std::wcsncpy(Info.DisplayName, Name.c_str(), std::size(Info.DisplayName) - 1);
 
-    const FRpcRelationList* List =
-        reinterpret_cast<const FRpcRelationList*>(Packet->Payload() + 0x28);
-    // 06d81490..06d81497 FUN_06d927e0(packet, &local): the packet's list is copied into a
-    // stack list -- its dummy read untested (06d927e1..06d927e5; the packet constructor
-    // always builds it, 06d9d30c..06d9d31a), a fresh new(8) per value, and NULL VALUES
-    // SKIPPED (06d927f5 JZ), so the local size counts only the non-null ones. The port
-    // reads the packet's list in place (see the relation-list note in rpc_containers.h),
-    // which makes that count explicit here.
-    unsigned int Size = 0;
-    for (const FRpcRelationNode* Node = List->Head->Next; Node != List->Head;
-         Node = Node->Next) {
-        if (Node->Value != nullptr) {
-            ++Size;
-        }
-    }
-    // 06d8149c..06d814aa: that size is read as a dword for the >0 test and as a BYTE for
-    // the count that ships on, then the array is operator new(size * 8).
-    Info.RelationCount = (unsigned char)(Size & 0xffu);
-    FRpcRelation* Items = nullptr;
-    if (Size != 0) {                                         // 06d814aa JBE, on the dword
-        // 06d814b0: bare operator new(Size * 8). The walk (06d814c8..06d81503) covers the
-        // WHOLE list with a 16-bit index (06d814d7 `MOV AX,DI`), skipping null values
-        // (06d814cb) -- no bound against Size.
-        Items = static_cast<FRpcRelation*>(
-            ::operator new(sizeof(FRpcRelation) * Size, std::nothrow));
-        const FRpcRelationNode* Dummy = List->Head;
-        unsigned short At = 0;
-        for (const FRpcRelationNode* Node = Dummy->Next; Node != Dummy; Node = Node->Next) {
-            if (Node->Value != nullptr) {
-                Items[At] = *Node->Value;
-                ++At;
-            }
-        }
-        // The wire view back to Reputation::Relation (same two dwords).
-        Info.Relations = reinterpret_cast< ::Reputation::Relation*>(Items);
-    }
-
+    auto Relations = RpcRelationListValues(Wire.Relations);
+    Info.RelationCount = static_cast<unsigned char>(Relations.size());
+    Info.Relations = Relations.data();
     Client->SendServerSetReputation(1u, Info);
 
-    // 06d81520 `CMP byte [ESP+0x64],BL ; JBE`: the array is freed only when the BYTE
-    // count is non-zero, so a list of exactly 256*k relations leaks it, as in retail. Both
-    // the count and the pointer (06d81526 `MOV ECX,[ESP+0x60]`) are read back out of the
-    // local the slot was handed.
-    if (Info.RelationCount > 0) {
-        ::operator delete(Info.Relations);
-    }
     return true;
 }
 
@@ -2144,16 +2099,16 @@ static bool MarshalSetGroupFeelings(FPacketBase* Packet, const FRpcArg* Args,
     FRpcRelationList* List = &Wire->Relations;
     const unsigned int Count = Source->RelationCount;
     for (unsigned int i = 0; i < Count; ++i) {
+        const auto& Relation = Source->Relations[i];
         RpcRelationListPushBack(List,
-            reinterpret_cast<const FRpcRelation&>(Source->Relations[i]));
+            {Relation.GroupId, static_cast<unsigned int>(RpcArgFloatBits(Relation.Feeling))});
     }
     return true;
 }
 
 static bool DeliverSetGroupFeelings(const FPacketBase* Packet, IClient* Client,
                                     IChatClient*) {
-    const FPayloadServerSetGroupFeelings Wire =
-        RpcPayloadRead<FPayloadServerSetGroupFeelings>(Packet, 0);
+    const auto& Wire = *reinterpret_cast<const FPayloadServerSetGroupFeelings*>(Packet->Payload());
 
     FServerSetGroupFeelingsInfo Info;
     for (unsigned int i = 0; i < 0x10; ++i) {
@@ -2170,45 +2125,11 @@ static bool DeliverSetGroupFeelings(const FPacketBase* Packet, IClient* Client,
     // carries the terminator).
     strncpy(Info.Name, Wire.Name, Wire.NameSize);
 
-    const FRpcRelationList* List =
-        reinterpret_cast<const FRpcRelationList*>(Packet->Payload() + 0x08);
-    // 06d815fa..06d81601 FUN_06d91d20(packet, &local): the packet's list is copied into a
-    // stack list -- its dummy read untested (06d91d21..06d91d25; the packet constructor
-    // always builds it, 06d9c59f), a fresh new(8) per value, NULL VALUES SKIPPED
-    // (06d91d37 JZ) -- so the local size counts only the non-null ones. The port reads the
-    // packet's list in place, which makes that count explicit here.
-    unsigned int Size = 0;
-    for (const FRpcRelationNode* Node = List->Head->Next; Node != List->Head;
-         Node = Node->Next) {
-        if (Node->Value != nullptr) {
-            ++Size;
-        }
-    }
-    Info.RelationCount = (unsigned char)(Size & 0xffu);      // 06d8160c
-    FRpcRelation* Items = nullptr;
-    if (Size != 0) {                                         // 06d81614 JBE, on the dword
-        // 06d8161a: bare operator new(Size * 8). Retail copies the packet's list into a
-        // local one (FUN_06d91d20, 06d81601) and walks THAT (06d81632..06d8166d): the
-        // whole list, a 16-bit index (06d81641 `MOV AX,DI`), null values skipped
-        // (06d81637) -- no bound against Size.
-        Items = static_cast<FRpcRelation*>(
-            ::operator new(sizeof(FRpcRelation) * Size, std::nothrow));
-        const FRpcRelationNode* Dummy = List->Head;
-        unsigned short At = 0;
-        for (const FRpcRelationNode* Node = Dummy->Next; Node != Dummy; Node = Node->Next) {
-            if (Node->Value != nullptr) {
-                Items[At] = *Node->Value;
-                ++At;
-            }
-        }
-        Info.Relations = reinterpret_cast< ::Reputation::Relation*>(Items);
-    }
-
+    auto Relations = RpcRelationListValues(Wire.Relations);
+    Info.RelationCount = static_cast<unsigned char>(Relations.size());
+    Info.Relations = Relations.data();
     Client->SendServerSetGroupFeelings(1u, Info);
 
-    // 06d81684..06d816d3: after the slot retail frees only its local list's nodes and
-    // dummy, then leaves the case. The relation array is never freed -- retail leaks it
-    // on every SETGROUPFEELINGS, and so does the port.
     return true;
 }
 

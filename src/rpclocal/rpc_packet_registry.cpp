@@ -272,6 +272,33 @@ public:
 };
 static_assert(sizeof(FRpcCollisionGroupPacket) == sizeof(FPacketBase) + sizeof(FRpcCollisionGroupList));
 
+template<typename TPayload, auto EncodePayload, auto DecodePayload>
+class FRpcRelationPacket : public FRpcValuePacket<TPayload, EncodePayload, DecodePayload> {
+    using Base = FRpcValuePacket<TPayload, EncodePayload, DecodePayload>;
+
+protected:
+    explicit FRpcRelationPacket(unsigned int PacketId) : Base(PacketId) {
+        this->Body = {};
+        auto* Sentinel = new FRpcRelationNode{};
+        Sentinel->Next = Sentinel;
+        Sentinel->Prev = Sentinel;
+        this->Body.Relations.Head = Sentinel;
+    }
+
+public:
+    ~FRpcRelationPacket() override {
+        auto* Sentinel = this->Body.Relations.Head;
+        auto* Node = Sentinel->Next;
+        while (Node != Sentinel) {
+            auto* Next = Node->Next;
+            ::operator delete(Node->Value);
+            ::operator delete(Node);
+            Node = Next;
+        }
+        delete Sentinel;
+    }
+};
+
 // Common buffer packets either borrow the block or own it, depending on the sender.
 class FRpcCommonBufferPacket : public FPacketBase {
 protected:
@@ -1118,60 +1145,29 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_CREATELOOT) == sizeof(FRpcServerCre
 // FLPACKET_SERVER_SETREPUTATION -- id 0x20029, registered at 06d9bfbb.
 // Factory FUN_06d9d250: operator new(0x68) + ctor FUN_06d9d290. Vtable .rdata:06db3d50 =
 // { 06d91eb0, 06d91ed0, 06d92350, 06d92860 }.
-class FPacket_FLPACKET_SERVER_SETREPUTATION : public FPacketBase {
+using FRpcServerSetReputationPacket = FRpcRelationPacket<FPayloadServerSetReputation,
+    RpcEncodeServerSetReputation, RpcDecodeServerSetReputation>;
+
+class FPacket_FLPACKET_SERVER_SETREPUTATION : public FRpcServerSetReputationPacket {
 public:
-    FPacket_FLPACKET_SERVER_SETREPUTATION() : FPacketBase(0x20029u) {
-        RpcPacketStoreField(this, 0x20u, 4, 0u);   // 06d9d2d0
-        RpcPacketStoreField(this, 0x24u, 4, 0u);   // 06d9d2d3
-        RpcPacketStoreField(this, 0x28u, 4, 0u);   // 06d9d2d6
-        RpcPacketStoreField(this, 0x2cu, 4, 0u);   // 06d9d2d9
-        RpcPacketStoreField(this, 0x38u, 4, 0x00000002u);   // 06d9d2e1
-        RpcPacketStoreField(this, 0x30u, 4, 0u);   // 06d9d2ec
-        RpcPacketStoreField(this, 0x34u, 4, 0x00000001u);   // 06d9d2ef
-        RpcPacketStoreField(this, 0x3cu, 4, 0x00000004u);   // 06d9d2f2
-        RpcPacketStoreField(this, 0x40u, 4, 0x00000008u);   // 06d9d2f9
-        RpcPacketStoreField(this, 0x44u, 4, 0x00000010u);   // 06d9d300
-        RpcPacketBuildListSentinel(this, 0x48u, 0x0cu);   // 06d9d31a operator new(0xc), Head
-        RpcPacketStoreField(this, 0x54u, 1, 0u);   // 06d9d323
-        RpcPacketStoreField(this, 0x58u, 4, 0u);   // 06d9d326
-        RpcPacketStoreField(this, 0x60u, 4, 0u);   // 06d9d329
-        RpcPacketStoreField(this, 0x64u, 4, 0u);   // 06d9d32c
-        RpcPacketStoreField(this, 0x5cu, 4, 0xffffffffu);   // 06d9d32f
+    FPacket_FLPACKET_SERVER_SETREPUTATION() : FRpcServerSetReputationPacket(0x20029u) {
+        Body.Field_0x14 = 1;
+        Body.Field_0x18 = 2;
+        Body.Field_0x1c = 4;
+        Body.Field_0x20 = 8;
+        Body.Field_0x24 = 0x10;
+        Body.Field_0x3c = 0xffffffffu;
     }
-    // FUN_06d91dd0
+
     ~FPacket_FLPACKET_SERVER_SETREPUTATION() override {
-        // 06d91df6..06d91e1c: free every node's value first, testing each for null.
-        FRpcPacketListNode* Sentinel = RpcPacketField<FRpcPacketListNode*>(this, 0x4cu);
-        for (FRpcPacketListNode* Node = Sentinel->Next; Node != Sentinel; Node = Node->Next) {
-            if (Node->Value != nullptr) {
-                ::operator delete(Node->Value);
-            }
-        }
-        if (RpcPacketField<void*>(this, 0x64u) != nullptr) {   // 06d91e1e..06d91e26
-            ::operator delete(RpcPacketField<void*>(this, 0x64u));
-        }
-        RpcPacketDestroyEmbeddedList(this, 0x48u);   // 06d91e2f..06d91e66, FUN_06d901f0
-        if (RpcPacketField<void*>(this, 0x2cu) != nullptr) {   // 06d91e69..06d91e73
-            ::operator delete(RpcPacketField<void*>(this, 0x2cu));
-        }
-        if (RpcPacketField<void*>(this, 0x24u) != nullptr) {   // 06d91e7b..06d91e83
-            ::operator delete(RpcPacketField<void*>(this, 0x24u));
-        }
-    }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06d91ed0
-        return RpcEncodeServerSetReputation(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06d92350
-        return RpcDecodeServerSetReputation(*this, Buffer, Size, OutLength);
+        ::operator delete(Body.NameBBuffer);
+        ::operator delete(Body.NameABuffer);
     }
     void Dump(std::ostream& Out) const override {   // 06d92860
         RpcDumpServerSetReputation(*this, Out);
     }
-    unsigned char Body[0x48];   // +0x20
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_SETREPUTATION) == 0x68u, "FLPACKET_SERVER_SETREPUTATION is operator new(0x68)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_SETREPUTATION) == sizeof(FRpcServerSetReputationPacket));
 
 // FLPACKET_SERVER_ADJUSTATTITUDE -- id 0x2002a, registered at 06d9bfd1.
 // Factory FUN_06d9d360: operator new(0x28) + ctor FUN_06d9d3a0. Vtable .rdata:06db50bc =
@@ -1186,38 +1182,18 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_ADJUSTATTITUDE) == sizeof(FRpcServe
 // FLPACKET_SERVER_SETGROUPFEELINGS -- id 0x2002b, registered at 06d9bfe7.
 // Factory FUN_06d9c500: operator new(0x34) + ctor FUN_06d9c540. Vtable .rdata:06db3d30 =
 // { 06d91830, 06d91890, 06d91a40, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_SERVER_SETGROUPFEELINGS : public FPacketBase {
+using FRpcServerSetGroupFeelingsPacket = FRpcRelationPacket<FPayloadServerSetGroupFeelings,
+    RpcEncodeServerSetGroupFeelings, RpcDecodeServerSetGroupFeelings>;
+
+class FPacket_FLPACKET_SERVER_SETGROUPFEELINGS : public FRpcServerSetGroupFeelingsPacket {
 public:
-    FPacket_FLPACKET_SERVER_SETGROUPFEELINGS() : FPacketBase(0x2002bu) {
-        RpcPacketStoreField(this, 0x20u, 4, 0u);   // 06d9c57f
-        RpcPacketStoreField(this, 0x24u, 4, 0u);   // 06d9c582
-        RpcPacketBuildListSentinel(this, 0x28u, 0x0cu);   // 06d9c59f operator new(0xc), Head
-    }
-    // FUN_06d917a0
+    FPacket_FLPACKET_SERVER_SETGROUPFEELINGS() : FRpcServerSetGroupFeelingsPacket(0x2002bu) {}
+
     ~FPacket_FLPACKET_SERVER_SETGROUPFEELINGS() override {
-        // 06d917a4..06d917c9: free every node's value first, testing each for null.
-        FRpcPacketListNode* Sentinel = RpcPacketField<FRpcPacketListNode*>(this, 0x2cu);
-        for (FRpcPacketListNode* Node = Sentinel->Next; Node != Sentinel; Node = Node->Next) {
-            if (Node->Value != nullptr) {
-                ::operator delete(Node->Value);
-            }
-        }
-        if (RpcPacketField<void*>(this, 0x20u) != nullptr) {   // 06d917cb..06d917d3
-            ::operator delete(RpcPacketField<void*>(this, 0x20u));
-        }
-        RpcPacketDestroyEmbeddedList(this, 0x28u);   // 06d917db..06d9181f
+        ::operator delete(Body.Name);
     }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06d91890
-        return RpcEncodeServerSetGroupFeelings(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06d91a40
-        return RpcDecodeServerSetGroupFeelings(*this, Buffer, Size, OutLength);
-    }
-    unsigned char Body[0x14];   // +0x20
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_SETGROUPFEELINGS) == 0x34u, "FLPACKET_SERVER_SETGROUPFEELINGS is operator new(0x34)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_SETGROUPFEELINGS) == sizeof(FRpcServerSetGroupFeelingsPacket));
 
 // FLPACKET_SERVER_CREATEMINE -- id 0x2002c, registered at 06d9bffd.
 // Factory FUN_06d9cdc0: operator new(0x68) + ctor FUN_06d9ce00. Vtable .rdata:06db506c =

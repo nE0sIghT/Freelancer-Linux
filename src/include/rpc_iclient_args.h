@@ -483,8 +483,7 @@ struct FServerSetGroupFeelingsInfo {
     unsigned char RelationCount;            // +0x14
     unsigned char Pad_0x15[3];              // +0x15
 };
-static_assert(sizeof(FServerSetGroupFeelingsInfo) == 0x18,
-              "SETGROUPFEELINGS argument struct 0x18");
+static_assert(sizeof(FServerSetGroupFeelingsInfo) == (sizeof(void*) == 4 ? 0x18 : 0x20));
 
 // ---------------------------------------------------------------------------
 // IClient::SendServerSystemSwitchOut (slot 57, +0x0e4), ch2 op 0x21

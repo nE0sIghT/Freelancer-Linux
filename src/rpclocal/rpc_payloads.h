@@ -1246,8 +1246,7 @@ struct FRpcRelationNode {
     FRpcRelationNode* Prev;         // +0x04
     FRpcRelation* Value;            // +0x08
 };
-static_assert(sizeof(FRpcRelationNode) == 0x0c,
-              "retail relation list node is operator new(0xc)");
+static_assert(sizeof(FRpcRelationNode) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
 struct FRpcRelationList {
     unsigned char Allocator;        // +0x00  VC6 allocator<T>: one byte, never read back
@@ -1255,8 +1254,7 @@ struct FRpcRelationList {
     FRpcRelationNode* Head;         // +0x04  dummy node; Next == Prev == itself when empty
     unsigned int Size;              // +0x08
 };
-static_assert(sizeof(FRpcRelationList) == 0x0c,
-              "retail std::list header is 0x0c: allocator, head, size");
+static_assert(sizeof(FRpcRelationList) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
 // ===========================================================================
 // ch2 0x29 FLPACKET_SERVER_SETREPUTATION -- registry 0x68, payload 0x48.
@@ -1289,10 +1287,8 @@ struct FPayloadServerSetReputation {
     unsigned char Pad_0x35[3];      // +0x35
     unsigned int VibeHandle;        // +0x38  06d88db2 <- arg+0x00
     unsigned int Field_0x3c;        // +0x3c  06d88dbc <- arg+0x08 ; ctor seeds 0xffffffff
-    unsigned int DisplayNameLength; // +0x40  FUN_06d92710: wcslen(arg+0x48) + 1, in wchar_t
-    wchar_t* DisplayName;           // +0x44  operator new((len+1)*4) -- see the note below
+    std::u16string DisplayName;    // UTF-16 units, including the terminator when present
 };
-static_assert(sizeof(FPayloadServerSetReputation) == 0x48, "SETREPUTATION payload 0x48");
 
 // The struct Server.dll hands to IClient slot 66. Recovered from Server.dll's own two
 // call sites (Server.dll.c:89944-89970 and 89989-90015): both build it on the stack,
@@ -1322,8 +1318,7 @@ struct FPayloadServerSetGroupFeelings {
     unsigned int NameSize;          // +0x04  strlen(arg+0x00) + 1, from the REPNE SCASB
     FRpcRelationList Relations;     // +0x08  packet+0x28..+0x33 (FUN_06d91ca0 / FUN_06d91d20)
 };
-static_assert(sizeof(FPayloadServerSetGroupFeelings) == 0x14,
-              "SETGROUPFEELINGS payload 0x14");
+static_assert(sizeof(FPayloadServerSetGroupFeelings) == (sizeof(void*) == 4 ? 0x14 : 0x28));
 
 // FServerSetGroupFeelingsInfo (the IClient slot 82 argument the receiver builds) is declared
 // once in src/include/rpc_iclient_args.h (moved 2026-09-26, claude-code:exe-w3a, W4-C).

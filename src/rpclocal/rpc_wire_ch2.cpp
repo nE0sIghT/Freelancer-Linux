@@ -56,6 +56,7 @@
 
 #include "rpc_containers.h"
 #include "rpc_payloads.h"
+#include "portable_utf16.h"
 
 // COMMON.DLL entry points retail imports by name, IAT slots read off the call bytes:
 //   06d92a0c `ff d3` with EBX loaded at 06d929f7 `8b1d 0831db06` -> [06db3108]
@@ -329,14 +330,14 @@ unsigned int RpcEncodeServerSetReputation(FPacketBase& Packet, unsigned char** B
     }
     unsigned int RelCount = 0;                                 // 06d91f18
     if (SinglePlayer()) {                                      // 06d91f28 / 06d91f30
-        if (Wire->DisplayNameLength != 0) {                    // 06d91f35
+        if (!Wire->DisplayName.empty()) {                      // 06d91f35
             Mask = (unsigned char)(Mask | Flag4);              // 06d91f41
         }
-        // 06d91f47 / 06d91f4f dereference both buffers with no null test. The marshaller
-        // always fills them (RpcFlattenFmtStr, as 06d88de7 / 06d88e26).
+        // The marshaller fills both buffers. A decoded packet may omit them.
         const unsigned int* NameAFirst = static_cast<const unsigned int*>(Wire->NameABuffer);
         const unsigned int* NameBFirst = static_cast<const unsigned int*>(Wire->NameBBuffer);
-        if (*NameAFirst != 0 || *NameBFirst != 0) {
+        if ((NameAFirst != nullptr && *NameAFirst != 0) ||
+            (NameBFirst != nullptr && *NameBFirst != 0)) {
             Mask = (unsigned char)(Mask | Flag2);              // 06d91f5c
         }
         RelCount = Wire->Relations.Size;                       // 06d91f5f
@@ -358,8 +359,9 @@ unsigned int RpcEncodeServerSetReputation(FPacketBase& Packet, unsigned char** B
         Stream.PutDword(Wire->Field_0x3c);                     // 06d9201e
     }
     if ((Flag4 & Mask) != 0) {                                 // 06d92028
-        Stream.PutByte((unsigned char)(Wire->DisplayNameLength & 0xffu));   // 06d92057
-        Stream.PutBytes(Wire->DisplayName, Wire->DisplayNameLength * 2u);   // 06d9209a
+        Stream.PutByte(static_cast<unsigned char>(Wire->DisplayName.size()));
+        const auto Bytes = PortableUtf16::Bytes(Wire->DisplayName);
+        Stream.PutBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()));
     }
     if ((Flag2 & Mask) != 0) {                                 // 06d920b4
         RpcPutSizedBlock(Stream, Wire->NameASize, Wire->NameABuffer);       // 06d920e8
@@ -433,23 +435,13 @@ unsigned int RpcDecodeServerSetReputation(FPacketBase& Packet, const unsigned ch
             if (!Stream.GetByte(Raw)) {                        // 06d92466
                 return Stream.GetError();
             }
-            // 06d9246b `MOVSX EAX,CL` -- SIGN-extended into the dword length.
-            const int Signed = (int)(signed char)Raw;
-            Wire->DisplayNameLength = (unsigned int)Signed;    // 06d9246e
-            // A negative length is not refused: it reaches operator new wrapped and the
-            // cursor check below wrapped (06d92486..06d92496), exactly as in retail.
-            const unsigned int Chars = (unsigned int)Signed;
-            // 06d92471 `LEA EAX,[EAX*0x4 + 0x4]` -- four bytes per character plus four,
-            // for a buffer only ever used two bytes per character. Bare call (06d92479).
-            void* Block = ::operator new(Chars * 4u + 4u, std::nothrow);
-            Wire->DisplayName = static_cast<wchar_t*>(Block);  // 06d92481
-            if (!Stream.GetBytes(Block, Chars * 2u)) {         // 06d92488 / 06d924bf
+            std::string Bytes(static_cast<unsigned int>(Raw) * 2u, '\0');
+            if (!Stream.GetBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()))) {
                 return Stream.GetError();
             }
-            // 06d924d7 `MOV word ptr [EAX + EDX*0x2],0x0`.
-            static_cast<unsigned short*>(Block)[Chars] = 0;
+            Wire->DisplayName = PortableUtf16::ReadLE(Bytes.data(), Raw);
         } else {
-            Wire->DisplayNameLength = 0;                       // 06d924df
+            Wire->DisplayName.clear();
         }
         if ((Flag2 & Mask) != 0) {                             // 06d924e9
             // 06d924f4 / 06d924ff: FUN_06da1620 on payload+0x00 and payload+0x08, each
