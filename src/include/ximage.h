@@ -29,10 +29,10 @@ struct IBigImageSource : IDAComponent
 typedef void(__cdecl* FBigImageDrawTile)(void* TextureHandle, unsigned long PackedColor,
                                          float* DestXy, float* UvQuad);
 
-// AGGDESC size 0x2C — not the generic 0x14 DACOM descriptor.
+// Native DACOM descriptor shared by the factory and its callers.
 struct FBigImageDesc
 {
-    unsigned long Size;           // +0x00 must be 0x2C
+    unsigned long Size;           // sizeof(FBigImageDesc)
     const char* Name;             // +0x04 "BigImage"
     IRenderPipeline* Pipeline;  // +0x08
     IBigImageSource* ImageSource; // +0x0C optional external image provider
@@ -45,9 +45,9 @@ struct FBigImageDesc
     FBigImageDrawTile DrawTile;    // +0x28
 };
 
-static_assert(offsetof(FBigImageDesc, Pipeline) == 0x08, "BigImage pipeline field");
-static_assert(offsetof(FBigImageDesc, DrawTile) == 0x28, "BigImage callback field");
-static_assert(sizeof(FBigImageDesc) == 0x2C, "BigImage descriptor extent");
+static_assert(offsetof(FBigImageDesc, Pipeline) == 2 * sizeof(void*));
+static_assert(offsetof(FBigImageDesc, DrawTile) == 10 * sizeof(void*));
+static_assert(sizeof(FBigImageDesc) == 11 * sizeof(void*));
 
 struct IBigImage2 : IDAComponent
 {

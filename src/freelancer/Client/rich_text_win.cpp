@@ -855,7 +855,7 @@ void BaseRichTextWin::EnsureSurface()
         PixelFormatFind(&DstFormat, 0x10, 5, 5, 5, 1);
         PixelFormatFind(&SrcFormat, 0x10, 5, 5, 5, 1);
         FBigImageDesc Desc;
-        Desc.Size = 0x2c;
+        Desc.Size = sizeof(Desc);
         Desc.Name = "BigImage";
         Desc.Pipeline = DALib::Pipeline;
         Desc.ImageSource = nullptr;

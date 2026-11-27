@@ -24,7 +24,6 @@
 namespace
 {
     void* const kRegisterPriority = (void*)0x40000000;
-    const unsigned long kBigImageDescSize = 0x2C;
     const unsigned int kFormatScratchSize = 0x2000; // FUN_06f81a40 _vsnprintf cap
     const char kBigImageCpp[] =
         "C:\\work\\builds\\dalibs\\dalibs-build\\build\\Src\\ximage\\bigimage.cpp"; // 06f84060
@@ -190,9 +189,11 @@ namespace
     {
         // OutHandle receives a pointer to RP8's 8-byte wrapper, not IDirect3DTexture8*.
         // Every retail call passes Levels = 1, Flags = 0.
-        return Pipeline->CreateTexture((int)(Width), (int)(Height),
-                                                   (unsigned int*)(Format), 1, 0,
-                                                   OutHandle);
+        unsigned int PipelineFormat = static_cast<unsigned int>(*Format);
+        const GENRESULT Result = Pipeline->CreateTexture(
+            static_cast<int>(Width), static_cast<int>(Height), &PipelineFormat, 1, 0, OutHandle);
+        *Format = PipelineFormat;
+        return Result;
     }
 
     GENRESULT DestroyTexture(IRenderPipeline* Pipeline, void* Handle)
@@ -205,10 +206,13 @@ namespace
                                   const void* Pixels)
     {
         // Every retail call: level 0, trailing two arguments 0.
-        return Pipeline->SetTextureLevelData(
+        unsigned int PipelineFormat = static_cast<unsigned int>(*Format);
+        const GENRESULT Result = Pipeline->SetTextureLevelData(
             Handle, 0, (int)(SrcW), (int)(SrcH),
-            (unsigned int)(Pitch), (unsigned int*)(Format), Pixels,
+            (unsigned int)(Pitch), &PipelineFormat, Pixels,
             nullptr, nullptr);
+        *Format = PipelineFormat;
+        return Result;
     }
 
     long FtolLow(double Value)
@@ -257,9 +261,8 @@ namespace
                     Index = Index + 1;
                 }
             }
-            // Delete the byte arrays through their allocation type.
-            delete[] (unsigned char*)Handles_;
-            delete[] (unsigned char*)Uvs_;
+            delete[] Handles_;
+            delete[] Uvs_;
             ReleaseInterface(&TextureLibrary_);
             ReleaseInterface(&Pipeline_);
         }
@@ -455,13 +458,13 @@ namespace
         // RET 8 with EAX = this.
         GENRESULT DACOM_API SetColor(const float* Rgb) override
         {
-            unsigned long Packed = (unsigned long)(FtolLow((double)(Rgb[1]) * 255.0)) & 0xFFu;
-            unsigned long Red = (unsigned long)(FtolLow((double)(Rgb[0]) * 255.0));
+            std::uint32_t Packed = static_cast<std::uint32_t>(FtolLow((double)Rgb[1] * 255.0)) & 0xFFu;
+            std::uint32_t Red = static_cast<std::uint32_t>(FtolLow((double)Rgb[0] * 255.0));
             Red = Red | 0xFFFFFF00u;
             Red = Red << 8;
             Packed = Packed | Red;
             Packed = Packed << 8;
-            const unsigned long Blue = (unsigned long)(FtolLow((double)(Rgb[2]) * 255.0)) & 0xFFu;
+            const auto Blue = static_cast<std::uint32_t>(FtolLow((double)Rgb[2] * 255.0)) & 0xFFu;
             Packed = Packed | Blue;
             PackedRgb_ = Packed;
             return (GENRESULT)((intptr_t)((IBigImage2*)(this)));
@@ -573,8 +576,7 @@ namespace
         // function's fail local: -1 unless the tile upload returned non-zero.
         GENRESULT Initialize(FBigImageDesc* Desc)
         {
-            if (Desc->Size <= kBigImageDescSize)
-                DrawTile_ = Desc->DrawTile;
+            DrawTile_ = Desc->DrawTile;
 
             GENRESULT Result = GR_GENERIC;
             IRenderPipeline* Pipeline = Desc->Pipeline;
@@ -657,6 +659,8 @@ namespace
 
             const unsigned long TileW = AbilityMaxWidth_;
             const unsigned long TileH = AbilityMaxHeight_;
+            if (TileW == 0 || TileH == 0)
+                return 0;
             const long FullX = (long)(Width / TileW);
             const unsigned long CountX = (unsigned long)(FullX) + ((Width % TileW != 0) ? 1u : 0u);
             Width_ = Width;
@@ -668,10 +672,10 @@ namespace
             if (TileCount_ == 0)
                 return 1;
 
-            // Byte arrays preserve the wrapped DWORD extents; only handles are zeroed.
-            Uvs_ = (float*)new unsigned char[TileCount_ * 32];
-            Handles_ = (void**)new unsigned char[TileCount_ * 4];
-            std::memset(Handles_, 0, TileCount_ * 4);
+            Uvs_ = new (std::nothrow) float[TileCount_ * 8];
+            Handles_ = new (std::nothrow) void*[TileCount_]{};
+            if (Uvs_ == nullptr || Handles_ == nullptr)
+                return 0;
 
             const unsigned char* Base = (const unsigned char*)(Pixels);
             long Index = 0;
@@ -909,7 +913,7 @@ namespace
         unsigned long TilesY_;            // +0x1C
         unsigned long Width_;             // +0x20
         unsigned long Height_;            // +0x24
-        unsigned long PackedRgb_;         // +0x28
+        std::uint32_t PackedRgb_;         // Four packed colour bytes.
         unsigned char Alpha_;             // +0x2C
         unsigned char Pad0_;
         unsigned char Pad1_;
@@ -922,7 +926,7 @@ namespace
         unsigned long RefCount_;          // +0x44
     };
 
-    static_assert(sizeof(FBigImage) == 0x48, "operator_new(0x48) @06f82445");
+    static_assert(sizeof(FBigImage) == (sizeof(void*) == 4 ? 0x48 : 0x88));
 
     // 0xC-byte factory (operator_new(0xc) @06f8232c): vptr 06f83070, RefCount, Name.
     class FBigImageFactory : public IComponentFactory
@@ -963,7 +967,7 @@ namespace
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Out) override
         {
             FBigImageDesc* Big = (FBigImageDesc*)(Desc);
-            if (Big->Size != kBigImageDescSize || std::strcmp(Big->Name, Name_) != 0)
+            if (Big->Size != sizeof(FBigImageDesc) || std::strcmp(Big->Name, Name_) != 0)
             {
                 *Out = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
@@ -992,7 +996,7 @@ namespace
         const char* Name_;       // +0x08 s_BigImage_06f840f0
     };
 
-    static_assert(sizeof(FBigImageFactory) == 0x0C, "operator_new(0xc) @06f8232c");
+    static_assert(sizeof(FBigImageFactory) == 3 * sizeof(void*));
 
     // FUN_06f82320: DACOM_Acquire, operator_new(0xC) (null passes a null factory on, as
     // retail does), RegisterComponent(factory, "BigImage", 0x40000000), drop the creation ref.

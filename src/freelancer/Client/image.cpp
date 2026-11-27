@@ -309,7 +309,7 @@ bool Image::LoadBmp(char const* Path)
             // calls them SrcFormat / DstFormat; ximage uses +0x10 to choose the texture format
             // and +0x14 to step the pixels).
             FBigImageDesc Desc;
-            Desc.Size = 0x2c;
+            Desc.Size = sizeof(Desc);
             Desc.Name = "BigImage";
             Desc.Pipeline = DALib::Pipeline;
             Desc.ImageSource = nullptr;
@@ -412,7 +412,7 @@ bool Image::LoadTga(char const* Path)
                     Pixels = Header + Header[0] + 0x12;
 
                 FBigImageDesc ImageDesc;
-                ImageDesc.Size = 0x2c;
+                ImageDesc.Size = sizeof(ImageDesc);
                 ImageDesc.Name = "BigImage";
                 ImageDesc.Pipeline = DALib::Pipeline;
                 ImageDesc.ImageSource = nullptr;
