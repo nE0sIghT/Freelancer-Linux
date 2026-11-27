@@ -283,11 +283,8 @@ namespace AlchemyImpl
         ICOManager* Dacom = DACOM_Acquire();
         if (Dacom == nullptr)
             return GR_ALE_CREATE_FAIL;
-        FAggDesc8 Desc;
-        Desc.Size = 8;
-        Desc.NameAt4 = Name;
-        const GENRESULT Result =
-            Dacom->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc), reinterpret_cast<void**>(Out));
+        AGGDESC Desc{sizeof(AGGDESC), Name};
+        const GENRESULT Result = Dacom->CreateInstance(&Desc, reinterpret_cast<void**>(Out));
         if (Result != GR_OK || *Out == nullptr)
             return GR_ALE_CREATE_FAIL;
         return GR_OK;

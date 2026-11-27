@@ -837,7 +837,7 @@ namespace AlchemyImpl
             InitNode_ = nullptr;
         }
         AGGDESC Desc;
-        Desc.size = 8;
+        Desc.size = sizeof(Desc);
         Desc.interface_name = kFxNodeFactory;
         DACOM_Acquire()->CreateInstance(&Desc, reinterpret_cast<void**>(&InitNode_));
         // kInitNodeBoundBits is 0x7F7FFFFF, the same FLT_MAX literal retail pushes at

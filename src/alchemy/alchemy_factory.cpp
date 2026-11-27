@@ -183,7 +183,7 @@ namespace AlchemyImpl
         const char* RequestedName = nullptr;
         if (Desc->size == Spec_.RequiredSize)
         {
-            RequestedName = reinterpret_cast<FAggDesc8*>(Desc)->NameAt4;
+            RequestedName = Desc->interface_name;
         }
         else
         {
@@ -279,7 +279,7 @@ namespace AlchemyImpl
             // returned with *Instance = 0.
             FGenericFxObjectBase* const Node = static_cast<FGenericFxObjectBase*>(Object);
             const GENRESULT InitResult =
-                Node->InitializeFromFactory(reinterpret_cast<const FAggDesc8*>(Desc));
+                Node->InitializeFromFactory(Desc);
             if (InitResult != GR_OK)
             {
                 Object->Release();
@@ -332,42 +332,43 @@ namespace AlchemyImpl
     const FComponentSpec G_Specs[] = {
         {"Alchemy", sizeof(FAGGDESC14), KindAlchemy, Iids::Alchemy},
         {"FxRuntime", sizeof(FAGGDESC14), KindFxRuntime, Iids::FxRuntime},
-        {"FxNodeLibrary", 8, KindFxNodeLibrary, Iids::FxNodeLibrary},
+        {"FxNodeLibrary", sizeof(AGGDESC), KindFxNodeLibrary, Iids::FxNodeLibrary},
         // The animated transform and the six ramp-family names: each is registered by
         // its own RegisterComponent thunk with its own factory and object vtable
         // (FxAnimatedTransform 0x0624bbb8, FxAnimatedSingle 0x0624bca0 via FUN_06242e20,
         // FxAnimatedSingleRamp 0x0624bac8 via FUN_062412d0, and the four keyed ramps
         // listed in CreateComponent above).
-        {"FxAnimatedTransform", 8, KindFxAnimatedTransform, Iids::AnimatedTransform},
-        {"FxAnimatedSingle", 8, KindFxAnimatedSingle, Iids::AnimatedSingle},
-        {"FxRampSingle", 8, KindFxRampSingle, Iids::RampSingle},
-        {"FxRampColor", 8, KindFxRampColor, Iids::RampColor},
-        {"FxAnimatedSingleRamp", 8, KindFxAnimatedSingleRamp, Iids::AnimatedSingleRamp},
-        {"FxRampSingleRamp", 8, KindFxRampSingleRamp, Iids::RampSingleRamp},
-        {"FxRampColorRamp", 8, KindFxRampColorRamp, Iids::RampColorRamp},
-        {"FxEffectArchetype", 8, KindFxEffectArchetype, Iids::FxEffectArchetype},
+        {"FxAnimatedTransform", sizeof(AGGDESC), KindFxAnimatedTransform, Iids::AnimatedTransform},
+        {"FxAnimatedSingle", sizeof(AGGDESC), KindFxAnimatedSingle, Iids::AnimatedSingle},
+        {"FxRampSingle", sizeof(AGGDESC), KindFxRampSingle, Iids::RampSingle},
+        {"FxRampColor", sizeof(AGGDESC), KindFxRampColor, Iids::RampColor},
+        {"FxAnimatedSingleRamp", sizeof(AGGDESC), KindFxAnimatedSingleRamp, Iids::AnimatedSingleRamp},
+        {"FxRampSingleRamp", sizeof(AGGDESC), KindFxRampSingleRamp, Iids::RampSingleRamp},
+        {"FxRampColorRamp", sizeof(AGGDESC), KindFxRampColorRamp, Iids::RampColorRamp},
+        {"FxEffectArchetype", sizeof(AGGDESC), KindFxEffectArchetype, Iids::FxEffectArchetype},
+        // FxEffect uses a private creation descriptor with the legacy size tag.
         {"FxEffect", 8, KindFxEffect, Iids::FxEffect},
-        {"FxEffectLibrary", 8, KindFxEffectLibrary, Iids::FxEffectLibrary},
-        {"FxNodePropertySet", 8, KindFxNodePropertySet, Iids::FxNodePropertySet},
-        {"FxNode", 8, KindGeneric, Iids::FxNode},
-        {"FxSphereEmitter", 8, KindGeneric, Iids::FxEmitter},
-        {"FxConeEmitter", 8, KindGeneric, Iids::FxEmitter},
-        {"FxCubeEmitter", 8, KindGeneric, Iids::FxEmitter},
-        {"FxAirField", 8, KindGeneric, Iids::FxField},
-        {"FxGravityField", 8, KindGeneric, Iids::FxField},
-        {"FxCollideField", 8, KindGeneric, Iids::FxField},
-        {"FxRadialField", 8, KindGeneric, Iids::FxField},
-        {"FxTurbulenceField", 8, KindGeneric, Iids::FxField},
-        {"FLDustField", 8, KindGeneric, Iids::FxField},
-        {"FLBeamField", 8, KindGeneric, Iids::FxField},
-        {"FxBasicAppearance", 8, KindGeneric, Iids::FxAppearance},
-        {"FxParticleAppearance", 8, KindGeneric, Iids::FxAppearance},
-        {"FxRectAppearance", 8, KindGeneric, Iids::FxAppearance},
-        {"FxPerpAppearance", 8, KindGeneric, Iids::FxAppearance},
-        {"FxMeshAppearance", 8, KindGeneric, Iids::FxAppearance},
-        {"FxOrientedAppearance", 8, KindGeneric, Iids::FxAppearance},
-        {"FLDustAppearance", 8, KindGeneric, Iids::FxAppearance},
-        {"FLBeamAppearance", 8, KindGeneric, Iids::FxAppearance},
+        {"FxEffectLibrary", sizeof(AGGDESC), KindFxEffectLibrary, Iids::FxEffectLibrary},
+        {"FxNodePropertySet", sizeof(AGGDESC), KindFxNodePropertySet, Iids::FxNodePropertySet},
+        {"FxNode", sizeof(AGGDESC), KindGeneric, Iids::FxNode},
+        {"FxSphereEmitter", sizeof(AGGDESC), KindGeneric, Iids::FxEmitter},
+        {"FxConeEmitter", sizeof(AGGDESC), KindGeneric, Iids::FxEmitter},
+        {"FxCubeEmitter", sizeof(AGGDESC), KindGeneric, Iids::FxEmitter},
+        {"FxAirField", sizeof(AGGDESC), KindGeneric, Iids::FxField},
+        {"FxGravityField", sizeof(AGGDESC), KindGeneric, Iids::FxField},
+        {"FxCollideField", sizeof(AGGDESC), KindGeneric, Iids::FxField},
+        {"FxRadialField", sizeof(AGGDESC), KindGeneric, Iids::FxField},
+        {"FxTurbulenceField", sizeof(AGGDESC), KindGeneric, Iids::FxField},
+        {"FLDustField", sizeof(AGGDESC), KindGeneric, Iids::FxField},
+        {"FLBeamField", sizeof(AGGDESC), KindGeneric, Iids::FxField},
+        {"FxBasicAppearance", sizeof(AGGDESC), KindGeneric, Iids::FxAppearance},
+        {"FxParticleAppearance", sizeof(AGGDESC), KindGeneric, Iids::FxAppearance},
+        {"FxRectAppearance", sizeof(AGGDESC), KindGeneric, Iids::FxAppearance},
+        {"FxPerpAppearance", sizeof(AGGDESC), KindGeneric, Iids::FxAppearance},
+        {"FxMeshAppearance", sizeof(AGGDESC), KindGeneric, Iids::FxAppearance},
+        {"FxOrientedAppearance", sizeof(AGGDESC), KindGeneric, Iids::FxAppearance},
+        {"FLDustAppearance", sizeof(AGGDESC), KindGeneric, Iids::FxAppearance},
+        {"FLBeamAppearance", sizeof(AGGDESC), KindGeneric, Iids::FxAppearance},
     };
 
     static void RegisterComponent(ICOManager* Manager, const FComponentSpec& Spec)

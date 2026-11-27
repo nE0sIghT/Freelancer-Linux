@@ -699,7 +699,7 @@ namespace AlchemyImpl
             else
             {
                 AGGDESC Desc = {};
-                Desc.size = 8;
+                Desc.size = sizeof(Desc);
                 Desc.interface_name = kFxNodeFactory;
                 if (DACOM_Acquire()->CreateInstance(&Desc, reinterpret_cast<void**>(&Node)) < 0)
                 {

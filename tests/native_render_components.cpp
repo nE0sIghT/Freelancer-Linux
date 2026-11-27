@@ -1,4 +1,5 @@
 #include "dacom.h"
+#include "dacom_iids.h"
 #include "PartName.h"
 #include "linux_port/module_loader.h"
 #include "linux_port/win32_fp.h"
@@ -20,6 +21,33 @@ static int __cdecl count_factory(IDAComponent*,const char*,void*,void* context)
 {
     ++*static_cast<unsigned*>(context); return 1;
 }
+
+static void check_alchemy_factories(ICOManager* manager)
+{
+    const struct {
+        const char* name;
+        const char* iid;
+    } factories[] = {
+        {"FxBasicAppearance", Iids::FxNode},
+        {"FxSphereEmitter", Iids::FxEmitter},
+        {"FxRampSingle", Iids::RampSingle},
+        {"FxNodeLibrary", Iids::FxNodeLibrary},
+        {"FxEffectLibrary", Iids::FxEffectLibrary},
+        {"FxNodePropertySet", Iids::FxNode},
+    };
+    for (const auto& factory : factories) {
+        AGGDESC desc{sizeof(AGGDESC), factory.name};
+        IDAComponent* component = nullptr;
+        require(manager->CreateInstance(&desc, reinterpret_cast<void**>(&component)) == GR_OK &&
+                component, factory.name);
+        IDAComponent* facet = nullptr;
+        require(component->QueryInterface(factory.iid, reinterpret_cast<void**>(&facet)) == GR_OK &&
+                facet, factory.iid);
+        facet->Release();
+        require(component->Release() == 0, "release Alchemy factory instance");
+    }
+}
+
 int main(int argc,char** argv)
 {
     require(argc == 2,"module directory");
@@ -31,6 +59,7 @@ int main(int argc,char** argv)
         "\n[Libraries]\nReadFile.dll\nx86math.dll\nEngBase.dll\nsystem.dll\nluaprofile.dll\nThorn.dll\n"
         "RendComp.dll\nShading.dll\nflmaterials.dll\nalchemy.dll\nximage.dll\nDeformable2.dll\n";
     require(manager->SetINIConfig(config.c_str(),2) == GR_OK,"real component module initialization");
+    check_alchemy_factories(manager);
     for (const char* name:{"VMeshLibrary","TextureLibrary","MaterialLibrary","HUDIconMaterial","BigImage","Deformable"}) {
         unsigned count = 0;
         require(manager->EnumerateComponents(name,count_factory,&count) == GR_OK && count,

@@ -31,12 +31,6 @@ namespace AlchemyImpl
     using ::IFxEffectLibrary;
     using ::IFxEffect;
 
-    struct FAggDesc8
-    {
-        unsigned long Size;
-        const char* NameAt4;
-    };
-
     struct FAggDesc14
     {
         unsigned long Size;

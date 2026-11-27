@@ -291,7 +291,7 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
 
     // .text:065c1555-1590: no Alchemy check -- a NULL Alchemy is passed through.
     {
-        AGGDESC Desc = {8, "FxEffectLibrary"};
+        AGGDESC Desc{sizeof(AGGDESC), "FxEffectLibrary"};
         if (Dacom->CreateInstance(&Desc,
                                   (void**)(&FxEffectLibrary)) == GR_OK)
         {

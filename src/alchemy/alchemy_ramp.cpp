@@ -1453,7 +1453,7 @@ namespace AlchemyImpl
     GENRESULT CreateRampKeyValue(const char* Name, IDAComponent** Out)
     {
         AGGDESC Desc;
-        Desc.size = 8;
+        Desc.size = sizeof(Desc);
         Desc.interface_name = Name;
         ICOManager* Manager = DACOM_Acquire();
         return Manager->CreateInstance(&Desc, reinterpret_cast<void**>(Out));
