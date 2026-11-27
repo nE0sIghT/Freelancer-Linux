@@ -10,9 +10,6 @@
 
 // luaprofile.dll internals. The ABI other modules see is src/include/luaprofile.h.
 
-static const unsigned long kLuaObjectSize = 0x28;
-static const unsigned long kAggDescSize = 0x14;
-static const unsigned long kFactorySize = 0xC;
 static const unsigned int kRegisterPriority = 0x40000000u;
 
 static const char kComponentName[] = "ILua";
@@ -22,18 +19,6 @@ static const char kInnerILua[] = "ILua";
 static const char kInnerProfileParser[] = "IProfileParser";
 static const char kInnerAggregate[] = "IAggregateComponent";
 
-// AGGDESC size 0x14 overlay. Same offsets as dacom.h FAGGDESC14; +8 is outer
-// IUnknown* (not an IID string). +0x10 Extra is not read. Header dacom.h unchanged.
-struct FLuaAggDesc
-{
-    unsigned long Size;
-    const char* Name;
-    IDAComponent* Outer;
-    IDAComponent** InnerOut;
-    void* Extra;
-};
-
-static_assert(sizeof(FLuaAggDesc) == kAggDescSize, "retail AGGDESC size 0x14");
 static_assert(sizeof(Iids::ComponentFactory) == kIidComponentFactoryBytes, "cmpsb ECX=0x17");
 static_assert(sizeof(kComponentName) == 5, "ILua + NUL");
 
@@ -43,4 +28,4 @@ struct FSectionHandle
     int LuaRef;
 };
 
-static_assert(sizeof(FSectionHandle) == 8, "section handle extent");
+static_assert(sizeof(FSectionHandle) == (sizeof(void*) == 4 ? 8 : 16), "section handle extent");

@@ -54,7 +54,7 @@ public:
 
     GENRESULT DACOM_API Initialize() override;
 
-    void BindOuter(FLuaAggDesc* Desc);
+    void BindOuter(FAGGDESC14 const& Desc);
     void OpenLuaVm();
     void CloseLuaVm();
 
@@ -65,14 +65,14 @@ public:
     FInnerUnknown Inner;
 };
 
-static_assert(offsetof(FLuaObject, LuaState) == 0x0C, "lua_State* @ +0xC");
-static_assert(offsetof(FLuaObject, SectionList) == 0x10, "section list @ +0x10");
-static_assert(offsetof(FLuaObject, ExtraLuaRef) == 0x14, "extra Lua ref @ +0x14");
-static_assert(offsetof(FLuaObject, Controlling) == 0x18, "controlling unknown @ +0x18");
-static_assert(offsetof(FLuaObject, Inner) == 0x1C, "inner IUnknown @ +0x1C");
-static_assert(sizeof(FLuaObject) == kLuaObjectSize, "calloc(1, 0x28)");
-static_assert(offsetof(FInnerUnknown, RefCount) == 4, "inner refcount @ object+0x20");
-static_assert(offsetof(FInnerUnknown, Owner) == 8, "inner back-ptr @ object+0x24");
+static_assert(offsetof(FLuaObject, LuaState) == (sizeof(void*) == 4 ? 0x0C : 0x18), "lua_State* @ +0xC");
+static_assert(offsetof(FLuaObject, SectionList) == (sizeof(void*) == 4 ? 0x10 : 0x20), "section list @ +0x10");
+static_assert(offsetof(FLuaObject, ExtraLuaRef) == (sizeof(void*) == 4 ? 0x14 : 0x28), "extra Lua ref @ +0x14");
+static_assert(offsetof(FLuaObject, Controlling) == (sizeof(void*) == 4 ? 0x18 : 0x30), "controlling unknown @ +0x18");
+static_assert(offsetof(FLuaObject, Inner) == (sizeof(void*) == 4 ? 0x1C : 0x38), "inner IUnknown @ +0x1C");
+static_assert(sizeof(FLuaObject) == (sizeof(void*) == 4 ? 0x28 : 0x50), "Lua host object size");
+static_assert(offsetof(FInnerUnknown, RefCount) == (sizeof(void*) == 4 ? 4 : 0x8), "inner refcount @ object+0x20");
+static_assert(offsetof(FInnerUnknown, Owner) == (sizeof(void*) == 4 ? 8 : 0x10), "inner back-ptr @ object+0x24");
 static_assert(offsetof(FLuaTaggedValue, Payload) == 8, "FUN_06801690 payload @ +8");
 
 class FLuaFactory final : public IComponentFactory
@@ -89,9 +89,9 @@ public:
     const char* Name;
 };
 
-static_assert(sizeof(FLuaFactory) == kFactorySize, "factory operator_new(0xC)");
-static_assert(offsetof(FLuaFactory, RefCount) == 4, "factory refcount @ +4");
-static_assert(offsetof(FLuaFactory, Name) == 8, "factory name ILua @ +8");
+static_assert(sizeof(FLuaFactory) == (sizeof(void*) == 4 ? 0xc : 0x18), "Lua factory size");
+static_assert(offsetof(FLuaFactory, RefCount) == (sizeof(void*) == 4 ? 4 : 0x8), "factory refcount @ +4");
+static_assert(offsetof(FLuaFactory, Name) == (sizeof(void*) == 4 ? 8 : 0x10), "factory name ILua @ +8");
 
 // PE file 0xD118 / 0xD020 — TAB-separated, 0-based i, next/nextvar, string|number only.
 static char kGetProfileLine[] =
@@ -330,15 +330,15 @@ void FLuaObject::CloseLuaVm()
     ExtraLuaRef = -1;
 }
 
-// LAB_06801950 @ 068019e3: +0x18 = Desc->Outer; a null outer means +0x18 = &inner, else
-// *Desc->InnerOut = &inner (no null test on InnerOut).
-void FLuaObject::BindOuter(FLuaAggDesc* Desc)
+// LAB_06801950 @ 068019e3: +0x18 = Desc.OuterUnknown; a null outer means +0x18 = &inner, else
+// *Desc.InnerUnknown = &inner (no null test on InnerOut).
+void FLuaObject::BindOuter(FAGGDESC14 const& Desc)
 {
-    Controlling = Desc->Outer;
-    if (Desc->Outer == nullptr)
+    Controlling = Desc.OuterUnknown;
+    if (Desc.OuterUnknown == nullptr)
         Controlling = &Inner;
     else
-        *Desc->InnerOut = &Inner;
+        *Desc.InnerUnknown = &Inner;
 }
 
 // LAB_06801b40/b50/b60 (+ the -4/-8 adjustors b70..bc0): tail-jump through +0x18, no test.
@@ -648,15 +648,14 @@ unsigned long DACOM_API FLuaFactory::Release()
 
 GENRESULT DACOM_API FLuaFactory::CreateInstance(AGGDESC* Desc, void** Instance)
 {
-    FLuaAggDesc* LuaDesc = (FLuaAggDesc*)(Desc);
-    if (LuaDesc->Size != kAggDescSize || !ExactMatch(LuaDesc->Name, Name))
+    if (Desc->size != sizeof(FAGGDESC14) || !ExactMatch(Desc->interface_name, Name))
     {
         *Instance = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
     }
 
     // Keep zero-filled storage and the original construction-failure cleanup.
-    void* Memory = calloc(kLuaObjectSize, 1);
+    void* Memory = calloc(1, sizeof(FLuaObject));
     if (Memory == nullptr)
     {
         *Instance = nullptr;
@@ -664,7 +663,7 @@ GENRESULT DACOM_API FLuaFactory::CreateInstance(AGGDESC* Desc, void** Instance)
     }
 
     FLuaObject* Object = new (Memory) FLuaObject();
-    Object->BindOuter(LuaDesc);
+    Object->BindOuter(*reinterpret_cast<FAGGDESC14 const*>(Desc));
     *Instance = (ILua*)(Object);
     return GR_OK;
 }

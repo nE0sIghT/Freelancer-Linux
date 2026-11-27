@@ -13,5 +13,5 @@
 #include "lobject.h"
 #include "lstate.h"
 
-typedef char LuaStateSizeCheck[(sizeof(struct lua_State) == 0x7C) ? 1 : -1];
+typedef char LuaStateSizeCheck[(sizeof(struct lua_State) == (sizeof(void*) == 4 ? 0x7C : 0xE0)) ? 1 : -1];
 typedef char LuaTObjectSizeCheck[(sizeof(TObject) == 16) ? 1 : -1];
