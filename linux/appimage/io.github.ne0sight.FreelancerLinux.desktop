@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Freelancer Linux
+Name=Freelancer-Linux
 Comment=Native Linux port of Freelancer
 Exec=freelancer-linux
-Icon=freelancer-linux
+Icon=io.github.ne0sight.FreelancerLinux
 Categories=Game;
 Terminal=false
