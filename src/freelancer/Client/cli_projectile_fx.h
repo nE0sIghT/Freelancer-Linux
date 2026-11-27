@@ -18,6 +18,7 @@
 #include "engine_light.h"
 
 #include <cstddef>
+#include <cstdint>
 
 class FClientGameobj;     // client_gameobj.h
 class FClientBeamGameobj; // client_gameobj.h -- retail Beam (0xd4, FUN_0052dde0 alloc)
@@ -248,7 +249,8 @@ void CliEffectListCopyPayload(void* DstSlots, void const* SrcSlots);
 void GameLightSetFreeMotionOffset(FGameLight* Light, float const* Offset3);
 
 // FUN_005377c0 — explosion FX local transform (when SlotExplosionFx non-null).
-void CliExplosionAttachLocalXform(void* ExplosionFx, int EngineIndex, FTransform const* LocalXform);
+void CliExplosionAttachLocalXform(void* ExplosionFx, std::intptr_t EngineIndex,
+                                  FTransform const* LocalXform);
 
 // FUN_0053f340 (thiscall on the Beam, RET 8, non-virtual) -- the Beam's activate: beam effect
 // + light into the +0xc0 companion, insert it into the effect list, then Projectile slot 92

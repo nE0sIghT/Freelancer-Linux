@@ -1327,13 +1327,13 @@ FGameLight::FGameLight() : FEngineLight(-1)
     memset(&this->Anim, 0, sizeof(this->Anim));
     this->Anim.CurrentIndex = -1;
     this->Anim.Elapsed = -1.0f;
-    this->EngineIndex = 0xffffffffu;
+    this->EngineIndex = -1;
     // 0x0053752c..0x00537573: the 12-float transform at +0xf0 zeroed with +0xf0 / +0x100 /
     // +0x110 (indices 0 / 4 / 8, the 3x3 diagonal) = 1.0.
-    memset(this->LocalXform, 0, sizeof(this->LocalXform));
-    this->LocalXform[8] = 1.0f;
-    this->LocalXform[4] = 1.0f;
-    this->LocalXform[0] = 1.0f;
+    this->LocalXform = {};
+    this->LocalXform.Rotation.D[2][2] = 1.0f;
+    this->LocalXform.Rotation.D[1][1] = 1.0f;
+    this->LocalXform.Rotation.D[0][0] = 1.0f;
     // 0x00537579..0x0053758b: +0x120..+0x128 zeroed, then the GameLight vtable.
     this->Field120 = 0.0f;
     this->Field124 = 0.0f;
@@ -1600,7 +1600,7 @@ void GameLightTick(FGameLight* Light, float Dt)
     // 0x00537866..0x0053786d: TEST byte [+0xb4],8 / JZ -> nothing at all.
     if ((Light->Flags & 8u) == 0)
         return;
-    if (Light->EngineIndex == 0xffffffffu)
+    if (Light->EngineIndex == -1)
     {
         // 0x005378d8..0x0053792e: the three products stay on the FPU; the z product is
         // spilled to a float local (FSTP 0x00537906) before its add, x and y are added from
@@ -1620,14 +1620,14 @@ void GameLightTick(FGameLight* Light, float Dt)
         // 0x0053787e..0x0053788b: DALib::Engine vt+0xa0 (GetInstanceTransform) on +0xec, no
         // null test on the engine or the result.
         float* const InstRaw = DALib::Engine->GetInstanceTransform(
-            reinterpret_cast<void*>(static_cast<intptr_t>(Light->EngineIndex)));
+            reinterpret_cast<void*>(Light->EngineIndex));
         // 0x00537893..0x005378a1: DAT_006789c0, FUN_005b73e0 when still null.
         if (G_GameLightMath == nullptr)
             G_GameLightMath = Acquire3DMathEngine();
         // 0x005378a6..0x005378b6: vt+0x1c MulTransform(temp, instance, +0xf0).
         FTransform World;
         G_GameLightMath->MulTransform(World, *reinterpret_cast<FTransform const*>(InstRaw),
-                                      *reinterpret_cast<FTransform const*>(Light->LocalXform));
+                                      Light->LocalXform);
         // 0x005378b9..0x005378cf: copied to a second local, FUN_00410fe0(this, &copy).
         FTransform const Copy = World;
         EngineLightSetTransform((FEngineLight*)Light, &Copy.Rotation.D[0][0], &Copy.Translation.X);

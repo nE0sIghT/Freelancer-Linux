@@ -1199,14 +1199,14 @@ unsigned char CliCreateEffectWorldOneShotOn(FCliEffectFactory const* Factory,
     // Light: EngIndex==-1 → FUN_00410fe0(xform); else memcpy into +0xf0 (00504029..00504052).
     if (Light != nullptr)
     {
-        if (static_cast<int>(Light->EngineIndex) == -1)
+        if (Light->EngineIndex == -1)
         {
             EngineLightSetTransform((FEngineLight*)Light, &LocalXform->Rotation.D[0][0],
                                     &LocalXform->Translation.X);
         }
         else
         {
-            std::memcpy(Light->LocalXform, LocalXform, sizeof(FTransform));
+            Light->LocalXform = *LocalXform;
         }
         GameLightSetFreeMotionOffset(Light, Pos3);
     }

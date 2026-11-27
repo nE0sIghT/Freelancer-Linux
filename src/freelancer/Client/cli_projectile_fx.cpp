@@ -442,8 +442,7 @@ void CliEffectListDetachPart(void* ListOwnerPlus28, long PartIndex, FClientGameo
         ISoundSource* const Sound = static_cast<ISoundSource*>(Companion[1]);
 
         // 0x004fd250..0x004fd287: the node's engine instance -- the particle's (+0x40), else the
-        // sound's attach handle (slot 39), else, for a light-only node, the dword at absolute
-        // address 0x40 (`a1 40 00 00 00` at 0x004fd27f: retail faults there). A node with
+        // sound's attach handle (slot 39), else the light's attachment. A node with
         // nothing, or with instance -1, stays.
         long InstIndex = 0;
         if (Particle != nullptr)
@@ -451,7 +450,7 @@ void CliEffectListDetachPart(void* ListOwnerPlus28, long PartIndex, FClientGameo
         else if (Sound != nullptr)
             InstIndex = Sound->GetAttachHandle();
         else if (Companion[3] != nullptr)
-            InstIndex = *reinterpret_cast<long volatile*>(static_cast<uintptr_t>(0x40));
+            InstIndex = static_cast<FGameLight*>(Companion[3])->EngineIndex;
         else
             continue;
         if (InstIndex == -1)
@@ -507,20 +506,21 @@ void CliEffectListDetachPart(void* ListOwnerPlus28, long PartIndex, FClientGameo
     }
 }
 
-void CliExplosionAttachLocalXform(void* ExplosionFx, int EngineIndex, FTransform const* LocalXform)
+void CliExplosionAttachLocalXform(void* ExplosionFx, std::intptr_t EngineIndex,
+                                  FTransform const* LocalXform)
 {
     // FUN_005377c0 (thiscall on the game light, RET 8). No null test inside: all eight retail
     // call sites (0x0050314a, 0x005042c8, 0x0050442b, 0x005045e4, 0x0053f575, 0x005441c2,
     // 0x00545961, 0x005480fa) test the light (TEST/CMP ECX + JZ) before the CALL.
-    unsigned char* const Base = static_cast<unsigned char*>(ExplosionFx);
+    auto* const Light = static_cast<FGameLight*>(ExplosionFx);
 
     // 0x005377d1: +0xec = the engine index; 0x005377d7..0x005377e4: REP MOVSD 0xc -> +0xf0.
-    *reinterpret_cast<int*>(Base + 0xec) = EngineIndex;
-    std::memcpy(Base + 0xf0, LocalXform, sizeof(FTransform));
+    Light->EngineIndex = EngineIndex;
+    Light->LocalXform = *LocalXform;
 
     // 0x005377e6..0x005377f1: DALib::Engine vt+0xa0 (GetInstanceTransform) on the index.
     float* const InstRaw =
-        DALib::Engine->GetInstanceTransform(reinterpret_cast<void*>(static_cast<intptr_t>(EngineIndex)));
+        DALib::Engine->GetInstanceTransform(reinterpret_cast<void*>(EngineIndex));
 
     // 0x005377f9..0x00537807: DAT_006789c0, FUN_005b73e0 when still null.
     if (G_GameLightMath == nullptr)
@@ -529,18 +529,18 @@ void CliExplosionAttachLocalXform(void* ExplosionFx, int EngineIndex, FTransform
     // 0x0053780c..0x00537816: vt+0x1c MulTransform(temp, instance, +0xf0).
     FTransform World;
     G_GameLightMath->MulTransform(World, *reinterpret_cast<FTransform const*>(InstRaw),
-                                  *reinterpret_cast<FTransform const*>(Base + 0xf0));
+                                  Light->LocalXform);
 
     // 0x00537819..0x0053782f: the result copied to a second local, FUN_00410fe0(this, &copy)
     // -- the {Orient[9], Pos[3]} block is the FTransform's own layout.
     FTransform const Copy = World;
-    EngineLightSetTransform(static_cast<FEngineLight*>(ExplosionFx), &Copy.Rotation.D[0][0],
+    EngineLightSetTransform(Light, &Copy.Rotation.D[0][0],
                             &Copy.Translation.X);
 
     // 0x00537835..0x00537845: +0x120/+0x124/+0x128 = 0.
-    *reinterpret_cast<float*>(Base + 0x120) = 0.0f;
-    *reinterpret_cast<float*>(Base + 0x124) = 0.0f;
-    *reinterpret_cast<float*>(Base + 0x128) = 0.0f;
+    Light->Field120 = 0.0f;
+    Light->Field124 = 0.0f;
+    Light->Field128 = 0.0f;
 }
 
 void CliBeamActivateEffects(FClientBeamGameobj* This, Vector const* LookDir,

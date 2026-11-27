@@ -22,6 +22,7 @@
 // AddRefs the one it returns, and the light Releases (slot 9) the old one before overwriting.
 #include "graph_library.h"
 #include "common_metalist.h"
+#include "x86math.h"
 #include <cstdint>
 
 struct ICamera;
@@ -357,8 +358,8 @@ struct FGameLight : FEngineLight
     FGameLight* ListPrev;       // +0xCC
     int RefCount;               // +0xD0
     FGameLightAnimSlot Anim;    // +0xD4
-    unsigned EngineIndex;       // +0xEC  -1 none
-    float LocalXform[12];       // +0xF0
+    std::intptr_t EngineIndex;  // Engine instance, -1 when unbound
+    FTransform LocalXform;     // Light transform relative to the instance
     float Field120;             // +0x120 velocity/offset
     float Field124;             // +0x124
     float Field128;             // +0x128
@@ -367,7 +368,9 @@ struct FGameLight : FEngineLight
 static_assert(offsetof(FGameLight, RefCount) == (sizeof(void*) == 4 ? 0xd0 : 0xf8));
 static_assert(offsetof(FGameLight, Anim) == (sizeof(void*) == 4 ? 0xd4 : 0x100));
 static_assert(offsetof(FGameLight, Anim.Def) == (sizeof(void*) == 4 ? 0xdc : 0x110));
-static_assert(sizeof(FGameLight) == (sizeof(void*) == 4 ? 0x12c : 0x168));
+static_assert(offsetof(FGameLight, EngineIndex) == (sizeof(void*) == 4 ? 0xec : 0x128));
+static_assert(offsetof(FGameLight, LocalXform) == (sizeof(void*) == 4 ? 0xf0 : 0x130));
+static_assert(sizeof(FGameLight) == (sizeof(void*) == 4 ? 0x12c : 0x170));
 
 // A GameLight's vtable slot 2 (+8), the shape of every retail disable site
 // (`MOV EAX,[ECX]; CALL [EAX+8]` -- a raw scan finds no direct CALL FUN_005376f0).
