@@ -25,6 +25,7 @@
 
 #include "rpc_containers.h"
 #include "rpc_payloads.h"
+#include "portable_utf16.h"
 
 // Retail rpclocal imports COMMON.DLL::EquipDesc::is_internal (.rdata:06db30d8) and
 // ::make_internal (.rdata:06db3070) by name and uses them as the hardpoint gate on both
@@ -2623,21 +2624,12 @@ static_assert(offsetof(FPayloadServerCreateShip, Field_0x88) -
 static_assert(offsetof(FPayloadServerCreateShip, Field_0x98) -
                   offsetof(FPayloadServerCreateShip, Field_0x7c) == 0x98 - 0x7c,
               "the 127.0-quantized float is CREATESHIP payload+0x98");
-static_assert(offsetof(FPayloadServerCreateShip, DisplayNameLength) -
-                  offsetof(FPayloadServerCreateShip, Field_0x7c) == 0xb8 - 0x7c,
-              "the wide display name is length at payload+0xb8, buffer at +0xbc");
-static_assert(sizeof(FPayloadServerCreateShip) -
-                  offsetof(FPayloadServerCreateShip, Field_0x7c) == 0xcc - 0x7c,
-              "CREATESHIP's tail is 0x50 bytes (retail payload 0xcc)");
 static_assert(offsetof(FPayloadServerCreateSolar, NameASize) -
-                  offsetof(FPayloadServerCreateSolar, Field_0x7c) == 0x80 - 0x7c,
-              "FUN_06da1620 is handed &payload+0x80 for CREATESOLAR's first name block");
+                  offsetof(FPayloadServerCreateSolar, Field_0x7c) == 4);
 static_assert(offsetof(FPayloadServerCreateSolar, NameBSize) -
-                  offsetof(FPayloadServerCreateSolar, Field_0x7c) == 0x88 - 0x7c,
-              "FUN_06da1620 is handed &payload+0x88 for CREATESOLAR's second name block");
+                  offsetof(FPayloadServerCreateSolar, Field_0x7c) == (sizeof(void*) == 4 ? 0x0c : 0x10));
 static_assert(sizeof(FPayloadServerCreateSolar) -
-                  offsetof(FPayloadServerCreateSolar, Field_0x7c) == 0x98 - 0x7c,
-              "CREATESOLAR's tail is 0x1c bytes (retail payload 0x98)");
+                  offsetof(FPayloadServerCreateSolar, Field_0x7c) == (sizeof(void*) == 4 ? 0x1c : 0x28));
 
 // The create-object encoders inline this pair twice each: a dword byte-count followed by
 // that many raw bytes -- 06d9803b/06d9807e and 06d980d8/06d9811d for CREATESHIP,
@@ -2732,13 +2724,13 @@ unsigned int RpcEncodeServerCreateShip(FPacketBase& Packet, unsigned char** Buff
             return Stream.GetError();
         }
         if (!SinglePlayer()) {                                           // 06d97f6b / 06d97f73
-            // 06d97f7f writes the LOW BYTE of the dword length but 06d97fbf copies
-            // `length * 2` bytes off the full dword. Retail's own desynchronisation for
-            // a name of 128 characters or more; reproduced, not quietly repaired.
-            if (!Stream.PutByte((unsigned char)(Wire->DisplayNameLength & 0xffu))) {
-                return Stream.GetError();
+            if (Wire->DisplayName.size() > std::numeric_limits<unsigned char>::max()) {
+                return Packet.MarshalError = FRpcMarshalStream::kEncodeOverflow;
             }
-            if (!Stream.PutBytes(Wire->DisplayName, Wire->DisplayNameLength * 2u)) {
+            const auto Count = static_cast<unsigned char>(Wire->DisplayName.size());
+            const auto Bytes = PortableUtf16::Bytes(Wire->DisplayName);
+            if (!Stream.PutByte(Count) ||
+                !Stream.PutBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()))) {
                 return Stream.GetError();
             }
         }
@@ -2830,20 +2822,11 @@ unsigned int RpcDecodeServerCreateShip(FPacketBase& Packet, const unsigned char*
             if (!Stream.GetByte(LengthByte)) {                           // 06d9845c
                 return Stream.GetError();
             }
-            // 06d98461 `MOVSX EAX,CL` -- retail SIGN-extends this count and uses the
-            // signed value for the stored length (06d98469), for `operator new(2*n + 2)`
-            // (06d98464 / 06d9846f, bare, stored unchecked at 06d98474) and for the byte
-            // run (06d98486 SHL, 06d984c3 REP MOVS). A byte of 0x80..0xff therefore
-            // wraps the cursor backwards past the bound check and copies a wrapped
-            // count -- reproduced as it is, like retail.
-            const unsigned int Length = (unsigned int)(int)(signed char)LengthByte;
-            Wire->DisplayNameLength = Length;                            // 06d98469
-            Wire->DisplayName = static_cast<wchar_t*>(
-                ::operator new((Length * 2u) + 2u, std::nothrow));       // 06d9846f
-            if (!Stream.GetBytes(Wire->DisplayName, Length * 2u)) {      // 06d9847a / 06d984c3
+            std::string Bytes(static_cast<unsigned int>(LengthByte) * 2u, '\0');
+            if (!Stream.GetBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()))) {
                 return Stream.GetError();
             }
-            Wire->DisplayName[Length] = L'\0';                           // 06d984e1
+            Wire->DisplayName = PortableUtf16::ReadLE(Bytes.data(), LengthByte);
         }
     } else if (!SinglePlayer()) {                                        // 06d98587 / 06d9858f
         if (!RpcGetSizedBlock(Stream, Wire->NameASize, Wire->NameABuffer)) {

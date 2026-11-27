@@ -119,8 +119,7 @@ public:
 FRpcCreateObjectPacket::~FRpcCreateObjectPacket() {
 }
 
-static_assert(sizeof(FRpcCreateObjectPacket) == 0x20u,
-              "the create-object header is the payload's first member, at +0x20");
+static_assert(sizeof(FRpcCreateObjectPacket) == sizeof(FPacketBase));
 
 // The native packet body starts with the payload object the codec expects.
 template<typename TPayload, auto EncodePayload, auto DecodePayload>
@@ -673,18 +672,12 @@ public:
         Wire.NameABuffer = nullptr;       // 06d9cd4d  +0xcc
         Wire.NameBSize = 0;               // 06d9cd53  +0xd0
         Wire.NameBBuffer = nullptr;       // 06d9cd59  +0xd4
-        Wire.DisplayNameLength = 0;       // 06d9cd5f  +0xd8
-        Wire.DisplayName = nullptr;       // 06d9cd65  +0xdc
         Wire.Affiliation = 0;             // 06d9cd6b  +0xe0
         Wire.Attitude = 0.0f;             // 06d9cd71  +0xe4
         Wire.Field_0xc8 = 0;              // 06d9cd77  byte +0xe8
     }
     // FUN_06d97b90
     ~FPacket_FLPACKET_SERVER_CREATESHIP() override {
-        if (Wire.DisplayName != nullptr) {                     // 06d97bab..06d97bc3 (+0xdc)
-            ::operator delete(Wire.DisplayName);
-            Wire.DisplayName = nullptr;
-        }
         if (Wire.NameBBuffer != nullptr) {                     // 06d97bd1..06d97bdc (+0xd4)
             ::operator delete(Wire.NameBBuffer);
         }
@@ -704,8 +697,8 @@ public:
     }
     FPayloadServerCreateShip Wire;   // +0x20; retail's class is operator new(0xec)
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_CREATESHIP) == 0x20u + sizeof(FPayloadServerCreateShip),
-              "FLPACKET_SERVER_CREATESHIP: the payload member starts at +0x20");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_CREATESHIP) ==
+              sizeof(FPacketBase) + sizeof(FPayloadServerCreateShip));
 
 // FLPACKET_SERVER_REQUEST_RETURNED -- id 0x20044, registered at 06d9bcfb.
 // Factory FUN_06d9d3d0: operator new(0x28) + ctor FUN_06d9d410. Vtable .rdata:06db50cc =
@@ -1626,8 +1619,8 @@ public:
     }
     FPayloadServerCreateSolar Wire;   // +0x20; retail's class is operator new(0xb8)
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_CREATESOLAR) == 0x20u + sizeof(FPayloadServerCreateSolar),
-              "FLPACKET_SERVER_CREATESOLAR: the payload member starts at +0x20");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_CREATESOLAR) ==
+              sizeof(FPacketBase) + sizeof(FPayloadServerCreateSolar));
 
 // FLPACKET_SERVER_SETCOLLISIONGROUPS -- id 0x20048, registered at 06d9c239.
 // Factory FUN_06d9e870: operator new(0x2c) + ctor FUN_06d9e8b0. Vtable .rdata:06db52ac =

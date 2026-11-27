@@ -627,8 +627,7 @@ struct FRpcCreateObjectHead {
     FRpcEquipWireHandle Equipment;          // +0x50    packet+0x70, FUN_06d91580's this
 };
 
-static_assert(sizeof(FRpcCreateObjectHead) == 0x54,
-              "the create-object head ends at packet+0x74, where the collision list starts");
+static_assert(sizeof(FRpcCreateObjectHead) == (sizeof(void*) == 4 ? 0x54 : 0x60));
 
 struct FRpcCreateObjectWire : FRpcCreateObjectHead {
     // packet+0x74. Retail constructs this one through Common.dll rather than inline --
@@ -769,8 +768,7 @@ struct FPayloadServerCreateSolar {
     unsigned int Affiliation;       // +0x90    Reputation::Vibe::GetAffiliation out
     float Attitude;                 // +0x94    Reputation::Vibe::AttitudeTowards out
 };
-// Retail's payload is 0x98 (operator new(0xb8)); the port's is sizeof(FRpcCreateObjectWire)
-// + 0x1c, the tail offsets being asserted relative to Field_0x7c in rpc_containers.cpp.
+// The name blocks and reputation fields are serialized by member.
 
 // The caller-side record is CSolarCreateInfo (src/include/server_createinfo.h). The
 // receiver static is .data:0x06dbb838; its one-time init (06d82c83..06d82d73) is that
@@ -828,8 +826,7 @@ struct FPayloadServerCreateShip {
     void* NameABuffer;              // +0xac
     unsigned int NameBSize;         // +0xb0
     void* NameBBuffer;              // +0xb4
-    unsigned int DisplayNameLength; // +0xb8    wcslen, written but never read back
-    wchar_t* DisplayName;           // +0xbc    operator new((len*2)+2) + wcscpy
+    std::u16string DisplayName;     // UTF-16 name, excluding the terminator
     unsigned int Affiliation;       // +0xc0
     float Attitude;                 // +0xc4
     unsigned char Field_0xc8;       // +0xc8 <- src+0xa8  (06d8950a read / 06d89514 store,
@@ -837,8 +834,7 @@ struct FPayloadServerCreateShip {
                                     //        the old 06d894f2 was inside 06d894ee)
     unsigned char Pad_0xc9[3];      // +0xc9
 };
-// Retail's payload is 0xcc (operator new(0xec)); the port's is sizeof(FRpcCreateObjectWire)
-// + 0x50, the tail offsets being asserted relative to Field_0x7c in rpc_containers.cpp.
+// Members serialized as contiguous fields are checked in rpc_containers.cpp.
 
 // The caller-side record is CShipCreateInfo (src/include/server_createinfo.h). The
 // receiver static is .data:0x06dbb940; its one-time init (06d81fe3..06d82017) is that

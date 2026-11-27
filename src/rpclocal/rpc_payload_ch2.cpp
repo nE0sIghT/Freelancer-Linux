@@ -2612,27 +2612,11 @@ static bool MarshalCreateShip(FPacketBase* Packet, const FRpcArg* Args,
     FmtStr NameB;
     wchar_t const* DisplayName = nullptr;
     Reputation::Vibe::GetName(Wire->Common.VibeGroupId, NameA, NameB, DisplayName);
-    // 06d895f1 `CMP EAX,EBX` / 06d895f3 `JZ` then 06d895f6 wcslen: a non-empty
-    // display name is shipped INSTEAD of the two flattened FmtStrs, which then stay
-    // null/zero.
-    unsigned int DisplayLength = 0;
-    if (DisplayName != nullptr) {
-        while (DisplayName[DisplayLength] != L'\0') {
-            ++DisplayLength;
-        }
-    }
-    if (DisplayLength == 0) {
+    if (DisplayName != nullptr && *DisplayName != L'\0') {
+        Wire->DisplayName = PortableUtf16::Encode(DisplayName);
+    } else {
         Wire->NameABuffer = RpcFlattenFmtStr(NameA, Wire->NameASize);
         Wire->NameBBuffer = RpcFlattenFmtStr(NameB, Wire->NameBSize);
-    } else {
-        // FUN_06d97ce0: pkt+0xd8 = wcslen, pkt+0xdc = operator new((len*2)+2) + wcscpy.
-        wchar_t* Copy = static_cast<wchar_t*>(
-            ::operator new((DisplayLength * 2u) + 2u, std::nothrow));   // 06d97cfe, bare
-        for (unsigned int i = 0; i <= DisplayLength; ++i) {
-            Copy[i] = DisplayName[i];
-        }
-        Wire->DisplayNameLength = DisplayLength;
-        Wire->DisplayName = Copy;
     }
     Reputation::Vibe::GetAffiliation(Wire->Common.VibeGroupId,
                                      Wire->Affiliation, false);          // 06d896fa
@@ -2673,8 +2657,9 @@ static bool DeliverCreateShip(const FPacketBase* Packet, IClient* Client, IChatC
         RpcUnflattenFmtStr(NameB, Wire->NameBBuffer, Wire->NameBSize);   // 06d821a0
         Reputation::Vibe::EnsureExists(Wire->Common.VibeGroupId);        // 06d821a6
         // 06d821ac: unlike CREATESOLAR this one really does pass the wide name on.
+        const auto DisplayName = PortableUtf16::Decode(Wire->DisplayName);
         Reputation::Vibe::SetName(Wire->Common.VibeGroupId, NameA, NameB,
-                                  Wire->DisplayName);
+                                  DisplayName.empty() ? nullptr : DisplayName.c_str());
         Reputation::Vibe::SetAffiliation(Wire->Common.VibeGroupId,
                                          Wire->Affiliation, false);      // 06d821cd
         Reputation::Vibe::SetAttitudeTowardsPlayer(Wire->Common.VibeGroupId,
