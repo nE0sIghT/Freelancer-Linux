@@ -59,7 +59,7 @@ private:
     WinObject& operator=(WinObject const&) = delete;
 };
 
-static_assert(sizeof(WinObject) == 0xac, "retail WinObject is 0xac bytes");
-static_assert(offsetof(WinObject, MeshHolder) == 0x7c, "WinObject +0x7c mesh holder");
-static_assert(offsetof(WinObject, DrawFlags) == 0xa4, "WinObject +0xa4 draw flags");
-static_assert(offsetof(WinObject, TintRgba) == 0xa5, "WinObject +0xa5 tint");
+static_assert(sizeof(WinObject) == (sizeof(void*) == 4 ? 0xac : 0xe0), "retail WinObject is 0xac bytes");
+static_assert(offsetof(WinObject, MeshHolder) == (sizeof(void*) == 4 ? 0x7c : 0x98), "WinObject +0x7c mesh holder");
+static_assert(offsetof(WinObject, DrawFlags) == (sizeof(void*) == 4 ? 0xa4 : 0xd8), "WinObject +0xa4 draw flags");
+static_assert(offsetof(WinObject, TintRgba) == (sizeof(void*) == 4 ? 0xa5 : 0xd9), "WinObject +0xa5 tint");

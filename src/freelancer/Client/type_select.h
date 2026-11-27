@@ -54,8 +54,8 @@ public:
     int Command; // +0xec -- the slot 23 argument sent on a click
 };
 
-static_assert(sizeof(TextMsgButton) == 0xf0, "retail TextMsgButton is 0xf0 bytes");
-static_assert(offsetof(TextMsgButton, Command) == 0xec, "TextMsgButton +0xec command");
+static_assert(sizeof(TextMsgButton) == (sizeof(void*) == 4 ? 0xf0 : 0x140), "retail TextMsgButton is 0xf0 bytes");
+static_assert(offsetof(TextMsgButton, Command) == (sizeof(void*) == 4 ? 0xec : 0x13c), "TextMsgButton +0xec command");
 
 class TypeSelect : public Win3D, public EventHandler
 {
@@ -101,16 +101,16 @@ private:
     unsigned char ProbeMultiplayerAvailable();
 };
 
-static_assert(offsetof(TypeSelect, NextState) == 0x80, "TypeSelect +0x80 next state");
-static_assert(offsetof(TypeSelect, Buttons) == 0x84, "TypeSelect +0x84 buttons");
-static_assert(offsetof(TypeSelect, Statics) == 0x534, "TypeSelect +0x534 statics");
-static_assert(offsetof(TypeSelect, Version) == 0x548, "TypeSelect +0x548 version");
-static_assert(offsetof(TypeSelect, SensApi) == 0x54c, "TypeSelect +0x54c sensapi");
-static_assert(offsetof(TypeSelect, AnimTime) == 0x560, "TypeSelect +0x560 anim time");
-static_assert(offsetof(TypeSelect, PendingCommand) == 0x568, "TypeSelect +0x568 command");
-static_assert(offsetof(TypeSelect, bAnimating) == 0x56c, "TypeSelect +0x56c animating");
-static_assert(offsetof(TypeSelect, Phase) == 0x570, "TypeSelect +0x570 phase");
-static_assert(sizeof(TypeSelect) == 0x578, "retail TypeSelect is 0x578 bytes");
+static_assert(offsetof(TypeSelect, NextState) == (sizeof(void*) == 4 ? 0x80 : 0xa0), "TypeSelect +0x80 next state");
+static_assert(offsetof(TypeSelect, Buttons) == (sizeof(void*) == 4 ? 0x84 : 0xa8), "TypeSelect +0x84 buttons");
+static_assert(offsetof(TypeSelect, Statics) == (sizeof(void*) == 4 ? 0x534 : 0x6e8), "TypeSelect +0x534 statics");
+static_assert(offsetof(TypeSelect, Version) == (sizeof(void*) == 4 ? 0x548 : 0x710), "TypeSelect +0x548 version");
+static_assert(offsetof(TypeSelect, SensApi) == (sizeof(void*) == 4 ? 0x54c : 0x718), "TypeSelect +0x54c sensapi");
+static_assert(offsetof(TypeSelect, AnimTime) == (sizeof(void*) == 4 ? 0x560 : 0x738), "TypeSelect +0x560 anim time");
+static_assert(offsetof(TypeSelect, PendingCommand) == (sizeof(void*) == 4 ? 0x568 : 0x740), "TypeSelect +0x568 command");
+static_assert(offsetof(TypeSelect, bAnimating) == (sizeof(void*) == 4 ? 0x56c : 0x744), "TypeSelect +0x56c animating");
+static_assert(offsetof(TypeSelect, Phase) == (sizeof(void*) == 4 ? 0x570 : 0x748), "TypeSelect +0x570 phase");
+static_assert(sizeof(TypeSelect) == (sizeof(void*) == 4 ? 0x578 : 0x750), "retail TypeSelect is 0x578 bytes");
 
 // DAT_0067b780.
 TypeSelect& GetTypeSelect();

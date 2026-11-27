@@ -70,9 +70,9 @@ private:
     UiTextMsgButton& operator=(UiTextMsgButton const&) = delete;
 };
 
-static_assert(sizeof(UiTextMsgButton) == 0x4c8, "FUN_0059c580 allocates 0x4c8");
-static_assert(offsetof(UiTextMsgButton, bInteractive) == 0x498, "UITextMsgButton +0x498");
-static_assert(offsetof(UiTextMsgButton, MessageArg) == 0x4a4, "UITextMsgButton +0x4a4");
-static_assert(offsetof(UiTextMsgButton, CaptionBodyList) == 0x4a8, "UITextMsgButton +0x4a8");
-static_assert(offsetof(UiTextMsgButton, TextBodyList) == 0x4b4, "UITextMsgButton +0x4b4");
-static_assert(offsetof(UiTextMsgButton, CaptionAttrs) == 0x4c0, "UITextMsgButton +0x4c0");
+static_assert(sizeof(UiTextMsgButton) == (sizeof(void*) == 4 ? 0x4c8 : 0x5d0), "FUN_0059c580 allocates 0x4c8");
+static_assert(offsetof(UiTextMsgButton, bInteractive) == (sizeof(void*) == 4 ? 0x498 : 0x57c), "UITextMsgButton +0x498");
+static_assert(offsetof(UiTextMsgButton, MessageArg) == (sizeof(void*) == 4 ? 0x4a4 : 0x588), "UITextMsgButton +0x4a4");
+static_assert(offsetof(UiTextMsgButton, CaptionBodyList) == (sizeof(void*) == 4 ? 0x4a8 : 0x590), "UITextMsgButton +0x4a8");
+static_assert(offsetof(UiTextMsgButton, TextBodyList) == (sizeof(void*) == 4 ? 0x4b4 : 0x5a8), "UITextMsgButton +0x4b4");
+static_assert(offsetof(UiTextMsgButton, CaptionAttrs) == (sizeof(void*) == 4 ? 0x4c0 : 0x5c0), "UITextMsgButton +0x4c0");

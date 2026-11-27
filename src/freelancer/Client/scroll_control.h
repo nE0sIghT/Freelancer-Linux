@@ -51,9 +51,9 @@ struct FScrollControlPart
     FTransform Hp;               // +0x74 "<part>_hp" -- the parent's hardpoint (identity if none)
 };
 
-static_assert(sizeof(FScrollControlPart) == 0xa4, "ScrollControl part stride 0xa4");
-static_assert(offsetof(FScrollControlPart, Xform) == 0x34, "part +0x34 transform");
-static_assert(offsetof(FScrollControlPart, Hp) == 0x74, "part +0x74 hardpoint transform");
+static_assert(sizeof(FScrollControlPart) == (sizeof(void*) == 4 ? 0xa4 : 0xc0), "ScrollControl part stride 0xa4");
+static_assert(offsetof(FScrollControlPart, Xform) == (sizeof(void*) == 4 ? 0x34 : 0x4c), "part +0x34 transform");
+static_assert(offsetof(FScrollControlPart, Hp) == (sizeof(void*) == 4 ? 0x74 : 0x8c), "part +0x74 hardpoint transform");
 
 class ScrollControl : public WinControl
 {
@@ -142,16 +142,16 @@ private:
     ScrollControl& operator=(ScrollControl const&) = delete;
 };
 
-static_assert(sizeof(ScrollControl) == 0x67c, "retail ScrollControl is 0x67c bytes (0x00583508)");
-static_assert(offsetof(ScrollControl, Back) == 0x32c, "ScrollControl +0x32c back");
-static_assert(offsetof(ScrollControl, Next) == 0x3d0, "ScrollControl +0x3d0 next");
-static_assert(offsetof(ScrollControl, Prev) == 0x474, "ScrollControl +0x474 prev");
-static_assert(offsetof(ScrollControl, ThumbHolder) == 0x518, "ScrollControl +0x518 thumb");
-static_assert(offsetof(ScrollControl, ThumbXform) == 0x5b8, "ScrollControl +0x5b8 thumb xform");
-static_assert(offsetof(ScrollControl, ThumbHp1) == 0x628, "ScrollControl +0x628 thumb hp1");
-static_assert(offsetof(ScrollControl, MinRange) == 0x658, "ScrollControl +0x658 min");
-static_assert(offsetof(ScrollControl, RepeatTime) == 0x670, "ScrollControl +0x670 repeat time");
-static_assert(offsetof(ScrollControl, bPageTowardMin) == 0x67b, "ScrollControl +0x67b");
+static_assert(sizeof(ScrollControl) == (sizeof(void*) == 4 ? 0x67c : 0x728), "retail ScrollControl is 0x67c bytes (0x00583508)");
+static_assert(offsetof(ScrollControl, Back) == (sizeof(void*) == 4 ? 0x32c : 0x368), "ScrollControl +0x32c back");
+static_assert(offsetof(ScrollControl, Next) == (sizeof(void*) == 4 ? 0x3d0 : 0x428), "ScrollControl +0x3d0 next");
+static_assert(offsetof(ScrollControl, Prev) == (sizeof(void*) == 4 ? 0x474 : 0x4e8), "ScrollControl +0x474 prev");
+static_assert(offsetof(ScrollControl, ThumbHolder) == (sizeof(void*) == 4 ? 0x518 : 0x5a8), "ScrollControl +0x518 thumb");
+static_assert(offsetof(ScrollControl, ThumbXform) == (sizeof(void*) == 4 ? 0x5b8 : 0x660), "ScrollControl +0x5b8 thumb xform");
+static_assert(offsetof(ScrollControl, ThumbHp1) == (sizeof(void*) == 4 ? 0x628 : 0x6d0), "ScrollControl +0x628 thumb hp1");
+static_assert(offsetof(ScrollControl, MinRange) == (sizeof(void*) == 4 ? 0x658 : 0x700), "ScrollControl +0x658 min");
+static_assert(offsetof(ScrollControl, RepeatTime) == (sizeof(void*) == 4 ? 0x670 : 0x718), "ScrollControl +0x670 repeat time");
+static_assert(offsetof(ScrollControl, bPageTowardMin) == (sizeof(void*) == 4 ? 0x67b : 0x723), "ScrollControl +0x67b");
 
 // DAT_0067c4c4 -- set while a ScrollControl drags its thumb (0x0058304a), cleared by the dtor,
 // Update and MouseEvent; retail never reads it.

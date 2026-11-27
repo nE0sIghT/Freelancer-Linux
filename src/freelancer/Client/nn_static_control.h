@@ -110,11 +110,11 @@ private:
     NnStaticControl& operator=(NnStaticControl const&) = delete;
 };
 
-static_assert(offsetof(NnStaticControl, CurRoll) == 0x32c, "StaticControl +0x32c");
-static_assert(offsetof(NnStaticControl, StartYpr) == 0x338, "StaticControl +0x338");
-static_assert(offsetof(NnStaticControl, bNoMeshRender) == 0x344, "StaticControl +0x344");
-static_assert(offsetof(NnStaticControl, bZClear) == 0x34c, "StaticControl +0x34c");
-static_assert(offsetof(NnStaticControl, Camera) == 0x350, "StaticControl +0x350");
-static_assert(offsetof(NnStaticControl, MeshColour) == 0x410, "StaticControl +0x410");
-static_assert(offsetof(NnStaticControl, ForceRadius) == 0x418, "StaticControl +0x418");
-static_assert(offsetof(NnStaticControl, RotationSpeed) == 0x41c, "StaticControl +0x41c");
+static_assert(offsetof(NnStaticControl, CurRoll) == (sizeof(void*) == 4 ? 0x32c : 0x364), "StaticControl +0x32c");
+static_assert(offsetof(NnStaticControl, StartYpr) == (sizeof(void*) == 4 ? 0x338 : 0x370), "StaticControl +0x338");
+static_assert(offsetof(NnStaticControl, bNoMeshRender) == (sizeof(void*) == 4 ? 0x344 : 0x37c), "StaticControl +0x344");
+static_assert(offsetof(NnStaticControl, bZClear) == (sizeof(void*) == 4 ? 0x34c : 0x384), "StaticControl +0x34c");
+static_assert(offsetof(NnStaticControl, Camera) == (sizeof(void*) == 4 ? 0x350 : 0x388), "StaticControl +0x350");
+static_assert(offsetof(NnStaticControl, MeshColour) == (sizeof(void*) == 4 ? 0x410 : 0x450), "StaticControl +0x410");
+static_assert(offsetof(NnStaticControl, ForceRadius) == (sizeof(void*) == 4 ? 0x418 : 0x458), "StaticControl +0x418");
+static_assert(offsetof(NnStaticControl, RotationSpeed) == (sizeof(void*) == 4 ? 0x41c : 0x45c), "StaticControl +0x41c");
