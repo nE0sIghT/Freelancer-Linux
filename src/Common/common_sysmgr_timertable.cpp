@@ -131,10 +131,17 @@ bool TimerTableMissileWithinReaction08(SystemManagerTimerTable const* Self)
 // ============================================================================
 // SystemManagerTimerTable — Common.dll.c 0x062e6af0 (FUN_062e6af0), item 1792.
 // ============================================================================
+struct SystemManagerTimerListNode
+{
+    SystemManagerTimerListNode* Next;
+    SystemManagerTimerListNode* Prev;
+    BaseWatcher Watcher;
+};
+
+static_assert(sizeof(SystemManagerTimerListNode) == 4 * sizeof(void*));
+
 void ConstructSystemManagerTimerTable(SystemManagerTimerTable* Self)
 {
-    std::memset(Self, 0, sizeof(*Self));
-
     SustainedThresholdTimer* const Timers = Self->Timers;
     for (int i = 0; i < 11; ++i)
     {
@@ -146,11 +153,9 @@ void ConstructSystemManagerTimerTable(SystemManagerTimerTable* Self)
 
     Self->UnknownScale_0xD8 = 0.5f;
 
-    // Retail: operator_new(0x10) then Node[0]=Node; Node[4]=Node; -- an empty,
-    // self-referential 2-pointer circular-list sentinel head.
-    void** Node = static_cast<void**>(::operator new(0x10));
-    Node[0] = Node;
-    Node[1] = Node;
+    auto* const Node = new SystemManagerTimerListNode{};
+    Node->Next = Node;
+    Node->Prev = Node;
     Self->ListHeadNode = Node;
     Self->ListCount = 0;
 
@@ -165,20 +170,20 @@ namespace
     // count decremented; then the head sentinel is freed and head/count are zeroed.
     void DestroySystemManagerTimerList(SystemManagerTimerTable* Self)
     {
-        void** const Head = static_cast<void**>(Self->ListHeadNode);
-        void** Node = static_cast<void**>(Head[0]);
+        auto* const Head = Self->ListHeadNode;
+        if (Head == nullptr)
+            return;
+        auto* Node = Head->Next;
         while (Node != Head)
         {
-            void** const Next = static_cast<void**>(Node[0]);
-            void** const Prev = static_cast<void**>(Node[1]);
-            Prev[0] = Next;                                  // .text:062d4ca9
-            Next[1] = Prev;                                  // .text:062d4cb3
-            reinterpret_cast<BaseWatcher*>(Node + 2)->~BaseWatcher();
-            ::operator delete(Node);
+            auto* const Next = Node->Next;
+            Node->Prev->Next = Next;
+            Next->Prev = Node->Prev;
+            delete Node;
             --Self->ListCount;
             Node = Next;
         }
-        ::operator delete(Head);                             // .text:062d4cd4
+        delete Head;
         Self->ListHeadNode = nullptr;
         Self->ListCount = 0;
     }
@@ -189,7 +194,7 @@ namespace
 // the Targets buffer (+0x10) freed and +0x10 / +0x14 / +0x18 zeroed.
 SystemManagerTimerTable::~SystemManagerTimerTable()
 {
-    reinterpret_cast<BaseWatcher*>(BestCandidateWatcherBytes)->set(nullptr);
+    BestCandidateWatcher.set(nullptr);
     DestroySystemManagerTimerList(this);
     ::operator delete(Targets.Begin);
     Targets.Begin = nullptr;
@@ -206,29 +211,13 @@ SystemManagerTimerTable::~SystemManagerTimerTable()
 // instructions -- see each comment for the specific evidence.
 // ============================================================================
 
-namespace
-{
-    // Doubly-linked circular list node used by AppendSystemManagerTimerListEntry:
-    // {next, prev, embedded BaseWatcher payload} -- 0x10 bytes total, matching
-    // both the sentinel's own operator_new(0x10) in ConstructSystemManagerTimerTable
-    // and this function's own operator_new(0x10) (Common.dll.txt:245432-245434).
-    struct SystemManagerTimerListNode
-    {
-        SystemManagerTimerListNode* Next;  // +0x00
-        SystemManagerTimerListNode* Prev;  // +0x04
-        unsigned char Watcher[8];          // +0x08, BaseWatcher-sized payload
-    };
-}
-
 // FUN_062e8720, item 1808. Raw disasm Common.dll.txt 245394-245473, thiscall
 // (`this` = SystemManager+0x34), `RET 4`. Sole caller: IBehaviorManager::Slot00
 // case 6 (.text:062d4287-062d4291), with the event's Data -- the {OwnerId,
 // missile id} id block Server's StarSystem::create_guided sends
 // (Server.dll .text:06d09986-06d099ae). Data is NOT an object: the missile is
 // looked up by id through the IObjDB this table holds at +0x00.
-// Retail wraps this in a manual SEH frame (state 0 -> 1 -> 2 -> -1) purely so
-// the scratch BaseWatcher is torn down on an exception from operator new or
-// the node's watcher ctor; C++ RAII on Scratch gives the same guarantee.
+// Allocate the node before binding its watcher and linking it to the list.
 void AppendSystemManagerTimerListEntry(SystemManagerTimerTable* Self, void* Source)
 {
     // .text:062e872e-062e8741: param tested for 0 -> return.
@@ -242,41 +231,12 @@ void AppendSystemManagerTimerListEntry(SystemManagerTimerTable* Self, void* Sour
     unsigned const* const IdBlock = static_cast<unsigned const*>(Source);
     IObjRW* const Candidate = Self->ObjectDb->FindById(IdBlock + 1);
 
-    // .text:062e8752-062e877a: the scratch watcher (zeroed inline), then
-    // set_pointer(Candidate+8) when Candidate and Candidate+8 are both non-0.
-    BaseWatcher Scratch;
-    if (Candidate != nullptr)
-    {
-        Watchable* const Target =
-            reinterpret_cast<Watchable*>(reinterpret_cast<unsigned char*>(Candidate) + 8);
-        if (Target != nullptr)
-            Scratch.set(Target);
-    }
-
-    // .text:062e8781-062e87ad: std::list _Buynode(Head, Head->Prev) -- a null
-    // Prev means the new node itself (.text:062e879c-062e87a2); then
-    // Head->Prev = node, node->Prev->Next = node.
-    SystemManagerTimerListNode* const Head = static_cast<SystemManagerTimerListNode*>(Self->ListHeadNode);
-    SystemManagerTimerListNode* Prev = Head->Prev;
-
-    SystemManagerTimerListNode* const NewNode =
-        static_cast<SystemManagerTimerListNode*>(::operator new(sizeof(SystemManagerTimerListNode)));
-    NewNode->Next = Head;
-    if (Prev == nullptr)
-        Prev = NewNode;
-    NewNode->Prev = Prev;
-    Head->Prev = NewNode;
-    NewNode->Prev->Next = NewNode;
-
-    // .text:062e87af-062e87ca: FUN_062ed070(node+8, &Scratch) -- the watcher
-    // copy-ctor overload, reading Scratch's first dword (its watched pointer).
-    Watchable* ScratchTarget = const_cast<Watchable*>(Scratch.target());
-    new (NewNode->Watcher) BaseWatcher(&ScratchTarget);
-
-    ++Self->ListCount;                                       // .text:062e87cf-062e87dc
-
-    // .text:062e87d5-062e87f2: Scratch released (set_pointer(0) when watching).
-    Scratch.set(nullptr);
+    auto* const Head = Self->ListHeadNode;
+    auto* const Node = new SystemManagerTimerListNode{Head, Head->Prev, {}};
+    Node->Watcher.set(Candidate);
+    Head->Prev->Next = Node;
+    Head->Prev = Node;
+    ++Self->ListCount;
 }
 
 // FUN_062e86d0, item 1807. Common.dll.c 118521-118534 / raw disasm
@@ -529,10 +489,8 @@ bool RefreshSystemManagerTimerThresholdsFromPersonality(SystemManagerTimerTable*
 // ============================================================================
 void UpdateSystemManagerCandidateScan(SystemManagerTimerTable* Self, float /*UnusedArg*/)
 {
-    BaseWatcher* const BestWatcher =
-        reinterpret_cast<BaseWatcher*>(Self->BestCandidateWatcherBytes);
-
-    BestWatcher->set(nullptr);                       // .text:062e6d4f
+    auto& BestWatcher = Self->BestCandidateWatcher;
+    BestWatcher.set(nullptr);
 
     float const kNoCandidate = 3.402823466e38f;      // 0x7f7fffff == FLT_MAX
 
@@ -544,8 +502,7 @@ void UpdateSystemManagerCandidateScan(SystemManagerTimerTable* Self, float /*Unu
         return;
     }
 
-    SystemManagerTimerListNode* const Head =
-        static_cast<SystemManagerTimerListNode*>(Self->ListHeadNode);
+    auto* const Head = Self->ListHeadNode;
     SystemManagerTimerListNode* Cur = Head->Next;
     if (Cur == Head)
     {
@@ -559,23 +516,13 @@ void UpdateSystemManagerCandidateScan(SystemManagerTimerTable* Self, float /*Unu
 
     while (true)
     {
-        BaseWatcher* const NodeWatcher = reinterpret_cast<BaseWatcher*>(Cur->Watcher);
-        Watchable const* const Watched = NodeWatcher->target();
-
-        // .text:062e6d84/062e6d92: null OR the literal 8 sentinel (`EAX-8 == 0`)
-        // means this node's target is gone -- unlink, destroy, free, and keep
-        // walking. This is the list's garbage collector.
-        if (Watched == nullptr || reinterpret_cast<std::uintptr_t>(Watched) == 8)
+        Watchable const* const Watched = Cur->Watcher.target();
+        if (Watched == nullptr)
         {
-            SystemManagerTimerListNode* const Next = Cur->Next;   // LAB_062e6eb7
-            SystemManagerTimerListNode* const Prev = Cur->Prev;
-            Prev->Next = Next;                       // 062e6ebd
-            Next->Prev = Prev;                       // 062e6ec7
-            NodeWatcher->~BaseWatcher();             // 062e6eca FUN_062b57e0 with flag 0
-            // .text:062e6ed0 FUN_06391d5a: Common's statically linked
-            // operator delete (`PUSH [ESP+4]; CALL free; POP ECX; RET`), the
-            // pair of the operator new in AppendSystemManagerTimerListEntry.
-            ::operator delete(Cur);
+            auto* const Next = Cur->Next;
+            Cur->Prev->Next = Next;
+            Next->Prev = Cur->Prev;
+            delete Cur;
             --Self->ListCount;
             Cur = Next;
         }
@@ -629,7 +576,7 @@ void UpdateSystemManagerCandidateScan(SystemManagerTimerTable* Self, float /*Unu
                 {
                     BestDistance = (float)Distance;               // .text:062e6e6f FSTP float
                     BestCandidateVelocity = ObjInspectOf(Candidate)->get_velocity();
-                    BestWatcher->set(Watched);                    // .text:062e6e97-062e6ea1
+                    BestWatcher.set(Watched);                    // .text:062e6e97-062e6ea1
                     bFound = true;                                // .text:062e6ea9
                 }
             }

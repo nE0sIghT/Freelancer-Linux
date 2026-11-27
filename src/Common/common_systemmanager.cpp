@@ -43,6 +43,8 @@ SystemManager::SystemManager()
     , Watcher()
     , ObjectDb(nullptr)
     , Unknown14(0)
+    , Timers{}
+    , GunGroups{}
     , Owner1498(nullptr)
     , Watcher149C()
     , Unknown14A4(SUBOBJ_ID_NONE)

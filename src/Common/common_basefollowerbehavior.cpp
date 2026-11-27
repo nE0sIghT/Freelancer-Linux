@@ -499,7 +499,7 @@ int BaseFollowerBehavior::Slot7()
     if (!Rec->FollowerDirectiveGateA() || Rec->FollowerDirectiveGateB())
     {
         if (Rec->FollowerDirectiveGateB() &&
-            *(reinterpret_cast<unsigned char*>(Sys) + 0x1958) != 0)
+            Sys->PersonalityData.JobParams.bForceAttackFormation != 0)
         {
             ReachedPayload = true;
         }

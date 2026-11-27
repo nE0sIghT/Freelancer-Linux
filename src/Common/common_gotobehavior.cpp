@@ -504,7 +504,7 @@ namespace
     // identical triple-check.
     IObjRW* OwnerObjOf(SystemManager* Sys)
     {
-        return ObjRwFromWatchable(*reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(Sys) + 0x8));
+        return ObjRwFromWatchable(const_cast<Watchable*>(Sys->Watcher.target()));
     }
 
     // .text:062ec05c-062ec083, repeated verbatim at .text:062ec154-062ec17b.

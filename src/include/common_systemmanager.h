@@ -74,7 +74,8 @@ struct FAiTarget
     // BEFORE the vcall. Most retail call sites inline it.
     void RefreshPos();
 };
-static_assert(sizeof(FAiTarget) == 0x88, "FAiTarget must match retail's 0x88-byte AI-target cache record");
+static_assert(sizeof(FAiTarget) == (sizeof(void*) == 4 ? 0x88 : 0x90),
+              "FAiTarget size layout");
 static_assert(offsetof(FAiTarget, CachedFlags) == 0x08, "FAiTarget+0x08 CachedFlags");
 static_assert(offsetof(FAiTarget, CachedPos) == 0x0C, "FAiTarget+0x0C CachedPos");
 static_assert(offsetof(FAiTarget, CachedRadius) == 0x18, "FAiTarget+0x18 CachedRadius");
@@ -84,7 +85,8 @@ static_assert(offsetof(FAiTarget, bFlagsValid) == 0x7D, "FAiTarget+0x7D bFlagsVa
 static_assert(offsetof(FAiTarget, bPosValid) == 0x7E, "FAiTarget+0x7E bPosValid");
 static_assert(offsetof(FAiTarget, bCornersValid) == 0x7F, "FAiTarget+0x7F bCornersValid");
 static_assert(offsetof(FAiTarget, AttitudeRefIface) == 0x80, "FAiTarget+0x80 AttitudeRefIface");
-static_assert(offsetof(FAiTarget, Iface) == 0x84, "FAiTarget+0x84 Iface");
+static_assert(offsetof(FAiTarget, Iface) == (sizeof(void*) == 4 ? 0x84 : 0x88),
+              "FAiTarget Iface layout");
 
 // ============================================================================
 // SystemManager — Common.dll.c FUN_062e6260 (SystemManager::SystemManager),
@@ -404,15 +406,22 @@ private:
     IObjRW* OwnerShip() const;
 };
 
-static_assert(sizeof(ThrustManager) == 0x1C,
-    "ThrustManager occupies SystemManager+0x18..+0x34 exactly (Timers starts at +0x34)");
-static_assert(offsetof(ThrustManager, MaxThrottle) == 0x04, "ThrustManager+0x04 MaxThrottle");
-static_assert(offsetof(ThrustManager, AxisThrottle) == 0x08, "ThrustManager+0x08 AxisThrottle");
-static_assert(offsetof(ThrustManager, bCruiseEngaged) == 0x14, "ThrustManager+0x14 bCruiseEngaged");
-static_assert(offsetof(ThrustManager, bCruiseUnobstructed) == 0x15, "ThrustManager+0x15 bCruiseUnobstructed");
-static_assert(offsetof(ThrustManager, bEngineActive) == 0x16, "ThrustManager+0x16 bEngineActive");
-static_assert(offsetof(ThrustManager, bAutoLevel) == 0x17, "ThrustManager+0x17 bAutoLevel");
-static_assert(offsetof(ThrustManager, bAutoAvoidance) == 0x18, "ThrustManager+0x18 bAutoAvoidance");
+static_assert(sizeof(ThrustManager) == (sizeof(void*) == 4 ? 0x1c : 0x20),
+              "ThrustManager size layout");
+static_assert(offsetof(ThrustManager, MaxThrottle) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "ThrustManager MaxThrottle layout");
+static_assert(offsetof(ThrustManager, AxisThrottle) == (sizeof(void*) == 4 ? 0x08 : 0x0c),
+              "ThrustManager AxisThrottle layout");
+static_assert(offsetof(ThrustManager, bCruiseEngaged) == (sizeof(void*) == 4 ? 0x14 : 0x18),
+              "ThrustManager bCruiseEngaged layout");
+static_assert(offsetof(ThrustManager, bCruiseUnobstructed) == (sizeof(void*) == 4 ? 0x15 : 0x19),
+              "ThrustManager bCruiseUnobstructed layout");
+static_assert(offsetof(ThrustManager, bEngineActive) == (sizeof(void*) == 4 ? 0x16 : 0x1a),
+              "ThrustManager bEngineActive layout");
+static_assert(offsetof(ThrustManager, bAutoLevel) == (sizeof(void*) == 4 ? 0x17 : 0x1b),
+              "ThrustManager bAutoLevel layout");
+static_assert(offsetof(ThrustManager, bAutoAvoidance) == (sizeof(void*) == 4 ? 0x18 : 0x1c),
+              "ThrustManager bAutoAvoidance layout");
 
 // FUN_062e6490's own ThrustManager initialiser block (Common.dll.txt
 // 242201-242214). Kept separate from any constructor because retail runs it
@@ -438,10 +447,14 @@ struct FAiTargetVector
     FAiTarget* End;     // +0x08  _Last  (one past the live range)
     FAiTarget* Cap;     // +0x0C  _End   (one past the allocated range)
 };
-static_assert(sizeof(FAiTargetVector) == 0x10, "FAiTargetVector must be 0x10 bytes");
-static_assert(offsetof(FAiTargetVector, Begin) == 0x04, "FAiTargetVector+0x04 Begin");
-static_assert(offsetof(FAiTargetVector, End) == 0x08, "FAiTargetVector+0x08 End");
-static_assert(offsetof(FAiTargetVector, Cap) == 0x0C, "FAiTargetVector+0x0C Cap");
+static_assert(sizeof(FAiTargetVector) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "FAiTargetVector size layout");
+static_assert(offsetof(FAiTargetVector, Begin) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "FAiTargetVector Begin layout");
+static_assert(offsetof(FAiTargetVector, End) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "FAiTargetVector End layout");
+static_assert(offsetof(FAiTargetVector, Cap) == (sizeof(void*) == 4 ? 0x0c : 0x18),
+              "FAiTargetVector Cap layout");
 
 // ---------------------------------------------------------------------------
 // SustainedThresholdTimer -- 0x10 bytes; eleven of them sit in SystemManagerTimerTable at
@@ -497,6 +510,8 @@ static_assert(sizeof(SustainedThresholdTimer) == 0x10, "SustainedThresholdTimer 
 //     fold of the vector's own destroy-a-range helper (DestroyAiTargetRange,
 //     common_iustategraph.h) -- not a render cache.
 // ---------------------------------------------------------------------------
+struct SystemManagerTimerListNode;
+
 struct SystemManagerTimerTable
 {
     // +0x00: never written by the ctor; SetSystemManagerSharedListHead (item
@@ -557,16 +572,14 @@ struct SystemManagerTimerTable
     float UnknownScale_0xD8;       // +0xD8 = 0.5f, role not identified
     unsigned char Reserved0xDC;    // +0xDC uninitialized-in-retail artifact byte (Ghidra's `local_11`)
     unsigned char Pad0xDD[3];
-    void* ListHeadNode;            // +0xE0: heap-allocated (operator_new(0x10)) empty
+    SystemManagerTimerListNode* ListHeadNode;            // +0xE0: heap-allocated (operator_new(0x10)) empty
                                     // self-referential 2-pointer circular-list sentinel
     int ListCount;                 // +0xE4 = 0
     // +0xE8: a real BaseWatcher, IDENTIFIED 2026-09-17 from FUN_062e6d40
     // (item 1794), which calls `BaseWatcher::set(&Timers[0xE8], nullptr)` at
     // .text:062e6d4f and `BaseWatcher::set_pointer(&Timers[0xE8], Cand+8)` at
     // .text:062e6ea1. It holds the current best missile-reaction candidate.
-    // Stored as raw bytes so ConstructSystemManagerTimerTable's whole-struct memset
-    // stays valid. Same reinterpret_cast pattern as ClearGunConvergenceStateWatcherIfTarget.
-    unsigned char BestCandidateWatcherBytes[0x08]; // +0xE8..+0xF0
+    BaseWatcher BestCandidateWatcher; // +0xE8
     int Gap0xF0;                   // +0xF0 genuine gap, never written by the ctor
     float BestValueSoFar;          // +0xF4 = FLT_MAX sentinel
 
@@ -611,21 +624,31 @@ struct SystemManagerTimerTable
     // Definition: common_obstacleavoidance.cpp.
     bool GetOwnScanList(ScanList const*& OutList, unsigned FilterMask);
 };
-static_assert(sizeof(SystemManagerTimerTable) == 0xF8,
-    "SystemManagerTimerTable must match retail's 0xF8-byte sub-object (SystemManager+0x34)");
+static_assert(sizeof(SystemManagerTimerTable) == (sizeof(void*) == 4 ? 0xf8 : 0x128),
+              "SystemManagerTimerTable size layout");
 static_assert(offsetof(SystemManagerTimerTable, ObjectDb) == 0x00, "SystemManagerTimerTable+0x00 ObjectDb");
-static_assert(offsetof(SystemManagerTimerTable, Owner) == 0x04, "SystemManagerTimerTable+0x04 Owner");
-static_assert(offsetof(SystemManagerTimerTable, ScannerEquipId) == 0x08, "SystemManagerTimerTable+0x08 ScannerEquipId");
-static_assert(offsetof(SystemManagerTimerTable, Targets) == 0x0C, "SystemManagerTimerTable+0x0C Targets (the std::vector<FAiTarget> header)");
-static_assert(offsetof(SystemManagerTimerTable, bBuilt) == 0x1C, "SystemManagerTimerTable+0x1C bBuilt");
-static_assert(offsetof(SystemManagerTimerTable, bKeepCache) == 0x1D, "SystemManagerTimerTable+0x1D bKeepCache");
-static_assert(offsetof(SystemManagerTimerTable, DecayRate) == 0x20, "SystemManagerTimerTable+0x20 DecayRate");
-static_assert(offsetof(SystemManagerTimerTable, Level) == 0x24, "SystemManagerTimerTable+0x24 Level");
-static_assert(offsetof(SystemManagerTimerTable, Timers) == 0x28, "SystemManagerTimerTable+0x28 Timers");
-static_assert(offsetof(SystemManagerTimerTable, ListHeadNode) == 0xE0, "SystemManagerTimerTable+0xE0 ListHeadNode");
-static_assert(offsetof(SystemManagerTimerTable, BestCandidateWatcherBytes) == 0xE8,
-    "SystemManagerTimerTable+0xE8 BestCandidateWatcher (a real BaseWatcher)");
-static_assert(offsetof(SystemManagerTimerTable, BestValueSoFar) == 0xF4, "SystemManagerTimerTable+0xF4 BestValueSoFar");
+static_assert(offsetof(SystemManagerTimerTable, Owner) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "SystemManagerTimerTable Owner layout");
+static_assert(offsetof(SystemManagerTimerTable, ScannerEquipId) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "SystemManagerTimerTable ScannerEquipId layout");
+static_assert(offsetof(SystemManagerTimerTable, Targets) == (sizeof(void*) == 4 ? 0x0c : 0x18),
+              "SystemManagerTimerTable Targets layout");
+static_assert(offsetof(SystemManagerTimerTable, bBuilt) == (sizeof(void*) == 4 ? 0x1c : 0x38),
+              "SystemManagerTimerTable bBuilt layout");
+static_assert(offsetof(SystemManagerTimerTable, bKeepCache) == (sizeof(void*) == 4 ? 0x1d : 0x39),
+              "SystemManagerTimerTable bKeepCache layout");
+static_assert(offsetof(SystemManagerTimerTable, DecayRate) == (sizeof(void*) == 4 ? 0x20 : 0x3c),
+              "SystemManagerTimerTable DecayRate layout");
+static_assert(offsetof(SystemManagerTimerTable, Level) == (sizeof(void*) == 4 ? 0x24 : 0x40),
+              "SystemManagerTimerTable Level layout");
+static_assert(offsetof(SystemManagerTimerTable, Timers) == (sizeof(void*) == 4 ? 0x28 : 0x44),
+              "SystemManagerTimerTable Timers layout");
+static_assert(offsetof(SystemManagerTimerTable, ListHeadNode) == (sizeof(void*) == 4 ? 0xe0 : 0x100),
+              "SystemManagerTimerTable ListHeadNode layout");
+static_assert(offsetof(SystemManagerTimerTable, BestCandidateWatcher) == (sizeof(void*) == 4 ? 0xe8 : 0x110),
+              "SystemManagerTimerTable BestCandidateWatcher layout");
+static_assert(offsetof(SystemManagerTimerTable, BestValueSoFar) == (sizeof(void*) == 4 ? 0xf4 : 0x124),
+              "SystemManagerTimerTable BestValueSoFar layout");
 
 void ConstructSystemManagerTimerTable(SystemManagerTimerTable* Self);
 
@@ -762,19 +785,22 @@ struct FCmDropperWatcher
     // through IObjAffect slot_4c(Id, NewState, -1); then bActive = NewState.
     void SetActive(unsigned char NewState);
 };
-static_assert(sizeof(FCmDropperWatcher) == 0x20, "FCmDropperWatcher sizeof 0x20");
-static_assert(offsetof(FCmDropperWatcher, Timer) == 0x04, "FCmDropperWatcher+0x04 Timer");
-static_assert(offsetof(FCmDropperWatcher, bActive) == 0x08, "FCmDropperWatcher+0x08 bActive");
-static_assert(offsetof(FCmDropperWatcher, Count) == 0x0C, "FCmDropperWatcher+0x0C Count");
-static_assert(offsetof(FCmDropperWatcher, Ids) == 0x10, "FCmDropperWatcher+0x10 Ids");
+static_assert(sizeof(FCmDropperWatcher) == (sizeof(void*) == 4 ? 0x20 : 0x28),
+              "FCmDropperWatcher size layout");
+static_assert(offsetof(FCmDropperWatcher, Timer) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "FCmDropperWatcher Timer layout");
+static_assert(offsetof(FCmDropperWatcher, bActive) == (sizeof(void*) == 4 ? 0x08 : 0x0c),
+              "FCmDropperWatcher bActive layout");
+static_assert(offsetof(FCmDropperWatcher, Count) == (sizeof(void*) == 4 ? 0x0c : 0x10),
+              "FCmDropperWatcher Count layout");
+static_assert(offsetof(FCmDropperWatcher, Ids) == (sizeof(void*) == 4 ? 0x10 : 0x14),
+              "FCmDropperWatcher Ids layout");
 
 struct SystemManagerGunGroupManager
 {
     int LastGunFireResult;              // +0x00 RunFireControlTick stores UpdateGunFireState's result
     SystemManager* Owner;               // +0x04 InitSystemManager (FUN_062e6490) writes it
-    // +0x08: a BaseWatcher on the current target. Raw bytes because the ctor memsets the whole
-    // block; TargetWatcher() is the typed view.
-    unsigned char TargetWatcherBytes[8];
+    BaseWatcher CurrentTargetWatch;     // +0x08
     unsigned Field_0x10;                // +0x10 bits 0x30000000 hold all fire; no writer in Common.dll. TODO: meaning
     Vector AimOffset;                   // +0x14 the aim point in the target's own frame
     float AimRefreshTimer;              // +0x20 aim point recomputed once this is <= 0 (UpdateGunFireState)
@@ -814,12 +840,8 @@ struct SystemManagerGunGroupManager
     FLauncherFireCacheSlot LineOfFireCache[16]; // +0x1098
     FCmDropperWatcher CmDroppers;           // +0x1218
 
-    // Inlined into ~SystemManager at .text:062d2608-062d2614 (`LEA ECX,[Sys+0x134]; PUSH 0;
-    // CALL BaseWatcher::set`), between the +0x1364 record and the timer table.
-    ~SystemManagerGunGroupManager() { TargetWatcher().set(nullptr); }
-
-    BaseWatcher& TargetWatcher() { return *(BaseWatcher*)TargetWatcherBytes; }
-    BaseWatcher const& TargetWatcher() const { return *(BaseWatcher const*)TargetWatcherBytes; }
+    BaseWatcher& TargetWatcher() { return CurrentTargetWatch; }
+    BaseWatcher const& TargetWatcher() const { return CurrentTargetWatch; }
 
     // `[[this+4]+8] ? -8 : 0` -- the own ship (Owner->Watcher's object), or null. Retail
     // dereferences it untested at most sites; so do the callers.
@@ -923,30 +945,52 @@ struct SystemManagerGunGroupManager
     // unread). Retarget(Target), then the gun, missile and mine passes.
     bool RunFireControlTick(IObjRW* Target);
 };
-static_assert(sizeof(SystemManagerGunGroupManager) == 0x1238,
-    "SystemManagerGunGroupManager must match retail's 0x1238-byte sub-object (SystemManager+0x12C)");
-static_assert(offsetof(SystemManagerGunGroupManager, TargetWatcherBytes) == 0x08, "GunGroups+0x08 TargetWatcher");
-static_assert(offsetof(SystemManagerGunGroupManager, Field_0x10) == 0x10, "GunGroups+0x10");
-static_assert(offsetof(SystemManagerGunGroupManager, AimOffset) == 0x14, "GunGroups+0x14 AimOffset");
-static_assert(offsetof(SystemManagerGunGroupManager, AimRefreshTimer) == 0x20, "GunGroups+0x20 AimRefreshTimer");
-static_assert(offsetof(SystemManagerGunGroupManager, CruiseHeldTime) == 0x24, "GunGroups+0x24 CruiseHeldTime");
-static_assert(offsetof(SystemManagerGunGroupManager, ScanTimer) == 0x28, "GunGroups+0x28 ScanTimer");
-static_assert(offsetof(SystemManagerGunGroupManager, ScanPeriod) == 0x2C, "GunGroups+0x2C ScanPeriod");
-static_assert(offsetof(SystemManagerGunGroupManager, Guns) == 0x30, "GunGroups+0x30 Guns");
-static_assert(offsetof(SystemManagerGunGroupManager, GunCount) == 0x830, "GunGroups+0x830 GunCount");
-static_assert(offsetof(SystemManagerGunGroupManager, Field_0x834) == 0x834, "GunGroups+0x834");
-static_assert(offsetof(SystemManagerGunGroupManager, MineDroppers) == 0x838, "GunGroups+0x838 MineDroppers");
-static_assert(offsetof(SystemManagerGunGroupManager, MineDropperCount) == 0x1038, "GunGroups+0x1038 MineDropperCount");
-static_assert(offsetof(SystemManagerGunGroupManager, GunFireIntervalTime) == 0x103C, "GunGroups+0x103C");
-static_assert(offsetof(SystemManagerGunGroupManager, MissileLaunchRange) == 0x106C, "GunGroups+0x106C");
-static_assert(offsetof(SystemManagerGunGroupManager, MineLaunchConeAngle) == 0x1078, "GunGroups+0x1078");
-static_assert(offsetof(SystemManagerGunGroupManager, GunFireAccuracyConeAngle) == 0x1080, "GunGroups+0x1080");
-static_assert(offsetof(SystemManagerGunGroupManager, GunRange) == 0x1084, "GunGroups+0x1084 GunRange");
-static_assert(offsetof(SystemManagerGunGroupManager, bFireAllGuns) == 0x1088, "GunGroups+0x1088 bFireAllGuns");
-static_assert(offsetof(SystemManagerGunGroupManager, WideConeAngle) == 0x1090, "GunGroups+0x1090 WideConeAngle");
-static_assert(offsetof(SystemManagerGunGroupManager, bEnabled) == 0x1094, "GunGroups+0x1094 bEnabled");
-static_assert(offsetof(SystemManagerGunGroupManager, LineOfFireCache) == 0x1098, "GunGroups+0x1098 LineOfFireCache");
-static_assert(offsetof(SystemManagerGunGroupManager, CmDroppers) == 0x1218, "GunGroups+0x1218 CmDroppers");
+static_assert(sizeof(SystemManagerGunGroupManager) == (sizeof(void*) == 4 ? 0x1238 : 0x1250),
+              "SystemManagerGunGroupManager size layout");
+static_assert(offsetof(SystemManagerGunGroupManager, CurrentTargetWatch) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "SystemManagerGunGroupManager CurrentTargetWatch layout");
+static_assert(offsetof(SystemManagerGunGroupManager, Field_0x10) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "SystemManagerGunGroupManager Field_0x10 layout");
+static_assert(offsetof(SystemManagerGunGroupManager, AimOffset) == (sizeof(void*) == 4 ? 0x14 : 0x24),
+              "SystemManagerGunGroupManager AimOffset layout");
+static_assert(offsetof(SystemManagerGunGroupManager, AimRefreshTimer) == (sizeof(void*) == 4 ? 0x20 : 0x30),
+              "SystemManagerGunGroupManager AimRefreshTimer layout");
+static_assert(offsetof(SystemManagerGunGroupManager, CruiseHeldTime) == (sizeof(void*) == 4 ? 0x24 : 0x34),
+              "SystemManagerGunGroupManager CruiseHeldTime layout");
+static_assert(offsetof(SystemManagerGunGroupManager, ScanTimer) == (sizeof(void*) == 4 ? 0x28 : 0x38),
+              "SystemManagerGunGroupManager ScanTimer layout");
+static_assert(offsetof(SystemManagerGunGroupManager, ScanPeriod) == (sizeof(void*) == 4 ? 0x2c : 0x3c),
+              "SystemManagerGunGroupManager ScanPeriod layout");
+static_assert(offsetof(SystemManagerGunGroupManager, Guns) == (sizeof(void*) == 4 ? 0x30 : 0x40),
+              "SystemManagerGunGroupManager Guns layout");
+static_assert(offsetof(SystemManagerGunGroupManager, GunCount) == (sizeof(void*) == 4 ? 0x830 : 0x840),
+              "SystemManagerGunGroupManager GunCount layout");
+static_assert(offsetof(SystemManagerGunGroupManager, Field_0x834) == (sizeof(void*) == 4 ? 0x834 : 0x844),
+              "SystemManagerGunGroupManager Field_0x834 layout");
+static_assert(offsetof(SystemManagerGunGroupManager, MineDroppers) == (sizeof(void*) == 4 ? 0x838 : 0x848),
+              "SystemManagerGunGroupManager MineDroppers layout");
+static_assert(offsetof(SystemManagerGunGroupManager, MineDropperCount) == (sizeof(void*) == 4 ? 0x1038 : 0x1048),
+              "SystemManagerGunGroupManager MineDropperCount layout");
+static_assert(offsetof(SystemManagerGunGroupManager, GunFireIntervalTime) == (sizeof(void*) == 4 ? 0x103c : 0x104c),
+              "SystemManagerGunGroupManager GunFireIntervalTime layout");
+static_assert(offsetof(SystemManagerGunGroupManager, MissileLaunchRange) == (sizeof(void*) == 4 ? 0x106c : 0x107c),
+              "SystemManagerGunGroupManager MissileLaunchRange layout");
+static_assert(offsetof(SystemManagerGunGroupManager, MineLaunchConeAngle) == (sizeof(void*) == 4 ? 0x1078 : 0x1088),
+              "SystemManagerGunGroupManager MineLaunchConeAngle layout");
+static_assert(offsetof(SystemManagerGunGroupManager, GunFireAccuracyConeAngle) == (sizeof(void*) == 4 ? 0x1080 : 0x1090),
+              "SystemManagerGunGroupManager GunFireAccuracyConeAngle layout");
+static_assert(offsetof(SystemManagerGunGroupManager, GunRange) == (sizeof(void*) == 4 ? 0x1084 : 0x1094),
+              "SystemManagerGunGroupManager GunRange layout");
+static_assert(offsetof(SystemManagerGunGroupManager, bFireAllGuns) == (sizeof(void*) == 4 ? 0x1088 : 0x1098),
+              "SystemManagerGunGroupManager bFireAllGuns layout");
+static_assert(offsetof(SystemManagerGunGroupManager, WideConeAngle) == (sizeof(void*) == 4 ? 0x1090 : 0x10a0),
+              "SystemManagerGunGroupManager WideConeAngle layout");
+static_assert(offsetof(SystemManagerGunGroupManager, bEnabled) == (sizeof(void*) == 4 ? 0x1094 : 0x10a4),
+              "SystemManagerGunGroupManager bEnabled layout");
+static_assert(offsetof(SystemManagerGunGroupManager, LineOfFireCache) == (sizeof(void*) == 4 ? 0x1098 : 0x10a8),
+              "SystemManagerGunGroupManager LineOfFireCache layout");
+static_assert(offsetof(SystemManagerGunGroupManager, CmDroppers) == (sizeof(void*) == 4 ? 0x1218 : 0x1228),
+              "SystemManagerGunGroupManager CmDroppers layout");
 
 // FUN_062e9330 (item 1828): the gun groups' constructor, run by SystemManager's ctor.
 void ConstructSystemManagerGunGroupManager(SystemManagerGunGroupManager* Self);
@@ -1023,15 +1067,24 @@ struct PotionHelper
     float UseAtRatio;           // +0x1C  state 0 -> 1 once GetRatio() <= this
     float Timer;                // +0x20
 };
-static_assert(sizeof(PotionHelper) == 0x24, "PotionHelper sizeof 0x24 (Shield at RepairManager+0x2C)");
-static_assert(offsetof(PotionHelper, State) == 0x04, "PotionHelper+0x04 State");
-static_assert(offsetof(PotionHelper, Type) == 0x08, "PotionHelper+0x08 Type");
-static_assert(offsetof(PotionHelper, EquipId) == 0x0C, "PotionHelper+0x0C EquipId");
-static_assert(offsetof(PotionHelper, Count) == 0x10, "PotionHelper+0x10 Count");
-static_assert(offsetof(PotionHelper, PreUseDelay) == 0x14, "PotionHelper+0x14 PreUseDelay");
-static_assert(offsetof(PotionHelper, PostUseDelay) == 0x18, "PotionHelper+0x18 PostUseDelay");
-static_assert(offsetof(PotionHelper, UseAtRatio) == 0x1C, "PotionHelper+0x1C UseAtRatio");
-static_assert(offsetof(PotionHelper, Timer) == 0x20, "PotionHelper+0x20 Timer");
+static_assert(sizeof(PotionHelper) == (sizeof(void*) == 4 ? 0x24 : 0x28),
+              "PotionHelper size layout");
+static_assert(offsetof(PotionHelper, State) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "PotionHelper State layout");
+static_assert(offsetof(PotionHelper, Type) == (sizeof(void*) == 4 ? 0x08 : 0x0c),
+              "PotionHelper Type layout");
+static_assert(offsetof(PotionHelper, EquipId) == (sizeof(void*) == 4 ? 0x0c : 0x10),
+              "PotionHelper EquipId layout");
+static_assert(offsetof(PotionHelper, Count) == (sizeof(void*) == 4 ? 0x10 : 0x14),
+              "PotionHelper Count layout");
+static_assert(offsetof(PotionHelper, PreUseDelay) == (sizeof(void*) == 4 ? 0x14 : 0x18),
+              "PotionHelper PreUseDelay layout");
+static_assert(offsetof(PotionHelper, PostUseDelay) == (sizeof(void*) == 4 ? 0x18 : 0x1c),
+              "PotionHelper PostUseDelay layout");
+static_assert(offsetof(PotionHelper, UseAtRatio) == (sizeof(void*) == 4 ? 0x1c : 0x20),
+              "PotionHelper UseAtRatio layout");
+static_assert(offsetof(PotionHelper, Timer) == (sizeof(void*) == 4 ? 0x20 : 0x24),
+              "PotionHelper Timer layout");
 
 // HullHelper (RTTI .?AUHullHelper@@), vtable 063a07cc.
 struct HullHelper : PotionHelper
@@ -1062,11 +1115,16 @@ struct RepairManager : IObjInspect::CargoEnumerator
     ShieldHelper Shield;        // +0x2C
     float CheckTimer;           // +0x50
 };
-static_assert(sizeof(RepairManager) == 0x54, "RepairManager sizeof 0x54 (SystemManager+0x14A8..+0x14FB)");
-static_assert(offsetof(RepairManager, Owner) == 0x04, "RepairManager+0x04 Owner");
-static_assert(offsetof(RepairManager, Hull) == 0x08, "RepairManager+0x08 Hull");
-static_assert(offsetof(RepairManager, Shield) == 0x2C, "RepairManager+0x2C Shield");
-static_assert(offsetof(RepairManager, CheckTimer) == 0x50, "RepairManager+0x50 CheckTimer");
+static_assert(sizeof(RepairManager) == (sizeof(void*) == 4 ? 0x54 : 0x68),
+              "RepairManager size layout");
+static_assert(offsetof(RepairManager, Owner) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "RepairManager Owner layout");
+static_assert(offsetof(RepairManager, Hull) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "RepairManager Hull layout");
+static_assert(offsetof(RepairManager, Shield) == (sizeof(void*) == 4 ? 0x2c : 0x38),
+              "RepairManager Shield layout");
+static_assert(offsetof(RepairManager, CheckTimer) == (sizeof(void*) == 4 ? 0x50 : 0x60),
+              "RepairManager CheckTimer layout");
 
 // FUN_062ecfb0, item 1880. Raw disasm Common.dll.txt 253015-253078 (57 insns), `this` == the
 // RepairManager at both call sites (.text:062e68b6 and .text:062e696c). Re-seeds both helpers'
@@ -1218,17 +1276,27 @@ struct FGunConvergenceStateBlock
     // owner has no watched object or no followers. Definition: common_gotobehavior.cpp.
     bool ComputeFormationFollowerEnvelope(FormationFollowerEnvelope* Out);
 };
-static_assert(sizeof(FGunConvergenceStateBlock) == 0xC8, "FGunConvergenceStateBlock sizeof 0xC8");
+static_assert(sizeof(FGunConvergenceStateBlock) == (sizeof(void*) == 4 ? 0xc8 : 0x160),
+              "FGunConvergenceStateBlock size layout");
 static_assert(offsetof(FGunConvergenceStateBlock, Owner) == 0x08, "FGunConvergenceStateBlock+0x08 Owner");
-static_assert(offsetof(FGunConvergenceStateBlock, FormationLeaderWatcher) == 0x0C, "FGunConvergenceStateBlock+0x0C");
-static_assert(offsetof(FGunConvergenceStateBlock, FollowLeaderWatcher) == 0x14, "FGunConvergenceStateBlock+0x14");
-static_assert(offsetof(FGunConvergenceStateBlock, FollowerScratch) == 0x1C, "FGunConvergenceStateBlock+0x1C");
-static_assert(offsetof(FGunConvergenceStateBlock, FormationNarrowAngle) == 0x9C, "FGunConvergenceStateBlock+0x9C");
-static_assert(offsetof(FGunConvergenceStateBlock, OrderObjectId) == 0xA8, "FGunConvergenceStateBlock+0xA8");
-static_assert(offsetof(FGunConvergenceStateBlock, OrderLaneParam) == 0xB8, "FGunConvergenceStateBlock+0xB8");
-static_assert(offsetof(FGunConvergenceStateBlock, bOrderPending) == 0xBD, "FGunConvergenceStateBlock+0xBD");
-static_assert(offsetof(FGunConvergenceStateBlock, bForceAttackFormation) == 0xC3, "FGunConvergenceStateBlock+0xC3");
-static_assert(offsetof(FGunConvergenceStateBlock, bReleaseRequested) == 0xC6, "FGunConvergenceStateBlock+0xC6");
+static_assert(offsetof(FGunConvergenceStateBlock, FormationLeaderWatcher) == (sizeof(void*) == 4 ? 0x0c : 0x10),
+              "FGunConvergenceStateBlock FormationLeaderWatcher layout");
+static_assert(offsetof(FGunConvergenceStateBlock, FollowLeaderWatcher) == (sizeof(void*) == 4 ? 0x14 : 0x20),
+              "FGunConvergenceStateBlock FollowLeaderWatcher layout");
+static_assert(offsetof(FGunConvergenceStateBlock, FollowerScratch) == (sizeof(void*) == 4 ? 0x1c : 0x30),
+              "FGunConvergenceStateBlock FollowerScratch layout");
+static_assert(offsetof(FGunConvergenceStateBlock, FormationNarrowAngle) == (sizeof(void*) == 4 ? 0x9c : 0x130),
+              "FGunConvergenceStateBlock FormationNarrowAngle layout");
+static_assert(offsetof(FGunConvergenceStateBlock, OrderObjectId) == (sizeof(void*) == 4 ? 0xa8 : 0x13c),
+              "FGunConvergenceStateBlock OrderObjectId layout");
+static_assert(offsetof(FGunConvergenceStateBlock, OrderLaneParam) == (sizeof(void*) == 4 ? 0xb8 : 0x14c),
+              "FGunConvergenceStateBlock OrderLaneParam layout");
+static_assert(offsetof(FGunConvergenceStateBlock, bOrderPending) == (sizeof(void*) == 4 ? 0xbd : 0x151),
+              "FGunConvergenceStateBlock bOrderPending layout");
+static_assert(offsetof(FGunConvergenceStateBlock, bForceAttackFormation) == (sizeof(void*) == 4 ? 0xc3 : 0x157),
+              "FGunConvergenceStateBlock bForceAttackFormation layout");
+static_assert(offsetof(FGunConvergenceStateBlock, bReleaseRequested) == (sizeof(void*) == 4 ? 0xc6 : 0x15a),
+              "FGunConvergenceStateBlock bReleaseRequested layout");
 
 // ---------------------------------------------------------------------------
 // SystemManager itself.
@@ -1301,22 +1369,36 @@ public:
     pub::AI::Personality PersonalityData;               // +0x1584
 };
 
-static_assert(sizeof(SystemManager) == 0x195C,
-    "SystemManager must match retail's 0x195C-byte size (operator_new(0x195c) at the sole call site, FUN_062d2220)");
-static_assert(offsetof(SystemManager, Owner) == 0x04, "SystemManager+0x04 Owner");
-static_assert(offsetof(SystemManager, Watcher) == 0x08, "SystemManager+0x08 Watcher");
-static_assert(offsetof(SystemManager, ObjectDb) == 0x10, "SystemManager+0x10 ObjectDb");
-static_assert(offsetof(SystemManager, Thrust) == 0x18, "SystemManager+0x18 ThrustManager");
-static_assert(offsetof(SystemManager, Timers) == 0x34, "SystemManager+0x34 Timers");
-static_assert(offsetof(SystemManager, GunGroups) == 0x12C, "SystemManager+0x12C GunGroups");
-static_assert(offsetof(SystemManager, GunConvergenceStateBytes) == 0x1364, "SystemManager+0x1364 GunConvergenceStateBytes");
-static_assert(offsetof(SystemManager, Targeting) == 0x142C, "SystemManager+0x142C Targeting");
-static_assert(offsetof(SystemManager, Owner1498) == 0x1498, "SystemManager+0x1498 Owner1498");
-static_assert(offsetof(SystemManager, Watcher149C) == 0x149C, "SystemManager+0x149C Watcher149C");
-static_assert(offsetof(SystemManager, Unknown14A4) == 0x14A4, "SystemManager+0x14A4 Unknown14A4");
-static_assert(offsetof(SystemManager, Repair) == 0x14A8, "SystemManager+0x14A8 RepairManager");
-static_assert(offsetof(SystemManager, SelfTarget) == 0x14FC, "SystemManager+0x14FC SelfTarget");
-static_assert(offsetof(SystemManager, PersonalityData) == 0x1584, "SystemManager+0x1584 PersonalityData");
+static_assert(sizeof(SystemManager) == (sizeof(void*) == 4 ? 0x195c : 0x1a90),
+              "SystemManager size layout");
+static_assert(offsetof(SystemManager, Owner) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "SystemManager Owner layout");
+static_assert(offsetof(SystemManager, Watcher) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "SystemManager Watcher layout");
+static_assert(offsetof(SystemManager, ObjectDb) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "SystemManager ObjectDb layout");
+static_assert(offsetof(SystemManager, Thrust) == (sizeof(void*) == 4 ? 0x18 : 0x30),
+              "SystemManager Thrust layout");
+static_assert(offsetof(SystemManager, Timers) == (sizeof(void*) == 4 ? 0x34 : 0x50),
+              "SystemManager Timers layout");
+static_assert(offsetof(SystemManager, GunGroups) == (sizeof(void*) == 4 ? 0x12c : 0x178),
+              "SystemManager GunGroups layout");
+static_assert(offsetof(SystemManager, GunConvergenceStateBytes) == (sizeof(void*) == 4 ? 0x1364 : 0x13c8),
+              "SystemManager GunConvergenceStateBytes layout");
+static_assert(offsetof(SystemManager, Targeting) == (sizeof(void*) == 4 ? 0x142c : 0x1528),
+              "SystemManager Targeting layout");
+static_assert(offsetof(SystemManager, Owner1498) == (sizeof(void*) == 4 ? 0x1498 : 0x15a0),
+              "SystemManager Owner1498 layout");
+static_assert(offsetof(SystemManager, Watcher149C) == (sizeof(void*) == 4 ? 0x149c : 0x15a8),
+              "SystemManager Watcher149C layout");
+static_assert(offsetof(SystemManager, Unknown14A4) == (sizeof(void*) == 4 ? 0x14a4 : 0x15b8),
+              "SystemManager Unknown14A4 layout");
+static_assert(offsetof(SystemManager, Repair) == (sizeof(void*) == 4 ? 0x14a8 : 0x15c0),
+              "SystemManager Repair layout");
+static_assert(offsetof(SystemManager, SelfTarget) == (sizeof(void*) == 4 ? 0x14fc : 0x1628),
+              "SystemManager SelfTarget layout");
+static_assert(offsetof(SystemManager, PersonalityData) == (sizeof(void*) == 4 ? 0x1584 : 0x16b8),
+              "SystemManager PersonalityData layout");
 
 // 2026-09-11 d250:common-port -- SystemManager-scoped functions from the
 // 0x062e6260-0x062ea450 blocked-item pass, ported now that the class layout

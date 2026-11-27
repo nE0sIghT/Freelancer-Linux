@@ -53,7 +53,7 @@ namespace
 
 void ConstructSystemManagerGunGroupManager(SystemManagerGunGroupManager* Self)
 {
-    std::memset(Self, 0, sizeof(*Self));
+    Self->AimOffset = {0.0f, 0.0f, 0.0f};
 
     // The target watcher at +0x08/+0x0C (zeroed), +0x28 = 0, ScanPeriod = 1.0f.
     Self->ScanPeriod = 1.0f;

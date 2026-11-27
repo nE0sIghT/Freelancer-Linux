@@ -527,7 +527,8 @@ int EvadeBehavior::Slot7()
     {
         // The missile the timer table is tracking (Timers+0xe8, Sys+0x11c), and one of three
         // dodge modes chosen by the Personality::MissileReaction range it falls inside.
-        void* const MissileRaw = *reinterpret_cast<void* const*>(Sys->Timers.BestCandidateWatcherBytes);
+        auto* const Missile = ObjRwFromWatchable(
+            const_cast<Watchable*>(Sys->Timers.BestCandidateWatcher.target()));
         int Mode;
         if (TimerTableMissileWithinReaction00(&Sys->Timers))        // 062c7f09 FUN_062e8910
             Mode = 1;
@@ -540,7 +541,7 @@ int EvadeBehavior::Slot7()
             UpdateResult10 = 1;                                     // LAB_062c7fc3
             return 1;
         }
-        DodgeMissile.SetWatchObject(ObjRwFromWatchable(MissileRaw));    // FUN_062d9ae0
+        DodgeMissile.SetWatchObject(Missile);    // FUN_062d9ae0
         DodgeMissile.Mode1c = Mode;                                 // 062c7fb3 .text:0631d950
         DodgeMissile.Update(DeltaTime);                             // 062c7fc0
         UpdateResult10 = 1;
