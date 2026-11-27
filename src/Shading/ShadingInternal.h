@@ -545,25 +545,6 @@ inline unsigned long ReadUtfNamedLeaf(void* FileSystem, const char* Name, void* 
     return BytesRead;
 }
 
-struct FTexBlock
-{
-    const char* Name;           // +0
-    int TextureId;              // +4
-    unsigned long Handle;       // Native texture handle.
-    float Uv0;                  // +C
-    float Uv1;                  // +10
-    float Uv2;                  // +14
-    float Uv3;                  // +18
-    unsigned long Flags;        // +1C
-    unsigned long AddressU;     // +20
-    unsigned long AddressV;     // +24
-    unsigned char bSkipResolve; // +28
-    unsigned char Pad29[3];
-};
-
-static_assert(offsetof(FTexBlock, Handle) == (sizeof(void*) == 4 ? 0x08 : 0x10));
-static_assert(sizeof(FTexBlock) == (sizeof(void*) == 4 ? 0x2C : 0x48));
-
 // Serialized frame first word selects a canonical child, never a GPU handle.
 struct FTextureFrame
 {

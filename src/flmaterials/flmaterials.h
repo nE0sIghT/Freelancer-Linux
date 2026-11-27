@@ -167,8 +167,7 @@ private:
                                      unsigned long IbStart, unsigned long IndexSpan,
                                      unsigned long Flags);
 
-    void ApplyTssFromTextureBlock(unsigned long Stage, const unsigned long* Block);
-    unsigned long TextureHandleAt(const unsigned long* Block) const;
+    void ApplyTssFromTextureBlock(unsigned long Stage, const FTexBlock* Block);
     bool ContextWantsColorVertex(void* Context) const;
     float CompareField2C() const;
 
@@ -193,7 +192,7 @@ private:
     IVertexBufferManager* VertexBufferManager_;
     IRPDraw* RpDraw_;
     IMaterialLibrary* MaterialLibrary_;
-    unsigned long* TextureBlock_;
+    FTexBlock* TextureBlock_;
     float MaterialBlock_[17];
     unsigned char Flag64_;
     unsigned char Flag65_;

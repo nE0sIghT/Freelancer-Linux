@@ -138,9 +138,6 @@ namespace
     }
 
 
-    // Size of one per-instance texture verification record.
-    const unsigned long kFlmTextureVerifyEntrySize = 0x2C;
-
     // DAT_067013ec raw PE bits 0x34000000: 2^-23, kept unspilled in x87 bounds.
     const double kFlmVerifyEpsilon = 0x1p-23;
 
@@ -493,7 +490,7 @@ namespace
     }
 
     // Raw property storage needs its own assignment path, distinct from typed values.
-    void FlmAssignStringRaw(void** Slot, const FShadingPropertyValue& Value)
+    void FlmAssignStringRaw(char** Slot, const FShadingPropertyValue& Value)
     {
         if (*Slot != nullptr)
         {
@@ -504,14 +501,14 @@ namespace
         if (Source != nullptr)
         {
             const size_t Len = std::strlen(Source) + 1;
-            void* Copy = std::malloc(Len);
+            auto* Copy = static_cast<char*>(std::malloc(Len));
             if (Copy == nullptr)
                 throw std::bad_alloc();
             *Slot = Copy;
             // All four retail bodies reload Value.Payload0 after publishing the
             // allocation. Preserve that order even when Value aliases Slot.
             Source = (const char*)(Value.Payload0);
-            char* Dest = (char*)(Copy);
+            char* Dest = Copy;
             char Character;
             do
             {
@@ -1181,18 +1178,15 @@ namespace
                         FNomadCursor* TextureOut, unsigned long Index,
                         const unsigned long& Stage, unsigned long Color, float Phase,
                         const float* Position, const float* Normal, const float* Light,
-                        const unsigned char* UvBase, const unsigned long* UvIndex, unsigned long UvStride, bool bIndexed)
+                        const unsigned char* UvBase, const FRpVertexIndex* UvIndex,
+                        unsigned long UvStride, bool bIndexed)
     {
-        // DWORD copies preserve all position/UV bit patterns; neither path copies normals.
-        const unsigned long* PositionWords = (const unsigned long*)(Position);
-        unsigned long* DestPosition = (unsigned long*)(PositionOut.Pointer);
-        DestPosition[0] = PositionWords[0];
-        DestPosition[1] = PositionWords[1];
-        DestPosition[2] = PositionWords[2];
+        std::memcpy(PositionOut.Pointer, Position, 3 * sizeof(float));
         const float NormalX = Normal[0];
         const float NormalY = Normal[1];
         const float NormalZ = Normal[2];
-        *(unsigned long*)(ColorOut.Pointer) = Color;
+        const auto PackedColor = static_cast<std::uint32_t>(Color);
+        std::memcpy(ColorOut.Pointer, &PackedColor, sizeof(PackedColor));
         // 066f9140..9181 / 066f92de..9326: Z*Z + Y*Y, then X*X, +1, double .5.
         const double Zy = (double)(Light[2]) * NormalZ +
                           (double)(Light[1]) * NormalY;
@@ -1200,10 +1194,8 @@ namespace
         if ((long)(Stage) > 1)
         {
             const unsigned long UvOffset = bIndexed ? UvIndex[Index] * UvStride : Index * UvStride;
-            const unsigned long* SourceUv = (const unsigned long*)(UvBase + UvOffset);
-            unsigned long* DestUv = (unsigned long*)(TextureOut[0].Pointer + Index * TextureOut[0].Stride);
-            DestUv[0] = SourceUv[0];
-            DestUv[1] = SourceUv[1];
+            char* Destination = TextureOut[0].Pointer + Index * TextureOut[0].Stride;
+            std::memcpy(Destination, UvBase + UvOffset, 2 * sizeof(float));
         }
         // Re-read the owner's field as in both loops; generated coordinates occupy the last lane.
         const long GeneratedStage = (long)(Stage);
@@ -2028,25 +2020,19 @@ void FMaterialImpl::ReleaseMaterialResources()
 {
     for (unsigned long Index = 0; Index < TextureVerifyCount_; ++Index)
     {
-        unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                               Index * kFlmTextureVerifyEntrySize;
-        int* PlaybackGroupId = (int*)(Entry + 4);
-        if (*PlaybackGroupId != -1)
+        auto& Entry = TextureBlock_[Index];
+        if (Entry.TextureId != -1)
         {
-            TextureLibrary_->DecRefById(*PlaybackGroupId);
-            *PlaybackGroupId = -1;
+            TextureLibrary_->DecRefById(Entry.TextureId);
+            Entry.TextureId = -1;
         }
     }
     // 06700643 -> 0670071b: all groups are released before reverse element teardown.
-    if (TextureBlock_ != nullptr)
+    for (unsigned long Remaining = TextureVerifyCount_; Remaining != 0; --Remaining)
     {
-        for (unsigned long Remaining = TextureVerifyCount_; Remaining != 0; --Remaining)
-        {
-            unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                                   (Remaining - 1) * kFlmTextureVerifyEntrySize;
-            std::free(*(void**)(Entry));
-            *(void**)(Entry) = nullptr;
-        }
+        auto& Entry = TextureBlock_[Remaining - 1];
+        std::free(Entry.Name);
+        Entry.Name = nullptr;
     }
     delete[] TextureBlock_;
     TextureBlock_ = nullptr;
@@ -2183,30 +2169,22 @@ GENRESULT DACOM_API FMaterialImpl::Initialize(IDAComponent* Outer)
     void* ParamBase = nullptr;
     const unsigned long ParamCount = GetParameterTable(&ParamBase);
     auto* Descriptors = static_cast<FShadingPropertyRecord*>(ParamBase);
-    TextureVerifyCount_ = 0;
+    unsigned long TextureCount = 0;
     for (unsigned long Index = 0; Index < ParamCount; ++Index)
     {
         if (Descriptors[Index].Current.Type == 7)
-            ++TextureVerifyCount_;
+            ++TextureCount;
     }
-    if (TextureVerifyCount_ != 0)
+    if (TextureCount != 0)
     {
-        const size_t WordCount = (size_t)(TextureVerifyCount_) *
-                                 (kFlmTextureVerifyEntrySize / sizeof(unsigned long));
-        TextureBlock_ = new unsigned long[WordCount];
-        for (unsigned long Index = 0; Index < TextureVerifyCount_; ++Index)
+        TextureBlock_ = new FTexBlock[TextureCount]{};
+        for (unsigned long Index = 0; Index < TextureCount; ++Index)
         {
-            unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                                   Index * kFlmTextureVerifyEntrySize;
-            *(void**)(Entry) = nullptr;
-            *(int*)(Entry + 4) = -1;
-            *(unsigned long*)(Entry + 8) = 0;
-            *(unsigned long*)(Entry + 0x1C) = 4;
-            *(unsigned long*)(Entry + 0x20) = 0;
-            *(unsigned long*)(Entry + 0x24) = 0;
-            Entry[0x28] = 0;
+            TextureBlock_[Index].TextureId = -1;
+            TextureBlock_[Index].Flags = 4;
         }
     }
+    TextureVerifyCount_ = TextureCount;
     for (unsigned long Index = 0; Index < ParamCount; ++Index)
     {
         auto& Entry = Descriptors[Index];
@@ -2384,14 +2362,11 @@ GENRESULT DACOM_API FMaterialImpl::ResolveTextures(float Delta)
         // LAB_066fff20 resolves texture records before its HUD animation tail.
         for (unsigned long Index = 0; Index < TextureVerifyCount_; ++Index)
         {
-            unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                                   Index * kFlmTextureVerifyEntrySize;
-            const int PlaybackGroupId = *(const int*)(Entry + 4);
-            unsigned long* Handle = (unsigned long*)(Entry + 8);
-            if (PlaybackGroupId == -1)
-                *Handle = 0;
-            else if (Entry[0x28] == 0)
-                TextureLibrary_->GetFrameHandle(PlaybackGroupId, -1, Handle);
+            auto& Entry = TextureBlock_[Index];
+            if (Entry.TextureId == -1)
+                Entry.Handle = 0;
+            else if (Entry.bSkipResolve == 0)
+                TextureLibrary_->GetFrameHandle(Entry.TextureId, -1, &Entry.Handle);
         }
 
         if (MaterialLibrary_ != nullptr)
@@ -2440,14 +2415,11 @@ GENRESULT DACOM_API FMaterialImpl::ResolveTextures(float Delta)
     // LAB_066f1610: mandatory storage/library, unsigned count re-read each iteration.
     for (unsigned long Index = 0; Index < TextureVerifyCount_; ++Index)
     {
-        unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                               Index * kFlmTextureVerifyEntrySize;
-        const int PlaybackGroupId = *(const int*)(Entry + 4);
-        unsigned long* Handle = (unsigned long*)(Entry + 8);
-        if (PlaybackGroupId == -1)
-            *Handle = 0;
-        else if (Entry[0x28] == 0)
-            TextureLibrary_->GetFrameHandle(PlaybackGroupId, -1, Handle);
+        auto& Entry = TextureBlock_[Index];
+        if (Entry.TextureId == -1)
+            Entry.Handle = 0;
+        else if (Entry.bSkipResolve == 0)
+            TextureLibrary_->GetFrameHandle(Entry.TextureId, -1, &Entry.Handle);
     }
     return GR_OK;
 }
@@ -2900,17 +2872,13 @@ GENRESULT __thiscall FMaterialImpl::Setup()
     void* ResolvedRecord; // Retail does not preclear the Slot12 output scratch.
     for (unsigned long Index = 0; Index < TextureVerifyCount_; ++Index)
     {
-        unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                               Index * kFlmTextureVerifyEntrySize;
+        auto& Entry = TextureBlock_[Index];
         ITextureLibrary2* Library = TextureLibrary_;
-        const int OldPlaybackGroupId = *(int*)(Entry + 4);
-        int* PlaybackGroupId = (int*)(Entry + 4);
-        unsigned long* ResolvedHandle = (unsigned long*)(Entry + 8);
-        const char* Name = *(const char* const*)(Entry);
-        unsigned char* SingleFrameFlag = Entry + 0x28;
-        *ResolvedHandle = 0;
-        *PlaybackGroupId = -1;
-        *SingleFrameFlag = 1;
+        const int OldPlaybackGroupId = Entry.TextureId;
+        const char* Name = Entry.Name;
+        Entry.Handle = 0;
+        Entry.TextureId = -1;
+        Entry.bSkipResolve = 1;
         bool bVerified = true;
         if (Name != nullptr)
         {
@@ -2919,15 +2887,15 @@ GENRESULT __thiscall FMaterialImpl::Setup()
             {
                 int FrameCount;
                 Library->GetFrameCount(ResolvedRecord, &FrameCount);
-                *SingleFrameFlag = FrameCount == 1 ? 1 : 0;
-                if (Library->CreatePlaybackGroup(ResolvedRecord, PlaybackGroupId) >= 0 &&
-                    *SingleFrameFlag != 0)
-                    Library->GetFrameHandle(*PlaybackGroupId, 0, ResolvedHandle);
+                Entry.bSkipResolve = FrameCount == 1 ? 1 : 0;
+                if (Library->CreatePlaybackGroup(ResolvedRecord, &Entry.TextureId) >= 0 &&
+                    Entry.bSkipResolve != 0)
+                    Library->GetFrameHandle(Entry.TextureId, 0, &Entry.Handle);
                 Library->ReleaseTextureRecord(ResolvedRecord);
             }
             else
             {
-                Name = *(const char* const*)(Entry);
+                Name = Entry.Name;
                 bVerified = std::strcmp(Name, "(None)") == 0;
             }
         }
@@ -2936,9 +2904,7 @@ GENRESULT __thiscall FMaterialImpl::Setup()
         if (!bVerified)
         {
             char Message[0x2000];
-            Name = *(const char* const*)(
-                (const unsigned char*)(TextureBlock_) +
-                Index * kFlmTextureVerifyEntrySize);
+            Name = Entry.Name;
             FlmFormatMessage(Message, "texture verify failed: %s: %s",
                          bInstanceNameSet_ ? InstanceName_ : nullptr, Name);
             FlmFdump(kFdumpNotice, kImplFile, 0x23F, "NOTICE", Message);
@@ -2972,7 +2938,7 @@ namespace
             *static_cast<unsigned long*>(Raw) = Value.Payload0;
             break;
         case 5: case 7:
-            FlmAssignStringRaw(static_cast<void**>(Raw), Value);
+            FlmAssignStringRaw(static_cast<char**>(Raw), Value);
             break;
         case 6:
             FlmAssignInterfaceRaw(static_cast<void**>(Raw),
@@ -3133,7 +3099,7 @@ void FMaterialImpl::RecomputeOpacityFlags()
     if (Flag64_ != 0)
         return;
     int ActualFormat = FlmFindPixelFormatIndex(0);
-    const unsigned long Handle = TextureBlock_[2];
+    const unsigned long Handle = TextureBlock_ != nullptr ? TextureBlock_[0].Handle : 0;
     if (Handle == 0)
         return;
     if (Pipeline_->GetTextureFormat((void*)(Handle), &ActualFormat) < 0)
@@ -3219,10 +3185,10 @@ void* __thiscall FMaterialImpl::GetParameterAddress(unsigned long Index)
         case 3: Result = &MaterialBlock_[8]; break;   // this+0x40 (Specular Color)
         case 4: Result = &MaterialBlock_[16]; break;  // this+0x60 (Specular Power)
         case 5: Result = &MaterialBlock_[3]; break;   // this+0x2C (Ambient alpha / Opacity)
-        case 6: Result = TextureBlock_; break;        // *TextureBlock_ (this+0x18)
-        case 7: Result = (void*)((uintptr_t)(TextureBlock_) + 0x1c); break;
-        case 8: Result = (void*)((uintptr_t)(TextureBlock_) + 0x20); break;
-        case 9: Result = (void*)((uintptr_t)(TextureBlock_) + 0x24); break;
+        case 6: Result = &TextureBlock_[0].Name; break;        // *TextureBlock_ (this+0x18)
+        case 7: Result = &TextureBlock_[0].Flags; break;
+        case 8: Result = &TextureBlock_[0].AddressU; break;
+        case 9: Result = &TextureBlock_[0].AddressV; break;
         case 10: Result = &ColorizeOptionsFlags_; break; // this+0x6C
         default: Result = nullptr; break;
         }
@@ -3235,14 +3201,14 @@ void* __thiscall FMaterialImpl::GetParameterAddress(unsigned long Index)
         switch (Index)
         {
         case 0: Result = &NomadDiffuseColor_[0]; break;
-        case 1: Result = TextureBlock_; break;
-        case 2: Result = (void*)((uintptr_t)(TextureBlock_) + 0x1c); break;
-        case 3: Result = (void*)((uintptr_t)(TextureBlock_) + 0x20); break;
-        case 4: Result = (void*)((uintptr_t)(TextureBlock_) + 0x24); break;
-        case 5: Result = (void*)((uintptr_t)(TextureBlock_) + 0x2c); break;
-        case 6: Result = (void*)((uintptr_t)(TextureBlock_) + 0x48); break;
-        case 7: Result = (void*)((uintptr_t)(TextureBlock_) + 0x4c); break;
-        case 8: Result = (void*)((uintptr_t)(TextureBlock_) + 0x50); break;
+        case 1: Result = &TextureBlock_[0].Name; break;
+        case 2: Result = &TextureBlock_[0].Flags; break;
+        case 3: Result = &TextureBlock_[0].AddressU; break;
+        case 4: Result = &TextureBlock_[0].AddressV; break;
+        case 5: Result = &TextureBlock_[1].Name; break;
+        case 6: Result = &TextureBlock_[1].Flags; break;
+        case 7: Result = &TextureBlock_[1].AddressU; break;
+        case 8: Result = &TextureBlock_[1].AddressV; break;
         default: Result = nullptr; break;
         }
         return Result;
@@ -3261,10 +3227,10 @@ void* __thiscall FMaterialImpl::GetParameterAddress(unsigned long Index)
         case 3: Result = &MaterialBlock_[8]; break;   // this+0x40
         case 4: Result = &MaterialBlock_[16]; break;  // this+0x60
         case 5: Result = &MaterialBlock_[3]; break;   // this+0x2C
-        case 6: Result = TextureBlock_; break;        // *TextureBlock_ (this+0x18)
-        case 7: Result = (void*)((uintptr_t)(TextureBlock_) + 0x1c); break;
-        case 8: Result = (void*)((uintptr_t)(TextureBlock_) + 0x20); break;
-        case 9: Result = (void*)((uintptr_t)(TextureBlock_) + 0x24); break;
+        case 6: Result = &TextureBlock_[0].Name; break;        // *TextureBlock_ (this+0x18)
+        case 7: Result = &TextureBlock_[0].Flags; break;
+        case 8: Result = &TextureBlock_[0].AddressU; break;
+        case 9: Result = &TextureBlock_[0].AddressV; break;
         default: Result = nullptr; break;
         }
         return Result;
@@ -3280,19 +3246,12 @@ void FMaterialImpl::BindUnknown(const char* Why)
 }
 
 // Apply this texture entry's coordinates and wrapping to the selected stage.
-void FMaterialImpl::ApplyTssFromTextureBlock(unsigned long Stage, const unsigned long* Block)
+void FMaterialImpl::ApplyTssFromTextureBlock(unsigned long Stage, const FTexBlock* Block)
 {
-    unsigned long const Coord = (Block[7] >= 4) ? (Block[7] - 4) : 0;
+    const unsigned long Coord = Block->Flags >= 4 ? Block->Flags - 4 : 0;
     PipelineSetTextureStageState(Pipeline_, Stage, D3DTSS_TEXCOORDINDEX, Coord);
-    PipelineSetTextureStageState(Pipeline_, Stage, D3DTSS_ADDRESSU, Block[8] + 1);
-    PipelineSetTextureStageState(Pipeline_, Stage, D3DTSS_ADDRESSV, Block[9] + 1);
-}
-
-// Block+0x08, the texture handle handed to the pipeline's SetTexture (vt+0x108) right before
-// the stage setup above.
-unsigned long FMaterialImpl::TextureHandleAt(const unsigned long* Block) const
-{
-    return Block[2];
+    PipelineSetTextureStageState(Pipeline_, Stage, D3DTSS_ADDRESSU, Block->AddressU + 1);
+    PipelineSetTextureStageState(Pipeline_, Stage, D3DTSS_ADDRESSV, Block->AddressV + 1);
 }
 
 bool FMaterialImpl::ContextWantsColorVertex(void* Context) const
@@ -3320,7 +3279,7 @@ void FMaterialImpl::BindGlass(void* Context)
     SetMaterialBlock(Pipeline_, MaterialBlock_);
     if (ContextWantsColorVertex(Context))
         PipelineSetRenderState(Pipeline_, D3DRS_COLORVERTEX, 1);
-    PipelineSetTextureStageTexture(Pipeline_, 0, TextureHandleAt(TextureBlock_));
+    PipelineSetTextureStageTexture(Pipeline_, 0, TextureBlock_[0].Handle);
     ApplyTssFromTextureBlock(0, TextureBlock_);
     PipelineApplyTssTable(Pipeline_, 0, kGlassTss0);
     PipelineApplyTssTable(Pipeline_, 1, kGlassTss1);
@@ -3332,15 +3291,15 @@ void FMaterialImpl::BindNomad()
     StageCounter_ = 0;
     PipelineApplyRsTable(Pipeline_, kNomadRs);
     PipelineSetRenderState(Pipeline_, D3DRS_COLORVERTEX, 1);
-    PipelineSetTextureStageTexture(Pipeline_, StageCounter_, TextureHandleAt(TextureBlock_));
+    PipelineSetTextureStageTexture(Pipeline_, StageCounter_, TextureBlock_[0].Handle);
     ApplyTssFromTextureBlock(StageCounter_, TextureBlock_);
     PipelineApplyTssTable(Pipeline_, StageCounter_, kNomadTss0);
     StageCounter_ += 1;
     if (bSecondTexture_ != 0)
     {
         // 066f8ab0..066f8ac1: the second of Nomad's two allocated texture records.
-        const unsigned long* Second = TextureBlock_ + (0x2C / 4);
-        PipelineSetTextureStageTexture(Pipeline_, StageCounter_, TextureHandleAt(Second));
+        const FTexBlock* Second = &TextureBlock_[1];
+        PipelineSetTextureStageTexture(Pipeline_, StageCounter_, Second->Handle);
         ApplyTssFromTextureBlock(StageCounter_, Second);
         PipelineSetTextureStageState(Pipeline_, StageCounter_, D3DTSS_COLOROP, 7);
         PipelineSetTextureStageState(Pipeline_, StageCounter_, D3DTSS_COLORARG1, 2);
@@ -3355,7 +3314,7 @@ void FMaterialImpl::BindNomad()
 
 void FMaterialImpl::BindHudIcon(void* Context)
 {
-    PipelineSetTextureStageTexture(Pipeline_, 0, TextureHandleAt(TextureBlock_));
+    PipelineSetTextureStageTexture(Pipeline_, 0, TextureBlock_[0].Handle);
     ApplyTssFromTextureBlock(0, TextureBlock_);
     PipelineApplyTssTable(Pipeline_, 0, kGlassTss0);
     PipelineApplyTssTable(Pipeline_, 1, kGlassTss1);
@@ -3387,7 +3346,7 @@ void FMaterialImpl::BindHudAnim(void* Context)
     SetMaterialBlock(Pipeline_, MaterialBlock_);
     if (ContextWantsColorVertex(Context))
         PipelineSetRenderState(Pipeline_, D3DRS_COLORVERTEX, 1);
-    PipelineSetTextureStageTexture(Pipeline_, 0, TextureHandleAt(TextureBlock_));
+    PipelineSetTextureStageTexture(Pipeline_, 0, TextureBlock_[0].Handle);
     ApplyTssFromTextureBlock(0, TextureBlock_);
     PipelineApplyTssTable(Pipeline_, 0, kGlassTss0); // DAT_067030c4
     PipelineApplyTssTable(Pipeline_, 1, kHudAnimTss1); // DAT_067030fc
@@ -3410,7 +3369,7 @@ GENRESULT FMaterialImpl::BindColorize(void* Context)
     if ((ColorizeOptionsFlags_ & 1) != 0)
     {
         // 066f4ee8..066f4f88: only the fast branch binds our texture/TSS.
-        PipelineSetTextureStageTexture(Pipeline_, 0, TextureHandleAt(TextureBlock_));
+        PipelineSetTextureStageTexture(Pipeline_, 0, TextureBlock_[0].Handle);
         ApplyTssFromTextureBlock(0, TextureBlock_);
         PipelineApplyTssTable(Pipeline_, 0, kCloakTss); // DAT_06701768
         PipelineApplyTssTable(Pipeline_, 1, kCloakTss);
@@ -3497,7 +3456,7 @@ void FMaterialImpl::BindCloak(void* Context)
     else
     {
         // 066f40ed-06f418e: no Candidate — texture-block-driven TSS setup instead.
-        PipelineSetTextureStageTexture(Pipeline_, 0, TextureHandleAt(TextureBlock_));
+        PipelineSetTextureStageTexture(Pipeline_, 0, TextureBlock_[0].Handle);
         ApplyTssFromTextureBlock(0, TextureBlock_);
         PipelineApplyTssTable(Pipeline_, 0, kCloakTss);
         PipelineApplyTssTable(Pipeline_, 1, kCloakTss);
@@ -3538,7 +3497,7 @@ void FMaterialImpl::BindWire2(void* Context)
 
 void FMaterialImpl::BindExclusion()
 {
-    PipelineSetTextureStageTexture(Pipeline_, 0, TextureHandleAt(TextureBlock_));
+    PipelineSetTextureStageTexture(Pipeline_, 0, TextureBlock_[0].Handle);
     ApplyTssFromTextureBlock(0, TextureBlock_);
     PipelineApplyTssTable(Pipeline_, 0, kExclusionTss0);
     PipelineApplyTssTable(Pipeline_, 1, kExclusionTss1);
@@ -3905,7 +3864,7 @@ void FMaterialImpl::BindPlanetWater(void* Context)
     SetMaterialBlock(Pipeline_, MaterialBlock_);
     if (ContextWantsColorVertex(Context))
         PipelineSetRenderState(Pipeline_, D3DRS_COLORVERTEX, 1);
-    PipelineSetTextureStageTexture(Pipeline_, 0, TextureHandleAt(TextureBlock_));
+    PipelineSetTextureStageTexture(Pipeline_, 0, TextureBlock_[0].Handle);
     ApplyTssFromTextureBlock(0, TextureBlock_);
     PipelineApplyTssTable(Pipeline_, 0, kPlanetTss0);
     PipelineApplyTssTable(Pipeline_, 1, kPlanetTss1);

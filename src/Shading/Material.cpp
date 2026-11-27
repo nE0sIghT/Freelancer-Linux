@@ -1114,24 +1114,24 @@ static const float kAtmosphereOne = 1.0f;
 static const float kAtmosphereHalf = 0.5f;
 static const unsigned long kAtmosphereEpsBits = 0x33D6BF95;
 
-static_assert(offsetof(FMaterial, Pipeline) == 0x04, "Pipeline +4");
-static_assert(offsetof(FMaterial, TexLib) == 0x08, "TexLib +8");
-static_assert(offsetof(FMaterial, VBMgr) == 0x0C, "VBMgr +C");
-static_assert(offsetof(FMaterial, RPDraw) == 0x10, "IRPDraw +10");
-static_assert(offsetof(FMaterial, InstanceName) == 0x14, "instance name +14");
-static_assert(offsetof(FMaterial, TexBlocks) == 0x18, "texblock +18");
-static_assert(offsetof(FMaterial, TexCount) == 0x1C, "tex count +1C");
-static_assert(offsetof(FMaterial, DiffuseR) == 0x20, "Diffuse +20");
-static_assert(offsetof(FMaterial, Opacity) == 0x2C, "Opacity +2C");
-static_assert(offsetof(FMaterial, Ambient) == 0x30, "Ambient +30");
-static_assert(offsetof(FMaterial, Specular) == 0x40, "Specular +40");
-static_assert(offsetof(FMaterial, Emissive) == 0x50, "Emissive +50");
-static_assert(offsetof(FMaterial, SpecularPower) == 0x60, "SpecularPower +60");
-static_assert(offsetof(FMaterial, bAlphablend) == 0x64, "Oc flag +64");
-static_assert(offsetof(FMaterial, bAlphatest) == 0x65, "alphatest +65");
-static_assert(offsetof(FMaterial, MatAnim) == 0x68, "MatAnim +68");
-static_assert(offsetof(FMaterial, Inner) == 0x70, "inner QI +70");
-static_assert(offsetof(FMaterial, bAtmosphereReady) == 0x74, "Atmosphere +74");
+static_assert(offsetof(FMaterial, Pipeline) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(FMaterial, TexLib) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(FMaterial, VBMgr) == (sizeof(void*) == 4 ? 0x0C : 0x18));
+static_assert(offsetof(FMaterial, RPDraw) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(FMaterial, InstanceName) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(FMaterial, TexBlocks) == (sizeof(void*) == 4 ? 0x18 : 0x30));
+static_assert(offsetof(FMaterial, TexCount) == (sizeof(void*) == 4 ? 0x1C : 0x38));
+static_assert(offsetof(FMaterial, DiffuseR) == (sizeof(void*) == 4 ? 0x20 : 0x40));
+static_assert(offsetof(FMaterial, Opacity) == (sizeof(void*) == 4 ? 0x2C : 0x4C));
+static_assert(offsetof(FMaterial, Ambient) == (sizeof(void*) == 4 ? 0x30 : 0x50));
+static_assert(offsetof(FMaterial, Specular) == (sizeof(void*) == 4 ? 0x40 : 0x60));
+static_assert(offsetof(FMaterial, Emissive) == (sizeof(void*) == 4 ? 0x50 : 0x70));
+static_assert(offsetof(FMaterial, SpecularPower) == (sizeof(void*) == 4 ? 0x60 : 0x80));
+static_assert(offsetof(FMaterial, bAlphablend) == (sizeof(void*) == 4 ? 0x64 : 0x84));
+static_assert(offsetof(FMaterial, bAlphatest) == (sizeof(void*) == 4 ? 0x65 : 0x85));
+static_assert(offsetof(FMaterial, MatAnim) == (sizeof(void*) == 4 ? 0x68 : 0x88));
+static_assert(offsetof(FMaterial, Inner) == (sizeof(void*) == 4 ? 0x70 : 0x98));
+static_assert(offsetof(FMaterial, bAtmosphereReady) == (sizeof(void*) == 4 ? 0x74 : 0xA0));
 
 void FMaterial::ConfigureAggregation(FMaterialAggregateDesc* Desc)
 {
@@ -3387,11 +3387,11 @@ IMaterial* FBatchedMaterial::InnerMaterial() const
     return Inner;
 }
 
-static_assert(offsetof(FBatchedMaterial, Batched) == 0x04, "IBatchedMaterial +4");
-static_assert(offsetof(FBatchedMaterial, Field8) == 0x08, "Field8 +8");
-static_assert(offsetof(FBatchedMaterial, InnerController) == 0x0C, "retained controller +C");
-static_assert(offsetof(FBatchedMaterial, Inner) == 0x10, "inner IMaterial +10");
-static_assert(offsetof(FBatchedMaterial, Batcher) == 0x14, "batcher +14");
+static_assert(offsetof(FBatchedMaterial, Batched) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(FBatchedMaterial, Field8) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(FBatchedMaterial, InnerController) == (sizeof(void*) == 4 ? 0x0C : 0x18));
+static_assert(offsetof(FBatchedMaterial, Inner) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(FBatchedMaterial, Batcher) == (sizeof(void*) == 4 ? 0x14 : 0x28));
 
 FBatchedMaterial* FBatchedController::OwnerFromThis()
 {

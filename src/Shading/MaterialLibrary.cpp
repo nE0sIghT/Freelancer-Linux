@@ -131,7 +131,7 @@ FMaterialLibrary::~FMaterialLibrary()
     CrcMap.clear();
 }
 
-static_assert(offsetof(FMaterialLibrary, Aggregate) == 0x04, "IAggregateComponent at library+4");
+static_assert(offsetof(FMaterialLibrary, Aggregate) == sizeof(void*));
 
 GENRESULT DACOM_API FMaterialLibrary::QueryInterface(const char* Iid, void** Out)
 {
@@ -719,7 +719,7 @@ struct FGlobalMaterialRecord
 {
     unsigned char bActive;
     unsigned char Padding[3];
-    unsigned long Value;
+    std::uint32_t Value;
 };
 
 static_assert(sizeof(FGlobalMaterialRecord) == 8, "global material record stride");
@@ -772,7 +772,7 @@ static FGlobalMaterialRecordBuffer& GlobalMaterialRecords()
         GGlobalMaterialRecords.CapacityBytes = 0;
         FGlobalMaterialRecord Empty;
         Empty.bActive = 0;
-        Empty.Value = (unsigned long)-1;
+        Empty.Value = UINT32_MAX;
         unsigned char* Data = new unsigned char[5 * sizeof(FGlobalMaterialRecord)];
         for (unsigned long Index = 0; Index < 5; ++Index)
         {
@@ -860,7 +860,7 @@ static void ResizeGlobalRecords(FGlobalMaterialRecordBuffer& Records, unsigned l
     {
         FGlobalMaterialRecord Empty;
         Empty.bActive = 0;
-        Empty.Value = (unsigned long)-1;
+        Empty.Value = UINT32_MAX;
         AppendGlobalRecords(Records, Size - OldSize, Empty);
     }
     else if (Records.Data != nullptr && Size < OldSize)
@@ -910,7 +910,7 @@ GENRESULT DACOM_API FMaterialLibrary::SetGlobalRecord(unsigned long Index,
         ResizeGlobalRecords(Records, Index + 1);
     }
     FGlobalMaterialRecord* Record = Records.Record(Index);
-    Record->Value = *Value;
+    Record->Value = static_cast<std::uint32_t>(*Value);
     Record->bActive = 1;
     return GR_OK;
 }
@@ -919,12 +919,12 @@ GENRESULT DACOM_API FMaterialLibrary::SetGlobalRecordValue(unsigned long Index,
                                                             const unsigned long* Value)
 {
     FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
-    unsigned long* RecordValue = (unsigned long*)((uintptr_t)Records.Data +
+    auto* RecordValue = reinterpret_cast<std::uint32_t*>((uintptr_t)Records.Data +
         Index * sizeof(FGlobalMaterialRecord) + offsetof(FGlobalMaterialRecord, Value));
     // 06ecdc1c-06ecdc30: only the computed address is tested.
     if (RecordValue == nullptr)
         return (GENRESULT)-1;
-    *RecordValue = *Value;
+    *RecordValue = static_cast<std::uint32_t>(*Value);
     return GR_OK;
 }
 
@@ -932,7 +932,7 @@ GENRESULT DACOM_API FMaterialLibrary::GetGlobalRecordValue(unsigned long Index,
                                                             unsigned long* OutValue)
 {
     FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
-    const unsigned long* RecordValue = (const unsigned long*)((uintptr_t)Records.Data +
+    const auto* RecordValue = reinterpret_cast<const std::uint32_t*>((uintptr_t)Records.Data +
         Index * sizeof(FGlobalMaterialRecord) + offsetof(FGlobalMaterialRecord, Value));
     // 06ecdc4c-06ecdc60: the caller's output is mandatory on success.
     if (RecordValue == nullptr)
