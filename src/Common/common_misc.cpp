@@ -943,7 +943,11 @@ void __cdecl GetFileSysPath(char* Dest, char const* RelOrAbs, IFileSystem* Files
         return;
     }
 
+#if defined(__linux__)
+    const bool bAbsSlash = RelOrAbs[0] == '\\' || RelOrAbs[0] == '/';
+#else
     const bool bAbsSlash = RelOrAbs[0] == '\\';
+#endif
     const bool bAbsDrive = RelOrAbs[0] != '\0' && RelOrAbs[1] == ':';
     if (bAbsSlash || bAbsDrive)
     {
