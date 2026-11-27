@@ -18,6 +18,7 @@
 #include <cstring>
 #include <list>
 #include <map>
+#include <memory>
 #include <new>
 #include <string>
 #include <vector>
@@ -1008,12 +1009,12 @@ public:
 class FSphereHandle : public IMatHookUp
 {
 public:
-    IMaterial** Materials;        // +0x04 operator new(Sides * 4), zeroed; filled by Slot3
+    IMaterial** Materials;        // +0x04 native array of material pointers, filled by Slot3
     unsigned long Sides;          // +0x08 "Sides": the number of materials
     float Radius;                 // +0x0C "Radius"; -1.0f after a reset
     float Scale;                  // +0x10 not written by the ctor; the load seeds 1.0f and an
                                   //       AtmosphereMaterial's parameter 8 overwrites it
-    char** MaterialNames;         // +0x14 operator new(Sides * 4): _strdup'd, lowercased "M%d"
+    char** MaterialNames;         // +0x14 native array of _strdup'd, lowercased "M%d"
                                   //       names, 0 where the name did not load
     IMaterialLibrary* Library;    // +0x18 the load's library argument, AddRef'd
 
@@ -1048,19 +1049,19 @@ public:
         {
             for (unsigned long Index = 0; Index < Sides; ++Index)
                 std::free(MaterialNames[Index]);
-            delete[] (const unsigned char*)MaterialNames;
+            delete[] MaterialNames;
             MaterialNames = nullptr;
         }
-        for (unsigned long Index = 0; Index < Sides; ++Index)
+        if (Materials != nullptr)
         {
-            if (Materials[Index] != nullptr)
+            for (unsigned long Index = 0; Index < Sides; ++Index)
             {
-                Materials[Index]->Release();
-                Materials[Index] = nullptr;
+                if (Materials[Index] != nullptr)
+                    Materials[Index]->Release();
             }
+            delete[] Materials;
+            Materials = nullptr;
         }
-        delete[] (const unsigned char*)Materials;
-        Materials = nullptr;
         Sides = 0;
         return 0;
     }
@@ -1121,10 +1122,10 @@ public:
 
         if (Sides != 0)
         {
-            Materials = (IMaterial**)new unsigned char[Sides * 4];
-            std::memset(Materials, 0, Sides * 4);
-            MaterialNames = (char**)new unsigned char[Sides * 4];
-            std::memset(MaterialNames, 0, Sides * 4);
+            auto NewMaterials = std::make_unique<IMaterial*[]>(Sides);
+            auto NewMaterialNames = std::make_unique<char*[]>(Sides);
+            Materials = NewMaterials.release();
+            MaterialNames = NewMaterialNames.release();
 
             char Buffer[0x80];
             for (unsigned long Index = 0; Index < Sides; ++Index)
@@ -2405,14 +2406,13 @@ public:
 
     void* DACOM_API Claim(void* File) override
     {
-        FSphereHandle* Handle = new (std::nothrow) FSphereHandle();
+        std::unique_ptr<FSphereHandle> Handle(new (std::nothrow) FSphereHandle());
         if (Handle == nullptr)
             return G_HandleFail;
         if (Handle->ResetChecked() >= 0 &&
             Handle->Load((IFileSystem*)File, G_Pipeline, G_VbManager,
                          G_MaterialLibrary) >= 0)
-            return Handle;
-        delete Handle;
+            return Handle.release();
         return G_HandleFail;
     }
 
