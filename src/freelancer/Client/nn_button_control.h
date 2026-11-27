@@ -124,7 +124,7 @@ public:
     float SpinAngle;               // +0x33c
     float SpinSpeed;               // +0x340
     float BlinkTimer;              // +0x344
-    unsigned long GlowArgb;        // +0x348
+    uint32_t GlowArgb;        // +0x348
     int CommandId;                 // +0x34c
     std::string Mesh2;             // retail +0x350 (VC6 std::string)
     std::string SoundName;         // retail +0x360 (VC6 std::string)
@@ -136,13 +136,13 @@ private:
     NnButtonControl& operator=(NnButtonControl const&) = delete;
 };
 
-static_assert(offsetof(NnButtonControl, ToolTip2Ids) == 0x32c, "ButtonControl +0x32c");
-static_assert(offsetof(NnButtonControl, ButtonBits) == 0x330, "ButtonControl +0x330");
-static_assert(offsetof(NnButtonControl, bGlow) == 0x337, "ButtonControl +0x337");
-static_assert(offsetof(NnButtonControl, MontageTile) == 0x338, "ButtonControl +0x338");
-static_assert(offsetof(NnButtonControl, SpinSpeed) == 0x340, "ButtonControl +0x340");
-static_assert(offsetof(NnButtonControl, GlowArgb) == 0x348, "ButtonControl +0x348");
-static_assert(offsetof(NnButtonControl, CommandId) == 0x34c, "ButtonControl +0x34c");
+static_assert(offsetof(NnButtonControl, ToolTip2Ids) == (sizeof(void*) == 4 ? 0x32c : 0x364), "ButtonControl +0x32c");
+static_assert(offsetof(NnButtonControl, ButtonBits) == (sizeof(void*) == 4 ? 0x330 : 0x368), "ButtonControl +0x330");
+static_assert(offsetof(NnButtonControl, bGlow) == (sizeof(void*) == 4 ? 0x337 : 0x36f), "ButtonControl +0x337");
+static_assert(offsetof(NnButtonControl, MontageTile) == (sizeof(void*) == 4 ? 0x338 : 0x370), "ButtonControl +0x338");
+static_assert(offsetof(NnButtonControl, SpinSpeed) == (sizeof(void*) == 4 ? 0x340 : 0x37c), "ButtonControl +0x340");
+static_assert(offsetof(NnButtonControl, GlowArgb) == (sizeof(void*) == 4 ? 0x348 : 0x384), "ButtonControl +0x348");
+static_assert(offsetof(NnButtonControl, CommandId) == (sizeof(void*) == 4 ? 0x34c : 0x388), "ButtonControl +0x34c");
 
 // Retail ToggleButtonControl (RTTI .?AUToggleButtonControl@@ : ButtonControl) -- a
 // ButtonControl with a second state: its own mesh ("mesh2", drawn while the state is 1), its

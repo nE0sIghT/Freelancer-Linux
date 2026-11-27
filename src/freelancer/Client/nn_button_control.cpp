@@ -659,10 +659,10 @@ void NnButtonControl::Draw()
     {
         if (HasInstance(this))
         {
-            GlowArgb = (static_cast<unsigned long>(Glow[3]) << 24) |
-                       (static_cast<unsigned long>(Glow[0]) << 16) |
-                       (static_cast<unsigned long>(Glow[1]) << 8) |
-                       static_cast<unsigned long>(Glow[2]);
+            GlowArgb = (static_cast<uint32_t>(Glow[3]) << 24) |
+                       (static_cast<uint32_t>(Glow[0]) << 16) |
+                       (static_cast<uint32_t>(Glow[1]) << 8) |
+                       static_cast<uint32_t>(Glow[2]);
             SubmitWin3DTintedEngineInstanceWrapped(Win3DGetCamera(), MeshHolder.EngineInstance,
                                                   1, Glow, 1, 1.0f, 0); // FUN_00434630
         }

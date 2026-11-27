@@ -170,7 +170,7 @@ void ListBox::Draw()
     {
         // 0x005a2415: the selected row in DAT_00679ba4, the +0x80 row in the UI pulse
         // (FUN_00561da0), every other row in the HUD chrome colour DAT_00679bb4.
-        unsigned long Color = 0;
+        uint32_t Color = 0;
         if (SelectedIndex == Index)
         {
             Color = G_NnPaletteArgb_679ba4; // DAT_00679ba4
@@ -179,13 +179,13 @@ void ListBox::Draw()
         {
             unsigned long Pulsed = 0;
             NnUiPulseBlendArgb(&Pulsed);
-            Color = Pulsed;
+            Color = static_cast<uint32_t>(Pulsed);
         }
         else
         {
             memcpy(&Color, G_HudChromeColorRgba, sizeof(Color));
         }
-        FontAtlasSetDrawColor(static_cast<unsigned>(Color)); // FUN_00417780
+        FontAtlasSetDrawColor(Color); // FUN_00417780
 
         FontStringChild* const Row = Items[Index];
         if (Row != nullptr)
