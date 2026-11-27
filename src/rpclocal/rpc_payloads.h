@@ -46,6 +46,8 @@
 #include "common_misc.h"        // DamageList, the DAMAGEOBJECT payload member
 
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -56,9 +58,26 @@ class IChatClient;
 // Codec table entry
 // ===========================================================================
 
-// Packs the sender's raw argument dwords into the retail payload. Returns false when the
-// arguments cannot be marshalled (a null struct pointer, a payload that is too small).
-typedef bool (*FRpcMarshalFn)(FPacketBase* Packet, const unsigned int* Args, unsigned int ArgCount);
+// This argument list is local to the sender and codec. Pointer arguments keep
+// their native width. Scalar arguments retain their original 32-bit values.
+using FRpcArg = std::uintptr_t;
+
+inline FRpcArg RpcArgFloatBits(float Value) {
+    std::uint32_t Bits;
+    static_assert(sizeof(Value) == sizeof(Bits));
+    std::memcpy(&Bits, &Value, sizeof(Bits));
+    return Bits;
+}
+
+inline float RpcArgToFloat(FRpcArg Arg) {
+    const std::uint32_t Bits = static_cast<std::uint32_t>(Arg);
+    float Value;
+    static_assert(sizeof(Value) == sizeof(Bits));
+    std::memcpy(&Value, &Bits, sizeof(Value));
+    return Value;
+}
+
+typedef bool (*FRpcMarshalFn)(FPacketBase* Packet, const FRpcArg* Args, unsigned int ArgCount);
 
 // Rebuilds the retail argument list out of the payload and makes the one call retail's
 // HandlePacket case makes. Returns false when the packet cannot be delivered.

@@ -36,6 +36,23 @@ int main(int argc, char** argv)
 
     FPacketSerializer serializer;
     require(RpcRegisterChannel3Types(&serializer) == 0, "actual packet registry");
+    FPacketBase* item = nullptr;
+    require(serializer.Allocate(3, 0x18, &item) == 0 && item, "create add-item packet");
+    const char hardpoint[] = "HpWeapon01";
+    const FRpcArg itemArgs[] = {
+        0x87654321u, reinterpret_cast<FRpcArg>(hardpoint), 2u,
+        RpcArgFloatBits(0.625f), 1u
+    };
+    const auto* addItem = RpcFindServerCodec(3, 0x18);
+    require(addItem && addItem->Marshal(item, itemArgs, 5), "marshal typed equipment arguments");
+    const auto* equipment = reinterpret_cast<const FPayloadClientReqAddItem*>(item->Payload());
+    require(equipment->ArchId == 0x87654321u && equipment->Count == 2 &&
+            equipment->Health == 0.625f && equipment->bMounted == 1,
+            "add-item scalars retain their original values");
+    require(equipment->HardpointSize == sizeof(hardpoint) &&
+            std::strcmp(equipment->Hardpoint, hardpoint) == 0, "copy hardpoint from native address");
+    item->Release();
+
     FPacketBase *packet = nullptr, *decoded = nullptr;
     require(serializer.Allocate(3,0x39,&packet) == 0 && packet, "create actual outgoing packet");
     require(serializer.Allocate(3,0x39,&decoded) == 0 && decoded, "create actual incoming packet");
@@ -51,7 +68,7 @@ int main(int argc, char** argv)
     PortableUtf16::CopyHost(info.Name,24,L"A\u0416\U0001f680",24);
     info.Field_0x30 = 0x12345678; info.Field_0x34 = 0x87654321;
     info.Field_0x38 = 0x01020304; info.Field_0x3c = 0xaabbccdd;
-    unsigned args[] = {static_cast<unsigned>(reinterpret_cast<uintptr_t>(&info))};
+    const FRpcArg args[] = {reinterpret_cast<FRpcArg>(&info)};
     require(codec->Marshal(packet,args,1),"actual native host-to-payload marshal");
     require(std::u16string(payload->Name) == name,"typed marshal preserves supplementary character");
     std::fill(std::begin(info.Name),std::end(info.Name),L'x');
