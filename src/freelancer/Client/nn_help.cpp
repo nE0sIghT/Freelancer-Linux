@@ -3,6 +3,7 @@
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
 // developed by Digital Anvil.
 // Author: Giperion.
+// Waypoint naming adapted from BC46/FLSharp; MIT license: third_party/flsharp/LICENSE.
 
 #include "nn_help.h"
 
@@ -35,6 +36,7 @@
 #include "nn_navmap.h"              // NavMapZoneAt (FUN_004a1b50)
 #include "nn_text_scratch.h"        // G_NnTextScratchA / B, G_NnTextScratchCapacity
 #include "player_behavior.h"        // GetPlayerObjRW (FUN_0054baf0)
+#include "player_spawn.h"           // GetPlayerWaypointRetail (FUN_004c46a0), FPlayerWaypointRecord
 #include "rich_text_win.h"
 #include "star_sys.h"               // GetAttitudeClass (FUN_0045a490)
 #include "win3d.h"                  // Win3DReparent (FUN_0059dd00), Win3DDeleteTree (FUN_0043d2a0)
@@ -73,6 +75,12 @@ namespace
     wchar_t const kTitleTail[] = L"\n    ";                                // 0x005d0a64
     wchar_t const kItemTail[] = L"\n     ";                                // 0x005d0a54
     wchar_t const kPriceLead[] = L" ";                                     // DAT_005cef90
+
+    enum
+    {
+        kWaypointNameIds = 1090,      // FLSharp WAYPOINT_IDS
+        kMissionWaypointNameIds = 1091 // FLSharp MISSION_WAYPOINT_IDS
+    };
 
     // DAT_0066dc54 / DAT_0066dc58 -- the id of the ship's target, kept by Create between its
     // head (0x00474c00) and its text (0x00474d23); nothing else reads or writes them.
@@ -612,7 +620,9 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
     AppendStyle(Card, 0x9ca4);
 
     // 0x004755b7..0x004755c7
-    unsigned char const Visit = HudObjectVisitFlags(Target); // [ESP+0x17]
+    unsigned char Visit = HudObjectVisitFlags(Target); // [ESP+0x17]
+    if (((TypeBits >> 9) & 1u) != 0)
+        Visit = static_cast<unsigned char>(Visit | 1u);
     G_NnTextScratchB[0] = L'\0';
     wchar_t Name[0x80]; // [ESP+0x48]
 
@@ -631,8 +641,17 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
     {
         int const Capacity = G_NnTextScratchCapacity;
 
-        // 0x00475676..0x004756d4: the name as the title (upper case).
-        IdsIntoOrEmpty(GetObjectIdsName(Target), Name, 0x80);
+        unsigned NameIds = GetObjectIdsName(Target); // FUN_005472a0
+        if (NameIds == kWaypointNameIds && ((TypeBits >> 9) & 1u) != 0)
+        {
+            unsigned char bUserWaypoint = 0;
+            int WaypointIndex = 0;
+            HUD_Waypoint* const Watcher = GetHudWaypoint();
+            if (Watcher != nullptr && Watcher->GetWaypointEntry(&bUserWaypoint, &WaypointIndex) &&
+                bUserWaypoint == 0)
+                NameIds = kMissionWaypointNameIds;
+        }
+        IdsIntoOrEmpty(NameIds, Name, 0x80);
         wcscat(G_NnTextScratchB, Name);
         CharUpperW(G_NnTextScratchB);
         Title->SetProperty(0x1d, reinterpret_cast<uintptr_t>(G_NnTextScratchB), 0);
@@ -750,12 +769,29 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
                 {
                     GetIdsStringWWithRawFallback(0x465, G_NnTextScratchA, Capacity);
                     wcscat(G_NnTextScratchB, G_NnTextScratchA);
-                    FormatPercentLine(G_NnTextScratchA, WaypointIndex + 1);
+                    int WaypointNumber = WaypointIndex + 1;
+                    if (FPlayerWaypointRecord const* const Record =
+                            GetPlayerWaypointRetail(WaypointIndex))
+                        WaypointNumber = Record->AutoId;
+                    _swprintf(G_NnTextScratchA, L" %d\n", WaypointNumber);
                     wcscat(G_NnTextScratchB, G_NnTextScratchA);
                 }
                 else
                 {
-                    FBestPathWaypoint* const Waypoint = BestPathGetWaypoint(WaypointIndex);
+                    FBestPathWaypoint* Waypoint = nullptr;
+                    for (int Probe = 0;; ++Probe)
+                    {
+                        FBestPathWaypoint* const Candidate = BestPathGetWaypoint(Probe);
+                        if (Candidate == nullptr)
+                            break;
+                        if ((Candidate->Field_0x18 & 0xFu) == 0xAu)
+                        {
+                            Waypoint = Candidate;
+                            break;
+                        }
+                    }
+                    if (Waypoint == nullptr)
+                        Waypoint = BestPathGetWaypoint(WaypointIndex);
                     if (Waypoint != nullptr)
                     {
                         FmtStrSprintf(&Waypoint->Marker, G_NnTextScratchA, Capacity);

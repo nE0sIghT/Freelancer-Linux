@@ -3,6 +3,7 @@
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
 // developed by Digital Anvil.
 // Author: Giperion.
+// Waypoint naming adapted from BC46/FLSharp; MIT license: third_party/flsharp/LICENSE.
 
 // Retail Client\Space\HUD_Target.cpp -- HUD_Target (the [Target] section of hud.ini) and the
 // sub-target flash bracket it draws on its 3D view. Declarations and the retail layout are in
@@ -859,8 +860,7 @@ void HudTarget::Slot15()
     wchar_t IdsText[0x80];    // [ESP+0x28]
     wchar_t SubName[0x100];   // [ESP+0x128]
 
-    // 0x004e4094..0x004e4134: an unvisited solar shows only its type caption.
-    if (HudIsUnvisitedSolar(Simple)) // FUN_004d4c70
+    if (HudIsUnvisitedSolar(Simple) && ((Simple->TypeBits >> 9) & 1u) == 0) // FUN_004d4c70
     {
         SubName[0] = 0;
         if (GetIdsStringWWithRawFallback(HudObjectTypeIds(Simple), IdsText, 0x80) == 0) // FUN_004d4d50

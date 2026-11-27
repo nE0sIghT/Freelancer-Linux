@@ -241,6 +241,11 @@ Native adaptations of FLSharp at
   ordinary clicked map positions remain valid destinations.
 - `HUD_Maneuvers::UpdateInactive` refreshes button state when showing the
   maneuver panel after undocking, before its next normal update.
+- Waypoint targets and information cards show their names instead of
+  “Unknown Object”; mission waypoints use the mission caption. Player waypoint
+  numbers follow the saved waypoint record and include the missing space.
+- Random-mission waypoint information uses the first space objective, with
+  the original selected objective as fallback.
 
 Shared waypoint storage and camera/HUD layouts stay unchanged. Source notices
 are in `third_party/flsharp`.

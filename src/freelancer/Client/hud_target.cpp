@@ -3,6 +3,7 @@
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
 // developed by Digital Anvil.
 // Author: Giperion.
+// Waypoint naming adapted from BC46/FLSharp; MIT license: third_party/flsharp/LICENSE.
 
 #include "hud_target.h"
 
@@ -12,6 +13,7 @@
 #include "font_string.h"
 #include "globals.h"                // IsClientServerTickPaused (FUN_0042d730)
 #include "ids_strings.h"            // GetIdsStringWWithRawFallback (FUN_004347e0)
+#include "hud_waypoint.h"           // GetHudWaypoint (DAT_00674bc8), HUD_Waypoint::GetWaypointEntry
 #include "input_manager.h"          // GetClientMouseCursorDrawFlag, GetClientSoftwareCursor
 #include "menu_universe_base.h"     // IsClientLocationInTransition (DAT_00668761)
 #include "misc_util.h"              // FmtStrSprintf (FUN_0041c970)
@@ -638,6 +640,12 @@ unsigned char HudObjectVisitFlags(CObject const* Object)
     return static_cast<unsigned char>(MapFlags | OwnVisit);
 }
 
+enum
+{
+    kWaypointNameIds = 1090,       // FLSharp WAYPOINT_IDS
+    kMissionWaypointNameIds = 1091 // FLSharp MISSION_WAYPOINT_IDS
+};
+
 unsigned HudObjectTypeIds(CSimple const* Object)
 {
     // FUN_004d4d50.
@@ -1025,7 +1033,16 @@ bool HudBuildObjectCaption(CSimple const* Object, FHudWideText* Out, int Mode,
     // 0x004e811f..0x004e8165: the type bits, the ids_name, an empty line, and the watch-list
     // byte (+0xa8) of the object's client gameobj when TypeBits & 0xfdff.
     unsigned const TypeBits = Object->TypeBits;
-    unsigned const Name = GetObjectIdsName(Object); // FUN_005472a0
+    unsigned Name = GetObjectIdsName(Object); // FUN_005472a0
+    if (Name == kWaypointNameIds && ((TypeBits >> 9) & 1u) != 0)
+    {
+        unsigned char bUserWaypoint = 0;
+        int WaypointIndex = 0;
+        HUD_Waypoint* const Watcher = GetHudWaypoint();
+        if (Watcher != nullptr && Watcher->GetWaypointEntry(&bUserWaypoint, &WaypointIndex) &&
+            bUserWaypoint == 0)
+            Name = kMissionWaypointNameIds;
+    }
     Line[0] = 0;
     unsigned char bWatched = 0;
     FClientGameobj* const Gameobj = ClientObjDb_FindObject(Object->Id, 0); // FUN_005416c0
