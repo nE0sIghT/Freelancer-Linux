@@ -9,11 +9,14 @@ import stat
 import subprocess
 import tempfile
 
+from check_appimage_elf import (
+    ELF_ARCHITECTURES, audit_elf_stage, glibc_version, read_host_allowlist,
+)
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 APPIMAGE_FILES = PROJECT_ROOT / "linux" / "appimage"
 APP_ID = "io.github.ne0sight.FreelancerLinux"
-ELF_ARCHITECTURES = {"i686": (1, 3), "x86_64": (2, 62)}
 
 
 def parse_args():
@@ -24,6 +27,8 @@ def parse_args():
     parser.add_argument("--runtime", type=Path, required=True)
     parser.add_argument("--icon", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--host-allowlist", type=Path, help="File listing host library names")
+    parser.add_argument("--max-glibc-version", type=glibc_version, required=True)
     return parser.parse_args()
 
 
@@ -68,6 +73,11 @@ def main():
         if (name in retail_names or path.suffix.casefold() == ".flres"
                 or (path.parent == stage and name == "data")):
             raise SystemExit(f"retail files must remain outside the AppImage: {path}")
+    try:
+        audit_elf_stage(stage, architecture, read_host_allowlist(args.host_allowlist),
+                        args.max_glibc_version)
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(str(exc)) from exc
 
     appimagetool = require_file(args.appimagetool, "appimagetool")
     runtime = require_file(args.runtime, "Type 2 runtime")

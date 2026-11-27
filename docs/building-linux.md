@@ -81,3 +81,12 @@ python3 linux/tools/build_ffmpeg.py --source build/ffmpeg-source \
 ```
 
 Pass `-DFL_FFMPEG_ROOT="$PWD/build/ffmpeg-minimal-i686/install"` when configuring the bundle build. The dependency recipe preserves the upstream LGPL notice and records the source revision and library hashes.
+
+## AppImage ELF requirements
+
+`linux/tools/build_appimage.py` takes a prepared stage whose ELF executables
+and libraries are in `bin/` with `$ORIGIN` RUNPATHs. Pass the build's glibc
+baseline as `--max-glibc-version`. Supply the libraries intentionally left
+to the system with `--host-allowlist`, one library filename per line.
+Dependencies outside this list must be present in the stage under the
+filenames the ELF loader requests. GNU `readelf` is required.
