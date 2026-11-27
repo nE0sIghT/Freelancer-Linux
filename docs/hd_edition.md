@@ -14,6 +14,35 @@ behaviour of the installed versions is what gets ported. The patch address table
 ini files are in the git history of this file (commits before the cut-down); when working on an item
 they must be re-checked against the listing.
 
+## Native Linux implementation checkpoint (2026-11-27)
+
+The current Linux target is i686; amd64 remains experimental. The active work
+plan lives outside this repository in `/workspace/PLAN.md`. The older inventory
+below describes candidates, not accepted native implementations.
+
+The HD data source used for this checkpoint is
+[`45145d95bf1c675772373e510e1d535eedfdee37`](https://github.com/FLHDE/freelancer-hd-edition/tree/45145d95bf1c675772373e510e1d535eedfdee37).
+Its [README](https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/README.md)
+and [changelog](https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/CHANGELOG.md)
+identify these directions. A source pin for the data repository does not pin
+its separate plugin source repositories or establish their licenses.
+
+| Candidate | Native implementation owner and dependencies | Acceptance and current boundary |
+|---|---|---|
+| AA | RP8 device creation and render targets; DXVK device capabilities. `RP8.cpp` currently requests `D3DMULTISAMPLE_NONE`. | Select supported sample counts, handle unsupported requests, and preserve settings across device resets. Not implemented by enabling a render state alone. |
+| AF | RP8 texture-stage state and material/filter selection. | Apply an optional setting consistently, clamp to device capabilities, and preserve it across reset and material switches. Existing MAXANISOTROPY state support is not a complete user setting. |
+| Draw distance | Separate DATA LOD settings from runtime scaling of ships, particles, characters and asteroids. | Compare the same scene and measure frame/load cost; retain an original-distance option. Exact source pins and plugin licenses remain to be examined before code adaptation. |
+| Widescreen scenes and HUD | Existing native Hor+ cameras and HUD camera shift, plus scene-specific DATA changes. | Confirm cursor alignment after live mode changes and inspect cinematic entrances/exits at 16:9 and ultrawide. Existing Hor+ does not prove all scene scripts work. |
+| PNG screenshots | Client screenshot command and native image encoder; the current command produces BMP. | Save correct pixels, dimensions and unique filenames in windowed/fullscreen modes. Plugin implementation has not been imported. |
+| HD textures, interiors, models and fonts | Optional installer download into the user's DATA installation, with pinned versions and file verification. | Do not package these assets in Git or AppImage. Validate selected packs and localization separately; replacing all HD DATA is not accepted yet. |
+| HD movies | Optional `--install-data --hd-movies` download already implemented. | Preserve the initial New Disc/MGS movie; DA logo can be replaced. Russian main intro retains its original audio/video until a synchronized HD-video remux is accepted. |
+
+The root tree at this pin contains no general license file. Retain upstream
+credits and check the particular component's permission/license before importing
+its code or offering additional asset packs. The README's reuse permission for
+its specifically listed related packs must not be generalized to every bundled
+component. No external plugin code was copied for this checkpoint.
+
 ## What HD changes
 
 | Layer | What | Impact on the port |
