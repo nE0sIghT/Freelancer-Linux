@@ -9,6 +9,7 @@
 #include "font_atlas.h"
 #include "font_imp.h"
 #include "font_string.h"
+#include "fl_ime_input_box.h"
 #include "globals.h"
 #include "screen_quad_state.h"
 #include "win3d_immediate.h"
@@ -156,11 +157,9 @@ ClientIMEFocus::~ClientIMEFocus()
 void ClientIMEFocus::DrawRect(int X1, int Y1, int X2, int Y2, DWORD Color)
 {
     // LAB_00563e70 (.text:00563e70-00564056, RET 0x14; `this` is not read).
-    // 0x00563e75..0x00563e88: IMEFocus::GetFocus()+0x9c (the client IMEInputBox's FontString,
-    // FUN_00564280) -> vt+0x18 GetSize; the x extents move left by the text width.
-    IMEInputBox* Box = GetFocus();
-    FontStringChild* SizeProbe =
-        *reinterpret_cast<FontStringChild**>(reinterpret_cast<char*>(Box) + 0x9c);
+    // RichTextEditWin supplies an FLImeInputBox when setting client IME focus.
+    auto* Box = static_cast<FLImeInputBox*>(GetFocus());
+    FontStringChild* SizeProbe = Box->CompositionString;
     int SizeWH[2];
     SizeProbe->GetSize(SizeWH);
     int const Left = X1 - SizeWH[0];

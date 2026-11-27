@@ -87,7 +87,11 @@ struct FFontStringChildSlot
     unsigned char Pad[3];
 };
 
+#if __SIZEOF_POINTER__ == 4
 static_assert(sizeof(FFontStringChildSlot) == 8, "child slot 8 bytes");
+#else
+static_assert(sizeof(FFontStringChildSlot) == 0x10, "child slot 0x10 on LP64 hosts");
+#endif
 
 // Retail `.?AUFontString@@` — size 0x2c, vtable PTR_LAB_005c8cb8.
 class FontStringChild final : public FontStringElement
@@ -133,7 +137,14 @@ public:
     unsigned char Pad29_[3];
 };
 
+#if __SIZEOF_POINTER__ == 4
 static_assert(sizeof(FontStringChild) == 0x2c, "FontString child 0x2c");
+#else
+static_assert(sizeof(FontStringChild) == 0x48, "FontString child 0x48 on LP64 hosts");
+static_assert(offsetof(FontStringChild, Text_) == 0x08, "LP64 text +0x08");
+static_assert(offsetof(FontStringChild, Font_) == 0x18, "LP64 font +0x18");
+static_assert(offsetof(FontStringChild, GlyphHead_) == 0x28, "LP64 pages +0x28");
+#endif
 
 // Retail `.?AUFontNumberString@@` — size 0x34, ctor FUN_00414d10, one vtable of 13 slots at
 // PTR_LAB_005c8ce8 (0x005c8d08 is slot 8 of it, not a second vtable). Retail derives it from the
@@ -192,6 +203,7 @@ public:
     void* FaceCache_;            // +0x30 FUN_00413710 face* (FNumberFace*)
 };
 
+#if __SIZEOF_POINTER__ == 4
 static_assert(offsetof(NumberStringChild, GlyphFirst_) == 0x08, "NumberString glyphs +0x08");
 static_assert(offsetof(NumberStringChild, Font_) == 0x14, "NumberString key +0x14");
 static_assert(offsetof(NumberStringChild, RefCount_) == 0x18, "NumberString RefCount +0x18");
@@ -199,6 +211,17 @@ static_assert(offsetof(NumberStringChild, bShadow_) == 0x20, "NumberString shado
 static_assert(offsetof(NumberStringChild, LayoutGen_) == 0x24, "NumberString gen +0x24");
 static_assert(offsetof(NumberStringChild, FaceCache_) == 0x30, "NumberString Face +0x30");
 static_assert(sizeof(NumberStringChild) == 0x34, "NumberString 0x34");
+#else
+static_assert(offsetof(NumberStringChild, GlyphFirst_) == 0x10, "LP64 glyphs +0x10");
+static_assert(offsetof(NumberStringChild, GlyphLast_) == 0x18, "LP64 glyphs end +0x18");
+static_assert(offsetof(NumberStringChild, GlyphEnd_) == 0x20, "LP64 glyphs cap +0x20");
+static_assert(offsetof(NumberStringChild, Font_) == 0x28, "LP64 key +0x28");
+static_assert(offsetof(NumberStringChild, RefCount_) == 0x30, "LP64 RefCount +0x30");
+static_assert(offsetof(NumberStringChild, bShadow_) == 0x38, "LP64 shadow +0x38");
+static_assert(offsetof(NumberStringChild, LayoutGen_) == 0x3c, "LP64 gen +0x3c");
+static_assert(offsetof(NumberStringChild, FaceCache_) == 0x48, "LP64 Face +0x48");
+static_assert(sizeof(NumberStringChild) == 0x50, "NumberString 0x50 on LP64 hosts");
+#endif
 
 // One glyph's texture rect in the face atlas (FUN_00414070 00414228..00414263).
 struct FNumberGlyphUv
@@ -208,7 +231,7 @@ struct FNumberGlyphUv
     float U1; // +0x08 running advance sum / page width
     float V1; // +0x0c page used height / page height
 };
-static_assert(sizeof(FNumberGlyphUv) == 0x10, "glyph uv 0x10");
+static_assert(sizeof(FNumberGlyphUv) == 0x10, "glyph uv 0x10 at both widths");
 
 // FUN_00413710 — refcounted 0x164 face keyed by the NumberString's font (+0x14).
 struct FNumberFace
@@ -220,11 +243,20 @@ struct FNumberFace
     IFont* FontKey;           // +0x15c
     int RefCount;             // +0x160
 };
+#if __SIZEOF_POINTER__ == 4
 static_assert(offsetof(FNumberFace, Advance) == 0x08, "face advances +0x08");
 static_assert(offsetof(FNumberFace, Uv) == 0x4c, "face uv +0x4c");
 static_assert(offsetof(FNumberFace, FontKey) == 0x15c, "face FontKey");
 static_assert(offsetof(FNumberFace, RefCount) == 0x160, "face RefCount");
 static_assert(sizeof(FNumberFace) == 0x164, "face 0x164");
+#else
+static_assert(offsetof(FNumberFace, LayoutGen) == 0x08, "LP64 layout gen +0x08");
+static_assert(offsetof(FNumberFace, Advance) == 0x0c, "LP64 advances +0x0c");
+static_assert(offsetof(FNumberFace, Uv) == 0x50, "LP64 uv +0x50");
+static_assert(offsetof(FNumberFace, FontKey) == 0x160, "LP64 face FontKey +0x160");
+static_assert(offsetof(FNumberFace, RefCount) == 0x168, "LP64 face RefCount +0x168");
+static_assert(sizeof(FNumberFace) == 0x170, "face 0x170 on LP64 hosts");
+#endif
 
 FNumberFace* NumberFaceGetOrCreate(IFont* FontKey);
 void NumberFaceRelease(FNumberFace* Face);
@@ -268,8 +300,15 @@ struct FFontString
     unsigned char Pad31[3];
 };
 
+#if __SIZEOF_POINTER__ == 4
 static_assert(offsetof(FFontString, FontIface) == 0x1c, "Font::String +0x1c");
 static_assert(sizeof(FFontString) == 0x34, "Font::String size 0x34");
+#else
+static_assert(offsetof(FFontString, FontIface) == 0x30, "LP64 Font::String iface +0x30");
+static_assert(offsetof(FFontString, ChildBegin) == 0x18, "LP64 Font::String child begin +0x18");
+static_assert(offsetof(FFontString, bMultiLine) == 0x48, "LP64 Font::String multiline +0x48");
+static_assert(sizeof(FFontString) == 0x50, "Font::String 0x50 on LP64 hosts");
+#endif
 
 void FontStringClearContents(FFontString* Self);
 // FUN_00445dc0 -- Release on every non-null child in [First, Last); the slots stay as they are.
@@ -304,6 +343,8 @@ struct FFontStringDrawOrigin
     unsigned Field10; // +0x10 horizontal mode (FUN_004142f0): 1 centre, 2 right, else left
     unsigned Field14; // +0x14 vertical mode: 1 centre, 2 bottom, else top
 };
+
+static_assert(sizeof(FFontStringDrawOrigin) == 0x18, "draw origin 0x18 at both widths");
 
 void FontStringDrawChildren(FFontStringDrawOrigin* Origin, FFontString* Self, void* DrawCtx,
                             void* DrawArg);
