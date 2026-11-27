@@ -553,6 +553,9 @@ void HUD_Maneuvers::UpdateInactive()
         !IsLetterboxVisible())
     {
         SetHiddenWithChildren(false);          // FUN_005a0c30(0)
+        // FLSharp maneuver_frame_fix: initialize the buttons before the first
+        // visible frame after undocking, rather than waiting for Update().
+        UpdateButtons();
     }
     // 0x004d8597..0x004d85b4: LAB_004682f0 inlined.
     Win3D::UpdateInactive();

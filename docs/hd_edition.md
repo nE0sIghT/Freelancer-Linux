@@ -289,3 +289,19 @@ FRC format reference is Jason Hood's `external/frc_readme.txt`, pinned blob
 The actual pinned source corpus was installed into a temporary real-resource
 copy, parsed by native resource/RDL readers, and removed with original hashes
 restored. Visual text layout remains player acceptance.
+
+### Navigation and maneuver-panel fixes
+
+Native adaptations of FLSharp at
+`607fb19004774d5afa5d632d5ecda8c1e2c01577`:
+
+- `HUD_Waypoint::Render` only checks arrival against records in the current
+  star system, preserving waypoints at matching coordinates elsewhere.
+- Nav-map waypoint/best-path actions do not snap to the player's own marker;
+  ordinary clicked map positions remain valid destinations.
+- `HUD_Maneuvers::UpdateInactive` refreshes button state when showing the
+  maneuver panel after undocking, before its next normal update.
+
+Affected i686 objects compile; game navigation and post-undocking appearance
+remain player acceptance. Shared waypoint storage and camera/HUD layouts stay
+unchanged. Source notices are in `third_party/flsharp`.

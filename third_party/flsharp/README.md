@@ -24,3 +24,9 @@ trade-lane direction from observed movement and lane speed. Adapted from
 `607fb19004774d5afa5d632d5ecda8c1e2c01577` (BC46). The native port uses an explicit
 reset-solve argument, lifetime-aware target watcher and the existing cinematic
 letterbox guard, without patching camera vtables or layouts.
+
+Waypoint fixes require the waypoint's system to match before arrival/removal,
+and ignore the player marker when snapping a waypoint/best-path target.
+Maneuver buttons refresh as the frame becomes visible after undocking. These
+behaviors are adapted from `607fb19004774d5afa5d632d5ecda8c1e2c01577`,
+`src/waypoint.cpp` and `src/maneuver_frame.cpp` (BC46).
