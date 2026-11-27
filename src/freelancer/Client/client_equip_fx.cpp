@@ -1892,10 +1892,8 @@ namespace
     {
         FClientGameobj* const Host = Wrapper->Host;
         long const Root = Host->get_index();
-        unsigned char* const Comp =
-            reinterpret_cast<unsigned char*>(Wrapper->Equip->EquipArch()->Companion);
-
-        FEffectArch* const LaneFx = FindEffectArch(reinterpret_cast<unsigned const*>(Comp + 0x84));
+        auto const* Settings = Archetype::CliTradeLaneSettings(Wrapper->Equip->EquipArch()->Companion);
+        FEffectArch* const LaneFx = FindEffectArch(&Settings->RingTube.Id);
         if (LaneFx != nullptr)
         {
             long HpHandle = 0;
@@ -1919,8 +1917,7 @@ namespace
             }
         }
 
-        FEffectArch* const ShieldFx =
-            FindEffectArch(reinterpret_cast<unsigned const*>(Comp + 0x80));
+        FEffectArch* const ShieldFx = FindEffectArch(&Settings->RingShield.Id);
         if (ShieldFx != nullptr)
         {
             long HpHandle = 0;
@@ -2634,8 +2631,7 @@ namespace
         Wrapper->ShipsUsingLane = 0;
         Wrapper->TlrLeft.ChildIndex = -1;
         Wrapper->TlrRight.ChildIndex = -1;
-        Wrapper->SpinSpeed = *reinterpret_cast<float const*>(
-            reinterpret_cast<unsigned char const*>(Equip->Arch->Companion) + 0xac);
+        Wrapper->SpinSpeed = Archetype::CliTradeLaneSettings(Equip->Arch->Companion)->SpinMax;
         CliTradeLaneFindTlrHardpoints(Wrapper);
         CliTradeLaneAttachLaneEffects(Wrapper);
         // 0x00516ca7..0x00516cb0: FUN_0040c690 on the companion, no test.
@@ -2656,10 +2652,9 @@ namespace
             // FCOMP, TEST AH,0x41, JNZ skips the cap on <= / NaN. +0x30 set: slow down, floored
             // at 0 (DAT_005c7474) -- TEST AH,5, JP skips the floor on >= / NaN. The compare is
             // on the unrounded x87 value, the store (FST) is the float.
-            unsigned char const* const Comp =
-                reinterpret_cast<unsigned char const*>(Equip->Arch->Companion);
-            float const SpinAccel = *reinterpret_cast<float const*>(Comp + 0xa8);
-            float const SpinMax = *reinterpret_cast<float const*>(Comp + 0xac);
+            auto const* Settings = Archetype::CliTradeLaneSettings(Equip->Arch->Companion);
+            float const SpinAccel = Settings->SpinAccel;
+            float const SpinMax = Settings->SpinMax;
             double const Step = static_cast<double>(SpinAccel) * static_cast<double>(Dt);
             if (ShipsUsingLane == 0)
             {

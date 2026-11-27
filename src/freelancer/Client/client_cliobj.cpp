@@ -6,6 +6,8 @@
 
 #include "client_cliobj.h"
 
+#include <algorithm>
+
 #include "common_goods.h"
 #include "common_id.h"
 #include "common_ini.h"
@@ -717,38 +719,14 @@ namespace Archetype
             void AddEffectRef();          // FUN_0040c690
             int ReleaseEffectRef();       // FUN_0040c7d0
 
-            ID_String PlayerEnter;        // +0x54 "tl_player_enter"
-            ID_String PlayerTravel;       // +0x58 "tl_player_travel"
-            ID_String PlayerSplash;       // +0x5c "tl_player_splash"
-            ID_String PlayerExit;         // +0x60 "tl_player_exit"
-            ID_String PlayerDisrupt;      // +0x64 "tl_player_disrupt"
-            ID_String ShipEnter;          // +0x68 "tl_ship_enter"
-            ID_String ShipTravel;         // +0x6c "tl_ship_travel"
-            ID_String ShipSplash;         // +0x70 "tl_ship_splash"
-            ID_String ShipExit;           // +0x74 "tl_ship_exit"
-            ID_String ShipDisrupt;        // +0x78 "tl_ship_disrupt"
-            ID_String RingActive;         // +0x7c "tl_ring_active"
-            ID_String RingShield;         // +0x80 "tl_ring_shield"
-            ID_String RingTube;           // +0x84 "tl_ring_tube"
-            ID_String RingActiveStart;    // +0x88 "tl_ring_active_start"
-            ID_String RingActiveLoop;     // +0x8c "tl_ring_active_loop"
-            ID_String RingActiveEnd;      // +0x90 "tl_ring_active_end"
-            float SecsBeforeEnter;        // +0x94 ctor 1
-            float SecsBeforeExit;         // +0x98 ctor 1
-            float SecsBeforeSplash;       // +0x9c ctor 1
-            float ActivationStart;        // +0xa0 ctor 600
-            float ActivationEnd;          // +0xa4 ctor 300
-            float SpinAccel;              // +0xa8 ctor 25
-            float SpinMax;                // +0xac ctor 50
+            FCliTradeLaneSettings Settings;
             int EffectRefCount;           // +0xb0 ctor 0
             FEffectArch* Effects[5];      // +0xb4 player effect, else the ship one (0040c690)
         };
 
-        static_assert(sizeof(FCliTradeLane) == 0xC8, "CliEQTradeLane sizeof 0xc8");
-        static_assert(offsetof(FCliTradeLane, PlayerEnter) == 0x54, "CliEQTradeLane +0x54");
-        static_assert(offsetof(FCliTradeLane, RingActiveEnd) == 0x90, "CliEQTradeLane +0x90");
-        static_assert(offsetof(FCliTradeLane, SpinMax) == 0xac, "CliEQTradeLane +0xac");
-        static_assert(offsetof(FCliTradeLane, Effects) == 0xb4, "CliEQTradeLane +0xb4");
+        static_assert(sizeof(FCliTradeLane) == (sizeof(void*) == 4 ? 0xc8 : 0x128));
+        static_assert(offsetof(FCliTradeLane, Settings) == (sizeof(void*) == 4 ? 0x54 : 0x9c));
+        static_assert(offsetof(FCliTradeLane, Effects) == (sizeof(void*) == 4 ? 0xb4 : 0x100));
 
         FCliShip* AsCliShip(ICliObj* Companion)
         {
@@ -4107,29 +4085,29 @@ namespace Archetype
         // before anything reads them, so the port starts them null.
         FCliTradeLane::FCliTradeLane()
         {
-            PlayerEnter.clear();
-            PlayerTravel.clear();
-            PlayerSplash.clear();
-            PlayerExit.clear();
-            PlayerDisrupt.clear();
-            ShipEnter.clear();
-            ShipTravel.clear();
-            ShipSplash.clear();
-            ShipExit.clear();
-            ShipDisrupt.clear();
-            RingActive.clear();
-            RingShield.clear();
-            RingTube.clear();
-            RingActiveStart.clear();
-            RingActiveLoop.clear();
-            RingActiveEnd.clear();
-            SecsBeforeEnter = 1.0f;
-            SecsBeforeSplash = 1.0f;
-            SecsBeforeExit = 1.0f;
-            ActivationEnd = 300.0f;
-            ActivationStart = 600.0f;
-            SpinAccel = 25.0f;
-            SpinMax = 50.0f;
+            Settings.PlayerEnter.clear();
+            Settings.PlayerTravel.clear();
+            Settings.PlayerSplash.clear();
+            Settings.PlayerExit.clear();
+            Settings.PlayerDisrupt.clear();
+            Settings.ShipEnter.clear();
+            Settings.ShipTravel.clear();
+            Settings.ShipSplash.clear();
+            Settings.ShipExit.clear();
+            Settings.ShipDisrupt.clear();
+            Settings.RingActive.clear();
+            Settings.RingShield.clear();
+            Settings.RingTube.clear();
+            Settings.RingActiveStart.clear();
+            Settings.RingActiveLoop.clear();
+            Settings.RingActiveEnd.clear();
+            Settings.SecsBeforeEnter = 1.0f;
+            Settings.SecsBeforeSplash = 1.0f;
+            Settings.SecsBeforeExit = 1.0f;
+            Settings.ActivationEnd = 300.0f;
+            Settings.ActivationStart = 600.0f;
+            Settings.SpinAccel = 25.0f;
+            Settings.SpinMax = 50.0f;
             EffectRefCount = 0;
             unsigned Index = 0;
             while (Index < 5)
@@ -4149,32 +4127,32 @@ namespace Archetype
             struct FIdKey
             {
                 char const* Key;
-                ID_String FCliTradeLane::* Field;
+                ID_String FCliTradeLaneSettings::* Field;
             };
             static FIdKey const IdKeys[16] = {
-                { "tl_player_enter", &FCliTradeLane::PlayerEnter },
-                { "tl_player_travel", &FCliTradeLane::PlayerTravel },
-                { "tl_player_splash", &FCliTradeLane::PlayerSplash },
-                { "tl_player_exit", &FCliTradeLane::PlayerExit },
-                { "tl_player_disrupt", &FCliTradeLane::PlayerDisrupt },
-                { "tl_ship_enter", &FCliTradeLane::ShipEnter },
-                { "tl_ship_travel", &FCliTradeLane::ShipTravel },
-                { "tl_ship_splash", &FCliTradeLane::ShipSplash },
-                { "tl_ship_exit", &FCliTradeLane::ShipExit },
-                { "tl_ship_disrupt", &FCliTradeLane::ShipDisrupt },
-                { "tl_ring_active", &FCliTradeLane::RingActive },
-                { "tl_ring_shield", &FCliTradeLane::RingShield },
-                { "tl_ring_tube", &FCliTradeLane::RingTube },
-                { "tl_ring_active_start", &FCliTradeLane::RingActiveStart },
-                { "tl_ring_active_loop", &FCliTradeLane::RingActiveLoop },
-                { "tl_ring_active_end", &FCliTradeLane::RingActiveEnd },
+                { "tl_player_enter", &FCliTradeLaneSettings::PlayerEnter },
+                { "tl_player_travel", &FCliTradeLaneSettings::PlayerTravel },
+                { "tl_player_splash", &FCliTradeLaneSettings::PlayerSplash },
+                { "tl_player_exit", &FCliTradeLaneSettings::PlayerExit },
+                { "tl_player_disrupt", &FCliTradeLaneSettings::PlayerDisrupt },
+                { "tl_ship_enter", &FCliTradeLaneSettings::ShipEnter },
+                { "tl_ship_travel", &FCliTradeLaneSettings::ShipTravel },
+                { "tl_ship_splash", &FCliTradeLaneSettings::ShipSplash },
+                { "tl_ship_exit", &FCliTradeLaneSettings::ShipExit },
+                { "tl_ship_disrupt", &FCliTradeLaneSettings::ShipDisrupt },
+                { "tl_ring_active", &FCliTradeLaneSettings::RingActive },
+                { "tl_ring_shield", &FCliTradeLaneSettings::RingShield },
+                { "tl_ring_tube", &FCliTradeLaneSettings::RingTube },
+                { "tl_ring_active_start", &FCliTradeLaneSettings::RingActiveStart },
+                { "tl_ring_active_loop", &FCliTradeLaneSettings::RingActiveLoop },
+                { "tl_ring_active_end", &FCliTradeLaneSettings::RingActiveEnd },
             };
             unsigned Index = 0;
             while (Index < 16)
             {
                 if (Reader->is_value(IdKeys[Index].Key))
                 {
-                    (this->*(IdKeys[Index].Field)).Id = CreateID(Reader->get_value_string());
+                    (Settings.*(IdKeys[Index].Field)).Id = CreateID(Reader->get_value_string());
                     return true;
                 }
                 Index += 1;
@@ -4184,23 +4162,23 @@ namespace Archetype
             struct FFloatKey
             {
                 char const* Key;
-                float FCliTradeLane::* Field;
+                float FCliTradeLaneSettings::* Field;
             };
             static FFloatKey const FloatKeys[7] = {
-                { "secs_before_enter", &FCliTradeLane::SecsBeforeEnter },
-                { "secs_before_exit", &FCliTradeLane::SecsBeforeExit },
-                { "secs_before_splash", &FCliTradeLane::SecsBeforeSplash },
-                { "activation_start", &FCliTradeLane::ActivationStart },
-                { "activation_end", &FCliTradeLane::ActivationEnd },
-                { "spin_max", &FCliTradeLane::SpinMax },
-                { "spin_accel", &FCliTradeLane::SpinAccel },
+                { "secs_before_enter", &FCliTradeLaneSettings::SecsBeforeEnter },
+                { "secs_before_exit", &FCliTradeLaneSettings::SecsBeforeExit },
+                { "secs_before_splash", &FCliTradeLaneSettings::SecsBeforeSplash },
+                { "activation_start", &FCliTradeLaneSettings::ActivationStart },
+                { "activation_end", &FCliTradeLaneSettings::ActivationEnd },
+                { "spin_max", &FCliTradeLaneSettings::SpinMax },
+                { "spin_accel", &FCliTradeLaneSettings::SpinAccel },
             };
             Index = 0;
             while (Index < 7)
             {
                 if (Reader->is_value(FloatKeys[Index].Key))
                 {
-                    this->*(FloatKeys[Index].Field) = Reader->get_value_float(0);
+                    Settings.*(FloatKeys[Index].Field) = Reader->get_value_float(0);
                     return true;
                 }
                 Index += 1;
@@ -4220,40 +4198,40 @@ namespace Archetype
 
             FCliObj::Redefine(Donor);
 
-            FCliTradeLane* Src = reinterpret_cast<FCliTradeLane*>(Donor);
+            FCliTradeLane* Src = static_cast<FCliTradeLane*>(Donor);
             char const* const File = "E:\\FL\\Scratch\\Source\\Client\\cmn\\CliArch.cpp";
-            if (!(Src->SpinMax == SpinMax))
+            if (!(Src->Settings.SpinMax == Settings.SpinMax))
             {
                 FDUMP(0x100002, "%s(%d) : *** WARNING: %f: 'spin_max' changed to %f.", File,
-                      0x747, static_cast<double>(SpinMax), static_cast<double>(Src->SpinMax));
-                SpinMax = Src->SpinMax;
+                      0x747, static_cast<double>(Settings.SpinMax), static_cast<double>(Src->Settings.SpinMax));
+                Settings.SpinMax = Src->Settings.SpinMax;
             }
-            if (!(Src->SpinAccel == SpinAccel))
+            if (!(Src->Settings.SpinAccel == Settings.SpinAccel))
             {
                 FDUMP(0x100002, "%s(%d) : *** WARNING: %f: 'spin_accel' changed to %f.", File,
-                      0x748, static_cast<double>(SpinAccel), static_cast<double>(Src->SpinAccel));
-                SpinAccel = Src->SpinAccel;
+                      0x748, static_cast<double>(Settings.SpinAccel), static_cast<double>(Src->Settings.SpinAccel));
+                Settings.SpinAccel = Src->Settings.SpinAccel;
             }
-            if (!(Src->SecsBeforeEnter == SecsBeforeEnter))
+            if (!(Src->Settings.SecsBeforeEnter == Settings.SecsBeforeEnter))
             {
                 FDUMP(0x100002, "%s(%d) : *** WARNING: %f: 'secs_before_enter' changed to %f.",
-                      File, 0x74a, static_cast<double>(SecsBeforeEnter),
-                      static_cast<double>(Src->SecsBeforeEnter));
-                SecsBeforeEnter = Src->SecsBeforeEnter;
+                      File, 0x74a, static_cast<double>(Settings.SecsBeforeEnter),
+                      static_cast<double>(Src->Settings.SecsBeforeEnter));
+                Settings.SecsBeforeEnter = Src->Settings.SecsBeforeEnter;
             }
-            if (!(Src->SecsBeforeSplash == SecsBeforeSplash))
+            if (!(Src->Settings.SecsBeforeSplash == Settings.SecsBeforeSplash))
             {
                 FDUMP(0x100002, "%s(%d) : *** WARNING: %f: 'secs_before_splash' changed to %f.",
-                      File, 0x74b, static_cast<double>(SecsBeforeSplash),
-                      static_cast<double>(Src->SecsBeforeSplash));
-                SecsBeforeSplash = Src->SecsBeforeSplash;
+                      File, 0x74b, static_cast<double>(Settings.SecsBeforeSplash),
+                      static_cast<double>(Src->Settings.SecsBeforeSplash));
+                Settings.SecsBeforeSplash = Src->Settings.SecsBeforeSplash;
             }
-            if (!(Src->SecsBeforeExit == SecsBeforeExit))
+            if (!(Src->Settings.SecsBeforeExit == Settings.SecsBeforeExit))
             {
                 FDUMP(0x100002, "%s(%d) : *** WARNING: %f: 'secs_before_exit' changed to %f.",
-                      File, 0x74c, static_cast<double>(SecsBeforeExit),
-                      static_cast<double>(Src->SecsBeforeExit));
-                SecsBeforeExit = Src->SecsBeforeExit;
+                      File, 0x74c, static_cast<double>(Settings.SecsBeforeExit),
+                      static_cast<double>(Src->Settings.SecsBeforeExit));
+                Settings.SecsBeforeExit = Src->Settings.SecsBeforeExit;
             }
         }
 
@@ -4262,10 +4240,12 @@ namespace Archetype
         // and the five effect pointers +0xb4..+0xc4 copied raw (no AddRef), RefCount restored.
         void FCliTradeLane::Inherit(ICliObj* Donor)
         {
-            FCliTradeLane* Src = reinterpret_cast<FCliTradeLane*>(Donor);
+            FCliTradeLane* Src = static_cast<FCliTradeLane*>(Donor);
             int SavedRef = RefCount;
             AssignRootMembers(Src);
-            memcpy(&PlayerEnter, &Src->PlayerEnter, 0xc8 - 0x54);
+            Settings = Src->Settings;
+            EffectRefCount = Src->EffectRefCount;
+            std::copy_n(Src->Effects, 5, Effects);
             RefCount = SavedRef;
         }
 
@@ -4276,24 +4256,24 @@ namespace Archetype
         {
             if (EffectRefCount == 0)
             {
-                static ID_String FCliTradeLane::* const PlayerIds[5] = {
-                    &FCliTradeLane::PlayerEnter, &FCliTradeLane::PlayerTravel,
-                    &FCliTradeLane::PlayerSplash, &FCliTradeLane::PlayerExit,
-                    &FCliTradeLane::PlayerDisrupt,
+                static ID_String FCliTradeLaneSettings::* const PlayerIds[5] = {
+                    &FCliTradeLaneSettings::PlayerEnter, &FCliTradeLaneSettings::PlayerTravel,
+                    &FCliTradeLaneSettings::PlayerSplash, &FCliTradeLaneSettings::PlayerExit,
+                    &FCliTradeLaneSettings::PlayerDisrupt,
                 };
-                static ID_String FCliTradeLane::* const ShipIds[5] = {
-                    &FCliTradeLane::ShipEnter, &FCliTradeLane::ShipTravel,
-                    &FCliTradeLane::ShipSplash, &FCliTradeLane::ShipExit,
-                    &FCliTradeLane::ShipDisrupt,
+                static ID_String FCliTradeLaneSettings::* const ShipIds[5] = {
+                    &FCliTradeLaneSettings::ShipEnter, &FCliTradeLaneSettings::ShipTravel,
+                    &FCliTradeLaneSettings::ShipSplash, &FCliTradeLaneSettings::ShipExit,
+                    &FCliTradeLaneSettings::ShipDisrupt,
                 };
                 unsigned Slot = 0;
                 while (Slot < 5)
                 {
-                    FEffectArch* Fx = FindEffectArch(&(this->*(PlayerIds[Slot])).Id);
+                    FEffectArch* Fx = FindEffectArch(&(Settings.*(PlayerIds[Slot])).Id);
                     Effects[Slot] = Fx;
                     if (Fx == nullptr)
                     {
-                        Fx = FindEffectArch(&(this->*(ShipIds[Slot])).Id);
+                        Fx = FindEffectArch(&(Settings.*(ShipIds[Slot])).Id);
                         Effects[Slot] = Fx;
                     }
                     if (Effects[Slot] != nullptr)
@@ -4485,6 +4465,11 @@ namespace Archetype
         // FCliObjFactory::Create always fills with an FCliObj or a subclass of it.
         // 0040712b/00407171 SETZ: retail's zero means apply now and latch slot 10.
         return static_cast<FCliObj*>(Companion)->PreloadMaterials(!bDeferApply);
+    }
+
+    FCliTradeLaneSettings const* CliTradeLaneSettings(ICliObj const* Companion)
+    {
+        return Companion != nullptr ? &static_cast<FCliTradeLane const*>(Companion)->Settings : nullptr;
     }
 
     void CliTradeLaneAddEffectRef(ICliObj* Companion)

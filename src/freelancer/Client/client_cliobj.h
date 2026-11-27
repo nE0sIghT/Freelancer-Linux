@@ -7,6 +7,7 @@
 #pragma once
 
 #include "common_cliobj.h"
+#include "common_id.h"
 
 // Client ICliObj companions + factory (retail exe DAT_006164a0 / FUN_0040ca50).
 // Every retail Archetype::Cli* class (CliSolar, CliShip, CliAsteroid, CliDynamicAsteroid,
@@ -115,6 +116,36 @@ namespace Archetype
     // FUN_00407310 — non-virtual thunk into FUN_00407100 (build the companion's material
     // cache; retail's zero applies now, nonzero defers application). Caller: FUN_00553100.
     bool CliObjPreloadMaterials(ICliObj* Companion, bool bDeferApply);
+
+    struct FCliTradeLaneSettings
+    {
+        ID_String PlayerEnter;
+        ID_String PlayerTravel;
+        ID_String PlayerSplash;
+        ID_String PlayerExit;
+        ID_String PlayerDisrupt;
+        ID_String ShipEnter;
+        ID_String ShipTravel;
+        ID_String ShipSplash;
+        ID_String ShipExit;
+        ID_String ShipDisrupt;
+        ID_String RingActive;
+        ID_String RingShield;
+        ID_String RingTube;
+        ID_String RingActiveStart;
+        ID_String RingActiveLoop;
+        ID_String RingActiveEnd;
+        float SecsBeforeEnter;
+        float SecsBeforeExit;
+        float SecsBeforeSplash;
+        float ActivationStart;
+        float ActivationEnd;
+        float SpinAccel;
+        float SpinMax;
+    };
+
+    static_assert(sizeof(FCliTradeLaneSettings) == 0x5c);
+    FCliTradeLaneSettings const* CliTradeLaneSettings(ICliObj const* Companion);
 
     // FUN_0040c690 -- a TradeLane companion's (CliEQTradeLane) effect reference: the first one
     // resolves its five player-or-ship EffectArch pointers and AddRefs them. Caller: the
