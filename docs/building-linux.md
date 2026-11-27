@@ -21,7 +21,10 @@ python3.12 linux/tools/build_dxvk.py --source build/dxvk-source \
 
 The builder verifies the pinned submodule revisions and records logs and hashes in its work directory. See the [DXVK patch notes](../linux/patches/dxvk/README.txt).
 
-For ELF64 dependency work, build with `--arch amd64`, target amd64 SDL3 and choose a separate work directory. Configure with `linux-core-x64` and point `FL_DXVK_D3D8_LIBRARY` at that build. The full amd64 client is in development.
+The main client build is i686. To build dependencies for the experimental
+amd64 client, use `--arch amd64`, target amd64 SDL3, and choose a separate
+work directory. Configure with `linux-core-x64` and point
+`FL_DXVK_D3D8_LIBRARY` at that build.
 
 ## Prepare game data and launch
 
@@ -95,10 +98,9 @@ builds the client and the runtime modules included in the install component.
 Use the dependency prefixes for the architecture you selected.
 
 ```sh
-# For i686, use arch=i686, preset=linux-core and triplet=i386-linux-gnu.
-arch=amd64
-preset=linux-core-x64
-triplet=x86_64-linux-gnu
+arch=i686
+preset=linux-core
+triplet=i386-linux-gnu
 build_dir="$PWD/build/appimage-$triplet"
 cmake --preset "$preset" -B "$build_dir" -DBUILD_TESTING=OFF \
   -DFL_FFMPEG_ROOT="$FFMPEG_PREFIX" \
@@ -155,8 +157,15 @@ Supply `APPIMAGETOOL`, the Type 2 `APPIMAGE_RUNTIME` for the selected
 architecture, and the PNG `APPIMAGE_ICON`. Run these commands from the root
 of the checkout used to build the client.
 
+The GitHub Actions workflow **Linux AppImages** runs for version tags and
+can also be started manually. It produces `Freelancer-Linux-i686.AppImage`
+and `Freelancer-Linux-amd64-experimental.AppImage`. Artifact names match
+the files without the `.AppImage` extension.
+
 ```sh
 allowlist=linux/appimage/bookworm-host-libraries.txt
+artifact=Freelancer-Linux-i686
+# Use artifact=Freelancer-Linux-amd64-experimental for amd64 builds.
 python3 linux/tools/stage_appimage.py --architecture "$arch" \
   --project-install "$build_dir/project-install" --output "$build_dir/stage" \
   --debug-output "$build_dir/symbols" --source-sha "$(git rev-parse HEAD)" \
@@ -165,6 +174,6 @@ python3 linux/tools/stage_appimage.py --architecture "$arch" \
 APPIMAGE_EXTRACT_AND_RUN=1 python3 linux/tools/build_appimage.py \
   --architecture "$arch" --stage "$build_dir/stage" \
   --appimagetool "$APPIMAGETOOL" --runtime "$APPIMAGE_RUNTIME" \
-  --icon "$APPIMAGE_ICON" --output "$build_dir/Freelancer-Linux-$arch.AppImage" \
+  --icon "$APPIMAGE_ICON" --output "$build_dir/$artifact.AppImage" \
   --host-allowlist "$allowlist" --max-glibc-version 2.36
 ```

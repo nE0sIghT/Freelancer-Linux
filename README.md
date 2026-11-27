@@ -1,8 +1,9 @@
 # Freelancer Decomp for Linux
 
 A native Linux port of the reverse-engineered **Freelancer** (2003) client and
-engine. The goal is to run the game natively on Linux, including **amd64**. The
-playable build currently targets **i686**.
+engine. The main build targets **i686** (32-bit). The **amd64** build is
+experimental. GitHub Actions packages it as
+`Freelancer-Linux-amd64-experimental.AppImage`.
 
 You need your own copy of Freelancer for the game data.
 
