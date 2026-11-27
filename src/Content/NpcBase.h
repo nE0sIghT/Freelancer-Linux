@@ -19,6 +19,7 @@
 #include "common_csys.h"      // Matrix
 #include "common_tstring.h"   // TString
 
+#include <cstddef>
 #include <vector>
 
 struct FContentPlayerStateBase;   // ContentPlayerState.h: refcounted reputation handle (FUN_06eb6be0)
@@ -54,7 +55,13 @@ struct FContentSpaceObjParams
     FContentSpaceObjParams& operator=(FContentSpaceObjParams const&) = delete;
 };
 
-static_assert(sizeof(FContentSpaceObjParams) == 0x44, "FContentSpaceObjParams size");
+// The three native pointers surround a fixed-width nickname and hit-point value.
+static_assert(sizeof(FContentSpaceObjParams) == (sizeof(void*) == 4 ? 0x44 : 0x58),
+              "FContentSpaceObjParams size");
+static_assert(offsetof(FContentSpaceObjParams, Nickname) == (sizeof(void*) == 4 ? 0x8 : 0x10),
+              "params Nickname");
+static_assert(offsetof(FContentSpaceObjParams, System) == (sizeof(void*) == 4 ? 0x3c : 0x48),
+              "params System");
 
 // One of the eight attacker slots at +0x14 (0x18 bytes). FUN_06eb7280 finds or recycles a
 // slot; TU56 FUN_06f6ff90 (06f70203 onwards, CombatReputation.cpp) fills it on the ATTACKING
@@ -160,3 +167,17 @@ public:
     TString<0x30> Nickname;                               // +0xd4 (chars at +0xd8)
     std::vector<FSpaceObjPendingComm> PendingComms;       // +0x108
 };
+
+#if defined(__linux__)
+// This extent includes the native std::vector and excludes the retail trailing word.
+static_assert(sizeof(FContentSpaceObj) == (sizeof(void*) == 4 ? 0x114 : 0x138),
+              "FContentSpaceObj size (port i686 0x114; retail alloc 0x118)");
+#endif
+static_assert(offsetof(FContentSpaceObj, SpaceObjId) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "space obj SpaceObjId");
+static_assert(offsetof(FContentSpaceObj, Attackers) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "space obj Attackers");
+static_assert(offsetof(FContentSpaceObj, Nickname) == (sizeof(void*) == 4 ? 0xd4 : 0xe8),
+              "space obj Nickname");
+static_assert(offsetof(FContentSpaceObj, PendingComms) == (sizeof(void*) == 4 ? 0x108 : 0x120),
+              "space obj PendingComms");
