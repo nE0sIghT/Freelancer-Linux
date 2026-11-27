@@ -977,7 +977,12 @@ void NnLoadSave::SelectSave(int Index)
     if (Info->ShipArchetype != 0)
     {
         Archetype::Ship const* const Ship = Archetype::GetShip(Info->ShipArchetype);
-        InfoValues[3]->SetProperty(0x1e, static_cast<uintptr_t>(Ship->IdsName), 0);
+        // A save from another mod can reference a ship absent from current DATA.
+        // FLSharp save_crash_fix: keep browsing instead of dereferencing the miss.
+        if (Ship != nullptr)
+            InfoValues[3]->SetProperty(0x1e, static_cast<uintptr_t>(Ship->IdsName), 0);
+        else
+            InfoValues[3]->SetProperty(0x1d, reinterpret_cast<uintptr_t>(kEmptyText), 0);
     }
     else
     {

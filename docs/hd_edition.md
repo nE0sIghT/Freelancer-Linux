@@ -330,3 +330,13 @@ with a light opaque fill, while `HUD_targetingelement` failed at mip 10.
 Verified on Linux i686 Release with the actual HD background and targeting DDS
 payloads through native D3DX and DXVK surface uploads: every level through 1x1
 loads successfully. The visual main-menu result awaits user confirmation.
+
+### Save-directory compatibility
+
+The server save parser and client save-details window tolerate a ship archetype
+missing from current DATA, following FLSharp's save_crash_fix. The parser skips
+collision-group initialization for that missing ship and the details show an
+empty ship name. This prevents null dereferences while browsing; it does not
+restore missing mod content or guarantee that such a save can be played.
+Linux i686 Release client objects and Server compiled successfully. User game
+acceptance remains pending; ordinary save loading was previously confirmed.

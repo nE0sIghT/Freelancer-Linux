@@ -464,10 +464,12 @@ bool __cdecl PlayerData_LoadSaveRecord(PlayerData& Slot, char const* Path,
                     Nickname.Id = CreateID(Reader.get_value_string());
                     Record.ShipArchetype = Archetype::GetShipID(Nickname);
                 }
-                // .text:06d47668 -- no null test on GetShip.
+                // FLSharp save_crash_fix: missing mod ship must not crash save scanning.
                 Archetype::Ship const* Ship = Archetype::GetShip(Record.ShipArchetype);
-                Ship->get_undamaged_collision_group_list(Record.CollisionGroups);
-                Ship->get_undamaged_collision_group_list(Record.BaseCollisionGroups);
+                if (Ship != nullptr) {
+                    Ship->get_undamaged_collision_group_list(Record.CollisionGroups);
+                    Ship->get_undamaged_collision_group_list(Record.BaseCollisionGroups);
+                }
                 continue;
             }
             if (Reader.is_value("system")) {
