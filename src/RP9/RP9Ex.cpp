@@ -826,9 +826,8 @@ GENRESULT DACOM_API FDirectX9::GetExCaps(FRPExCaps* Out)
                 sizeof(Full.AdapterDescription) - 1);
         Full.AdapterDescription[sizeof(Full.AdapterDescription) - 1] = '\0';
     }
-    const unsigned long Filled =
-        Out->Size < (unsigned long)(sizeof(FRPExCaps)) ? Out->Size
-                                                       : (unsigned long)(sizeof(FRPExCaps));
+    constexpr auto FullSize = static_cast<std::uint32_t>(sizeof(FRPExCaps));
+    const auto Filled = Out->Size < FullSize ? Out->Size : FullSize;
     Full.Size = Filled;
     memcpy(Out, &Full, Filled);
     return GR_OK;

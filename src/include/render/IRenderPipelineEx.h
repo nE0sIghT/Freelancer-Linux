@@ -28,6 +28,7 @@
 #include "dacom.h"
 
 #include <cstddef>
+#include <cstdint>
 
 struct IFileSystem;
 
@@ -79,14 +80,15 @@ struct FRPExSamplerState
 // Size-versioned: the caller sets Size to the size of the struct it was compiled with (at least
 // RPExCapsSizeV1); GetExCaps fills that many bytes (never more than its own sizeof) and writes
 // back the size it filled. New fields are only ever appended.
+// The published prefix uses 32-bit fields across native ABIs.
 struct FRPExCaps
 {
-    unsigned long Size;                // in: the caller's sizeof(FRPExCaps); out: bytes filled
-    unsigned long VertexShaderVersion; // (major << 8) | minor, 0x300 = vs_3_0
-    unsigned long PixelShaderVersion;  // (major << 8) | minor, 0x300 = ps_3_0
-    unsigned long MaxTextureWidth;
-    unsigned long MaxTextureHeight;
-    unsigned long MaxVolumeExtent;
+    std::uint32_t Size;                // in: the caller's sizeof(FRPExCaps); out: bytes filled
+    std::uint32_t VertexShaderVersion; // (major << 8) | minor, 0x300 = vs_3_0
+    std::uint32_t PixelShaderVersion;  // (major << 8) | minor, 0x300 = ps_3_0
+    std::uint32_t MaxTextureWidth;
+    std::uint32_t MaxTextureHeight;
+    std::uint32_t MaxVolumeExtent;
     unsigned char bSceneDepth;         // the depth buffer is an INTZ texture (GetSceneDepth works)
     unsigned char bFloat16Target;      // A16B16G16R16F render targets
     unsigned char bFloat16Blending;    // ... with alpha blending
@@ -99,31 +101,34 @@ struct FRPExCaps
     // guaranteed minimum (D3DMIN30SHADERINSTRUCTIONS); drivers may report up to 32768
     // (D3DMAX30SHADERINSTRUCTIONS) -- an RTX 5080 reports 4096 for both. The ps_3_0 / vs_3_0
     // compiler enforces neither; the device refuses a shader over the driver's limit.
-    unsigned long MaxVertexShaderSlots;
-    unsigned long MaxPixelShaderSlots;
+    std::uint32_t MaxVertexShaderSlots;
+    std::uint32_t MaxPixelShaderSlots;
     // D3DCAPS9 MaxPShaderInstructionsExecuted: the executed-instruction cap per pixel (loops
     // count every iteration); 65535 or more on D3D10-class hardware.
-    unsigned long MaxPixelShaderInstructionsExecuted;
+    std::uint32_t MaxPixelShaderInstructionsExecuted;
     // D3DADAPTER_IDENTIFIER9::Description, truncated, NUL-terminated.
     char AdapterDescription[128];
 };
 
 // The size of the first published FRPExCaps (up to Reserved[3]); GetExCaps rejects less.
-const unsigned long RPExCapsSizeV1 = 32;
+constexpr std::uint32_t RPExCapsSizeV1 = 32;
 static_assert(offsetof(FRPExCaps, MaxVertexShaderSlots) == RPExCapsSizeV1,
               "FRPExCaps version 1 layout changed");
+static_assert(sizeof(FRPExCaps) == 172);
 
 // FRPExRenderTargetDesc: Width/Height 0 -> BackBufferScale * the back buffer size (at least 1
 // texel), re-evaluated whenever the device is reset.
 struct FRPExRenderTargetDesc
 {
-    unsigned long Width;
-    unsigned long Height;
+    std::uint32_t Width;
+    std::uint32_t Height;
     float BackBufferScale;
     ERPExFormat Format;
 };
 
-enum ERPExPassFlags : unsigned long
+static_assert(sizeof(FRPExRenderTargetDesc) == 16);
+
+enum ERPExPassFlags : std::uint32_t
 {
     // The scene depth surface stays bound (depth test/write as the render states say).
     // Without it the pass runs with no depth surface and ZENABLE/ZWRITEENABLE off.
@@ -134,9 +139,9 @@ enum ERPExPassFlags : unsigned long
 
 struct FRPExPassDesc
 {
-    FRPExTexture* ColorTarget; // nullptr = the back buffer
-    unsigned long Flags;       // ERPExPassFlags
-    unsigned long ClearColor;  // A8R8G8B8, with RPExPassClearColor
+    FRPExTexture* ColorTarget;         // nullptr = the back buffer (pointer-width by nature)
+    std::uint32_t Flags;               // ERPExPassFlags (fixed-width render data)
+    std::uint32_t ClearColor;          // A8R8G8B8, with RPExPassClearColor (fixed-width pixel)
 };
 
 // DirectX 9 resource / pipeline extensions. IID: Iids::RenderPipelineEx.

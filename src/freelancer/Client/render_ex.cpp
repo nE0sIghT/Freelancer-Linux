@@ -227,9 +227,9 @@ namespace
 
     void LogCaps(FRPExCaps const& Caps)
     {
-        FDUMP(0x100003, "%s(%d) : NOTICE:General:Ex caps: adapter \"%s\", vs %lu.%lu (%lu slots), "
-              "ps %lu.%lu (%lu slots, %lu executed), INTZ scene depth %d, volume textures %d "
-              "(max %lu), FP16 target %d, FP16 blending %d, R32F target %d",
+        FDUMP(0x100003, "%s(%d) : NOTICE:General:Ex caps: adapter \"%s\", vs %u.%u (%u slots), "
+              "ps %u.%u (%u slots, %u executed), INTZ scene depth %d, volume textures %d "
+              "(max %u), FP16 target %d, FP16 blending %d, R32F target %d",
               kRenderExSource, __LINE__, Caps.AdapterDescription, Caps.VertexShaderVersion >> 8,
               Caps.VertexShaderVersion & 0xff, Caps.MaxVertexShaderSlots,
               Caps.PixelShaderVersion >> 8, Caps.PixelShaderVersion & 0xff,

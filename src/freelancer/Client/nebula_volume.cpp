@@ -1175,18 +1175,18 @@ namespace
         const bool bSlots = Caps.MaxPixelShaderSlots >= kRaymarchPsSlotsRequired;
         GbCapsOk = bShaderModel && bSlots && Caps.bVolumeTextures != 0;
         if (GbCapsOk)
-            FDUMP(0x100003, "%s(%d) : NOTICE:General:nebula volume available (ps slots %lu, "
+            FDUMP(0x100003, "%s(%d) : NOTICE:General:nebula volume available (ps slots %u, "
                   "needs %lu; %s volume target)", kNebulaVolumeSource, __LINE__,
                   Caps.MaxPixelShaderSlots, kRaymarchPsSlotsRequired,
                   GbFloat16Target ? "FP16" : "A8R8G8B8");
         else if (bShaderModel && !bSlots)
             FDUMP(0x100002, "%s(%d) : WARNING:General:nebula volume disabled: the adapter allows "
-                  "%lu pixel shader instruction slots, the ray march needs %lu",
+                  "%u pixel shader instruction slots, the ray march needs %lu",
                   kNebulaVolumeSource, __LINE__, Caps.MaxPixelShaderSlots,
                   kRaymarchPsSlotsRequired);
         else
             FDUMP(0x100002, "%s(%d) : WARNING:General:nebula volume disabled: needs vs/ps 3.0 and "
-                  "volume textures (vs %lx, ps %lx, volume textures %d)", kNebulaVolumeSource,
+                  "volume textures (vs %x, ps %x, volume textures %d)", kNebulaVolumeSource,
                   __LINE__, Caps.VertexShaderVersion, Caps.PixelShaderVersion,
                   (int)(Caps.bVolumeTextures));
         return GbCapsOk;
