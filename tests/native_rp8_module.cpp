@@ -261,6 +261,21 @@ int main(int argc, char** argv)
         require(pipeline->Startup(nullptr) == GR_OK,"actual RP8 Startup");
         unsigned modes = 0;
         require(pipeline->GetDisplayModeCount(&modes) == GR_OK && modes,"actual RP8 display modes");
+        constexpr std::uint32_t sentinel = 0xa5a5a5a5;
+        bool found_display_mode = false;
+        for (unsigned index = 0; index < modes; ++index) {
+            alignas(unsigned long) std::uint32_t record[10];
+            for (auto& word : record)
+                word = sentinel;
+            if (pipeline->GetDisplayModeEnum(index, &record) != GR_OK)
+                continue;
+            require(record[5] == sentinel && record[9] == sentinel,
+                    "display mode leaves storage after five 32-bit fields untouched");
+            require(record[0] == index && record[1] > 0 && record[2] > 0 &&
+                    record[4] != sentinel, "display mode returns index, dimensions and format");
+            found_display_mode = true;
+        }
+        require(found_display_mode, "at least one display mode can be enumerated");
         FRp8Adapter adapter{};
         require(pipeline->GetDeviceInfo(&adapter) == GR_OK &&
                 adapter.ModeCount && adapter.Modes, "read native adapter descriptor");

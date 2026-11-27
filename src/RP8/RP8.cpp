@@ -9,6 +9,7 @@
 #include "readfile.h"
 #include "x86math.h"
 #include "msvcrt_compat.h"
+#include "render/display_mode.h"
 
 #include <cmath>
 #include <cstdarg>
@@ -2786,13 +2787,12 @@ GENRESULT DACOM_API FDirectX8::GetDisplayModeEnum(unsigned int Index, void* Out)
         FdumpHr("get_display_mode: %s", Hr, 1829);
         return (GENRESULT)(Hr);
     }
-    unsigned long* Record = (unsigned long*)(Out);
-    Record[0] = Index;
-    Record[1] = Display.Width;
-    Record[2] = Display.Height;
-    Record[3] = Display.RefreshRate;
-    Record[4] = PfIndex((unsigned int)(Display.Format));
-    if (Ability_[0x11] != 0 && Record[1] >= Ability_[0x11])
+    const FPipelineDisplayMode Record{
+        Index, static_cast<std::int32_t>(Display.Width), static_cast<std::int32_t>(Display.Height),
+        static_cast<std::int32_t>(Display.RefreshRate), PfIndex(static_cast<unsigned int>(Display.Format)),
+    };
+    std::memcpy(Out, &Record, sizeof(Record));
+    if (Ability_[0x11] != 0 && Display.Width >= Ability_[0x11])
         return (GENRESULT)(0xFFFFFFF8);
     return GR_OK;
 }

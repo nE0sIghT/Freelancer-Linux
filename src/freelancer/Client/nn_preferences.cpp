@@ -12,6 +12,7 @@
 // registered only by the WINFACTORY global below.
 
 #include "nn_preferences.h"
+#include "render/display_mode.h"
 #include "msvcrt_compat.h" // MsvcrtAtoi: retail MSVCRT.DLL wraps mod 2^32, the UCRT saturates
 
 #include "gameflow.h"              // ResetGameflowRoomLetterbox (FUN_00558d60)
@@ -1456,19 +1457,6 @@ namespace
             Self->OptText[Index]->SetProperty(0x24, 1, 0);
     }
 
-    // The 0x18-byte record IRenderPipeline slot 10 fills (rp8 FUN_06d084f2 writes +0x00..+0x10:
-    // mode index, width, height, refresh rate, rp pixel format). FUN_004af120 reads +0x04
-    // ([ESP+0x10]), +0x08 ([ESP+0x14]) and +0x10 ([ESP+0x1c], CMP 1 and FUN_005b7030).
-    struct FPipelineDisplayMode
-    {
-        int Index;       // +0x00
-        int Width;       // +0x04
-        int Height;      // +0x08
-        int RefreshRate; // +0x0c
-        int Format;      // +0x10 FUN_005b7010(0) before the call
-        int Field14;     // +0x14 FUN_005b7010(0) before the call
-    };
-
 #ifdef FREELANCER_WIDESCREEN_SUPPORT
     // Port-only replacement for the ctor's fixed five resolutions (0x004a982f..0x004a98bc): every
     // device resolution of at least 800x600 that is at least as wide as 4:3, ascending by width,
@@ -1489,9 +1477,7 @@ namespace
         DALib::Pipeline->GetDisplayModeCount(&Count);
         for (unsigned int Index = 0; Index < Count; ++Index)
         {
-            FPipelineDisplayMode Mode;
-            Mode.Field14 = PixelFormatFromD3D(0);
-            Mode.Format = PixelFormatFromD3D(0);
+            FPipelineDisplayMode Mode{};
             if (DALib::Pipeline->GetDisplayModeEnum(Index, &Mode) != 0)
                 continue;
             if (Mode.Format == 1)
@@ -1562,10 +1548,7 @@ bool NnPreferences::FindVideoMode(DisplaySettings* Out, int Width, int Height, i
     DALib::Pipeline->GetDisplayModeCount(&Count);
     for (unsigned int Index = 0; Index < Count; ++Index)
     {
-        // 0x004af164..0x004af179: +0x14 then +0x10 seeded with FUN_005b7010(0).
-        FPipelineDisplayMode Mode;
-        Mode.Field14 = PixelFormatFromD3D(0);
-        Mode.Format = PixelFormatFromD3D(0);
+        FPipelineDisplayMode Mode{};
         if (DALib::Pipeline->GetDisplayModeEnum(Index, &Mode) != 0)
             continue;
         if (Mode.Format == 1)
