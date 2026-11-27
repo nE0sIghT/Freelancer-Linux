@@ -3,7 +3,7 @@ FROM debian:bookworm-slim@sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db
 RUN dpkg --add-architecture i386 \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates git patch tar binutils file patchelf \
+      ca-certificates curl git patch tar binutils file patchelf \
       gcc-multilib g++-multilib clang-19 llvm-19 lld-19 \
       make ninja-build meson nasm glslang-tools pkg-config python3-venv \
       libboost1.81-dev mingw-w64-common zenity \
@@ -19,6 +19,7 @@ RUN dpkg --add-architecture i386 \
       libxfixes-dev libxfixes-dev:i386 libxrandr-dev libxrandr-dev:i386 \
       libwayland-dev libwayland-dev:i386 libxkbcommon-dev libxkbcommon-dev:i386 \
       libdrm-dev libdrm-dev:i386 libdecor-0-dev libdecor-0-dev:i386 \
+      libgtk-3-dev libgtk-3-dev:i386 \
       libgbm-dev libgbm-dev:i386 libegl-dev libegl-dev:i386 \
       libgles-dev libgles-dev:i386 libgl-dev libgl-dev:i386 \
  && rm -rf /var/lib/apt/lists/*

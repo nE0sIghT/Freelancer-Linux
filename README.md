@@ -24,9 +24,8 @@ chmod +x Freelancer-Linux-i686.AppImage
 
 For an existing installation, pass `--data /path/to/game/DATA`.
 
-On GNOME Wayland, install the libdecor GTK plugin for the game's architecture
-to get desktop-style window borders. On Debian 13, the i686 package is
-`libdecor-0-plugin-1-gtk:i386`.
+The AppImage includes libdecor and its GTK dependencies for window
+decorations on GNOME Wayland.
 
 ## Build from source
 

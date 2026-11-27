@@ -5,8 +5,9 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 
-from check_appimage_elf import readelf
+from check_appimage_elf import DYNAMIC_TAG, read_host_allowlist, readelf
 
 
 DEBIAN_LIBRARIES = {
@@ -63,10 +64,43 @@ def manifest(args):
             notices[name] = str(prefix.absolute() / "share/licenses" / name)
     for name in DXVK_NOTICES:
         notices[f"dxvk/{name}"] = str(args.dxvk_source.absolute() / name)
-    for path in (*libraries.values(), *notices.values()):
+    libdecor = args.libdecor.absolute()
+    libraries["libdecor-0.so.0"] = str(libdecor / "lib/libdecor-0.so.0")
+    for name in ("libdecor-gtk.so", "libdecor-cairo.so"):
+        libraries[name] = str(libdecor / "lib/libdecor/plugins-1" / name)
+    notices["libdecor/LICENSE"] = str(libdecor / "share/licenses/libdecor/LICENSE")
+
+    host = read_host_allowlist(args.host_allowlist)
+    pending = list(libraries.values())
+    while pending:
+        for tag, name in DYNAMIC_TAG.findall(readelf(pending.pop(), "--dynamic")):
+            if tag != "NEEDED" or name in libraries or name in host:
+                continue
+            source = root / "usr/lib" / triplet / name
+            if not source.is_file():
+                raise ValueError(f"missing Bookworm library: {source}")
+            libraries[name] = str(source)
+            pending.append(str(source))
+            soname_path = f"/{source.relative_to(root)}"
+            base_path = f"/{source.resolve().relative_to(root)}"
+            command = ["dpkg-query", f"--admindir={root / 'var/lib/dpkg'}", "-S"]
+            for candidate in dict.fromkeys((soname_path, soname_path.removeprefix("/usr"),
+                                            base_path, base_path.removeprefix("/usr"))):
+                result = subprocess.run(command + [candidate], text=True, capture_output=True)
+                if result.returncode == 0:
+                    package = result.stdout.partition(": ")[0].split(":")[0]
+                    break
+            else:
+                raise ValueError(f"cannot identify Debian package owning {name}")
+            notices[f"{package}/copyright"] = str(root / "usr/share/doc" / package / "copyright")
+
+    fonts = root / "etc/fonts"
+    fontconfig = {"fonts.conf": str(fonts / "fonts.conf")}
+    fontconfig.update({f"conf.d/{path.name}": str(path) for path in (fonts / "conf.d").glob("*.conf")})
+    for path in (*libraries.values(), *notices.values(), *fontconfig.values()):
         if not Path(path).is_file():
             raise ValueError(f"missing release dependency input: {path}")
-    return {"libraries": libraries, "licenses": notices}
+    return {"libraries": libraries, "licenses": notices, "fontconfig": fontconfig}
 
 
 def main():
@@ -77,6 +111,9 @@ def main():
     parser.add_argument("--ffmpeg", type=Path, required=True)
     parser.add_argument("--dxvk", type=Path, required=True)
     parser.add_argument("--dxvk-source", type=Path, required=True)
+    parser.add_argument("--libdecor", type=Path, required=True)
+    parser.add_argument("--host-allowlist", type=Path,
+                        default=Path(__file__).resolve().parents[1] / "appimage/bookworm-host-libraries.txt")
     args = parser.parse_args()
     try:
         print(json.dumps(manifest(args), indent=2, sort_keys=True))

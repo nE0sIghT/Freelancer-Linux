@@ -24,16 +24,19 @@ def sha256(path):
 def copy_inputs(manifest_path, stage):
     manifest_path = manifest_path.resolve(strict=True)
     manifest = json.loads(manifest_path.read_text())
-    if not isinstance(manifest, dict) or set(manifest) != {"libraries", "licenses"}:
-        raise ValueError(f"{manifest_path}: expected libraries and licenses mappings")
+    if (not isinstance(manifest, dict) or not {"libraries", "licenses"} <= set(manifest)
+            or set(manifest) - {"libraries", "licenses", "fontconfig"}):
+        raise ValueError(f"{manifest_path}: expected libraries and licenses mappings with optional fontconfig")
     libraries = manifest["libraries"]
     licenses = manifest["licenses"]
-    if not isinstance(libraries, dict) or not isinstance(licenses, dict):
-        raise ValueError(f"{manifest_path}: expected libraries and licenses mappings")
+    fontconfig = manifest.get("fontconfig", {})
+    if not all(isinstance(group, dict) for group in (libraries, licenses, fontconfig)):
+        raise ValueError(f"{manifest_path}: expected dependency mappings")
     if libraries and not licenses:
         raise ValueError(f"{manifest_path}: libraries require license notices")
 
-    for group, directory in ((libraries, "bin"), (licenses, "licenses")):
+    for group, directory in ((libraries, "bin"), (licenses, "licenses"),
+                             (fontconfig, "fontconfig")):
         for name, relative in group.items():
             target = Path(name)
             if (target.is_absolute() or not target.parts or ".." in target.parts
@@ -99,6 +102,12 @@ def stage_appimage(args):
         shutil.copytree(project_install, stage, symlinks=True)
         for manifest in args.dependencies:
             copy_inputs(manifest, stage)
+
+        for name in ("libdecor-gtk.so", "libdecor-cairo.so"):
+            if (stage / "bin" / name).is_file():
+                plugins = stage / "libdecor-plugins"
+                plugins.mkdir(exist_ok=True)
+                (plugins / name).symlink_to(Path("..") / "bin" / name)
 
         provenance = {
             "source_sha": args.source_sha,

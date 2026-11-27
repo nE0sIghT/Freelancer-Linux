@@ -121,12 +121,17 @@ explicit lists of libraries and their license notices. Pass each list using
 
 For a Bookworm release, generate the dependency list from the installed
 prefixes. Use the matching architecture for each prefix and pass the source
-tree prepared by `build_dxvk.py` for the DXVK notices.
+tree prepared by `build_dxvk.py` for the DXVK notices. The container provides
+GTK 3 development libraries for both architectures. The manifest follows the
+ELF dependencies of the built libraries and includes the Bookworm Fontconfig
+configuration.
 
 ```sh
+bash linux/appimage/build-libdecor.sh "$arch" "$build_dir/libdecor"
 python3 linux/tools/bookworm_appimage_inputs.py --architecture "$arch" \
   --sdl "$SDL_PREFIX" --ffmpeg "$FFMPEG_PREFIX" \
-  --dxvk "$DXVK_PREFIX" --dxvk-source "$DXVK_SOURCE" > appimage-dependencies.json
+  --dxvk "$DXVK_PREFIX" --dxvk-source "$DXVK_SOURCE" \
+  --libdecor "$build_dir/libdecor/install" > appimage-dependencies.json
 ```
 
 Pass `--host-allowlist linux/appimage/bookworm-host-libraries.txt` and

@@ -31,6 +31,7 @@ checkout https://github.com/doitsujin/dxvk.git \
 git "${git_config[@]}" -C dxvk-source submodule update --init --recursive --depth 1
 
 tools="$src/linux/tools"
+bash "$src/linux/appimage/build-libdecor.sh" "$arch" "$work/libdecor"
 if ! python3 "$tools/build_sdl3.py" --architecture "$arch" --jobs "$jobs" \
     --sdl3-source sdl-source --sdl3-image-source sdl-image-source --work-dir sdl; then
     tail -n 40 sdl/*.log
@@ -58,7 +59,7 @@ cd "$work"
 
 python3 "$tools/bookworm_appimage_inputs.py" --architecture "$arch" \
     --sdl sdl/install --ffmpeg ffmpeg/install --dxvk dxvk/install \
-    --dxvk-source dxvk/source > dependencies.json
+    --dxvk-source dxvk/source --libdecor libdecor/install > dependencies.json
 allowlist="$src/linux/appimage/bookworm-host-libraries.txt"
 python3 "$tools/stage_appimage.py" --architecture "$arch" \
     --project-install client-install --output stage --source-sha "$commit" \
