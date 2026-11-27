@@ -22,6 +22,9 @@
 
 struct FSpaceCamera;
 
+// FUN_00422690: combine the camera view with Matrix12, or use Matrix12 directly.
+void Win3DBindModelview(void* ObjectOrNull, float const* Matrix12);
+
 // The primitive modes glBegin takes. These are Win3D's own numbering, NOT OpenGL's -- glEnd
 // maps them onto D3D primitive types, and two of them are emulated rather than mapped:
 // LineLoop becomes a line strip plus one closing line, and Quads is turned into a triangle list
@@ -243,9 +246,8 @@ void Win3DDrawWireSphere(void* Camera, float const* Xform12, float Radius, int C
 void Win3DVec3Add(float* Out, float const* A, float const* B);
 void Win3DVec3Sub(float* Out, float const* A, float const* B);
 
-// The argument of the fuzzy-line drawers, 0x50 bytes. Retail has no name for it; the only
-// builder is the tractor beam draw (LAB_00512da0), which fills it on its own stack. Offsets are
-// the ones both drawers read.
+// The tractor beam builds this draw request on its stack. Offsets below describe the
+// 32-bit retail record. The texture handle follows the native pointer width.
 struct FWin3DFuzzyLine
 {
     unsigned char bCurved;   // +0x00 0 = FUN_00423be0 draws a straight line, else FUN_004231f0's arc
@@ -262,7 +264,8 @@ struct FWin3DFuzzyLine
     float JitterScale;       // +0x48 RandomVector radius = JitterScale * Width
     float SideScale;         // +0x4c straight line only: the quad's side-vector scale
 };
-static_assert(sizeof(FWin3DFuzzyLine) == 0x50, "FUN_00423be0 argument is 0x50 bytes");
+static_assert(sizeof(FWin3DFuzzyLine) == (sizeof(void*) == 4 ? 0x50 : 0x58),
+              "native Win3D fuzzy-line request");
 
 // FUN_00423be0 (cdecl Line). A jittered line from Start to End in segments of about Width: a
 // line strip when Texture is null, otherwise one camera-facing textured quad per segment

@@ -18,12 +18,6 @@
 // FUN_004215b0 — write identity 3×3 into Out9 (nine floats, no translation).
 void Win3DIdentityRotation3x3(float* Out9);
 
-// FUN_00422690 (cdecl) — GWin3DModelview = ObjectOrNull ? view(vt+0x40, __stdcall) * Matrix12
-// : Matrix12; pipeline state 7 set -> SetModelview, else SetView(view or identity) +
-// SetWorld(Matrix12). ObjectOrNull is a camera (TexturePanelsDrawPiece 0050b6ba) or null
-// (DrawClouds 005518c6, the UI tables).
-void Win3DBindModelview(void* ObjectOrNull, float const* Matrix12);
-
 // Star-glow CacheString-ish record (0x50). Shape name: length@+0, chars@+4 (0x20).
 struct FStarGlowDesc
 {

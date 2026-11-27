@@ -17,7 +17,6 @@
 
 #include "game_options.h"
 #include "space_camera.h"
-#include "star_sphere.h"      // Win3DBindModelview (FUN_00422690)
 #include "engine_light.h"     // ScaleVec3 (FUN_00411d60)
 #include "win3d.h"            // Win3DTransformByMatrix (FUN_00423b90), DAT_006679d8
 
@@ -29,6 +28,8 @@
 #include "render/shading.h"   // ITextureLibrary2::GetTextureFrame
 #include "x86math.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <math.h>
 #include <string.h>
 
@@ -84,11 +85,13 @@ namespace
         float         X;
         float         Y;
         float         Z;
-        unsigned long Diffuse;
+        std::uint32_t Diffuse;
         float         U;
         float         V;
     };
     static_assert(sizeof(FWin3DVertex) == 0x18, "the FVF 0x142 vertex is 24 bytes");
+    static_assert(offsetof(FWin3DVertex, Diffuse) == 0x0c, "FVF 0x142 diffuse offset");
+    static_assert(offsetof(FWin3DVertex, U) == 0x10, "FVF 0x142 texture coordinates offset");
 
     FWin3DVertex   G_Vertices[kMaxVertices];
     unsigned short G_Indices[kMaxIndices];
@@ -102,7 +105,7 @@ namespace
     // 0x00616898 / 0x0061689c / 0x006168a0 -- the current vertex attributes. DAT_00616898 is 0 in
     // .data and neither the static initializer (LAB_00421160) nor FUN_004213d0 writes it; only
     // the colour setters do.
-    unsigned long G_CurrentColour = 0;
+    std::uint32_t G_CurrentColour = 0;
     float         G_CurrentU = 0.0f;
     float         G_CurrentV = 0.0f;
 
@@ -322,7 +325,7 @@ void Win3DVertex3f(float X, float Y, float Z)
     Vertex.Y = Y;
     Vertex.Z = Z;
 #ifdef FREELANCER_WALK_MODE
-    Vertex.Diffuse = BaseWalkFadeInterfaceColor(G_CurrentColour);
+    Vertex.Diffuse = static_cast<std::uint32_t>(BaseWalkFadeInterfaceColor(G_CurrentColour));
 #else
     Vertex.Diffuse = G_CurrentColour;
 #endif
@@ -338,10 +341,10 @@ void Win3DColor4f(float R, float G, float B, float A)
     const int Blue = ScaleClampToByte(B);
     const int Alpha = ScaleClampToByte(A);
 
-    G_CurrentColour = (static_cast<unsigned long>(Alpha) << 24) |
-                      (static_cast<unsigned long>(Red) << 16) |
-                      (static_cast<unsigned long>(Green) << 8) |
-                      static_cast<unsigned long>(Blue);
+    G_CurrentColour = (static_cast<std::uint32_t>(Alpha) << 24) |
+                      (static_cast<std::uint32_t>(Red) << 16) |
+                      (static_cast<std::uint32_t>(Green) << 8) |
+                      static_cast<std::uint32_t>(Blue);
 }
 
 void Win3DColor3f(float R, float G, float B)
@@ -353,10 +356,10 @@ void Win3DColor3f(float R, float G, float B)
     const int Green = ScaleClampToByte(G);
     const int Blue = ScaleClampToByte(B);
 
-    G_CurrentColour = 0xff000000ul |
-                      (static_cast<unsigned long>(Red) << 16) |
-                      (static_cast<unsigned long>(Green) << 8) |
-                      static_cast<unsigned long>(Blue);
+    G_CurrentColour = 0xff000000u |
+                      (static_cast<std::uint32_t>(Red) << 16) |
+                      (static_cast<std::uint32_t>(Green) << 8) |
+                      static_cast<std::uint32_t>(Blue);
 }
 
 void Win3DSetPipelineClearColor(float R, float G, float B, float A)
@@ -370,10 +373,10 @@ void Win3DSetPipelineClearColor(float R, float G, float B, float A)
     const int Blue = ScaleClampToByte(B);
     const int Alpha = ScaleClampToByte(A);
 
-    const unsigned long Packed = (static_cast<unsigned long>(Alpha) << 24) |
-                                  (static_cast<unsigned long>(Red) << 16) |
-                                  (static_cast<unsigned long>(Green) << 8) |
-                                  static_cast<unsigned long>(Blue);
+    const std::uint32_t Packed = (static_cast<std::uint32_t>(Alpha) << 24) |
+                                  (static_cast<std::uint32_t>(Red) << 16) |
+                                  (static_cast<std::uint32_t>(Green) << 8) |
+                                  static_cast<std::uint32_t>(Blue);
 
     const int kPipelineStateClearColor = 8;
     Pipe->SetPipelineState(kPipelineStateClearColor, static_cast<int>(Packed));
@@ -383,38 +386,38 @@ void Win3DColor3ub(unsigned char R, unsigned char G, unsigned char B)
 {
     // FUN_00421a70: `((R | 0xffffff00) << 8 | G) << 8 | B`, which is the alpha byte left at 0xff
     // with the three components shifted in under it.
-    G_CurrentColour = ((static_cast<unsigned long>(R) | 0xffffff00u) << 8 |
-                       static_cast<unsigned long>(G)) << 8 |
-                      static_cast<unsigned long>(B);
+    G_CurrentColour = ((static_cast<std::uint32_t>(R) | 0xffffff00u) << 8 |
+                       static_cast<std::uint32_t>(G)) << 8 |
+                      static_cast<std::uint32_t>(B);
 }
 
 void Win3DColor3ubv(const unsigned char* Rgb)
 {
     // FUN_00421aa0 (.text:00421aa0-00421ac5): MOVZX the three bytes, `((R | 0xffffff00) << 8 |
     // G) << 8 | B` into DAT_00616898.
-    G_CurrentColour = ((static_cast<unsigned long>(Rgb[0]) | 0xffffff00u) << 8 |
-                       static_cast<unsigned long>(Rgb[1])) << 8 |
-                      static_cast<unsigned long>(Rgb[2]);
+    G_CurrentColour = ((static_cast<std::uint32_t>(Rgb[0]) | 0xffffff00u) << 8 |
+                       static_cast<std::uint32_t>(Rgb[1])) << 8 |
+                      static_cast<std::uint32_t>(Rgb[2]);
 }
 
 void Win3DColor4ub(unsigned char R, unsigned char G, unsigned char B, unsigned char A)
 {
     // FUN_00421b70. The same ARGB pack as Win3DColor4f, but the four components arrive as bytes
     // already -- no scale by 255, no clamp.
-    G_CurrentColour = (static_cast<unsigned long>(A) << 24) |
-                      (static_cast<unsigned long>(R) << 16) |
-                      (static_cast<unsigned long>(G) << 8) |
-                      static_cast<unsigned long>(B);
+    G_CurrentColour = (static_cast<std::uint32_t>(A) << 24) |
+                      (static_cast<std::uint32_t>(R) << 16) |
+                      (static_cast<std::uint32_t>(G) << 8) |
+                      static_cast<std::uint32_t>(B);
 }
 
 void Win3DColor4ubv(const unsigned char* Rgba)
 {
     // FUN_00421ba0. The pointer form of Win3DColor4ub: Rgba[0]=R, Rgba[1]=G, Rgba[2]=B, Rgba[3]=A,
     // packed the same way.
-    G_CurrentColour = (static_cast<unsigned long>(Rgba[3]) << 24) |
-                      (static_cast<unsigned long>(Rgba[0]) << 16) |
-                      (static_cast<unsigned long>(Rgba[1]) << 8) |
-                      static_cast<unsigned long>(Rgba[2]);
+    G_CurrentColour = (static_cast<std::uint32_t>(Rgba[3]) << 24) |
+                      (static_cast<std::uint32_t>(Rgba[0]) << 16) |
+                      (static_cast<std::uint32_t>(Rgba[1]) << 8) |
+                      static_cast<std::uint32_t>(Rgba[2]);
 }
 
 void Win3DTexCoord2f(float U, float V)
@@ -1202,7 +1205,7 @@ namespace
     // One camera-facing quad (0x00423ff6..0x0042416a, 0x00423786..0x004238ee): glBindTexture of
     // the frame's handle, GL_QUADS, then (0,0) Mid + Along, (1,0) Mid + Side, (1,1) Mid - Along,
     // (0,1) Mid - Side, glEnd.
-    void FuzzyEmitQuad(unsigned long Handle, float const* Mid, float const* Along,
+    void FuzzyEmitQuad(std::uintptr_t Handle, float const* Mid, float const* Along,
                        float const* Side)
     {
         float Corner[3];
