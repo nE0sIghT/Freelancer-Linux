@@ -21,8 +21,12 @@
 
 #include "globals.h"
 
+#if defined(__linux__)
+#include <SDL3/SDL_video.h>
+#else
 #include <windows.h>
 #include <string.h>
+#endif
 
 // The Hor+ factor for a viewport ViewportWidth pixels wide: the surface aspect over 4:3 when the
 // viewport spans the full surface width and the surface is wider than 4:3, otherwise 1. A
@@ -47,9 +51,23 @@ inline double WidescreenEquivalentSurfaceWidth()
     return SurfaceWidth / WidescreenHorPlusScale(static_cast<long long>(G_RenderSurfaceWidth));
 }
 
-// The desktop mode as the registry holds it (not the mode the game may have switched to).
+// The desktop mode before any exclusive fullscreen switch.
 inline bool WidescreenGetDesktopSize(int* OutWidth, int* OutHeight)
 {
+#if defined(__linux__)
+    SDL_DisplayID Display = 0;
+    if (G_RenderMgrWindow)
+        Display = SDL_GetDisplayForWindow(reinterpret_cast<SDL_Window*>(G_RenderMgrWindow));
+    if (Display == 0)
+        Display = SDL_GetPrimaryDisplay();
+    if (Display == 0)
+        return false;
+    SDL_DisplayMode const* Desktop = SDL_GetDesktopDisplayMode(Display);
+    if (!Desktop || Desktop->w <= 0 || Desktop->h <= 0)
+        return false;
+    *OutWidth = Desktop->w;
+    *OutHeight = Desktop->h;
+#else
     DEVMODEA Desktop;
     memset(&Desktop, 0, sizeof(Desktop));
     Desktop.dmSize = sizeof(Desktop);
@@ -59,6 +77,7 @@ inline bool WidescreenGetDesktopSize(int* OutWidth, int* OutHeight)
         return false;
     *OutWidth = static_cast<int>(Desktop.dmPelsWidth);
     *OutHeight = static_cast<int>(Desktop.dmPelsHeight);
+#endif
     return true;
 }
 

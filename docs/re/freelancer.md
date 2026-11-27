@@ -151,13 +151,15 @@ builds the connection, `character_select_equip.cpp` builds equipment from `Loado
 
 ## Widescreen mode
 
-`FREELANCER_WIDESCREEN_SUPPORT` (property `FreelancerWidescreenSupport`, default 1; read only by the
-client): cameras work as "Hor+" — half of the horizontal angle means the angle on a 4:3 surface of the same
+`FREELANCER_WIDESCREEN_SUPPORT` is enabled in the Linux client and controlled by the
+`FreelancerWidescreenSupport` MSBuild property on Windows. Cameras work as "Hor+": half of the
+horizontal angle means the angle on a 4:3 surface of the same
 height, and with a full-width viewport and a surface wider than 4:3 the frustum is widened by the factor
 `WidescreenHorPlusScale`; the vertical angle and the whole Win3D interface stay as on 4:3, and the extra
-width is added at the sides (`widescreen.h`, `hud_widescreen.*`). With the value 0 a retail 4:3 client is
-built. Deviations from retail are recorded in [deviations.md](deviations.md).
-See also [../hd_edition.md](../hd_edition.md).
+width is added at the sides (`widescreen.h`, `hud_widescreen.*`). The selected render resolution
+determines the aspect. On Linux, SDL supplies the desktop mode for the game window's display.
+On Windows, setting the MSBuild property to 0 builds the 4:3 client.
+See [deviations.md](deviations.md) and the [HD Edition comparison](../ru/hd_edition.md).
 
 ## Code outside the Ghidra inventory
 

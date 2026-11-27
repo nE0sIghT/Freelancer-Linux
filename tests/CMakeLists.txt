@@ -73,11 +73,11 @@ endif()
 
 if(TARGET fl-client-objects AND TARGET rpclocal)
   add_executable(native-headless-sp-probe EXCLUDE_FROM_ALL native_headless_sp_probe.cpp
-    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp" $<TARGET_OBJECTS:fl-client-objects>)
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp")
   target_include_directories(native-headless-sp-probe PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
     "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
   target_compile_options(native-headless-sp-probe PRIVATE -fms-extensions -fdeclspec)
-  target_link_libraries(native-headless-sp-probe PRIVATE Common DALib dacom imeui
+  target_link_libraries(native-headless-sp-probe PRIVATE fl-client-objects Common DALib dacom imeui
     fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
   target_link_options(native-headless-sp-probe PRIVATE -Wl,--no-undefined)
   set_target_properties(native-headless-sp-probe PROPERTIES ENABLE_EXPORTS ON)
@@ -85,11 +85,11 @@ if(TARGET fl-client-objects AND TARGET rpclocal)
     fl-resource-data)
 
   add_executable(native-client-module-identity native_client_module_identity.cpp
-    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp" $<TARGET_OBJECTS:fl-client-objects>)
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp")
   target_include_directories(native-client-module-identity PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
     "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
   target_compile_options(native-client-module-identity PRIVATE -fms-extensions -fdeclspec)
-  target_link_libraries(native-client-module-identity PRIVATE Common DALib dacom imeui
+  target_link_libraries(native-client-module-identity PRIVATE fl-client-objects Common DALib dacom imeui
     fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
   target_link_options(native-client-module-identity PRIVATE -Wl,--no-undefined)
   set_target_properties(native-client-module-identity PROPERTIES ENABLE_EXPORTS ON)
@@ -660,13 +660,12 @@ endif()
 
 if(TARGET fl-client-objects AND TARGET RP8)
   add_executable(native-font-consumer native_font_consumer.cpp
-    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp"
-    $<TARGET_OBJECTS:fl-client-objects>)
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp")
   target_include_directories(native-font-consumer PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
     "${PROJECT_SOURCE_DIR}/src/RP8"
     "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
   target_compile_options(native-font-consumer PRIVATE -fms-extensions -fdeclspec)
-  target_link_libraries(native-font-consumer PRIVATE Common DALib dacom imeui
+  target_link_libraries(native-font-consumer PRIVATE fl-client-objects Common DALib dacom imeui
     fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
   target_link_options(native-font-consumer PRIVATE -Wl,--no-undefined)
   set_target_properties(native-font-consumer PROPERTIES ENABLE_EXPORTS ON)
@@ -682,13 +681,12 @@ if(TARGET fl-client-objects AND TARGET RP8)
   # FontStringRebuild -> FontStringWordWrap line storage) on the actual RP8 device, with the
   # FHudWideText primitives, repeated rebuilds, font swap and Win3D/font teardown.
   add_executable(native-font-modal native_font_modal.cpp
-    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp"
-    $<TARGET_OBJECTS:fl-client-objects>)
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp")
   target_include_directories(native-font-modal PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
     "${PROJECT_SOURCE_DIR}/src/RP8"
     "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
   target_compile_options(native-font-modal PRIVATE -fms-extensions -fdeclspec)
-  target_link_libraries(native-font-modal PRIVATE Common DALib dacom imeui
+  target_link_libraries(native-font-modal PRIVATE fl-client-objects Common DALib dacom imeui
     fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
   target_link_options(native-font-modal PRIVATE -Wl,--no-undefined)
   set_target_properties(native-font-modal PROPERTIES ENABLE_EXPORTS ON)
@@ -705,15 +703,14 @@ endif()
 
 if(TARGET fl-client-objects AND TARGET Common AND TARGET DALib AND TARGET Server AND TARGET RP8)
   add_executable(native-data-path-data-root native_data_path_data_root.cpp
-    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp"
-    $<TARGET_OBJECTS:fl-client-objects>)
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp")
   target_include_directories(native-data-path-data-root PRIVATE
     "${PROJECT_SOURCE_DIR}/src/include"
     "${PROJECT_SOURCE_DIR}/src/RP8"
     "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
   target_compile_options(native-data-path-data-root PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(native-data-path-data-root PRIVATE
-    Common DALib dacom Server imeui fl-linux-platform
+    fl-client-objects Common DALib dacom Server imeui fl-linux-platform
     fl-client-license fl-client-audio PkgConfig::SDL3)
   target_link_options(native-data-path-data-root PRIVATE -Wl,--no-undefined)
   set_target_properties(native-data-path-data-root PROPERTIES ENABLE_EXPORTS ON)
@@ -772,12 +769,11 @@ if(TARGET fl-client-objects AND TARGET SoundManager AND TARGET SoundStreamer)
       "${acm_fixture}" "${acm_stereo_fixture}" VERBATIM)
   add_custom_target(native-client-sound-fixtures DEPENDS "${client_sound_fixtures}/sound_arch.ini")
   add_executable(native-client-sound-source native_client_sound_source.cpp
-    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp"
-    $<TARGET_OBJECTS:fl-client-objects>)
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp")
   target_include_directories(native-client-sound-source PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
     "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
   target_compile_options(native-client-sound-source PRIVATE -fms-extensions -fdeclspec)
-  target_link_libraries(native-client-sound-source PRIVATE Common DALib dacom imeui
+  target_link_libraries(native-client-sound-source PRIVATE fl-client-objects Common DALib dacom imeui
     fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
   target_link_options(native-client-sound-source PRIVATE -Wl,--no-undefined)
   set_target_properties(native-client-sound-source PROPERTIES ENABLE_EXPORTS ON)
@@ -789,11 +785,11 @@ endif()
 
 if(TARGET fl-client-objects AND TARGET RP8)
   add_executable(native-client-display-mode native_client_display_mode.cpp
-    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp" $<TARGET_OBJECTS:fl-client-objects>)
+    "${PROJECT_SOURCE_DIR}/linux/src/client_startup.cpp")
   target_include_directories(native-client-display-mode PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
     "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
   target_compile_options(native-client-display-mode PRIVATE -fms-extensions -fdeclspec)
-  target_link_libraries(native-client-display-mode PRIVATE Common DALib dacom imeui
+  target_link_libraries(native-client-display-mode PRIVATE fl-client-objects Common DALib dacom imeui
     fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
   target_link_options(native-client-display-mode PRIVATE -Wl,--no-undefined)
   set_target_properties(native-client-display-mode PROPERTIES ENABLE_EXPORTS ON)

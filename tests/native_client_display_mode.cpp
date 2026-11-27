@@ -5,10 +5,13 @@
 #include "font_imp.h"
 #include "common_text.h"
 #include "linux_port/client_audio.h"
+#include "widescreen.h"
 #include <SDL3/SDL.h>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <utility>
 
 static void require(bool ok, const char* message)
 {
@@ -40,6 +43,22 @@ int main(int argc, char** argv)
     require(SelectInitialRenderMode(window, &mode, 0), "original initial windowed mode ladder");
     require(g_display.width == 1024 && g_display.height == 768 && g_display.color_bpp == 32,
         "unknown native memory must select a 32-bit 1024x768 initial surface");
+    require(WidescreenHorPlusScale(1024) == 1.0, "4:3 keeps the original camera angle");
+
+    for (const auto [width, height] : {std::pair{1280, 720}, std::pair{1512, 648}})
+    {
+        DisplaySettings wide = g_display;
+        wide.width = width;
+        wide.height = height;
+        require(SetRenderModeWithFallback(window, &wide), "apply wide windowed mode");
+        require(G_RenderSurfaceWidth == width && G_RenderSurfaceHeight == height,
+            "selected mode updates the camera surface");
+        const double expected = width == 1280 ? 4.0 / 3.0 : 7.0 / 4.0;
+        require(std::abs(WidescreenHorPlusScale(width) - expected) < 1e-9,
+            "full-width camera expands horizontally for the selected aspect");
+        require(WidescreenHorPlusScale(width / 2) == 1.0,
+            "embedded camera keeps the original field of view");
+    }
     // Xvfb's 24-bit desktop has no usable legacy 800x600x16 fullscreen rung.
     DisplaySettings legacy{};
     legacy.width = 773;

@@ -227,11 +227,11 @@ if(FL_BUILD_LINUX_CORE)
   add_library(fl-client-objects OBJECT EXCLUDE_FROM_ALL ${client_sources})
   target_include_directories(fl-client-objects PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
     "${PROJECT_SOURCE_DIR}/src/IVP" "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
-  target_compile_definitions(fl-client-objects PRIVATE FREELANCER_EXPORTS)
+  target_compile_definitions(fl-client-objects
+    PUBLIC FREELANCER_WIDESCREEN_SUPPORT PRIVATE FREELANCER_EXPORTS)
   target_compile_options(fl-client-objects PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(fl-client-objects PRIVATE fl-linux-platform PkgConfig::SDL3)
-  add_executable(freelancer src/client_entry.cpp src/client_startup.cpp
-    $<TARGET_OBJECTS:fl-client-objects>)
+  add_executable(freelancer src/client_entry.cpp src/client_startup.cpp)
   set(FL_SYSTEM_GAME_DATA_ROOT "" CACHE PATH "Optional runtime installation root containing DATA")
   if(FL_SYSTEM_GAME_DATA_ROOT)
     if(NOT IS_ABSOLUTE "${FL_SYSTEM_GAME_DATA_ROOT}")
@@ -241,7 +241,8 @@ if(FL_BUILD_LINUX_CORE)
       FL_SYSTEM_GAME_DATA_ROOT="${FL_SYSTEM_GAME_DATA_ROOT}")
   endif()
   target_compile_options(freelancer PRIVATE -fms-extensions -fdeclspec)
-  target_link_libraries(freelancer PRIVATE Common DALib dacom imeui fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
+  target_link_libraries(freelancer PRIVATE fl-client-objects Common DALib dacom imeui
+    fl-linux-platform fl-client-license fl-client-audio PkgConfig::SDL3)
   target_link_options(freelancer PRIVATE -Wl,--no-undefined -Wl,--wrap=rand -Wl,--wrap=srand)
   set_target_properties(freelancer PROPERTIES ENABLE_EXPORTS ON
     RUNTIME_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
