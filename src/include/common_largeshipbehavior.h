@@ -332,12 +332,12 @@ static_assert(offsetof(LargeShipBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4
 static_assert(offsetof(LargeShipBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "LargeShipBehavior::NavHelper offset");
 static_assert(offsetof(LargeShipBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "LargeShipBehavior::Flags28 offset");
 static_assert(offsetof(LargeShipBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "LargeShipBehavior::Flag29 offset");
-static_assert(offsetof(LargeShipBehavior, Field2c) == 0x2c, "LargeShipBehavior::Field2c offset");
-static_assert(offsetof(LargeShipBehavior, SubObjectA) == 0x30, "LargeShipBehavior::SubObjectA offset");
-static_assert(offsetof(LargeShipBehavior, SubObjectB) == 0xa8, "LargeShipBehavior::SubObjectB offset");
-static_assert(offsetof(LargeShipBehavior, Field168) == 0x168, "LargeShipBehavior::Field168 offset");
-static_assert(offsetof(LargeShipBehavior, Field16c) == 0x16c, "LargeShipBehavior::Field16c offset");
-static_assert(offsetof(LargeShipBehavior, Field170) == 0x170, "LargeShipBehavior::Field170 offset");
+static_assert(offsetof(LargeShipBehavior, Field2c) == (sizeof(void*) == 4 ? 0x2c : 0x44));
+static_assert(offsetof(LargeShipBehavior, SubObjectA) == (sizeof(void*) == 4 ? 0x30 : 0x48));
+static_assert(offsetof(LargeShipBehavior, SubObjectB) == (sizeof(void*) == 4 ? 0xa8 : 0xf0));
+static_assert(offsetof(LargeShipBehavior, Field168) == (sizeof(void*) == 4 ? 0x168 : 0x1d0));
+static_assert(offsetof(LargeShipBehavior, Field16c) == (sizeof(void*) == 4 ? 0x16c : 0x1d4));
+static_assert(offsetof(LargeShipBehavior, Field170) == (sizeof(void*) == 4 ? 0x170 : 0x1d8));
 static_assert(sizeof(LargeShipBehavior) >= 0x17c, "LargeShipBehavior minimum size (largest field actually read/written)");
 
 // Retail object size, read off the factory body that allocates this class (`PUSH 0x180`
@@ -347,4 +347,4 @@ static_assert(sizeof(LargeShipBehavior) >= 0x17c, "LargeShipBehavior minimum siz
 // That is exactly what happened to FormationBehavior, which carried a block of DockBehavior
 // fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
 // cannot fail on an incomplete model, so it is safe to assert even where the port is short.
-static_assert(sizeof(LargeShipBehavior) <= 0x180, "LargeShipBehavior must not exceed its retail size 0x180");
+static_assert(sizeof(void*) == 4 ? sizeof(LargeShipBehavior) <= 0x180 : sizeof(LargeShipBehavior) == 0x1e8);

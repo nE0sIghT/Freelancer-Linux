@@ -220,13 +220,7 @@ static void RefreshAiTargetFlags(FAiTarget& Self)
 // common_iustategraph.cpp's RecoverObjInspect makes.
 static IObjInspect const* OwnerObjInspectOf(SystemManager* Sys)
 {
-    Watchable const* const Watched = Sys->Watcher.target();
-    if (Watched == nullptr)
-    {
-        return nullptr;
-    }
-    unsigned char* const Raw = reinterpret_cast<unsigned char*>(const_cast<Watchable*>(Watched)) - 8;
-    return static_cast<IObjInspect const*>(reinterpret_cast<IObjRW*>(Raw));
+    return static_cast<IObjRW const*>(Sys->Watcher.target());
 }
 
 // Retail inlines the 0x5f3759df fast length three times in Update() (062d03b2-062d0403,

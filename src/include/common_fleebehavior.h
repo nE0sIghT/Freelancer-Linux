@@ -131,16 +131,16 @@ static_assert(offsetof(FleeBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x
 static_assert(offsetof(FleeBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "FleeBehavior::NavHelper offset");
 static_assert(offsetof(FleeBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "FleeBehavior::Flags28 offset");
 static_assert(offsetof(FleeBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "FleeBehavior::Flag29 offset");
-static_assert(offsetof(FleeBehavior, Field2c) == 0x2c, "FleeBehavior::Field2c offset");
-static_assert(offsetof(FleeBehavior, Field30) == 0x30, "FleeBehavior::Field30 offset");
-static_assert(offsetof(FleeBehavior, Field34) == 0x34, "FleeBehavior::Field34 offset");
-static_assert(offsetof(FleeBehavior, Field38) == 0x38, "FleeBehavior::Field38 offset");
-static_assert(offsetof(FleeBehavior, Field3c) == 0x3c, "FleeBehavior::Field3c offset");
-static_assert(offsetof(FleeBehavior, Field40) == 0x40, "FleeBehavior::Field40 offset");
-static_assert(offsetof(FleeBehavior, Field44) == 0x44, "FleeBehavior::Field44 offset");
-static_assert(offsetof(FleeBehavior, Field48) == 0x48, "FleeBehavior::Field48 offset");
-static_assert(offsetof(FleeBehavior, GotoOp) == 0x4c, "FleeBehavior::GotoOp offset");
-static_assert(offsetof(FleeBehavior, DockOp) == 0xbc, "FleeBehavior::DockOp offset");
+static_assert(offsetof(FleeBehavior, Field2c) == (sizeof(void*) == 4 ? 0x2c : 0x44));
+static_assert(offsetof(FleeBehavior, Field30) == (sizeof(void*) == 4 ? 0x30 : 0x48));
+static_assert(offsetof(FleeBehavior, Field34) == (sizeof(void*) == 4 ? 0x34 : 0x4c));
+static_assert(offsetof(FleeBehavior, Field38) == (sizeof(void*) == 4 ? 0x38 : 0x50));
+static_assert(offsetof(FleeBehavior, Field3c) == (sizeof(void*) == 4 ? 0x3c : 0x58));
+static_assert(offsetof(FleeBehavior, Field40) == (sizeof(void*) == 4 ? 0x40 : 0x60));
+static_assert(offsetof(FleeBehavior, Field44) == (sizeof(void*) == 4 ? 0x44 : 0x68));
+static_assert(offsetof(FleeBehavior, Field48) == (sizeof(void*) == 4 ? 0x48 : 0x70));
+static_assert(offsetof(FleeBehavior, GotoOp) == (sizeof(void*) == 4 ? 0x4c : 0x78));
+static_assert(offsetof(FleeBehavior, DockOp) == (sizeof(void*) == 4 ? 0xbc : 0xf0));
 
 // Retail object size: the factory pushes 0xe8 before operator new.
-static_assert(sizeof(FleeBehavior) == 0xe8, "FleeBehavior size must match retail 0xe8");
+static_assert(sizeof(FleeBehavior) == (sizeof(void*) == 4 ? 0xe8 : 0x120));

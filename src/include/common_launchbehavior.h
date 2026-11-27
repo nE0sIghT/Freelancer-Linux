@@ -559,28 +559,28 @@ static_assert(offsetof(LaunchBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 
 static_assert(offsetof(LaunchBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "LaunchBehavior::NavHelper offset");
 static_assert(offsetof(LaunchBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "LaunchBehavior::Flags28 offset");
 static_assert(offsetof(LaunchBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "LaunchBehavior::Flag29 offset");
-static_assert(offsetof(LaunchBehavior, SubObjectA) == 0x2c, "LaunchBehavior::SubObjectA offset");
-static_assert(offsetof(LaunchBehavior, SubObjectB) == 0xa4, "LaunchBehavior::SubObjectB offset");
-static_assert(offsetof(LaunchBehavior, ModeState164) == 0x164, "LaunchBehavior::ModeState164 offset");
-static_assert(offsetof(LaunchBehavior, Watcher168) == 0x168, "LaunchBehavior::Watcher168 offset");
-static_assert(offsetof(LaunchBehavior, CachedSystemId170) == 0x170, "LaunchBehavior::CachedSystemId170 offset");
-static_assert(offsetof(LaunchBehavior, TargetType174) == 0x174, "LaunchBehavior::TargetType174 offset");
-static_assert(offsetof(LaunchBehavior, DirectiveField178) == 0x178, "LaunchBehavior::DirectiveField178 offset");
-static_assert(offsetof(LaunchBehavior, Flag17c) == 0x17c, "LaunchBehavior::Flag17c offset");
-static_assert(offsetof(LaunchBehavior, Field180) == 0x180, "LaunchBehavior::Field180 offset");
-static_assert(offsetof(LaunchBehavior, Field184) == 0x184, "LaunchBehavior::Field184 offset");
-static_assert(offsetof(LaunchBehavior, Field188) == 0x188, "LaunchBehavior::Field188 offset");
-static_assert(offsetof(LaunchBehavior, Field18c) == 0x18c, "LaunchBehavior::Field18c offset");
-static_assert(offsetof(LaunchBehavior, Field190) == 0x190, "LaunchBehavior::Field190 offset");
-static_assert(offsetof(LaunchBehavior, Field19c) == 0x19c, "LaunchBehavior::Field19c offset");
-static_assert(offsetof(LaunchBehavior, LaunchBasis) == 0x1a8, "LaunchBehavior::LaunchBasis offset");
-static_assert(offsetof(LaunchBehavior, Field1cc) == 0x1cc, "LaunchBehavior::Field1cc offset");
-static_assert(offsetof(LaunchBehavior, ApproachBasis2) == 0x1d8, "LaunchBehavior::ApproachBasis2 offset");
-static_assert(offsetof(LaunchBehavior, Field1fc) == 0x1fc, "LaunchBehavior::Field1fc offset");
-static_assert(offsetof(LaunchBehavior, ApproachBasis3) == 0x208, "LaunchBehavior::ApproachBasis3 offset");
-static_assert(offsetof(LaunchBehavior, Field22c) == 0x22c, "LaunchBehavior::Field22c offset");
-static_assert(offsetof(LaunchBehavior, Flag230) == 0x230, "LaunchBehavior::Flag230 offset");
-static_assert(offsetof(LaunchBehavior, Flag231) == 0x231, "LaunchBehavior::Flag231 offset");
+static_assert(offsetof(LaunchBehavior, SubObjectA) == (sizeof(void*) == 4 ? 0x2c : 0x48));
+static_assert(offsetof(LaunchBehavior, SubObjectB) == (sizeof(void*) == 4 ? 0xa4 : 0xf0));
+static_assert(offsetof(LaunchBehavior, ModeState164) == (sizeof(void*) == 4 ? 0x164 : 0x1d0));
+static_assert(offsetof(LaunchBehavior, Watcher168) == (sizeof(void*) == 4 ? 0x168 : 0x1d8));
+static_assert(offsetof(LaunchBehavior, CachedSystemId170) == (sizeof(void*) == 4 ? 0x170 : 0x1e8));
+static_assert(offsetof(LaunchBehavior, TargetType174) == (sizeof(void*) == 4 ? 0x174 : 0x1ec));
+static_assert(offsetof(LaunchBehavior, DirectiveField178) == (sizeof(void*) == 4 ? 0x178 : 0x1f0));
+static_assert(offsetof(LaunchBehavior, Flag17c) == (sizeof(void*) == 4 ? 0x17c : 0x1f4));
+static_assert(offsetof(LaunchBehavior, Field180) == (sizeof(void*) == 4 ? 0x180 : 0x1f8));
+static_assert(offsetof(LaunchBehavior, Field184) == (sizeof(void*) == 4 ? 0x184 : 0x1fc));
+static_assert(offsetof(LaunchBehavior, Field188) == (sizeof(void*) == 4 ? 0x188 : 0x200));
+static_assert(offsetof(LaunchBehavior, Field18c) == (sizeof(void*) == 4 ? 0x18c : 0x204));
+static_assert(offsetof(LaunchBehavior, Field190) == (sizeof(void*) == 4 ? 0x190 : 0x208));
+static_assert(offsetof(LaunchBehavior, Field19c) == (sizeof(void*) == 4 ? 0x19c : 0x214));
+static_assert(offsetof(LaunchBehavior, LaunchBasis) == (sizeof(void*) == 4 ? 0x1a8 : 0x220));
+static_assert(offsetof(LaunchBehavior, Field1cc) == (sizeof(void*) == 4 ? 0x1cc : 0x244));
+static_assert(offsetof(LaunchBehavior, ApproachBasis2) == (sizeof(void*) == 4 ? 0x1d8 : 0x250));
+static_assert(offsetof(LaunchBehavior, Field1fc) == (sizeof(void*) == 4 ? 0x1fc : 0x274));
+static_assert(offsetof(LaunchBehavior, ApproachBasis3) == (sizeof(void*) == 4 ? 0x208 : 0x280));
+static_assert(offsetof(LaunchBehavior, Field22c) == (sizeof(void*) == 4 ? 0x22c : 0x2a4));
+static_assert(offsetof(LaunchBehavior, Flag230) == (sizeof(void*) == 4 ? 0x230 : 0x2a8));
+static_assert(offsetof(LaunchBehavior, Flag231) == (sizeof(void*) == 4 ? 0x231 : 0x2a9));
 
 // Retail object size, read off the factory body that allocates this class (`PUSH 0x234`
 // immediately before `CALL operator_new`). This is an UPPER bound on purpose: the existing
@@ -589,4 +589,4 @@ static_assert(offsetof(LaunchBehavior, Flag231) == 0x231, "LaunchBehavior::Flag2
 // That is exactly what happened to FormationBehavior, which carried a block of DockBehavior
 // fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
 // cannot fail on an incomplete model, so it is safe to assert even where the port is short.
-static_assert(sizeof(LaunchBehavior) <= 0x234, "LaunchBehavior must not exceed its retail size 0x234");
+static_assert(sizeof(void*) == 4 ? sizeof(LaunchBehavior) <= 0x234 : sizeof(LaunchBehavior) == 0x2b0);

@@ -82,13 +82,13 @@ namespace
     {
         if (Target == nullptr)                                      // 062ecd98
             return false;
-        unsigned short const* const Id = reinterpret_cast<unsigned short const*>(&Sys->Unknown14A4);
+        unsigned short const* const Id = &Sys->Unknown14A4;
         if (*Id == SUBOBJ_ID_NONE)                                  // 062ecda6
             return false;
         IObjRW* const Current = WatchedObject(Sys->Watcher149C);
         if (Current != nullptr && Current->get_id() == Target->get_id())   // 062ecdc7-062ecde4
             return false;
-        Sys->Watcher149C.set(reinterpret_cast<Watchable const*>(reinterpret_cast<char*>(Target) + 8));   // 062ecdea
+        Sys->Watcher149C.set(static_cast<Watchable const*>(Target));      // 062ecdea
         IObjRW* const Owner = WatchedObject(Sys->Owner1498->Watcher);      // 062ece08-062ece1a
         int const Result = static_cast<IObjAffect*>(Owner)->slot_40(Id, WatchedObject(Sys->Watcher149C), -1);
         return Result == 0;                                         // 062ece26
@@ -100,7 +100,7 @@ namespace
     {
         if (WatchedObject(Sys->Watcher149C) == nullptr)             // 062ece43-062ece53
             return false;
-        unsigned short const* const Id = reinterpret_cast<unsigned short const*>(&Sys->Unknown14A4);
+        unsigned short const* const Id = &Sys->Unknown14A4;
         if (*Id == SUBOBJ_ID_NONE)                                  // 062ece5a
             return false;
         Sys->Watcher149C.set(nullptr);                              // 062ece6f-062ece76
@@ -337,8 +337,7 @@ bool LootBehavior::AcquireLootTarget(FLootTarget* Slot)
 
 Done:
     // LAB_062ceb0f: the slot watches the winner (or nothing), undirected.
-    Slot->Watcher.set(Best != nullptr ? reinterpret_cast<Watchable const*>(reinterpret_cast<char*>(Best) + 8)
-                                      : nullptr);
+    Slot->Watcher.set(static_cast<Watchable const*>(Best));
     Slot->bDirected = 0;                                            // 062ceb2f
     return Best != nullptr;
 }

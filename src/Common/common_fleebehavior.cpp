@@ -11,6 +11,7 @@
 #include "dacom.h"                   // FDUMP
 
 #include <cstdio>   // std::sprintf -- the dead diagnostics retail formats into stack buffers
+#include <cstring>
 
 // FleeBehavior -- see common_fleebehavior.h. Ported from EXE/Disasm/Common.dll.txt.
 
@@ -21,6 +22,15 @@ extern "C" bool __fastcall FUN_062fe940(unsigned char* This, void* OutBuffer);
 
 namespace
 {
+bool IsDirectiveSlot(IDirectiveInfo const* Directive, int Expected)
+{
+    if (Directive == nullptr)
+        return false;
+    int Slot;
+    std::memcpy(&Slot, Directive->Data + 0x8, sizeof(Slot));
+    return Slot == Expected;
+}
+
 // DAT_0639f7a4: 00 40 1c 46 == 10000.0f. Ghidra merges its last byte into the string that
 // follows ("FFleeBehavior::deactivate()..."); the string itself starts at 0639f7a8.
 float const GFleeDestinationOffsetX = 10000.0f;
@@ -256,8 +266,7 @@ int FleeBehavior::Perform()
             Op.DockObjectId = DestinationId;
             Field48 = 0;
             IDirectiveInfo const* const Current = BehaviorMgrPtr->get_current_directive();
-            if (Current != nullptr &&
-                *reinterpret_cast<int const*>(reinterpret_cast<char const*>(Current) + 0x8) == 7)
+            if (IsDirectiveSlot(Current, 7))
             {
                 if (static_cast<DockBehavior*>(Field40)->CopyDockOp(&DockOp))
                     Field48 = 1;
@@ -282,8 +291,7 @@ int FleeBehavior::Perform()
             Op.Field_50 = Radius;
             Field48 = 0;
             IDirectiveInfo const* const Current = BehaviorMgrPtr->get_current_directive();
-            if (Current != nullptr &&
-                *reinterpret_cast<int const*>(reinterpret_cast<char const*>(Current) + 0x8) == 2)
+            if (IsDirectiveSlot(Current, 2))
             {
                 if (FUN_062fe940(reinterpret_cast<unsigned char*>(Field3c), &GotoOp))
                     Field48 = 1;
@@ -394,9 +402,7 @@ void FleeBehavior::Slot4()
             return;
         Field3c->Slot4();
         IDirectiveInfo const* const Current = BehaviorMgrPtr->get_current_directive();
-        if (Current != nullptr &&
-            *reinterpret_cast<int const*>(reinterpret_cast<char const*>(Current) + 0x8) == 2 &&
-            Field48 != 0)
+        if (IsDirectiveSlot(Current, 2) && Field48 != 0)
         {
             Field3c->Slot10(&GotoOp);                                        // 062c76fb
         }
@@ -410,9 +416,7 @@ void FleeBehavior::Slot4()
         Field40->Slot4();
         Behavior_ReleaseDirectiveTarget(Field40);                            // 062c7698 FUN_062d21c0
         IDirectiveInfo const* const Current = BehaviorMgrPtr->get_current_directive();
-        if (Current != nullptr &&
-            *reinterpret_cast<int const*>(reinterpret_cast<char const*>(Current) + 0x8) == 7 &&
-            Field48 != 0)
+        if (IsDirectiveSlot(Current, 7) && Field48 != 0)
         {
             Field40->Slot10(&DockOp);                                        // 062c76c2
         }

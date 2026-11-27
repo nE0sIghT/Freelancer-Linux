@@ -660,39 +660,39 @@ static_assert(offsetof(BuzzBehavior, CachedHandle08) == (sizeof(void*) == 4 ? 0x
 static_assert(offsetof(BuzzBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "BuzzBehavior::ModeSelector0xc offset");
 static_assert(offsetof(BuzzBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "BuzzBehavior::UpdateResult10 offset");
 static_assert(offsetof(BuzzBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "BuzzBehavior::OwnerContext offset");
-static_assert(offsetof(BuzzBehavior, ObjectDb) == 0x18, "BuzzBehavior::ObjectDb offset");
+static_assert(offsetof(BuzzBehavior, ObjectDb) == (sizeof(void*) == 4 ? 0x18 : 0x20));
 static_assert(offsetof(BuzzBehavior, DeltaTime) == (sizeof(void*) == 4 ? 0x1c : 0x28), "BuzzBehavior::DeltaTime offset");
 static_assert(offsetof(BuzzBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "BuzzBehavior::BehaviorMgrPtr offset");
 static_assert(offsetof(BuzzBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "BuzzBehavior::NavHelper offset");
 static_assert(offsetof(BuzzBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "BuzzBehavior::Flags28 offset");
 static_assert(offsetof(BuzzBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "BuzzBehavior::Flag29 offset");
-static_assert(offsetof(BuzzBehavior, WatcherA) == 0x2c, "BuzzBehavior::WatcherA offset");
-static_assert(offsetof(BuzzBehavior, WatcherB) == 0xa4, "BuzzBehavior::WatcherB offset");
-static_assert(offsetof(BuzzBehavior, WatcherC) == 0x164, "BuzzBehavior::WatcherC offset");
-static_assert(offsetof(BuzzBehavior, WatcherD) == 0x178, "BuzzBehavior::WatcherD offset");
-static_assert(offsetof(BuzzBehavior, WatcherE) == 0x258, "BuzzBehavior::WatcherE offset");
-static_assert(offsetof(BuzzBehavior, Field2f4) == 0x2f4, "BuzzBehavior::Field2f4 offset");
-static_assert(offsetof(BuzzBehavior, Field300) == 0x300, "BuzzBehavior::Field300 offset");
-static_assert(offsetof(BuzzBehavior, Field304) == 0x304, "BuzzBehavior::Field304 offset");
-static_assert(offsetof(BuzzBehavior, Field308) == 0x308, "BuzzBehavior::Field308 offset");
-static_assert(offsetof(BuzzBehavior, Field30c) == 0x30c, "BuzzBehavior::Field30c offset");
-static_assert(offsetof(BuzzBehavior, Field310) == 0x310, "BuzzBehavior::Field310 offset");
-static_assert(offsetof(BuzzBehavior, Field314) == 0x314, "BuzzBehavior::Field314 offset");
-static_assert(offsetof(BuzzBehavior, BuzzState) == 0x318, "BuzzBehavior::BuzzState offset");
-static_assert(offsetof(BuzzBehavior, HeadTowardStyle) == 0x31c, "BuzzBehavior::HeadTowardStyle offset");
-static_assert(offsetof(BuzzBehavior, PassByStyle) == 0x320, "BuzzBehavior::PassByStyle offset");
-static_assert(offsetof(BuzzBehavior, MinDistanceToHeadToward) == 0x324, "BuzzBehavior::MinDistanceToHeadToward offset");
-static_assert(offsetof(BuzzBehavior, Field328) == 0x328, "BuzzBehavior::Field328 offset");
-static_assert(offsetof(BuzzBehavior, DistanceToPassBy) == 0x32c, "BuzzBehavior::DistanceToPassBy offset");
-static_assert(offsetof(BuzzBehavior, Field330) == 0x330, "BuzzBehavior::Field330 offset");
-static_assert(offsetof(BuzzBehavior, PassByTime) == 0x334, "BuzzBehavior::PassByTime offset");
-static_assert(offsetof(BuzzBehavior, PassByElapsed) == 0x338, "BuzzBehavior::PassByElapsed offset");
-static_assert(offsetof(BuzzBehavior, MaxTimeToHeadAway) == 0x33c, "BuzzBehavior::MaxTimeToHeadAway offset");
-static_assert(offsetof(BuzzBehavior, HeadAwayElapsed) == 0x340, "BuzzBehavior::HeadAwayElapsed offset");
-static_assert(offsetof(BuzzBehavior, Field344) == 0x344, "BuzzBehavior::Field344 offset");
-static_assert(offsetof(BuzzBehavior, PassByRollThrottle) == 0x348, "BuzzBehavior::PassByRollThrottle offset");
-static_assert(offsetof(BuzzBehavior, HeadTowardEngineThrottle) == 0x34c, "BuzzBehavior::HeadTowardEngineThrottle offset");
-static_assert(offsetof(BuzzBehavior, HeadTowardTurnThrottle) == 0x350, "BuzzBehavior::HeadTowardTurnThrottle offset");
+static_assert(offsetof(BuzzBehavior, WatcherA) == (sizeof(void*) == 4 ? 0x2c : 0x48));
+static_assert(offsetof(BuzzBehavior, WatcherB) == (sizeof(void*) == 4 ? 0xa4 : 0xf0));
+static_assert(offsetof(BuzzBehavior, WatcherC) == (sizeof(void*) == 4 ? 0x164 : 0x1d0));
+static_assert(offsetof(BuzzBehavior, WatcherD) == (sizeof(void*) == 4 ? 0x178 : 0x1f8));
+static_assert(offsetof(BuzzBehavior, WatcherE) == (sizeof(void*) == 4 ? 0x258 : 0x300));
+static_assert(offsetof(BuzzBehavior, Field2f4) == (sizeof(void*) == 4 ? 0x2f4 : 0x3c0));
+static_assert(offsetof(BuzzBehavior, Field300) == (sizeof(void*) == 4 ? 0x300 : 0x3cc));
+static_assert(offsetof(BuzzBehavior, Field304) == (sizeof(void*) == 4 ? 0x304 : 0x3d0));
+static_assert(offsetof(BuzzBehavior, Field308) == (sizeof(void*) == 4 ? 0x308 : 0x3d4));
+static_assert(offsetof(BuzzBehavior, Field30c) == (sizeof(void*) == 4 ? 0x30c : 0x3d8));
+static_assert(offsetof(BuzzBehavior, Field310) == (sizeof(void*) == 4 ? 0x310 : 0x3dc));
+static_assert(offsetof(BuzzBehavior, Field314) == (sizeof(void*) == 4 ? 0x314 : 0x3e0));
+static_assert(offsetof(BuzzBehavior, BuzzState) == (sizeof(void*) == 4 ? 0x318 : 0x3e4));
+static_assert(offsetof(BuzzBehavior, HeadTowardStyle) == (sizeof(void*) == 4 ? 0x31c : 0x3e8));
+static_assert(offsetof(BuzzBehavior, PassByStyle) == (sizeof(void*) == 4 ? 0x320 : 0x3ec));
+static_assert(offsetof(BuzzBehavior, MinDistanceToHeadToward) == (sizeof(void*) == 4 ? 0x324 : 0x3f0));
+static_assert(offsetof(BuzzBehavior, Field328) == (sizeof(void*) == 4 ? 0x328 : 0x3f4));
+static_assert(offsetof(BuzzBehavior, DistanceToPassBy) == (sizeof(void*) == 4 ? 0x32c : 0x3f8));
+static_assert(offsetof(BuzzBehavior, Field330) == (sizeof(void*) == 4 ? 0x330 : 0x3fc));
+static_assert(offsetof(BuzzBehavior, PassByTime) == (sizeof(void*) == 4 ? 0x334 : 0x400));
+static_assert(offsetof(BuzzBehavior, PassByElapsed) == (sizeof(void*) == 4 ? 0x338 : 0x404));
+static_assert(offsetof(BuzzBehavior, MaxTimeToHeadAway) == (sizeof(void*) == 4 ? 0x33c : 0x408));
+static_assert(offsetof(BuzzBehavior, HeadAwayElapsed) == (sizeof(void*) == 4 ? 0x340 : 0x40c));
+static_assert(offsetof(BuzzBehavior, Field344) == (sizeof(void*) == 4 ? 0x344 : 0x410));
+static_assert(offsetof(BuzzBehavior, PassByRollThrottle) == (sizeof(void*) == 4 ? 0x348 : 0x414));
+static_assert(offsetof(BuzzBehavior, HeadTowardEngineThrottle) == (sizeof(void*) == 4 ? 0x34c : 0x418));
+static_assert(offsetof(BuzzBehavior, HeadTowardTurnThrottle) == (sizeof(void*) == 4 ? 0x350 : 0x41c));
 static_assert(sizeof(BuzzBehavior) >= 0x354, "BuzzBehavior minimum size (largest field actually read/written)");
 
 // Retail object size, read off the factory body that allocates this class (`PUSH 0x354`
@@ -702,4 +702,4 @@ static_assert(sizeof(BuzzBehavior) >= 0x354, "BuzzBehavior minimum size (largest
 // That is exactly what happened to FormationBehavior, which carried a block of DockBehavior
 // fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
 // cannot fail on an incomplete model, so it is safe to assert even where the port is short.
-static_assert(sizeof(BuzzBehavior) <= 0x354, "BuzzBehavior must not exceed its retail size 0x354");
+static_assert(sizeof(void*) == 4 ? sizeof(BuzzBehavior) <= 0x354 : sizeof(BuzzBehavior) == 0x420);

@@ -92,7 +92,7 @@ public:
     FLootTarget Target;             // +0x174
 };
 
-static_assert(sizeof(LootBehavior::FLootTarget) == 0x0c, "LootBehavior::FLootTarget size");
+static_assert(sizeof(LootBehavior::FLootTarget) == (sizeof(void*) == 4 ? 0xc : 0x18));
 static_assert(offsetof(LootBehavior, TypeId) == (sizeof(void*) == 4 ? 0x04 : 0x08), "LootBehavior::TypeId offset");
 static_assert(offsetof(LootBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "LootBehavior::ModeSelector0xc offset");
 static_assert(offsetof(LootBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "LootBehavior::UpdateResult10 offset");
@@ -102,11 +102,11 @@ static_assert(offsetof(LootBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x
 static_assert(offsetof(LootBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "LootBehavior::NavHelper offset");
 static_assert(offsetof(LootBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "LootBehavior::Flags28 offset");
 static_assert(offsetof(LootBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "LootBehavior::Flag29 offset");
-static_assert(offsetof(LootBehavior, Move) == 0x2c, "LootBehavior::Move offset");
-static_assert(offsetof(LootBehavior, Face) == 0xa4, "LootBehavior::Face offset");
-static_assert(offsetof(LootBehavior, bHasTractor164) == 0x164, "LootBehavior::bHasTractor164 offset");
-static_assert(offsetof(LootBehavior, TractorReach168) == 0x168, "LootBehavior::TractorReach168 offset");
-static_assert(offsetof(LootBehavior, Flag16c) == 0x16c, "LootBehavior::Flag16c offset");
-static_assert(offsetof(LootBehavior, Field170) == 0x170, "LootBehavior::Field170 offset");
-static_assert(offsetof(LootBehavior, Target) == 0x174, "LootBehavior::Target offset");
-static_assert(sizeof(LootBehavior) == 0x180, "LootBehavior size must match operator_new(0x180) at 062d1df7");
+static_assert(offsetof(LootBehavior, Move) == (sizeof(void*) == 4 ? 0x2c : 0x48));
+static_assert(offsetof(LootBehavior, Face) == (sizeof(void*) == 4 ? 0xa4 : 0xf0));
+static_assert(offsetof(LootBehavior, bHasTractor164) == (sizeof(void*) == 4 ? 0x164 : 0x1d0));
+static_assert(offsetof(LootBehavior, TractorReach168) == (sizeof(void*) == 4 ? 0x168 : 0x1d4));
+static_assert(offsetof(LootBehavior, Flag16c) == (sizeof(void*) == 4 ? 0x16c : 0x1d8));
+static_assert(offsetof(LootBehavior, Field170) == (sizeof(void*) == 4 ? 0x170 : 0x1dc));
+static_assert(offsetof(LootBehavior, Target) == (sizeof(void*) == 4 ? 0x174 : 0x1e0));
+static_assert(sizeof(LootBehavior) == (sizeof(void*) == 4 ? 0x180 : 0x1f8));

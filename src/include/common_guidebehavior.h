@@ -315,29 +315,29 @@ static_assert(offsetof(GuideBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0
 static_assert(offsetof(GuideBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "GuideBehavior::NavHelper offset");
 static_assert(offsetof(GuideBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "GuideBehavior::Flags28 offset");
 static_assert(offsetof(GuideBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "GuideBehavior::Flag29 offset");
-static_assert(offsetof(GuideBehavior, WatcherA) == 0x2c, "GuideBehavior::WatcherA offset");
-static_assert(offsetof(GuideBehavior, Field34) == 0x34, "GuideBehavior::Field34 offset");
-static_assert(offsetof(GuideBehavior, Flag38) == 0x38, "GuideBehavior::Flag38 offset");
-static_assert(offsetof(GuideBehavior, Field3c) == 0x3c, "GuideBehavior::Field3c offset");
-static_assert(offsetof(GuideBehavior, Field40) == 0x40, "GuideBehavior::Field40 offset");
-static_assert(offsetof(GuideBehavior, Field44) == 0x44, "GuideBehavior::Field44 offset");
-static_assert(offsetof(GuideBehavior, Field48) == 0x48, "GuideBehavior::Field48 offset");
-static_assert(offsetof(GuideBehavior, Field54) == 0x54, "GuideBehavior::Field54 offset");
-static_assert(offsetof(GuideBehavior, Field58) == 0x58, "GuideBehavior::Field58 offset");
-static_assert(offsetof(GuideBehavior, Field5c) == 0x5c, "GuideBehavior::Field5c offset");
-static_assert(offsetof(GuideBehavior, CachedPtr60) == 0x60, "GuideBehavior::CachedPtr60 offset");
-static_assert(offsetof(GuideBehavior, CachedPtr64) == 0x64, "GuideBehavior::CachedPtr64 offset");
-static_assert(offsetof(GuideBehavior, GotoOp) == 0x68, "GuideBehavior::GotoOp offset");
-static_assert(offsetof(GuideBehavior, FollowOp) == 0xd8, "GuideBehavior::FollowOp offset");
-static_assert(offsetof(GuideBehavior, WatcherB) == 0xfc, "GuideBehavior::WatcherB offset");
-static_assert(offsetof(GuideBehavior, Field104) == 0x104, "GuideBehavior::Field104 offset");
-static_assert(offsetof(GuideBehavior, Field108) == 0x108, "GuideBehavior::Field108 offset");
-static_assert(offsetof(GuideBehavior, Field10c) == 0x10c, "GuideBehavior::Field10c offset");
-static_assert(offsetof(GuideBehavior, Field110) == 0x110, "GuideBehavior::Field110 offset");
-static_assert(offsetof(GuideBehavior, FieldLow114) == 0x114, "GuideBehavior::FieldLow114 offset");
-static_assert(offsetof(GuideBehavior, FieldHigh118) == 0x118, "GuideBehavior::FieldHigh118 offset");
-static_assert(offsetof(GuideBehavior, AngleThreshold11c) == 0x11c, "GuideBehavior::AngleThreshold11c offset");
-static_assert(offsetof(GuideBehavior, Flag120) == 0x120, "GuideBehavior::Flag120 offset");
+static_assert(offsetof(GuideBehavior, WatcherA) == (sizeof(void*) == 4 ? 0x2c : 0x48));
+static_assert(offsetof(GuideBehavior, Field34) == (sizeof(void*) == 4 ? 0x34 : 0x58));
+static_assert(offsetof(GuideBehavior, Flag38) == (sizeof(void*) == 4 ? 0x38 : 0x5c));
+static_assert(offsetof(GuideBehavior, Field3c) == (sizeof(void*) == 4 ? 0x3c : 0x60));
+static_assert(offsetof(GuideBehavior, Field40) == (sizeof(void*) == 4 ? 0x40 : 0x64));
+static_assert(offsetof(GuideBehavior, Field44) == (sizeof(void*) == 4 ? 0x44 : 0x68));
+static_assert(offsetof(GuideBehavior, Field48) == (sizeof(void*) == 4 ? 0x48 : 0x6c));
+static_assert(offsetof(GuideBehavior, Field54) == (sizeof(void*) == 4 ? 0x54 : 0x78));
+static_assert(offsetof(GuideBehavior, Field58) == (sizeof(void*) == 4 ? 0x58 : 0x7c));
+static_assert(offsetof(GuideBehavior, Field5c) == (sizeof(void*) == 4 ? 0x5c : 0x80));
+static_assert(offsetof(GuideBehavior, CachedPtr60) == (sizeof(void*) == 4 ? 0x60 : 0x88));
+static_assert(offsetof(GuideBehavior, CachedPtr64) == (sizeof(void*) == 4 ? 0x64 : 0x90));
+static_assert(offsetof(GuideBehavior, GotoOp) == (sizeof(void*) == 4 ? 0x68 : 0x98));
+static_assert(offsetof(GuideBehavior, FollowOp) == (sizeof(void*) == 4 ? 0xd8 : 0x110));
+static_assert(offsetof(GuideBehavior, WatcherB) == (sizeof(void*) == 4 ? 0xfc : 0x138));
+static_assert(offsetof(GuideBehavior, Field104) == (sizeof(void*) == 4 ? 0x104 : 0x148));
+static_assert(offsetof(GuideBehavior, Field108) == (sizeof(void*) == 4 ? 0x108 : 0x14c));
+static_assert(offsetof(GuideBehavior, Field10c) == (sizeof(void*) == 4 ? 0x10c : 0x150));
+static_assert(offsetof(GuideBehavior, Field110) == (sizeof(void*) == 4 ? 0x110 : 0x154));
+static_assert(offsetof(GuideBehavior, FieldLow114) == (sizeof(void*) == 4 ? 0x114 : 0x158));
+static_assert(offsetof(GuideBehavior, FieldHigh118) == (sizeof(void*) == 4 ? 0x118 : 0x15c));
+static_assert(offsetof(GuideBehavior, AngleThreshold11c) == (sizeof(void*) == 4 ? 0x11c : 0x160));
+static_assert(offsetof(GuideBehavior, Flag120) == (sizeof(void*) == 4 ? 0x120 : 0x164));
 
 // Retail object size, read off the factory body that allocates this class (`PUSH 0x124`
 // immediately before `CALL operator_new`). This is an UPPER bound on purpose: the existing
@@ -346,4 +346,4 @@ static_assert(offsetof(GuideBehavior, Flag120) == 0x120, "GuideBehavior::Flag120
 // That is exactly what happened to FormationBehavior, which carried a block of DockBehavior
 // fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
 // cannot fail on an incomplete model, so it is safe to assert even where the port is short.
-static_assert(sizeof(GuideBehavior) == 0x124, "GuideBehavior size == retail operator_new(0x124)");
+static_assert(sizeof(GuideBehavior) == (sizeof(void*) == 4 ? 0x124 : 0x168));

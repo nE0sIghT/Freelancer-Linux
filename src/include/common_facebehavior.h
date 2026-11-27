@@ -470,24 +470,24 @@ static_assert(offsetof(FaceBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x
 static_assert(offsetof(FaceBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "FaceBehavior::NavHelper offset");
 static_assert(offsetof(FaceBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "FaceBehavior::Flags28 offset");
 static_assert(offsetof(FaceBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "FaceBehavior::Flag29 offset");
-static_assert(offsetof(FaceBehavior, TargetKind2c) == 0x2c, "FaceBehavior::TargetKind2c offset");
-static_assert(offsetof(FaceBehavior, Watcher30) == 0x30, "FaceBehavior::Watcher30 offset");
-static_assert(offsetof(FaceBehavior, OrientMatrix38) == 0x38, "FaceBehavior::OrientMatrix38 offset");
-static_assert(offsetof(FaceBehavior, TargetPosition5c) == 0x5c, "FaceBehavior::TargetPosition5c offset");
-static_assert(offsetof(FaceBehavior, SubObjectA) == 0x68, "FaceBehavior::SubObjectA offset");
-static_assert(offsetof(FaceBehavior, SubObjectB) == 0xe0, "FaceBehavior::SubObjectB offset");
-static_assert(offsetof(FaceBehavior, SubObjectC) == 0x1a0, "FaceBehavior::SubObjectC offset");
-static_assert(offsetof(FaceBehavior, Flag1b4) == 0x1b4, "FaceBehavior::Flag1b4 offset");
-static_assert(offsetof(FaceBehavior, Field1b8) == 0x1b8, "FaceBehavior::Field1b8 offset");
-static_assert(offsetof(FaceBehavior, Field1bc) == 0x1bc, "FaceBehavior::Field1bc offset");
-static_assert(offsetof(FaceBehavior, Field1c0) == 0x1c0, "FaceBehavior::Field1c0 offset");
-static_assert(offsetof(FaceBehavior, Flag1c4) == 0x1c4, "FaceBehavior::Flag1c4 offset");
-static_assert(offsetof(FaceBehavior, Flag1c5) == 0x1c5, "FaceBehavior::Flag1c5 offset");
-static_assert(offsetof(FaceBehavior, Field1c8) == 0x1c8, "FaceBehavior::Field1c8 offset");
-static_assert(offsetof(FaceBehavior, Field1cc) == 0x1cc, "FaceBehavior::Field1cc offset");
-static_assert(offsetof(FaceBehavior, Field1d0) == 0x1d0, "FaceBehavior::Field1d0 offset");
-static_assert(offsetof(FaceBehavior, Flag1d4) == 0x1d4, "FaceBehavior::Flag1d4 offset");
-static_assert(offsetof(FaceBehavior, Field1d8) == 0x1d8, "FaceBehavior::Field1d8 offset");
+static_assert(offsetof(FaceBehavior, TargetKind2c) == (sizeof(void*) == 4 ? 0x2c : 0x44));
+static_assert(offsetof(FaceBehavior, Watcher30) == (sizeof(void*) == 4 ? 0x30 : 0x48));
+static_assert(offsetof(FaceBehavior, OrientMatrix38) == (sizeof(void*) == 4 ? 0x38 : 0x58));
+static_assert(offsetof(FaceBehavior, TargetPosition5c) == (sizeof(void*) == 4 ? 0x5c : 0x7c));
+static_assert(offsetof(FaceBehavior, SubObjectA) == (sizeof(void*) == 4 ? 0x68 : 0x88));
+static_assert(offsetof(FaceBehavior, SubObjectB) == (sizeof(void*) == 4 ? 0xe0 : 0x130));
+static_assert(offsetof(FaceBehavior, SubObjectC) == (sizeof(void*) == 4 ? 0x1a0 : 0x210));
+static_assert(offsetof(FaceBehavior, Flag1b4) == (sizeof(void*) == 4 ? 0x1b4 : 0x238));
+static_assert(offsetof(FaceBehavior, Field1b8) == (sizeof(void*) == 4 ? 0x1b8 : 0x23c));
+static_assert(offsetof(FaceBehavior, Field1bc) == (sizeof(void*) == 4 ? 0x1bc : 0x240));
+static_assert(offsetof(FaceBehavior, Field1c0) == (sizeof(void*) == 4 ? 0x1c0 : 0x244));
+static_assert(offsetof(FaceBehavior, Flag1c4) == (sizeof(void*) == 4 ? 0x1c4 : 0x248));
+static_assert(offsetof(FaceBehavior, Flag1c5) == (sizeof(void*) == 4 ? 0x1c5 : 0x249));
+static_assert(offsetof(FaceBehavior, Field1c8) == (sizeof(void*) == 4 ? 0x1c8 : 0x24c));
+static_assert(offsetof(FaceBehavior, Field1cc) == (sizeof(void*) == 4 ? 0x1cc : 0x250));
+static_assert(offsetof(FaceBehavior, Field1d0) == (sizeof(void*) == 4 ? 0x1d0 : 0x254));
+static_assert(offsetof(FaceBehavior, Flag1d4) == (sizeof(void*) == 4 ? 0x1d4 : 0x258));
+static_assert(offsetof(FaceBehavior, Field1d8) == (sizeof(void*) == 4 ? 0x1d8 : 0x25c));
 static_assert(sizeof(FaceBehavior) >= 0x1dc, "FaceBehavior minimum size (largest field actually read/written this pass)");
 
 // Retail object size, read off the factory body that allocates this class (`PUSH 0x1dc`
@@ -497,4 +497,4 @@ static_assert(sizeof(FaceBehavior) >= 0x1dc, "FaceBehavior minimum size (largest
 // That is exactly what happened to FormationBehavior, which carried a block of DockBehavior
 // fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
 // cannot fail on an incomplete model, so it is safe to assert even where the port is short.
-static_assert(sizeof(FaceBehavior) <= 0x1dc, "FaceBehavior must not exceed its retail size 0x1dc");
+static_assert(sizeof(void*) == 4 ? sizeof(FaceBehavior) <= 0x1dc : sizeof(FaceBehavior) == 0x260);
