@@ -378,14 +378,14 @@ FMixerOverlay::FMixerOverlay(const FAnimBindOut* Desc)
     Type = MixerOverlayNode;                                                    // 0661d5cd
     if (Desc->Kind == 0)                                         // 0661d5d8 -> 0661d678
     {
+        // A detached joint supplies no values to the overlay.
+        Count = 0;
         const FEngineJointWord* Relative = G_AnimEngine->GetInstanceRelative(Desc->Instance);
         if (Relative != nullptr)                                 // 0661d68a
         {
             Count = MixerJointValueCount(Relative[0]);           // 0661d68e..c5
             G_AnimEngine->GetJointParams(Desc->Instance, 0, Values); // 0661d6c8..d6
         }
-        // Relative == null leaves Count as operator new handed it over (0661d68c -> 0661d6dc);
-        // retail writes nothing there either.
         return;
     }
     if (Desc->Kind == 1)                                         // 0661d5df -> 0661d5ef
