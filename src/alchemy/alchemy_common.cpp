@@ -18,6 +18,7 @@
 // is a one-directional dependency at the .cpp level only. See
 // alchemy_common.h's FGenericFxObjectBase forward-declaration comment.
 #include "alchemy_genericfx.h"
+#include "alchemy_appearances.h"
 
 // The concrete ramp classes the node-lib readers construct with `new`, as retail does
 // (FUN_06229eb0 / FUN_06229f00 children, the FUN_06227c70 IAnimatedSingle children).
@@ -223,14 +224,19 @@ namespace AlchemyImpl
     const unsigned long kDefaultUseMaterialBatcher = 1;
 
     // FUN_0623ebc0 element sizes (third arg) per appearance pool.
-    const unsigned long kStrideBasic = 0x30;
-    const unsigned long kStrideParticle = 0x74;
-    const unsigned long kStrideRect = 0x30;
-    const unsigned long kStridePerp = 0x3C;
-    const unsigned long kStrideMesh = 0x34;
-    const unsigned long kStrideOriented = 0x30;
-    const unsigned long kStrideDust = 0x3C;
-    const unsigned long kStrideBeam = 0x34;
+    // amd64-alchemy-pools: every pool record is an FPooledParticle header plus a
+    // pool-specific tail; the strides are derived from the typed records so they widen
+    // with the pointer slots. The i686 values (0x30/0x74/0x30/0x3C/0x34/0x30/0x3C/0x34)
+    // are exactly the retail constants and are pinned by the record asserts in
+    // alchemy_types.h / alchemy_appearances.h; LP64 values are probe-measured layouts.
+    const unsigned long kStrideBasic = sizeof(FPooledParticle);
+    const unsigned long kStrideParticle = sizeof(FParticleAppRecord);
+    const unsigned long kStrideRect = sizeof(FPooledParticle);
+    const unsigned long kStridePerp = sizeof(FAxisParticle);
+    const unsigned long kStrideMesh = sizeof(FComponentParticle<IFxMesh>);
+    const unsigned long kStrideOriented = sizeof(FPooledParticle);
+    const unsigned long kStrideDust = sizeof(FAxisParticle);
+    const unsigned long kStrideBeam = sizeof(FComponentParticle<IDAComponent>);
 
     const char kCharsetValue[] = "0123456789truefalsynoxTRUEFALSYNOX+-";
     const char kCharsetDigits[] = "0123456789+-";
@@ -632,16 +638,6 @@ namespace AlchemyImpl
     void* AllocPoolItem(FAppearancePool* Pool);
     void FreePoolItem(FAppearancePool* Pool, void* Item);
 
-    // FUN_062257b0 thiscall RET 4: *slot = value; if value: AddRef (+4). No QI,
-    // no Release of the previous pointer (listing 062257b0–062257c6).
-    IDAComponent** AssignComPtr(IDAComponent** Slot, IDAComponent* Value)
-    {
-        *Slot = Value;
-        if (Value != nullptr)
-            Value->AddRef();
-        return Slot;
-    }
-
     // FUN_062257d0 thiscall RET 0: if *slot: Release (+8); *slot = 0.
     // XREF unwind 06248e06 / 06248e11 / 06248ed6 / 06248f06 and item+0x30.
     void ReleaseComPtr(IDAComponent** Slot)
@@ -655,7 +651,7 @@ namespace AlchemyImpl
     FPooledParticle* ParticleFromUsedLink(FAppearancePool* Pool, FPoolLink* Link)
     {
         if (Pool == nullptr || Link == nullptr || Pool->Items == nullptr ||
-            Pool->FreeNodes == nullptr || Pool->Stride < 0x30)
+            Pool->FreeNodes == nullptr || Pool->Stride < sizeof(FPooledParticle))
             return nullptr;
         const unsigned long Index = static_cast<unsigned long>(Link - Pool->FreeNodes);
         if (Index >= Pool->Capacity)
@@ -707,13 +703,13 @@ namespace AlchemyImpl
         // "fix": kept as one shared branch rather than duplicated per pool.
         if (Pool->Stride == kStridePerp)
         {
-            float* Axis = reinterpret_cast<float*>(Item + 0x30);
+            float* Axis = ParticleAxis(Item);
             Axis[0] = 0.0f;
             Axis[1] = 0.0f;
             Axis[2] = 0.0f;
         }
-        else if (Pool->Stride >= 0x34)
-            AssignComPtr(reinterpret_cast<IDAComponent**>(Item + 0x30), nullptr);
+        else if (Pool->Stride == kStrideBeam)
+            ParticleComponent<IDAComponent>(Item) = nullptr;
         return Particle;
     }
 
@@ -1022,12 +1018,7 @@ namespace AlchemyImpl
         Pool->FreeCount -= 1;
         UnlinkPoolNode(&Pool->FreeHead, &Pool->FreeTail, Node);
         AppendPoolNode(&Pool->UsedHead, &Pool->UsedTail, Node);
-        const unsigned long LinkOffset = static_cast<unsigned long>(
-            reinterpret_cast<std::uintptr_t>(Node) -
-            reinterpret_cast<std::uintptr_t>(Pool->FreeNodes));
-        const unsigned long ItemOffset = (LinkOffset >> 3) * Pool->Stride;
-        return reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(Pool->Items) +
-                                       ItemOffset);
+        return ParticleFromUsedLink(Pool, Node);
     }
 
     void FreePoolItem(FAppearancePool* Pool, void* Item)
@@ -1066,24 +1057,23 @@ namespace AlchemyImpl
 
     void ReleaseAppearancePoolItem(FAppearancePool* Pool, void* Item)
     {
-        unsigned char* const Bytes = static_cast<unsigned char*>(Item);
         if (Pool == &G_PoolMesh)
         {
-            IFxMesh** const MeshSlot = reinterpret_cast<IFxMesh**>(Bytes + 0x30);
+            IFxMesh** const MeshSlot = &ParticleComponent<IFxMesh>(Item);
             FPoolComponentSlotOwner<IFxMesh> MeshOwner = {MeshSlot};
             if (*MeshSlot != nullptr)
                 (*MeshSlot)->Slot7();
             MeshOwner.Release();
         }
-        else if (Pool->Stride != kStridePerp && Pool->Stride >= 0x34 &&
-                 Pool != &G_PoolParticle)
+        else if (Pool->Stride == kStrideBeam)
         {
-            ReleaseComPtr(reinterpret_cast<IDAComponent**>(Bytes + 0x30));
+            ReleaseComPtr(&ParticleComponent<IDAComponent>(Item));
         }
-        if (Pool == &G_PoolParticle)
+        else if (Pool == &G_PoolParticle)
         {
-            IFxEffect** const Life = reinterpret_cast<IFxEffect**>(Bytes + 0x6c);
-            IFxEffect** const Death = reinterpret_cast<IFxEffect**>(Bytes + 0x70);
+            FParticleAppRecord* const Rec = static_cast<FParticleAppRecord*>(Item);
+            IFxEffect** const Life = &Rec->LifeEffect;
+            IFxEffect** const Death = &Rec->DeathEffect;
             FPoolComponentSlotOwner<IFxEffect> LifeOwner = {Life};
             FPoolComponentSlotOwner<IFxEffect> DeathOwner = {Death};
             if (*Life != nullptr)

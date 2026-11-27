@@ -235,7 +235,6 @@ namespace AlchemyImpl
                              unsigned long* IndicesPer);
 
     // ---- COM-pointer helpers ----------------------------------------------
-    IDAComponent** AssignComPtr(IDAComponent** Slot, IDAComponent* Value);
     void ReleaseComPtr(IDAComponent** Slot);
     // Typed Release-and-null for a smart-pointer member (the FUN_0620a010 /
     // FUN_06209ff0 / FUN_0620a030 / FUN_0620a0d0 family: release a non-null pointer, null

@@ -345,7 +345,14 @@ namespace AlchemyImpl
         IFxEffect* LifeEffect;  // +0x6c
         IFxEffect* DeathEffect; // +0x70
     };
-    static_assert(sizeof(FParticleAppRecord) == 0x74, "retail particle record stride");
+    // amd64-alchemy-pools: the base and the two IFxEffect* slots widen; LP64 0x90 with
+    // LifeEffect 0x80 / DeathEffect 0x88 measured by the layout probe (see types.h note).
+    static_assert(sizeof(FParticleAppRecord) == (sizeof(void*) == 4 ? 0x74 : 0x90),
+                  "retail particle record stride");
+    static_assert(offsetof(FParticleAppRecord, LifeEffect) ==
+                  (sizeof(void*) == 4 ? 0x6c : 0x80), "particle life effect slot");
+    static_assert(offsetof(FParticleAppRecord, DeathEffect) ==
+                  (sizeof(void*) == 4 ? 0x70 : 0x88), "particle death effect slot");
 
     class FxParticleAppearance final : public FGenericFxObjectBase
     {

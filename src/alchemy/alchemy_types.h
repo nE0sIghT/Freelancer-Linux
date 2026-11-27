@@ -137,7 +137,9 @@ namespace AlchemyImpl
         float X;
         float Y;
         float Z;
-        unsigned long Diffuse;
+        std::uint32_t Diffuse;  // amd64-alchemy-pools: a 4-byte wire word at retail; unsigned
+                                // long would widen it to 8 at LP64 and break FUN_06208aa0's
+                                // 0x18 GPU stride.
         float U;
         float V;
     };
@@ -170,8 +172,36 @@ namespace AlchemyImpl
         float InvDuration;
     };
 
-    static_assert(sizeof(FPooledParticle) == 0x30,
-                  "FPooledParticle must match Basic/Rect stride 0x30");
+    static_assert(sizeof(FPooledParticle) == (sizeof(void*) == 4 ? 0x30 : 0x40));
+
+    struct FAxisParticle
+    {
+        FPooledParticle Base;
+        float Axis[3];
+    };
+
+    template <typename Component>
+    struct FComponentParticle
+    {
+        FPooledParticle Base;
+        Component* Object;
+    };
+
+    static_assert(sizeof(FAxisParticle) == (sizeof(void*) == 4 ? 0x3c : 0x50));
+    static_assert(sizeof(FComponentParticle<IDAComponent>) ==
+                  (sizeof(void*) == 4 ? 0x34 : 0x48));
+    static_assert(sizeof(FComponentParticle<IFxMesh>) == sizeof(FComponentParticle<IDAComponent>));
+
+    inline float* ParticleAxis(void* Item)
+    {
+        return static_cast<FAxisParticle*>(Item)->Axis;
+    }
+
+    template <typename Component>
+    Component*& ParticleComponent(void* Item)
+    {
+        return static_cast<FComponentParticle<Component>*>(Item)->Object;
+    }
 
     struct IAnimatedTransform;
     struct INestedSingleRamp;
