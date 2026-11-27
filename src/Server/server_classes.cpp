@@ -629,14 +629,11 @@ namespace {
 // Shared with server_chat.cpp (FLChatServer.cpp's header/echo/redirect lists).
 void Server_RdlAppend(RenderDisplayList& Rdl, const RDLNode& Node) {
     RDLNode* Copy = Node.Clone();
-    void** Sentinel = (void**)Rdl.NodeList;
-    void** Tail = static_cast<void**>(Sentinel[1]);
-    void** Entry = static_cast<void**>(malloc(0xC));
-    Entry[0] = Sentinel;   // next
-    Entry[1] = Tail;       // prev
-    Entry[2] = Copy;
-    Sentinel[1] = Entry;
-    Tail[0] = Entry;
+    FRdlListNode* const Sentinel = Rdl.NodeList;
+    FRdlListNode* const Tail = Sentinel->Prev;
+    auto* Entry = new (malloc(sizeof(FRdlListNode))) FRdlListNode{Sentinel, Tail, Copy};
+    Sentinel->Prev = Entry;
+    Tail->Next = Entry;
     Rdl.Count++;
 }
 
