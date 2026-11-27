@@ -128,12 +128,12 @@ namespace AlchemyImpl
         if (Name == nullptr)
             return 0;
         EnsureCrc32Table();
-        unsigned long Crc = 0xFFFFFFFF;
+        std::uint32_t Crc = 0xffffffffu;
         const unsigned char* Bytes = reinterpret_cast<const unsigned char*>(Name);
         while (*Bytes != 0)
         {
-            const unsigned long Mix = static_cast<unsigned long>(*Bytes) ^ (Crc & 0xFF);
-            Crc = (Crc >> 8) ^ G_Crc32Table[Mix];
+            const std::uint32_t Mix = *Bytes ^ (Crc & 0xffu);
+            Crc = (Crc >> 8) ^ static_cast<std::uint32_t>(G_Crc32Table[Mix]);
             Bytes += 1;
         }
         return ~Crc;
