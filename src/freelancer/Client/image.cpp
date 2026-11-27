@@ -22,7 +22,7 @@
 #include <windows.h>
 
 #include <stddef.h>
-#include <stdint.h>
+#include <cstdint>
 #include <string.h>
 #include <new>
 #include <string>
@@ -85,11 +85,6 @@ namespace
             Fs = NewFs;
             if (Fs != nullptr)
                 Fs->AddRef();
-            // 0x0056554f..0x00565557. Mapping (+0x08) is left unwritten: Open stores it before
-            // anything reads it, and Close reads it only behind a valid Handle.
-            Handle = 0xffffffffu;
-            Size = 0;
-            View = 0;
         }
 
         ~FImageMappedFile()
@@ -118,35 +113,38 @@ namespace
             Desc.Creation = 3;
             Desc.Flags = 0x8000080u;
             Desc.Field30 = Field30;
-            Handle = static_cast<unsigned long>(Fs->OpenByDesc(&Desc)); // slot 31 (+0x7c)
-            if (Handle == 0xffffffffu)
+            Handle = static_cast<std::uint32_t>(Fs->OpenByDesc(&Desc));
+            if (Handle == InvalidHandle)
                 return -8;
-            Size = Fs->GetSize(Handle, 0); // +0x28
-            Mapping = static_cast<unsigned long>(Fs->CreateMapping(Handle, 0, 2, 0, 0, 0));
-            if (Mapping == 0xffffffffu)
+            // The image loader reads the complete 18-byte TGA header.
+            if (Fs->GetSize(Handle, nullptr) < 0x12)
+                return -1;
+            Mapping = static_cast<std::uint32_t>(Fs->CreateMapping(Handle, 0, 2, 0, 0, 0));
+            if (Mapping == 0 || Mapping == InvalidHandle)
                 return -6;
-            View = static_cast<std::uintptr_t>(Fs->MapFileView(Mapping, 4, 0, 0, 0));
-            if (View != 0)
-                return 0;
-            return -1;
+            const std::intptr_t Address = Fs->MapFileView(Mapping, 4, 0, 0, 0);
+            if (Address == 0 || Address == -1)
+                return -1;
+            View = reinterpret_cast<unsigned char const*>(Address);
+            return 0;
         }
 
         // FUN_005659b0.
         void Close()
         {
-            if (Handle != 0xffffffffu)
+            if (Handle != InvalidHandle)
             {
-                if (Mapping != 0xffffffffu)
+                if (Mapping != 0 && Mapping != InvalidHandle)
                 {
-                    if (View != 0)
+                    if (View != nullptr)
                     {
-                        Fs->UnmapFileView(static_cast<unsigned long>(View)); // +0x44
-                        View = 0;
+                        Fs->UnmapFileView(reinterpret_cast<std::uintptr_t>(View));
+                        View = nullptr;
                     }
                     Fs->CloseFile(Mapping); // +0x10
                 }
                 Fs->CloseFile(Handle);
-                Handle = 0xffffffffu;
+                Handle = InvalidHandle;
             }
             if (Fs != nullptr)
             {
@@ -155,11 +153,11 @@ namespace
             }
         }
 
-        unsigned long Handle;  // +0x00
-        unsigned long Size;    // +0x04
-        unsigned long Mapping; // +0x08
-        std::uintptr_t View;   // +0x0c
-        IFileSystem* Fs;       // +0x10
+        static constexpr std::uint32_t InvalidHandle = 0xffffffffu;
+        std::uint32_t Handle = InvalidHandle;
+        std::uint32_t Mapping = InvalidHandle;
+        unsigned char const* View = nullptr;
+        IFileSystem* Fs;
 
     private:
         FImageMappedFile(FImageMappedFile const&) = delete;
@@ -374,8 +372,7 @@ bool Image::LoadTga(char const* Path)
         FImageMappedFile Mapped(SubFs);
         if (Mapped.Open(Path, 0xffffffffu) >= 0)
         {
-            unsigned char const* const Header =
-                reinterpret_cast<unsigned char const*>(static_cast<uintptr_t>(Mapped.View));
+            unsigned char const* const Header = Mapped.View;
 
             // 0x0056558b..0x005655ef: the header's format, seeded with FUN_005b7010(0).
             unsigned long ImageFormat = static_cast<unsigned long>(PixelFormatFromD3D(0));
