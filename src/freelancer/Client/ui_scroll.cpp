@@ -436,18 +436,18 @@ void UiScroll::SetSize(float Width, float Height)
     Relayout();
 }
 
-void UiScroll::SetArrowColors(unsigned long const* Idle, unsigned long const* Hot)
+void UiScroll::SetArrowColors(unsigned char const* Idle, unsigned char const* Hot)
 {
     // FUN_00595f30.
-    ArrowIdleColor_ = *Idle;
-    ArrowHotColor_ = *Hot;
+    memcpy(&ArrowIdleColor_, Idle, sizeof(ArrowIdleColor_));
+    memcpy(&ArrowHotColor_, Hot, sizeof(ArrowHotColor_));
 }
 
-void UiScroll::SetBarColors(unsigned long const* Idle, unsigned long const* Hot)
+void UiScroll::SetBarColors(unsigned char const* Idle, unsigned char const* Hot)
 {
     // FUN_00595f50.
-    BarIdleColor_ = *Idle;
-    BarHotColor_ = *Hot;
+    memcpy(&BarIdleColor_, Idle, sizeof(BarIdleColor_));
+    memcpy(&BarHotColor_, Hot, sizeof(BarHotColor_));
 }
 
 void UiScroll::SetScrollOffset(float const Offset[3])
@@ -658,7 +658,7 @@ void UiScroll::Draw()
     // times, as retail does).
     if (bCustomColor_)
     {
-        unsigned long Custom = 0;
+        std::uint32_t Custom;
         memcpy(&Custom, CustomColor_, sizeof(Custom));
         ArrowIdleColor_ = Custom;
         ArrowHotColor_ = Custom;

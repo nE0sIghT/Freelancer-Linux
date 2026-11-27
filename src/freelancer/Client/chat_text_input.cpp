@@ -383,9 +383,7 @@ void ChatTextInputDisplay::SetTarget(CHAT_ID const& Id)
     }
 
     // 0x0045ebf7..0x0045ec00: FUN_00579870(colour), +0x568 = *Id.
-    unsigned long ColorWord = 0;
-    memcpy(&ColorWord, Color, 4);
-    SetFrameColor(&ColorWord);
+    SetFrameColor(Color);
     Target = Id;
 
     // 0x0045ec06..0x0045ecd6: the edit prefix list (+0x4dc) emptied (FUN_0046c860), then the

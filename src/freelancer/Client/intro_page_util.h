@@ -42,7 +42,7 @@ namespace IntroPageUtil
     void ShowWin3D(Win3D* Object);
 
     // &DAT_00679bb4, the HUD chrome colour.
-    unsigned long const* ChromeColor();
+    unsigned char const* ChromeColor();
 
     // FUN_005ad970 -- a VC6 vector<float>'s size ((last - first) >> 2, 0 for a null first).
     int EdgeCount(std::vector<float> const& Edges);

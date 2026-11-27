@@ -507,7 +507,7 @@ void BaseRichTextWin::SetDrawFrame(bool bDraw)
     bDrawFrame = bDraw ? 1 : 0;
 }
 
-void BaseRichTextWin::SetFrameColor(unsigned long const* Rgba)
+void BaseRichTextWin::SetFrameColor(unsigned char const* Rgba)
 {
     memcpy(FrameColor, Rgba, 4);
 }

@@ -63,9 +63,9 @@ namespace IntroPageUtil
         Object->Flags = static_cast<unsigned char>(Object->Flags | 3);
     }
 
-    unsigned long const* ChromeColor()
+    unsigned char const* ChromeColor()
     {
-        return reinterpret_cast<unsigned long const*>(G_HudChromeColorRgba);
+        return G_HudChromeColorRgba;
     }
 
     int EdgeCount(std::vector<float> const& Edges)

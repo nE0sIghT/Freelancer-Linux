@@ -44,9 +44,9 @@ namespace
 
     // .data DAT_00615550 / DAT_00615554 / DAT_00615558, read only by the constructor
     // (0x0058c83e..0x0058c861), each copied as one dword.
-    unsigned long const kUiFastTableFrameRgba = 0xff00ff00ul;
-    unsigned long const kUiFastTableSelectedRgba = 0xa00000a0ul;
-    unsigned long const kUiFastTableHoveredRgba = 0x80808080ul;
+    std::uint32_t const kUiFastTableFrameRgba = 0xff00ff00u;
+    std::uint32_t const kUiFastTableSelectedRgba = 0xa00000a0u;
+    std::uint32_t const kUiFastTableHoveredRgba = 0x80808080u;
 
     // The seven render states both halves of Draw set (0x0058eb41..0x0058ebd3 and
     // 0x0058edf0..0x0058ee83): pipeline slot +0xf0.
@@ -616,10 +616,10 @@ bool UiFastTable::GetSelectedRow(unsigned* OutRow)
     return true;
 }
 
-void UiFastTable::SetFrameColor(unsigned long const* Rgba)
+void UiFastTable::SetFrameColor(unsigned char const* Rgba)
 {
     // FUN_0058d560
-    FrameRgba = *Rgba;
+    memcpy(&FrameRgba, Rgba, sizeof(FrameRgba));
 }
 
 void UiFastTable::SetGrabDistance(float Distance)
@@ -1119,7 +1119,7 @@ void UiFastTable::Update()
     MouseSetCursor("Arrow", false); // FUN_0041dde0("Arrow", 0)
 }
 
-void UiFastTable::DrawRowQuad(unsigned long const* Rgba, unsigned Row) const
+void UiFastTable::DrawRowQuad(std::uint32_t const* Rgba, unsigned Row) const
 {
     Win3DColor4ubv(reinterpret_cast<unsigned char const*>(Rgba));
     Win3DBegin(kWin3DQuads);
