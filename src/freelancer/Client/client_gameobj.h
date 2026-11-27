@@ -84,6 +84,14 @@ enum class EClientGameobjKind : int
 // whose destructor is FUN_005393e0 -- FUN_004fd0d0(0) and then the storage's destructor.
 // FUN_005392d0 unwinds a half-built GameObject through FUN_005393e0 (Unwind@005c0aa8), so the
 // list is a real sub-object with its own destructor, not a teardown written into the owner.
+struct FEffectListNode
+{
+    FEffectListNode* Next;
+    FEffectListNode* Prev;
+    void* Companion[4];
+};
+static_assert(sizeof(FEffectListNode) == 6 * sizeof(void*));
+
 struct FGameobjEffectListStorage
 {
     explicit FGameobjEffectListStorage(unsigned char InAllocatorByte);
@@ -93,11 +101,11 @@ struct FGameobjEffectListStorage
 
     // FUN_0053aab0 (thiscall, RET 8: out iterator, Where): unlink Where, release its
     // companion (FUN_00502d90's sequence), free the node, --Count; returns the next node.
-    void* Erase(void* Where);
+    FEffectListNode* Erase(FEffectListNode* Where);
 
     unsigned char AllocatorByte; // +0x00  the ctor copies the kind's low byte here
     unsigned char Pad01[3];
-    void* Head;                  // +0x04  sentinel node, operator_new(0x18), next/prev = self
+    FEffectListNode* Head;        // +0x04  sentinel node, operator_new(0x18), next/prev = self
     int Count;                   // +0x08
 };
 
@@ -110,7 +118,9 @@ struct FGameobjEffectList : public FGameobjEffectListStorage
     // FUN_005393e0.
     ~FGameobjEffectList();
 };
-static_assert(sizeof(FGameobjEffectList) == 0x0c, "GameObject effect list 0xc");
+static_assert(sizeof(FGameobjEffectList) == 3 * sizeof(void*));
+static_assert(offsetof(FGameobjEffectList, Head) == sizeof(void*));
+static_assert(offsetof(FGameobjEffectList, Count) == 2 * sizeof(void*));
 
 // EquippedObj+0xb4 -- the list of equipment-effect wrappers (VC6 std::list<ClientEquip*>, node
 // 0xc {next, prev, wrapper}). Its constructor is inlined in FUN_00532bc0 at 0x00532bf0..

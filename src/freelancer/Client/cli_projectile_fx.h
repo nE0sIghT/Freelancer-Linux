@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 
+struct FGameobjEffectList;
 class FClientGameobj;     // client_gameobj.h
 class FClientBeamGameobj; // client_gameobj.h -- retail Beam (0xd4, FUN_0052dde0 alloc)
 struct FParticleEffect;   // particle_effect.h
@@ -215,11 +216,11 @@ void CliEffectCompanionInit(void* Companion16, void* Arch, FEffectBase* Particle
 
 // FUN_004fcea0 — insert payload (0x10) into intrusive list at ListOwner+0x28.
 // Payload layout matches FUN_004fd480: [0] arch/slot0, [1] sound, [2] particle/beam, [3] light.
-void CliEffectListInsert(void* ListOwnerPlus28, void const* Payload16);
+void CliEffectListInsert(FGameobjEffectList* List, void const* Payload16);
 
 // FUN_004fcef0 — find matching payload in list at ListOwner+0x28, ArmDeath/stop/release,
 // clear companion (FUN_00502d90), return 1 if found.
-unsigned char CliEffectListRemove(void* ListOwnerPlus28, void* Payload16);
+unsigned char CliEffectListRemove(FGameobjEffectList* List, void* Payload16);
 
 // FUN_00502d90 — release particle(+8)/sound(+4)/light(+0xc) and zero 0x10 companion.
 void CliEffectCompanionClear(void* Companion16);
@@ -234,13 +235,13 @@ void CliEffectCompanionArmStop(void* Companion16);
 // holds ArchFilter in its first dword), then erase EVERY node. Callers: GameObject's dtor
 // (0x00539565, 0x0053961e), the list's own dtor FUN_005393e0 (0x00539407) and slot 108
 // (0x0053a892).
-void CliEffectListClear(void* ListOwnerPlus28, void* ArchFilter);
+void CliEffectListClear(FGameobjEffectList* List, void* ArchFilter);
 
 // FUN_004fd230 (thiscall on the list at ListOwner+0x28, RET 8) — every node whose engine
 // instance is PartIndex or a descendant leaves the list: with NewOwner, a still-alive one is
 // moved to the end of NewOwner's list (FUN_004fd420 + FUN_004f7d80); the rest are stopped and
 // released. Callers: EquippedObj notify 5/6/7/8 (0x005347c7, 0x00534842), FUN_00533d10.
-void CliEffectListDetachPart(void* ListOwnerPlus28, long PartIndex, FClientGameobj* NewOwner);
+void CliEffectListDetachPart(FGameobjEffectList* List, long PartIndex, FClientGameobj* NewOwner);
 
 // FUN_004fd480 — copy 4 pointers + AddRef particle(+8) / sound(+4) / light(+0xc).
 void CliEffectListCopyPayload(void* DstSlots, void const* SrcSlots);

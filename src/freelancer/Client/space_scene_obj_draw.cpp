@@ -21,6 +21,7 @@
 #include "common_misc.h"
 #include "common_universe.h"
 #include "effect_base.h"
+#include "particle_effect.h"
 #include "effect_vertex_batch.h"
 #include "engine_light.h"
 #include "effect_type_info.h"
@@ -972,19 +973,6 @@ namespace
                              static_cast<unsigned>(Count), static_cast<ICamera*>(Camera), Pos3);
     }
 
-    // The GameObject+0x28 list's 0x18-byte node: next, prev, then the 0x10-byte effect
-    // companion {slot0, ISoundSource*, particle, GameLight} that FUN_00502d90 clears.
-    struct FSweepEffectNode
-    {
-        FSweepEffectNode* Next;  // +0x00
-        FSweepEffectNode* Prev;  // +0x04
-        void* Slot0;             // +0x08  companion +0
-        ISoundSource* Sound;     // +0x0c  companion +4
-        unsigned char* Particle; // +0x10  companion +8
-        FGameLight* Light;       // +0x14  companion +0xc
-    };
-    static_assert(sizeof(FSweepEffectNode) == 0x18, "effect list node 0x18");
-
     // FUN_004fd040 (thiscall on the list, GameObject+0x28; callers 0x005265ea, 0x005399d2) --
     // walk from the sentinel's next ([+4]->[0]) until the node is the sentinel again (re-read
     // from [+4] each lap, 0x004fd0be). A node whose particle is live (non-null, +8 bit 1 clear,
@@ -995,31 +983,19 @@ namespace
     // gets particle +8 |= 1 and FUN_004f7af0. No test of the list or the sentinel.
     void GameobjSweepEffectList(FGameobjEffectList* List)
     {
-        FSweepEffectNode* Node = static_cast<FSweepEffectNode*>(List->Head)->Next;
-        while (Node != static_cast<FSweepEffectNode*>(List->Head))
+        auto* Node = List->Head->Next;
+        while (Node != List->Head)
         {
-            bool bKeep = Node->Particle != nullptr && (Node->Particle[8] & 2u) == 0;
-            if (!bKeep && Node->Sound != nullptr && Node->Sound->IsActive() != 0)
-                bKeep = true;
-            if (!bKeep && Node->Light != nullptr && Node->Light->Anim.Keys == nullptr)
-                bKeep = true;
-
-            if (!bKeep)
+            if (CreateEffectCompanionAlive(Node->Companion) == 0)
             {
-                FSweepEffectNode* const Next = Node->Next;
-                Node->Prev->Next = Next;
-                Node->Next->Prev = Node->Prev;
-                CliEffectCompanionClear(&Node->Slot0);
-                ::operator delete(Node);
-                List->Count = List->Count - 1;
-                Node = Next;
+                Node = List->Erase(Node);
                 continue;
             }
 
-            if (Node->Particle != nullptr)
+            if (auto* Particle = static_cast<FEffectBase*>(Node->Companion[2]))
             {
-                Node->Particle[8] = static_cast<unsigned char>(Node->Particle[8] | 1u);
-                EffectTypeListLink(Node->Particle);
+                Particle->Flags08 = static_cast<unsigned char>(Particle->Flags08 | 1u);
+                EffectTypeListLink(Particle);
             }
             Node = Node->Next;
         }

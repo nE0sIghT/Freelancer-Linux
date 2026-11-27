@@ -80,15 +80,7 @@ namespace
     // .rdata:005dff40 -- FUN_00543b40's FDUMP file argument.
     char const kShipSourceFile[] = "E:\\FL\\Scratch\\Source\\Client\\space\\ship.cpp";
 
-    // The 0x18-byte node of the GameObject effect list (next, prev, 0x10 companion) -- the
-    // head and the list's own teardown live here; cli_projectile_fx.cpp owns the operations.
-    struct FGameobjEffectListHead
-    {
-        FGameobjEffectListHead* Next;
-        FGameobjEffectListHead* Prev;
-        void* Companion[4];
-    };
-    static_assert(sizeof(FGameobjEffectListHead) == 0x18, "effect list node 0x18");
+
 }
 
 // ===========================================================================
@@ -100,26 +92,24 @@ FGameobjEffectListStorage::FGameobjEffectListStorage(unsigned char InAllocatorBy
     // Inlined in FUN_005392d0 at 0x00539340..0x00539353: the allocator byte, the head node
     // operator_new(0x18) with next = prev = itself, count 0.
     AllocatorByte = InAllocatorByte;                                           // 0x00539340
-    FGameobjEffectListHead* const NewHead =
-        static_cast<FGameobjEffectListHead*>(::operator new(sizeof(FGameobjEffectListHead)));
+    auto* const NewHead = new FEffectListNode;
     NewHead->Next = NewHead;                                                   // 0x00539348
     NewHead->Prev = NewHead;                                                   // 0x0053934a
     Head = NewHead;                                                            // 0x00539350
     Count = 0;                                                                 // 0x00539353
 }
 
-void* FGameobjEffectListStorage::Erase(void* Where)
+FEffectListNode* FGameobjEffectListStorage::Erase(FEffectListNode* Node)
 {
     // FUN_0053aab0 (0x0053aab0..0x0053ab18). Next is read first (0x0053aaba), then the node is
     // unlinked (0x0053aabf..0x0053aac8); the companion teardown is FUN_00502d90's sequence
     // inlined: particle +0x10 (FUN_004f7a90, cleared), sound +0xc (vt+8, cleared), light +0x14
     // (FUN_00537ad0, cleared), slot 0 (+8) = 0; the node freed, --count, *out = next.
-    FGameobjEffectListHead* const Node = static_cast<FGameobjEffectListHead*>(Where);
-    FGameobjEffectListHead* const Next = Node->Next;
+    FEffectListNode* const Next = Node->Next;
     Node->Prev->Next = Node->Next;
     Node->Next->Prev = Node->Prev;
     CliEffectCompanionClear(Node->Companion);                                  // 0x0053aacb..0053aafc
-    ::operator delete(Node);                                                   // 0x0053aaff
+    delete Node;                                                   // 0x0053aaff
     Count = Count - 1;                                                         // 0x0053ab04..0053ab0b
     return Next;                                                               // 0x0053ab14
 }
@@ -130,11 +120,9 @@ FGameobjEffectListStorage::~FGameobjEffectListStorage()
     // 0x00539465 and, through FUN_0053ab20 / FUN_0053aab0, in FUN_005394b0 at 0x00539623..
     // 0x0053966b): erase every node from head->next up to the head, free the head, head and
     // count = 0.
-    FGameobjEffectListHead* const ListHead = static_cast<FGameobjEffectListHead*>(Head);
-    void* Node = ListHead->Next;
-    while (Node != ListHead)
-        Node = Erase(Node);
-    ::operator delete(Head);                                                   // 0x0053aa84
+    while (Head->Next != Head)
+        Erase(Head->Next);
+    delete Head;                                                   // 0x0053aa84
     Head = nullptr;                                                            // 0x0053aa90
     Count = 0;                                                                 // 0x0053aa93
 }
@@ -3151,7 +3139,7 @@ void FClientShipGameobj::update(float Dt)
         // 0x005454f6..0x00545511: it leaves the effect list (FUN_004fcef0) once the ship stops
         // colliding, leaves the atmosphere or is landing (+0x18c bit 3).
         if (!bCollides || Atmosphere == nullptr || (Field_0x18c & 0x8u) != 0)
-            CliEffectListRemove(reinterpret_cast<unsigned char*>(this) + 0x28, Field_0xf4);
+            CliEffectListRemove(&EffectList, Field_0xf4);
     }
     else if (bCollides && Atmosphere != nullptr && (Field_0x18c & 0x8u) == 0)
     {

@@ -502,7 +502,7 @@ namespace
         }
         void* const Lane = TlShipCompanion(Ship, kTlShipFxBinder164);
         if (CreateEffectCompanionAlive(Lane) != 0)
-            CliEffectListRemove(reinterpret_cast<unsigned char*>(Ship) + 0x28, Lane);
+            CliEffectListRemove(&Ship->EffectList, Lane);
         TlShipClearFlags(Ship);
         TlShipRingPtr(Ship) = nullptr;
     }
@@ -634,7 +634,7 @@ namespace
         }
         void* const Lane = TlShipCompanion(Ship, kTlShipFxBinder164);
         if (CreateEffectCompanionAlive(Lane) != 0)
-            CliEffectListRemove(reinterpret_cast<unsigned char*>(Ship) + 0x28, Lane);
+            CliEffectListRemove(&Ship->EffectList, Lane);
         if (bPlayer && !TlCompanionId(Companion, kTlPlayerExit)->IsEmpty())
         {
             TlPlayerCameraOneShot(Ship, TlCompanionId(Companion, kTlPlayerExit));
@@ -669,7 +669,7 @@ namespace
         }
         void* const Lane = TlShipCompanion(Ship, kTlShipFxBinder164);
         if (CreateEffectCompanionAlive(Lane) != 0)
-            CliEffectListRemove(reinterpret_cast<unsigned char*>(Ship) + 0x28, Lane);
+            CliEffectListRemove(&Ship->EffectList, Lane);
         FClientSolarGameobj const* const ShipRingGo =
             static_cast<FClientSolarGameobj const*>(TlWatchedGameobj(TlShipRingPtr(Ship)));
         if (ShipRingGo->Field_0x1f0 != 0)
@@ -1423,7 +1423,7 @@ unsigned char TradeLaneSolarLaneSwitch(FClientGameobj* SolarGo, unsigned char bS
     // whose arch holds 0x28 (FUN_004fd0d0(0x28)); none left -> the lane one-shots again
     // (FUN_00516d10).
     if (*ShipCount != 0)
-        CliEffectListClear(reinterpret_cast<unsigned char*>(Wrapper->Host) + 0x28,
+        CliEffectListClear(&Wrapper->Host->EffectList,
                            reinterpret_cast<void*>(static_cast<std::uintptr_t>(0x28)));
     else
         CliTradeLaneEquipFxAttachLaneEffects(Wrapper);

@@ -119,17 +119,6 @@ namespace
         return sqrtf(Vel.x * Vel.x + Vel.y * Vel.y + Vel.z * Vel.z);
     }
 
-    // Effect-list node: next/prev + FUN_004fd480 payload (4 dwords = slots +0xC0..+0xCC).
-    struct FEffectListNode
-    {
-        FEffectListNode* Next; // +0x00
-        FEffectListNode* Prev; // +0x04
-        void* Slot0;           // +0x08
-        void* SlotOther;       // +0x0C
-        FEffectBase* Effect;   // +0x10
-        void* SlotExplosion;   // +0x14
-    };
-    static_assert(sizeof(FEffectListNode) == 0x18, "effect list node 0x18");
 
 }
 
@@ -213,28 +202,20 @@ void GameLightSetFreeMotionOffset(FGameLight* Light, float const* Offset3)
     Light->Field128 = Offset3[2];
 }
 
-void CliEffectListInsert(void* ListOwnerPlus28, void const* Payload16)
+void CliEffectListInsert(FGameobjEffectList* List, void const* Payload16)
 {
     // FUN_004fcea0 — listing 004fcea0..004fcee3 (thiscall on the list, RET 4). this = list base
     // (+0 allocator byte, +4 head, +8 count). No null tests: the head is read at 0x004fcea5 and
     // its Prev at 0x004fcea8 unconditionally -- the owner's constructor allocates the head
     // (FGameobjEffectListStorage).
-    unsigned char* ListBase = static_cast<unsigned char*>(ListOwnerPlus28);
-    int& CountRef = *reinterpret_cast<int*>(ListBase + 8);
-
-    FEffectListNode* Head = *reinterpret_cast<FEffectListNode**>(ListBase + 4);
-    FEffectListNode* OldPrev = Head->Prev;
-    FEffectListNode* Node =
-        static_cast<FEffectListNode*>(::operator new(sizeof(FEffectListNode)));
+    auto* const Node = new FEffectListNode;
+    auto* const Head = List->Head;
     Node->Next = Head;
-    if (OldPrev == nullptr)
-        OldPrev = Node;
-    Node->Prev = OldPrev;
-    Head->Prev = Node;
+    Node->Prev = Head->Prev;
     Node->Prev->Next = Node;
-
-    CliEffectListCopyPayload(&Node->Slot0, Payload16);
-    CountRef = CountRef + 1;
+    Head->Prev = Node;
+    CliEffectListCopyPayload(Node->Companion, Payload16);
+    ++List->Count;
 }
 
 void CliEffectCompanionClear(void* Companion16)
@@ -306,41 +287,20 @@ void CliEffectCompanionArmStop(void* Companion16)
     }
 }
 
-unsigned char CliEffectListRemove(void* ListOwnerPlus28, void* Payload16)
+unsigned char CliEffectListRemove(FGameobjEffectList* List, void* Payload16)
 {
     // FUN_004fcef0 — listing 004fcef0..004fd035. thiscall ECX = list base, arg = companion.
     // No test of the list, its head (0x004fcef0 MOV ECX,[ECX+4]; 0x004fcef8 MOV ESI,[ECX]) or
     // the companion (0x004fcf03 reads +8 once the list is non-empty). The node is not unlinked.
-    unsigned char* const ListBase = static_cast<unsigned char*>(ListOwnerPlus28);
-    FEffectListNode* const Head = *reinterpret_cast<FEffectListNode**>(ListBase + 4);
-
-    void** const Want = static_cast<void**>(Payload16);
-    for (FEffectListNode* Cursor = Head->Next; Cursor != Head; Cursor = Cursor->Next)
+    auto* const Head = List->Head;
+    auto* const Want = static_cast<void* const*>(Payload16);
+    for (auto* Node = Head->Next; Node != Head; Node = Node->Next)
     {
-        if (Cursor->Effect != Want[2] || Cursor->SlotOther != Want[1] ||
-            Cursor->SlotExplosion != Want[3])
+        if (Node->Companion[2] != Want[2] || Node->Companion[1] != Want[1] ||
+            Node->Companion[3] != Want[3])
             continue;
 
-        // Clear node-owned copies first (004fcef0 004fcf2c..).
-        void* NodeSlots[4] = {Cursor->Slot0, Cursor->SlotOther, Cursor->Effect,
-                              Cursor->SlotExplosion};
-        if (NodeSlots[2] != nullptr)
-        {
-            EffectRelease(static_cast<FEffectBase*>(NodeSlots[2]));
-            Cursor->Effect = nullptr;
-        }
-        if (NodeSlots[1] != nullptr)
-        {
-            static_cast<ISoundSource*>(NodeSlots[1])->Release();
-            Cursor->SlotOther = nullptr;
-        }
-        if (NodeSlots[3] != nullptr)
-        {
-            GameLightRelease(static_cast<FGameLight*>(NodeSlots[3]));
-            Cursor->SlotExplosion = nullptr;
-        }
-        Cursor->Slot0 = nullptr;
-
+        CliEffectCompanionClear(Node->Companion);
         CliEffectCompanionArmStop(Payload16);
         CliEffectCompanionClear(Payload16);
         return 1;
@@ -348,13 +308,11 @@ unsigned char CliEffectListRemove(void* ListOwnerPlus28, void* Payload16)
     return 0;
 }
 
-void CliEffectListClear(void* ListOwnerPlus28, void* ArchFilter)
+void CliEffectListClear(FGameobjEffectList* List, void* ArchFilter)
 {
     // FUN_004fd0d0 — listing 004fd0d0..004fd226. ECX = the list (+0 allocator byte, +4 head,
     // +8 count). No null tests: the head is always there (the owner's ctor allocates it).
-    unsigned char* const ListBase = static_cast<unsigned char*>(ListOwnerPlus28);
-    FEffectListNode* const Head = *reinterpret_cast<FEffectListNode**>(ListBase + 4);
-    int& CountRef = *reinterpret_cast<int*>(ListBase + 8);
+    auto* const Head = List->Head;
 
     // Pass 1 (004fd0f0..004fd1db). With a filter, a node whose slot 0 is null or does not hold
     // the filter in its first dword is skipped (004fd0f4..004fd101). Every other node gets the
@@ -366,51 +324,21 @@ void CliEffectListClear(void* ListOwnerPlus28, void* ArchFilter)
     {
         if (ArchFilter != nullptr)
         {
-            if (Node->Slot0 == nullptr || *static_cast<void**>(Node->Slot0) != ArchFilter)
+            if (Node->Companion[0] == nullptr || *static_cast<void**>(Node->Companion[0]) != ArchFilter)
                 continue;
         }
-        CliEffectCompanionArmStop(&Node->Slot0);
-        CliEffectCompanionClear(&Node->Slot0);
+        CliEffectCompanionArmStop(Node->Companion);
+        CliEffectCompanionClear(Node->Companion);
     }
 
     // Pass 2 (004fd1e1..004fd21d): erase every node, filtered or not -- unlink, FUN_00502d90 on
     // the companion (a no-op for the ones pass 1 already cleared), free, --count.
-    FEffectListNode* Node = Head->Next;
-    while (Node != Head)
-    {
-        FEffectListNode* const Next = Node->Next;
-        Node->Prev->Next = Node->Next;
-        Node->Next->Prev = Node->Prev;
-        CliEffectCompanionClear(&Node->Slot0);
-        ::operator delete(Node);
-        CountRef = CountRef - 1;
-        Node = Next;
-    }
+    while (Head->Next != Head)
+        List->Erase(Head->Next);
 }
 
 namespace
 {
-    // FUN_004fd420 (ECX = list, RET 0xc: out iterator, Where, payload): a new 0x18 node
-    // linked in before Where, the payload copied in with its references taken
-    // (FUN_004fd480), ++count. A node with a null Prev links to itself (0x004fd437).
-    FEffectListNode* EffectListInsertBefore(void* ListBase, FEffectListNode* Where,
-                                            void const* Payload16)
-    {
-        int& CountRef = *reinterpret_cast<int*>(static_cast<unsigned char*>(ListBase) + 8);
-        FEffectListNode* const Node =
-            static_cast<FEffectListNode*>(::operator new(sizeof(FEffectListNode)));
-        Node->Next = Where;
-        FEffectListNode* Prev = Where->Prev;
-        if (Prev == nullptr)
-            Prev = Node;
-        Node->Prev = Prev;
-        Where->Prev = Node;
-        Node->Prev->Next = Node;
-        CliEffectListCopyPayload(&Node->Slot0, Payload16);
-        CountRef = CountRef + 1;
-        return Node;
-    }
-
     // FUN_004f7d80 (ECX = particle, RET 4): point the particle's owner watcher (+0x44) at the
     // new owner's Watchable (Gameobj+8, null stays null). The compare-then-set_pointer is
     // BaseWatcher::set.
@@ -423,21 +351,18 @@ namespace
     }
 }
 
-void CliEffectListDetachPart(void* ListOwnerPlus28, long PartIndex, FClientGameobj* NewOwner)
+void CliEffectListDetachPart(FGameobjEffectList* List, long PartIndex, FClientGameobj* NewOwner)
 {
     // FUN_004fd230 (thiscall on the list, RET 8). Every effect node attached to PartIndex or
     // one of its descendants leaves this list: with NewOwner, one that is still alive moves to
     // the end of NewOwner's list; everything else is stopped and released.
-    unsigned char* const ListBase = static_cast<unsigned char*>(ListOwnerPlus28);
-    FEffectListNode* const* const HeadSlot = reinterpret_cast<FEffectListNode**>(ListBase + 4);
-    int& CountRef = *reinterpret_cast<int*>(ListBase + 8);
-
-    FEffectListNode* Next = (*HeadSlot)->Next;
-    while (Next != *HeadSlot)
+    auto* const Head = List->Head;
+    auto* Next = Head->Next;
+    while (Next != Head)
     {
-        FEffectListNode* const Node = Next;
+        auto* const Node = Next;
         Next = Node->Next;
-        void** const Companion = reinterpret_cast<void**>(&Node->Slot0);
+        auto* const Companion = Node->Companion;
         FEffectBase* const Particle = static_cast<FEffectBase*>(Companion[2]);
         ISoundSource* const Sound = static_cast<ISoundSource*>(Companion[1]);
 
@@ -479,9 +404,7 @@ void CliEffectListDetachPart(void* ListOwnerPlus28, long PartIndex, FClientGameo
             {
                 // 0x004fd349..0x004fd36f: FUN_004fd420 at the end of NewOwner+0x28, then the
                 // particle's owner watcher (FUN_004f7d80).
-                EffectListInsertBefore(&NewOwner->EffectList,
-                                       static_cast<FEffectListNode*>(NewOwner->EffectList.Head),
-                                       Companion);
+                CliEffectListInsert(&NewOwner->EffectList, Companion);
                 if (Particle != nullptr)
                     ParticleEffectSetOwner(Particle, NewOwner);
                 bMoved = true;
@@ -498,11 +421,7 @@ void CliEffectListDetachPart(void* ListOwnerPlus28, long PartIndex, FClientGameo
 
         // 0x004fd3da..0x004fd403: unlink, FUN_00502d90 (drops this node's references after a
         // move), free, --count.
-        Node->Prev->Next = Node->Next;
-        Node->Next->Prev = Node->Prev;
-        CliEffectCompanionClear(Companion);
-        ::operator delete(Node);
-        CountRef = CountRef - 1;
+        List->Erase(Node);
     }
 }
 
