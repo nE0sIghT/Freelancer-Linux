@@ -602,12 +602,7 @@ void BreakAwayIdea::SetWatchObject(void const* Object2)
 {
     // 062d9454-062d9463: the IObjRW -> Watchable adjustment, with retail's own
     // null arm folding to a plain nullptr.
-    Watchable const* const Target =
-        (Object2 != nullptr)
-            ? reinterpret_cast<Watchable const*>(static_cast<unsigned char const*>(Object2) + 8)
-            : nullptr;
-
-    Picker.Watcher.set(Target);  // 062d9465-062d946a
+    Picker.Watcher.set(static_cast<IObjRW const*>(Object2));  // 062d9465-062d946a
     Picker.Flag1c = 0;           // 062d946f, unconditional
 }
 

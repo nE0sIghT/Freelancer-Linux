@@ -356,11 +356,7 @@ int DodgeMissileIdea::Update(float /*DeltaTime*/)
 // BaseWatcher::set_pointer -- i.e. BaseWatcher::set.
 void DodgeMissileIdea::SetWatchObject(void const* Object)
 {
-    Watchable const* const Target =
-        (Object != nullptr)
-            ? reinterpret_cast<Watchable const*>(static_cast<unsigned char const*>(Object) + 8)
-            : nullptr;
-    MissileWatcher.set(Target);
+    MissileWatcher.set(static_cast<IObjRW const*>(Object));
 }
 
 // Own vtable slot 4 -- LAB_062d9a70, Common.dll.txt 222758-222784,

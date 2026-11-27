@@ -254,11 +254,16 @@ public:
                                      // on success.
     unsigned char Pad11[3];          // +0x11, alignment only.
 };
-static_assert(offsetof(BaseIdea, Object) == 0x04, "BaseIdea::Object offset");
-static_assert(offsetof(BaseIdea, Handle) == 0x08, "BaseIdea::Handle offset");
-static_assert(offsetof(BaseIdea, Context) == 0x0c, "BaseIdea::Context offset");
-static_assert(offsetof(BaseIdea, Attached) == 0x10, "BaseIdea::Attached offset");
-static_assert(sizeof(BaseIdea) == 0x14, "BaseIdea size (own data ends at +0x14 -- see class comment)");
+static_assert(offsetof(BaseIdea, Object) == (sizeof(void*) == 4 ? 0x04 : 0x08),
+              "BaseIdea Object layout");
+static_assert(offsetof(BaseIdea, Handle) == (sizeof(void*) == 4 ? 0x08 : 0x10),
+              "BaseIdea Handle layout");
+static_assert(offsetof(BaseIdea, Context) == (sizeof(void*) == 4 ? 0x0c : 0x18),
+              "BaseIdea Context layout");
+static_assert(offsetof(BaseIdea, Attached) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "BaseIdea Attached layout");
+static_assert(sizeof(BaseIdea) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "BaseIdea size layout");
 
 // ============================================================================
 // StopIdea : public BaseIdea -- Common.dll RTTI name ".?AVStopIdea@@".
@@ -414,7 +419,8 @@ public:
     // Slot 4, .text:062a8920 (ICF-folded bare RET).
     void Commit() override {}
 };
-static_assert(sizeof(IdleIdea) == 0x14, "IdleIdea adds no fields to BaseIdea");
+static_assert(sizeof(IdleIdea) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "IdleIdea size layout");
 
 // ============================================================================
 // MoveIdea : public BaseIdea -- Common.dll RTTI name ".?AVMoveIdea@@". Ctor
@@ -829,22 +835,38 @@ public:
     StopIdea EmbeddedStop;         // +0x64, ends +0x78. Embedded-by-value StopIdea
                                     // sub-object -- see class-level comment.
 };
-static_assert(offsetof(MoveIdea, Watcher) == 0x14, "MoveIdea::Watcher offset");
-static_assert(offsetof(MoveIdea, Position) == 0x1c, "MoveIdea::Position offset");
-static_assert(offsetof(MoveIdea, Direction) == 0x28, "MoveIdea::Direction offset");
-static_assert(offsetof(MoveIdea, Mode) == 0x34, "MoveIdea::Mode offset");
-static_assert(offsetof(MoveIdea, MaxThrustBearing) == 0x38, "MoveIdea::MaxThrustBearing offset");
-static_assert(offsetof(MoveIdea, ArrivalRange) == 0x3c, "MoveIdea::ArrivalRange offset");
-static_assert(offsetof(MoveIdea, Throttle) == 0x40, "MoveIdea::Throttle offset");
-static_assert(offsetof(MoveIdea, StopStyle) == 0x44, "MoveIdea::StopStyle offset");
-static_assert(offsetof(MoveIdea, TargetKind48) == 0x48, "MoveIdea::TargetKind48 offset");
-static_assert(offsetof(MoveIdea, Offset4c) == 0x4c, "MoveIdea::Offset4c offset");
-static_assert(offsetof(MoveIdea, Field58) == 0x58, "MoveIdea::Field58 offset");
-static_assert(offsetof(MoveIdea, bKillEngineOffBearing) == 0x59, "MoveIdea::bKillEngineOffBearing offset");
-static_assert(offsetof(MoveIdea, MaxSpeed5c) == 0x5c, "MoveIdea::MaxSpeed5c offset");
-static_assert(offsetof(MoveIdea, MaxAngularSpeedXY60) == 0x60, "MoveIdea::MaxAngularSpeedXY60 offset");
-static_assert(offsetof(MoveIdea, EmbeddedStop) == 0x64, "MoveIdea::EmbeddedStop offset");
-static_assert(sizeof(MoveIdea) == 0x78, "MoveIdea size (matches every sibling header's confirmed SubObjectA size)");
+static_assert(offsetof(MoveIdea, Watcher) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "MoveIdea Watcher layout");
+static_assert(offsetof(MoveIdea, Position) == (sizeof(void*) == 4 ? 0x1c : 0x38),
+              "MoveIdea Position layout");
+static_assert(offsetof(MoveIdea, Direction) == (sizeof(void*) == 4 ? 0x28 : 0x44),
+              "MoveIdea Direction layout");
+static_assert(offsetof(MoveIdea, Mode) == (sizeof(void*) == 4 ? 0x34 : 0x50),
+              "MoveIdea Mode layout");
+static_assert(offsetof(MoveIdea, MaxThrustBearing) == (sizeof(void*) == 4 ? 0x38 : 0x54),
+              "MoveIdea MaxThrustBearing layout");
+static_assert(offsetof(MoveIdea, ArrivalRange) == (sizeof(void*) == 4 ? 0x3c : 0x58),
+              "MoveIdea ArrivalRange layout");
+static_assert(offsetof(MoveIdea, Throttle) == (sizeof(void*) == 4 ? 0x40 : 0x5c),
+              "MoveIdea Throttle layout");
+static_assert(offsetof(MoveIdea, StopStyle) == (sizeof(void*) == 4 ? 0x44 : 0x60),
+              "MoveIdea StopStyle layout");
+static_assert(offsetof(MoveIdea, TargetKind48) == (sizeof(void*) == 4 ? 0x48 : 0x64),
+              "MoveIdea TargetKind48 layout");
+static_assert(offsetof(MoveIdea, Offset4c) == (sizeof(void*) == 4 ? 0x4c : 0x68),
+              "MoveIdea Offset4c layout");
+static_assert(offsetof(MoveIdea, Field58) == (sizeof(void*) == 4 ? 0x58 : 0x74),
+              "MoveIdea Field58 layout");
+static_assert(offsetof(MoveIdea, bKillEngineOffBearing) == (sizeof(void*) == 4 ? 0x59 : 0x75),
+              "MoveIdea bKillEngineOffBearing layout");
+static_assert(offsetof(MoveIdea, MaxSpeed5c) == (sizeof(void*) == 4 ? 0x5c : 0x78),
+              "MoveIdea MaxSpeed5c layout");
+static_assert(offsetof(MoveIdea, MaxAngularSpeedXY60) == (sizeof(void*) == 4 ? 0x60 : 0x7c),
+              "MoveIdea MaxAngularSpeedXY60 layout");
+static_assert(offsetof(MoveIdea, EmbeddedStop) == (sizeof(void*) == 4 ? 0x64 : 0x80),
+              "MoveIdea EmbeddedStop layout");
+static_assert(sizeof(MoveIdea) == (sizeof(void*) == 4 ? 0x78 : 0xa8),
+              "MoveIdea size layout");
 
 // ============================================================================
 // MatchThrottle2Idea : public BaseIdea -- RTTI COL 063a9a48 at [vtable-4] of
@@ -944,20 +966,34 @@ public:
     float ClosingWindow54;        // +0x54  ctor 5.0f
     float CatchUpRange58;         // +0x58  ctor 500.0f; FUN_062d6740
 };
-static_assert(offsetof(MatchThrottle2Idea, Watcher) == 0x14, "MatchThrottle2Idea::Watcher offset");
-static_assert(offsetof(MatchThrottle2Idea, Position) == 0x1c, "MatchThrottle2Idea::Position offset");
-static_assert(offsetof(MatchThrottle2Idea, Distance28) == 0x28, "MatchThrottle2Idea::Distance28 offset");
-static_assert(offsetof(MatchThrottle2Idea, Speed2c) == 0x2c, "MatchThrottle2Idea::Speed2c offset");
-static_assert(offsetof(MatchThrottle2Idea, ThrottleBias30) == 0x30, "MatchThrottle2Idea::ThrottleBias30 offset");
-static_assert(offsetof(MatchThrottle2Idea, MaxBearing34) == 0x34, "MatchThrottle2Idea::MaxBearing34 offset");
-static_assert(offsetof(MatchThrottle2Idea, Flag38) == 0x38, "MatchThrottle2Idea::Flag38 offset");
-static_assert(offsetof(MatchThrottle2Idea, Flag3d) == 0x3d, "MatchThrottle2Idea::Flag3d offset");
-static_assert(offsetof(MatchThrottle2Idea, ClosingFloor40) == 0x40, "MatchThrottle2Idea::ClosingFloor40 offset");
-static_assert(offsetof(MatchThrottle2Idea, Field48) == 0x48, "MatchThrottle2Idea::Field48 offset");
-static_assert(offsetof(MatchThrottle2Idea, Speed4c) == 0x4c, "MatchThrottle2Idea::Speed4c offset");
-static_assert(offsetof(MatchThrottle2Idea, ClosingWindow54) == 0x54, "MatchThrottle2Idea::ClosingWindow54 offset");
-static_assert(offsetof(MatchThrottle2Idea, CatchUpRange58) == 0x58, "MatchThrottle2Idea::CatchUpRange58 offset");
-static_assert(sizeof(MatchThrottle2Idea) == 0x5c, "MatchThrottle2Idea size (operator-new-free embed; next member at +0x5c in every owner)");
+static_assert(offsetof(MatchThrottle2Idea, Watcher) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "MatchThrottle2Idea Watcher layout");
+static_assert(offsetof(MatchThrottle2Idea, Position) == (sizeof(void*) == 4 ? 0x1c : 0x38),
+              "MatchThrottle2Idea Position layout");
+static_assert(offsetof(MatchThrottle2Idea, Distance28) == (sizeof(void*) == 4 ? 0x28 : 0x44),
+              "MatchThrottle2Idea Distance28 layout");
+static_assert(offsetof(MatchThrottle2Idea, Speed2c) == (sizeof(void*) == 4 ? 0x2c : 0x48),
+              "MatchThrottle2Idea Speed2c layout");
+static_assert(offsetof(MatchThrottle2Idea, ThrottleBias30) == (sizeof(void*) == 4 ? 0x30 : 0x4c),
+              "MatchThrottle2Idea ThrottleBias30 layout");
+static_assert(offsetof(MatchThrottle2Idea, MaxBearing34) == (sizeof(void*) == 4 ? 0x34 : 0x50),
+              "MatchThrottle2Idea MaxBearing34 layout");
+static_assert(offsetof(MatchThrottle2Idea, Flag38) == (sizeof(void*) == 4 ? 0x38 : 0x54),
+              "MatchThrottle2Idea Flag38 layout");
+static_assert(offsetof(MatchThrottle2Idea, Flag3d) == (sizeof(void*) == 4 ? 0x3d : 0x59),
+              "MatchThrottle2Idea Flag3d layout");
+static_assert(offsetof(MatchThrottle2Idea, ClosingFloor40) == (sizeof(void*) == 4 ? 0x40 : 0x5c),
+              "MatchThrottle2Idea ClosingFloor40 layout");
+static_assert(offsetof(MatchThrottle2Idea, Field48) == (sizeof(void*) == 4 ? 0x48 : 0x64),
+              "MatchThrottle2Idea Field48 layout");
+static_assert(offsetof(MatchThrottle2Idea, Speed4c) == (sizeof(void*) == 4 ? 0x4c : 0x68),
+              "MatchThrottle2Idea Speed4c layout");
+static_assert(offsetof(MatchThrottle2Idea, ClosingWindow54) == (sizeof(void*) == 4 ? 0x54 : 0x70),
+              "MatchThrottle2Idea ClosingWindow54 layout");
+static_assert(offsetof(MatchThrottle2Idea, CatchUpRange58) == (sizeof(void*) == 4 ? 0x58 : 0x74),
+              "MatchThrottle2Idea CatchUpRange58 layout");
+static_assert(sizeof(MatchThrottle2Idea) == (sizeof(void*) == 4 ? 0x5c : 0x78),
+              "MatchThrottle2Idea size layout");
 
 // ============================================================================
 // FaceIdea : public BaseIdea -- Common.dll RTTI name ".?AVFaceIdea@@". Ctor is
@@ -1242,23 +1278,40 @@ public:
                                                                             // default 0.976563f
                                                                             // (0x3f7ae148).
 };
-static_assert(offsetof(FaceIdea, Watcher) == 0x14, "FaceIdea::Watcher offset");
-static_assert(offsetof(FaceIdea, Position1c) == 0x1c, "FaceIdea::Position1c offset");
-static_assert(offsetof(FaceIdea, Direction28) == 0x28, "FaceIdea::Direction28 offset");
-static_assert(offsetof(FaceIdea, ZeroBlock34) == 0x34, "FaceIdea::ZeroBlock34 offset");
-static_assert(offsetof(FaceIdea, Vector58) == 0x58, "FaceIdea::Vector58 offset");
-static_assert(offsetof(FaceIdea, Field64) == 0x64, "FaceIdea::Field64 offset");
-static_assert(offsetof(FaceIdea, FacingTolerance) == 0x8c, "FaceIdea::FacingTolerance offset");
-static_assert(offsetof(FaceIdea, Field90) == 0x90, "FaceIdea::Field90 offset");
-static_assert(offsetof(FaceIdea, TurnThrottle) == 0x94, "FaceIdea::TurnThrottle offset");
-static_assert(offsetof(FaceIdea, AngleWeight98) == 0x98, "FaceIdea::AngleWeight98 offset");
-static_assert(offsetof(FaceIdea, AngleWeight9c) == 0x9c, "FaceIdea::AngleWeight9c offset");
-static_assert(offsetof(FaceIdea, TargetKind) == 0xa0, "FaceIdea::TargetKind offset");
-static_assert(offsetof(FaceIdea, RemainingAngle) == 0xa8, "FaceIdea::RemainingAngle offset");
-static_assert(offsetof(FaceIdea, bUpValid) == 0xad, "FaceIdea::bUpValid offset");
-static_assert(offsetof(FaceIdea, UpB0) == 0xb0, "FaceIdea::UpB0 offset");
-static_assert(offsetof(FaceIdea, ThresholdBc) == 0xbc, "FaceIdea::ThresholdBc offset");
-static_assert(sizeof(FaceIdea) == 0xc0, "FaceIdea size (matches every sibling header's confirmed SubObjectB size)");
+static_assert(offsetof(FaceIdea, Watcher) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "FaceIdea Watcher layout");
+static_assert(offsetof(FaceIdea, Position1c) == (sizeof(void*) == 4 ? 0x1c : 0x38),
+              "FaceIdea Position1c layout");
+static_assert(offsetof(FaceIdea, Direction28) == (sizeof(void*) == 4 ? 0x28 : 0x44),
+              "FaceIdea Direction28 layout");
+static_assert(offsetof(FaceIdea, ZeroBlock34) == (sizeof(void*) == 4 ? 0x34 : 0x50),
+              "FaceIdea ZeroBlock34 layout");
+static_assert(offsetof(FaceIdea, Vector58) == (sizeof(void*) == 4 ? 0x58 : 0x74),
+              "FaceIdea Vector58 layout");
+static_assert(offsetof(FaceIdea, Field64) == (sizeof(void*) == 4 ? 0x64 : 0x80),
+              "FaceIdea Field64 layout");
+static_assert(offsetof(FaceIdea, FacingTolerance) == (sizeof(void*) == 4 ? 0x8c : 0xa8),
+              "FaceIdea FacingTolerance layout");
+static_assert(offsetof(FaceIdea, Field90) == (sizeof(void*) == 4 ? 0x90 : 0xac),
+              "FaceIdea Field90 layout");
+static_assert(offsetof(FaceIdea, TurnThrottle) == (sizeof(void*) == 4 ? 0x94 : 0xb0),
+              "FaceIdea TurnThrottle layout");
+static_assert(offsetof(FaceIdea, AngleWeight98) == (sizeof(void*) == 4 ? 0x98 : 0xb4),
+              "FaceIdea AngleWeight98 layout");
+static_assert(offsetof(FaceIdea, AngleWeight9c) == (sizeof(void*) == 4 ? 0x9c : 0xb8),
+              "FaceIdea AngleWeight9c layout");
+static_assert(offsetof(FaceIdea, TargetKind) == (sizeof(void*) == 4 ? 0xa0 : 0xbc),
+              "FaceIdea TargetKind layout");
+static_assert(offsetof(FaceIdea, RemainingAngle) == (sizeof(void*) == 4 ? 0xa8 : 0xc4),
+              "FaceIdea RemainingAngle layout");
+static_assert(offsetof(FaceIdea, bUpValid) == (sizeof(void*) == 4 ? 0xad : 0xc9),
+              "FaceIdea bUpValid layout");
+static_assert(offsetof(FaceIdea, UpB0) == (sizeof(void*) == 4 ? 0xb0 : 0xcc),
+              "FaceIdea UpB0 layout");
+static_assert(offsetof(FaceIdea, ThresholdBc) == (sizeof(void*) == 4 ? 0xbc : 0xd8),
+              "FaceIdea ThresholdBc layout");
+static_assert(sizeof(FaceIdea) == (sizeof(void*) == 4 ? 0xc0 : 0xe0),
+              "FaceIdea size layout");
 
 // ============================================================================
 // SplineMoveIdea : public BaseIdea -- Common.dll RTTI name
@@ -1464,19 +1517,32 @@ public:
     float PersistedT;                   // +0x170. NOT ctor-initialized;
                                          // SetContext()/Commit() both zero it.
 };
-static_assert(offsetof(SplineMoveIdea, Move) == 0x14, "SplineMoveIdea::Move offset");
-static_assert(offsetof(SplineMoveIdea, Face) == 0x8c, "SplineMoveIdea::Face offset");
-static_assert(offsetof(SplineMoveIdea, Spline) == 0x14c, "SplineMoveIdea::Spline offset");
-static_assert(offsetof(SplineMoveIdea, WideMode) == 0x150, "SplineMoveIdea::WideMode offset");
-static_assert(offsetof(SplineMoveIdea, BankBlendCap) == 0x154, "SplineMoveIdea::BankBlendCap offset");
-static_assert(offsetof(SplineMoveIdea, Field158) == 0x158, "SplineMoveIdea::Field158 offset");
-static_assert(offsetof(SplineMoveIdea, MaxSpeed15c) == 0x15c, "SplineMoveIdea::MaxSpeed15c offset");
-static_assert(offsetof(SplineMoveIdea, LookaheadScale) == 0x160, "SplineMoveIdea::LookaheadScale offset");
-static_assert(offsetof(SplineMoveIdea, SpeedNorm) == 0x164, "SplineMoveIdea::SpeedNorm offset");
-static_assert(offsetof(SplineMoveIdea, StepNumerator) == 0x168, "SplineMoveIdea::StepNumerator offset");
-static_assert(offsetof(SplineMoveIdea, ExtrapolateBase) == 0x16c, "SplineMoveIdea::ExtrapolateBase offset");
-static_assert(offsetof(SplineMoveIdea, PersistedT) == 0x170, "SplineMoveIdea::PersistedT offset");
-static_assert(sizeof(SplineMoveIdea) == 0x174, "SplineMoveIdea size (0x164+0x174==0x2d8 in GotoBehavior, 0x168+0x174==0x2dc in FUN_062c2e60)");
+static_assert(offsetof(SplineMoveIdea, Move) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "SplineMoveIdea Move layout");
+static_assert(offsetof(SplineMoveIdea, Face) == (sizeof(void*) == 4 ? 0x8c : 0xd0),
+              "SplineMoveIdea Face layout");
+static_assert(offsetof(SplineMoveIdea, Spline) == (sizeof(void*) == 4 ? 0x14c : 0x1b0),
+              "SplineMoveIdea Spline layout");
+static_assert(offsetof(SplineMoveIdea, WideMode) == (sizeof(void*) == 4 ? 0x150 : 0x1b8),
+              "SplineMoveIdea WideMode layout");
+static_assert(offsetof(SplineMoveIdea, BankBlendCap) == (sizeof(void*) == 4 ? 0x154 : 0x1bc),
+              "SplineMoveIdea BankBlendCap layout");
+static_assert(offsetof(SplineMoveIdea, Field158) == (sizeof(void*) == 4 ? 0x158 : 0x1c0),
+              "SplineMoveIdea Field158 layout");
+static_assert(offsetof(SplineMoveIdea, MaxSpeed15c) == (sizeof(void*) == 4 ? 0x15c : 0x1c4),
+              "SplineMoveIdea MaxSpeed15c layout");
+static_assert(offsetof(SplineMoveIdea, LookaheadScale) == (sizeof(void*) == 4 ? 0x160 : 0x1c8),
+              "SplineMoveIdea LookaheadScale layout");
+static_assert(offsetof(SplineMoveIdea, SpeedNorm) == (sizeof(void*) == 4 ? 0x164 : 0x1cc),
+              "SplineMoveIdea SpeedNorm layout");
+static_assert(offsetof(SplineMoveIdea, StepNumerator) == (sizeof(void*) == 4 ? 0x168 : 0x1d0),
+              "SplineMoveIdea StepNumerator layout");
+static_assert(offsetof(SplineMoveIdea, ExtrapolateBase) == (sizeof(void*) == 4 ? 0x16c : 0x1d4),
+              "SplineMoveIdea ExtrapolateBase layout");
+static_assert(offsetof(SplineMoveIdea, PersistedT) == (sizeof(void*) == 4 ? 0x170 : 0x1d8),
+              "SplineMoveIdea PersistedT layout");
+static_assert(sizeof(SplineMoveIdea) == (sizeof(void*) == 4 ? 0x174 : 0x1e0),
+              "SplineMoveIdea size layout");
 
 // ============================================================================
 // DirectionPicker -- the SECOND base of DodgeIdea and BreakAwayIdea. Published
@@ -1569,9 +1635,12 @@ struct FDirectionPicker
 };
 static_assert(offsetof(FDirectionPicker, WeightLeft) == 0x04, "FDirectionPicker::WeightLeft offset");
 static_assert(offsetof(FDirectionPicker, WeightDown) == 0x10, "FDirectionPicker::WeightDown offset");
-static_assert(offsetof(FDirectionPicker, Watcher) == 0x14, "FDirectionPicker::Watcher offset");
-static_assert(offsetof(FDirectionPicker, Flag1c) == 0x1c, "FDirectionPicker::Flag1c offset");
-static_assert(sizeof(FDirectionPicker) == 0x20, "FDirectionPicker size (both derived ctors' shared region is +0x14..+0x34)");
+static_assert(offsetof(FDirectionPicker, Watcher) == (sizeof(void*) == 4 ? 0x14 : 0x18),
+              "FDirectionPicker Watcher layout");
+static_assert(offsetof(FDirectionPicker, Flag1c) == (sizeof(void*) == 4 ? 0x1c : 0x28),
+              "FDirectionPicker Flag1c layout");
+static_assert(sizeof(FDirectionPicker) == (sizeof(void*) == 4 ? 0x20 : 0x30),
+              "FDirectionPicker size layout");
 
 // ============================================================================
 // DodgeIdea : public BaseIdea (+ DirectionPicker at +0x14) -- Common.dll RTTI
@@ -1706,26 +1775,46 @@ public:
     float FieldDc;                                                                    // +0xdc. Ctor
                                                                                        // default 1.0f.
 };
-static_assert(offsetof(DodgeIdea, Picker) == 0x14, "DodgeIdea::Picker offset");
-static_assert(offsetof(DodgeIdea, IntervalTime) == 0x34, "DodgeIdea::IntervalTime offset");
-static_assert(offsetof(DodgeIdea, ConeAngle) == 0x3c, "DodgeIdea::ConeAngle offset");
-static_assert(offsetof(DodgeIdea, DodgeDistance) == 0x4c, "DodgeIdea::DodgeDistance offset");
-static_assert(offsetof(DodgeIdea, Field54) == 0x54, "DodgeIdea::Field54 offset");
-static_assert(offsetof(DodgeIdea, Field64) == 0x64, "DodgeIdea::Field64 offset");
-static_assert(offsetof(DodgeIdea, WorkingFrame) == 0x68, "DodgeIdea::WorkingFrame offset");
-static_assert(offsetof(DodgeIdea, Field50) == 0x50, "DodgeIdea::Field50 offset");
-static_assert(offsetof(DodgeIdea, IntervalTimeLeft) == 0x8c, "DodgeIdea::IntervalTimeLeft offset");
-static_assert(offsetof(DodgeIdea, TurnThrottle) == 0x90, "DodgeIdea::TurnThrottle offset");
-static_assert(offsetof(DodgeIdea, Throttle) == 0x94, "DodgeIdea::Throttle offset");
-static_assert(offsetof(DodgeIdea, Field98) == 0x98, "DodgeIdea::Field98 offset");
-static_assert(offsetof(DodgeIdea, DodgeStyle) == 0xb4, "DodgeIdea::DodgeStyle offset");
-static_assert(offsetof(DodgeIdea, VectorB8) == 0xb8, "DodgeIdea::VectorB8 offset");
-static_assert(offsetof(DodgeIdea, FieldC4) == 0xc4, "DodgeIdea::FieldC4 offset");
-static_assert(offsetof(DodgeIdea, VectorCc) == 0xcc, "DodgeIdea::VectorCc offset");
-static_assert(offsetof(DodgeIdea, SlideThrottle) == 0xc8, "DodgeIdea::SlideThrottle offset");
-static_assert(offsetof(DodgeIdea, bRollFlipDirection) == 0xd8, "DodgeIdea::bRollFlipDirection offset");
-static_assert(offsetof(DodgeIdea, FieldDc) == 0xdc, "DodgeIdea::FieldDc offset");
-static_assert(sizeof(DodgeIdea) == 0xe0, "DodgeIdea size (BuzzBehavior's 0x178..0x258 ctor gap meets the ctor's own +0xdc write)");
+static_assert(offsetof(DodgeIdea, Picker) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "DodgeIdea Picker layout");
+static_assert(offsetof(DodgeIdea, IntervalTime) == (sizeof(void*) == 4 ? 0x34 : 0x58),
+              "DodgeIdea IntervalTime layout");
+static_assert(offsetof(DodgeIdea, ConeAngle) == (sizeof(void*) == 4 ? 0x3c : 0x60),
+              "DodgeIdea ConeAngle layout");
+static_assert(offsetof(DodgeIdea, DodgeDistance) == (sizeof(void*) == 4 ? 0x4c : 0x70),
+              "DodgeIdea DodgeDistance layout");
+static_assert(offsetof(DodgeIdea, Field54) == (sizeof(void*) == 4 ? 0x54 : 0x78),
+              "DodgeIdea Field54 layout");
+static_assert(offsetof(DodgeIdea, Field64) == (sizeof(void*) == 4 ? 0x64 : 0x88),
+              "DodgeIdea Field64 layout");
+static_assert(offsetof(DodgeIdea, WorkingFrame) == (sizeof(void*) == 4 ? 0x68 : 0x8c),
+              "DodgeIdea WorkingFrame layout");
+static_assert(offsetof(DodgeIdea, Field50) == (sizeof(void*) == 4 ? 0x50 : 0x74),
+              "DodgeIdea Field50 layout");
+static_assert(offsetof(DodgeIdea, IntervalTimeLeft) == (sizeof(void*) == 4 ? 0x8c : 0xb0),
+              "DodgeIdea IntervalTimeLeft layout");
+static_assert(offsetof(DodgeIdea, TurnThrottle) == (sizeof(void*) == 4 ? 0x90 : 0xb4),
+              "DodgeIdea TurnThrottle layout");
+static_assert(offsetof(DodgeIdea, Throttle) == (sizeof(void*) == 4 ? 0x94 : 0xb8),
+              "DodgeIdea Throttle layout");
+static_assert(offsetof(DodgeIdea, Field98) == (sizeof(void*) == 4 ? 0x98 : 0xbc),
+              "DodgeIdea Field98 layout");
+static_assert(offsetof(DodgeIdea, DodgeStyle) == (sizeof(void*) == 4 ? 0xb4 : 0xd8),
+              "DodgeIdea DodgeStyle layout");
+static_assert(offsetof(DodgeIdea, VectorB8) == (sizeof(void*) == 4 ? 0xb8 : 0xdc),
+              "DodgeIdea VectorB8 layout");
+static_assert(offsetof(DodgeIdea, FieldC4) == (sizeof(void*) == 4 ? 0xc4 : 0xe8),
+              "DodgeIdea FieldC4 layout");
+static_assert(offsetof(DodgeIdea, VectorCc) == (sizeof(void*) == 4 ? 0xcc : 0xf0),
+              "DodgeIdea VectorCc layout");
+static_assert(offsetof(DodgeIdea, SlideThrottle) == (sizeof(void*) == 4 ? 0xc8 : 0xec),
+              "DodgeIdea SlideThrottle layout");
+static_assert(offsetof(DodgeIdea, bRollFlipDirection) == (sizeof(void*) == 4 ? 0xd8 : 0xfc),
+              "DodgeIdea bRollFlipDirection layout");
+static_assert(offsetof(DodgeIdea, FieldDc) == (sizeof(void*) == 4 ? 0xdc : 0x100),
+              "DodgeIdea FieldDc layout");
+static_assert(sizeof(DodgeIdea) == (sizeof(void*) == 4 ? 0xe0 : 0x108),
+              "DodgeIdea size layout");
 
 // ============================================================================
 // BreakAwayIdea : public BaseIdea (+ DirectionPicker at +0x14) -- Common.dll
@@ -1906,22 +1995,38 @@ public:
                                         // EvadeBreakRollThrottle / FormationExitRollOutrunThrottle
                                         // (FUN_062d94a0).
 };
-static_assert(offsetof(BreakAwayIdea, Picker) == 0x14, "BreakAwayIdea::Picker offset");
-static_assert(offsetof(BreakAwayIdea, BreakStyle) == 0x34, "BreakAwayIdea::BreakStyle offset");
-static_assert(offsetof(BreakAwayIdea, Field38) == 0x38, "BreakAwayIdea::Field38 offset");
-static_assert(offsetof(BreakAwayIdea, Flag3c) == 0x3c, "BreakAwayIdea::Flag3c offset");
-static_assert(offsetof(BreakAwayIdea, Throttle) == 0x40, "BreakAwayIdea::Throttle offset");
-static_assert(offsetof(BreakAwayIdea, Flag44) == 0x44, "BreakAwayIdea::Flag44 offset");
-static_assert(offsetof(BreakAwayIdea, AttemptReverseTime) == 0x4c, "BreakAwayIdea::AttemptReverseTime offset");
-static_assert(offsetof(BreakAwayIdea, ReverseDistance) == 0x54, "BreakAwayIdea::ReverseDistance offset");
-static_assert(offsetof(BreakAwayIdea, Field58) == 0x58, "BreakAwayIdea::Field58 offset");
-static_assert(offsetof(BreakAwayIdea, Flag5c) == 0x5c, "BreakAwayIdea::Flag5c offset");
-static_assert(offsetof(BreakAwayIdea, Frame60) == 0x60, "BreakAwayIdea::Frame60 offset");
-static_assert(offsetof(BreakAwayIdea, IntervalElapsed) == 0x84, "BreakAwayIdea::IntervalElapsed offset");
-static_assert(offsetof(BreakAwayIdea, AfterburnerDelay) == 0x8c, "BreakAwayIdea::AfterburnerDelay offset");
-static_assert(offsetof(BreakAwayIdea, TurnThrottle) == 0x94, "BreakAwayIdea::TurnThrottle offset");
-static_assert(offsetof(BreakAwayIdea, RollThrottle) == 0x98, "BreakAwayIdea::RollThrottle offset");
-static_assert(sizeof(BreakAwayIdea) == 0x9c, "BreakAwayIdea size (BuzzBehavior's 0x258..0x2f4 upper bound meets the ctor's own +0x98 write)");
+static_assert(offsetof(BreakAwayIdea, Picker) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "BreakAwayIdea Picker layout");
+static_assert(offsetof(BreakAwayIdea, BreakStyle) == (sizeof(void*) == 4 ? 0x34 : 0x58),
+              "BreakAwayIdea BreakStyle layout");
+static_assert(offsetof(BreakAwayIdea, Field38) == (sizeof(void*) == 4 ? 0x38 : 0x5c),
+              "BreakAwayIdea Field38 layout");
+static_assert(offsetof(BreakAwayIdea, Flag3c) == (sizeof(void*) == 4 ? 0x3c : 0x60),
+              "BreakAwayIdea Flag3c layout");
+static_assert(offsetof(BreakAwayIdea, Throttle) == (sizeof(void*) == 4 ? 0x40 : 0x64),
+              "BreakAwayIdea Throttle layout");
+static_assert(offsetof(BreakAwayIdea, Flag44) == (sizeof(void*) == 4 ? 0x44 : 0x68),
+              "BreakAwayIdea Flag44 layout");
+static_assert(offsetof(BreakAwayIdea, AttemptReverseTime) == (sizeof(void*) == 4 ? 0x4c : 0x70),
+              "BreakAwayIdea AttemptReverseTime layout");
+static_assert(offsetof(BreakAwayIdea, ReverseDistance) == (sizeof(void*) == 4 ? 0x54 : 0x78),
+              "BreakAwayIdea ReverseDistance layout");
+static_assert(offsetof(BreakAwayIdea, Field58) == (sizeof(void*) == 4 ? 0x58 : 0x7c),
+              "BreakAwayIdea Field58 layout");
+static_assert(offsetof(BreakAwayIdea, Flag5c) == (sizeof(void*) == 4 ? 0x5c : 0x80),
+              "BreakAwayIdea Flag5c layout");
+static_assert(offsetof(BreakAwayIdea, Frame60) == (sizeof(void*) == 4 ? 0x60 : 0x84),
+              "BreakAwayIdea Frame60 layout");
+static_assert(offsetof(BreakAwayIdea, IntervalElapsed) == (sizeof(void*) == 4 ? 0x84 : 0xa8),
+              "BreakAwayIdea IntervalElapsed layout");
+static_assert(offsetof(BreakAwayIdea, AfterburnerDelay) == (sizeof(void*) == 4 ? 0x8c : 0xb0),
+              "BreakAwayIdea AfterburnerDelay layout");
+static_assert(offsetof(BreakAwayIdea, TurnThrottle) == (sizeof(void*) == 4 ? 0x94 : 0xb8),
+              "BreakAwayIdea TurnThrottle layout");
+static_assert(offsetof(BreakAwayIdea, RollThrottle) == (sizeof(void*) == 4 ? 0x98 : 0xbc),
+              "BreakAwayIdea RollThrottle layout");
+static_assert(sizeof(BreakAwayIdea) == (sizeof(void*) == 4 ? 0x9c : 0xc0),
+              "BreakAwayIdea size layout");
 
 // ============================================================================
 // DodgeMissileIdea : public BaseIdea -- Common.dll RTTI name
@@ -2050,6 +2155,9 @@ public:
     // +0x1c8 was right; the write goes through the setter's own ECX, not a host disp).
     int Mode1c;
 };
-static_assert(offsetof(DodgeMissileIdea, MissileWatcher) == 0x14, "DodgeMissileIdea::MissileWatcher offset");
-static_assert(offsetof(DodgeMissileIdea, Mode1c) == 0x1c, "DodgeMissileIdea::Mode1c offset");
-static_assert(sizeof(DodgeMissileIdea) == 0x20, "DodgeMissileIdea size (host FUN_062c7790's 0x1ac..0x1cc sub-object span meets Update's own +0x1c read)");
+static_assert(offsetof(DodgeMissileIdea, MissileWatcher) == (sizeof(void*) == 4 ? 0x14 : 0x28),
+              "DodgeMissileIdea MissileWatcher layout");
+static_assert(offsetof(DodgeMissileIdea, Mode1c) == (sizeof(void*) == 4 ? 0x1c : 0x38),
+              "DodgeMissileIdea Mode1c layout");
+static_assert(sizeof(DodgeMissileIdea) == (sizeof(void*) == 4 ? 0x20 : 0x40),
+              "DodgeMissileIdea size layout");

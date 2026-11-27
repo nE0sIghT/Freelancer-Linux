@@ -598,8 +598,7 @@ void MoveIdea::SetWatchObject(void const* Object2)
     // 062d5779-062d578c: tag 1, then a dedup-guarded watch of Object2 + 8 --
     // the same IObjRW -> Watchable adjustment BaseWatcher(IObjRW*) applies.
     TargetKind48 = 1;
-    Watcher.set(reinterpret_cast<Watchable const*>(
-        static_cast<unsigned char const*>(Object2) + 8));
+    Watcher.set(static_cast<IObjRW const*>(Object2));
 
     // LAB_062d5791-062d57d3: both mirrors are taken from the watched block,
     // re-read from Watcher (not from Object2), each through the same
