@@ -3999,7 +3999,7 @@ static void ChannelDecompressFrames(FChannelArchetypeObject* Channel)
     Channel->Frames = Out;
 }
 
-// LAB_0661d8d0, IChannelArchetype slot 3 (Load), RET 0x8. This is not tested.
+// LAB_0661d8d0, IChannelArchetype slot 3 (Load), RET 0x8.
 static GENRESULT DACOM_API ChannelArchetypeLoad(FChannelArchetypeObject* This, void* FileSystem)
 {
     if (FileSystem == nullptr)
@@ -4011,12 +4011,12 @@ static GENRESULT DACOM_API ChannelArchetypeLoad(FChannelArchetypeObject* This, v
     const int HeaderHandle = Fs->OpenByDesc(&Desc); // +0x7C
     if (HeaderHandle == -1)
         return (GENRESULT)0xFFFFFFFA;
-    unsigned long Header[3];
+    std::uint32_t Header[3];
     unsigned long BytesRead = 0;
-    const int HeaderOk = Fs->Read((unsigned long)HeaderHandle, Header, 0xC,
+    const int HeaderOk = Fs->Read((unsigned long)HeaderHandle, Header, sizeof(Header),
                                   &BytesRead, 0); // +0x14
     Fs->CloseFile((unsigned long)HeaderHandle); // +0x10
-    if (HeaderOk == 0 || BytesRead != 0xC)
+    if (HeaderOk == 0 || BytesRead != sizeof(Header))
         return (GENRESULT)0xFFFFFFFA;
 
     This->FrameCount = Header[0];

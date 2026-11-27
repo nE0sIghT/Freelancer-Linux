@@ -106,6 +106,42 @@ static void check_utf_paths(ICOManager* manager, const std::filesystem::path& ro
     require(directory->Release() == 0, "release the DOS data directory");
 }
 
+static void check_animation_channel(ICOManager* manager, FFileSystemDesc directory_desc)
+{
+    const std::uint32_t header[] = {2, 0x3e800000, 2}; // Two position keys at 0.25 s.
+    const float frames[] = {1.0f, 2.0f, 3.0f, -4.0f, 5.0f, 6.0f};
+    const std::filesystem::path root(directory_desc.Path);
+    {
+        std::ofstream header_file(root / "Header", std::ios::binary);
+        header_file.write(reinterpret_cast<const char*>(header), sizeof(header));
+        require(header_file.good(), "write animation channel header");
+        std::ofstream frames_file(root / "Frames", std::ios::binary);
+        frames_file.write(reinterpret_cast<const char*>(frames), sizeof(frames));
+        require(frames_file.good(), "write animation channel frames");
+    }
+    IFileSystem* directory = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&directory_desc),
+                                    reinterpret_cast<void**>(&directory)) == GR_OK &&
+            directory, "open animation channel directory");
+    AGGDESC channel_desc{sizeof(AGGDESC), "ChannelArchetype"};
+    IChannelArchetype* channel = nullptr;
+    require(manager->CreateInstance(&channel_desc, reinterpret_cast<void**>(&channel)) ==
+            GR_OK && channel, "create animation channel archetype");
+    require(channel->Load(directory) == GR_OK, "load a three-word channel header");
+    unsigned long flags = 0;
+    float duration = 0.0f;
+    const unsigned char* frame = nullptr;
+    require(channel->GetFlags(&flags) == GR_OK && flags == 2,
+            "channel keeps its position type for playback");
+    require(channel->GetDuration(&duration) == GR_OK && duration == 0.25f,
+            "channel keeps its sample interval");
+    require(channel->GetFrame(1, &frame) == GR_OK && frame &&
+            std::memcmp(frame, frames + 3, 3 * sizeof(float)) == 0,
+            "channel locates the final position key");
+    channel->Release();
+    directory->Release();
+}
+
 int main(int argc, char** argv)
 {
     require(argc == 2 || argc == 3, "usage: core-modules <module-directory> [game-data-file]");
@@ -210,6 +246,8 @@ int main(int argc, char** argv)
     file->Release();
     file->Release();
     check_utf_paths(manager, temp, file_desc);
+    file_desc.Path = temp;
+    check_animation_channel(manager, file_desc);
     std::filesystem::remove_all(temp);
 
     if (argc == 3)
