@@ -3305,13 +3305,8 @@ GENRESULT DACOM_API FDirectX8::DrawIndexedPrimitive(unsigned long Prim, unsigned
                                                     unsigned int NumVertices,
                                                     unsigned int StartIndex, unsigned int Count)
 {
-    IDirect3DDevice8* Device = *(IDirect3DDevice8**)(
-        (unsigned char*)((IRPDraw*)(this)) + 0x128);
-    unsigned long* Ready = (unsigned long*)(
-        (unsigned char*)((IRPDraw*)(this)) + 0x17C);
-    // FUN_06d111e1: MOV CL,byte [this+0x17c] (IRPDraw-adjusted DeviceReady_); AND 1; the device
-    // pointer is not looked at.
-    if (((*Ready) & 1) == 0)
+    // FUN_06d111e1 tests bit 0 of the device-ready flags.
+    if ((DeviceReady_ & 1) == 0)
     {
         Rp8Fdump(kFdumpWarning, 3945, "WARNING",
                  "draw_indexed_primitive() called outside of create_buffers/destroy_buffers");
@@ -3325,7 +3320,7 @@ GENRESULT DACOM_API FDirectX8::DrawIndexedPrimitive(unsigned long Prim, unsigned
     const unsigned int PrimCount = PrimCountFromVerts(Prim, Count);
     if ((int)(PrimCount) <= 0)
         return (GENRESULT)(Hr);
-    unsigned char* Base = (unsigned char*)((IRPDraw*)(this)) - 8;
+    IDirect3DDevice8* const Device = Device_;
     FlushDrawState(Device);
     Hr = Device->DrawIndexedPrimitive((D3DPRIMITIVETYPE)(Prim), MinIndex, NumVertices,
                                       StartIndex, PrimCount);

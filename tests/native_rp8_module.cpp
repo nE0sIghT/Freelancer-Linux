@@ -294,10 +294,40 @@ int main(int argc, char** argv)
         const Vertex triangle[] = {{8, 8, 0, 1, 0xff00ff00},
                                    {56, 8, 0, 1, 0xff00ff00},
                                    {8, 56, 0, 1, 0xff00ff00}};
+        IRPDraw* draw = nullptr;
+        IRPVertexBuffer* vertices = nullptr;
+        IRPIndexBuffer* indices = nullptr;
+        require(pipeline->QueryInterface(Iids::RPDraw, reinterpret_cast<void**>(&draw)) == GR_OK &&
+                pipeline->QueryInterface(Iids::RPVertexBuffer,
+                    reinterpret_cast<void**>(&vertices)) == GR_OK &&
+                pipeline->QueryInterface(Iids::RPIndexBuffer,
+                    reinterpret_cast<void**>(&indices)) == GR_OK, "query indexed draw interfaces");
+        unsigned int* vertex_buffer = nullptr;
+        unsigned int* index_buffer = nullptr;
+        require(vertices->CreateVb(D3DFVF_XYZRHW | D3DFVF_DIFFUSE, 3, &vertex_buffer, 0) == GR_OK &&
+                indices->CreateIb(3, &index_buffer, 0) == GR_OK, "create synthetic draw buffers");
+        void* bits = nullptr;
+        unsigned int vertex_offset = 0, index_offset = 0;
+        require(vertices->LockVb(vertex_buffer, &vertex_offset, &bits, 3) == GR_OK && bits,
+                "lock synthetic vertex buffer");
+        std::memcpy(bits, triangle, sizeof(triangle));
+        require(vertices->UnlockVb(vertex_buffer) == GR_OK, "unlock synthetic vertex buffer");
+        const unsigned short order[] = {0, 1, 2};
+        require(indices->CopyIndices(index_buffer, &index_offset, order, 3) == GR_OK &&
+                vertices->SelectVb(vertex_buffer) == GR_OK &&
+                indices->SelectIb(index_buffer, vertex_offset, 0, 0) == GR_OK,
+                "bind synthetic indexed geometry");
         require(pipeline->BeginScene() == GR_OK, "actual RP8 BeginScene");
-        require(pipeline->DrawPrimitive(D3DPT_TRIANGLELIST, D3DFVF_XYZRHW | D3DFVF_DIFFUSE,
-                triangle, 3, nullptr) == GR_OK, "draw synthetic geometry through actual RP8");
+        require(draw->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 3, index_offset, 3) == GR_OK,
+                "draw synthetic indexed geometry through actual RP8");
         require(pipeline->EndScene() == GR_OK, "actual RP8 EndScene");
+        void* vertex_handle = vertex_buffer;
+        void* index_handle = index_buffer;
+        require(indices->DestroyIb(&index_handle) == GR_OK &&
+                vertices->DestroyVb(&vertex_handle) == GR_OK, "free synthetic draw buffers");
+        indices->Release();
+        vertices->Release();
+        draw->Release();
         FRpLockedRect locked{};
         require(pipeline->LockBuffer(&locked)==GR_OK,"actual RP8 GPU readback");
         require(locked.Width==64 && locked.Height==64 && locked.Pitch>=256 && locked.Pixels,"actual RP8 readback shape");
