@@ -442,7 +442,7 @@ namespace
         if (Search == nullptr || Search->LongName == nullptr) // 06ee8c6f / 06ee8c73
             return TRUE;
         ACMDRIVERDETAILSA Details;
-        Details.cbStruct = 0x398;
+        Details.cbStruct = sizeof(Details);
         if (acmDriverDetailsA(DriverId, &Details, 0) != 0)
             return TRUE;
         // SOUND-ACM-DECODE-ONLY: owner-requested compatibility; remove only on owner instruction.
@@ -503,7 +503,7 @@ namespace
         {
             if (Handle != -1 && FileSystem != nullptr)
             {
-                FileSystem->CloseFile(static_cast<unsigned long>(Handle)); // +0x10
+                FileSystem->CloseFile(static_cast<std::uint32_t>(Handle)); // +0x10
                 Handle = -1;
             }
         }
@@ -541,13 +541,13 @@ namespace
         Dst.wFormatTag = WAVE_FORMAT_PCM;
         unsigned char bOk = 0;
         HACMSTREAM Acm = nullptr;
-        if (acmFormatSuggest(G_WavLibDriver, const_cast<WAVEFORMATEX*>(Src), &Dst, 0x12,
+        if (acmFormatSuggest(G_WavLibDriver, const_cast<WAVEFORMATEX*>(Src), &Dst, sizeof(Dst),
                              ACM_FORMATSUGGESTF_WFORMATTAG) != 0)
             return 0;
         if (acmStreamOpen(&Acm, G_WavLibDriver, const_cast<WAVEFORMATEX*>(Src), &Dst, nullptr, 0, 0,
                           ACM_STREAMOPENF_NONREALTIME) != 0)
             return 0;
-        Header.cbStruct = 0x54;
+        Header.cbStruct = sizeof(Header);
         Header.cbSrcLength = DataSize;
         if (DataSize < Src->nBlockAlign) // 06ee8753 JNC
             Header.cbSrcLength = Src->nBlockAlign;
@@ -631,14 +631,18 @@ namespace
         if (FileSystem == nullptr)
             return 0;
         Map.Handle = FileSystem->CreateMapping(0, 0, 2, 0, 0, 0);
-        if (Map.Handle == -1)
+        if (Map.Handle == 0 || Map.Handle == -1)
+        {
+            Map.Handle = -1;
             return 0;
-        Map.View = reinterpret_cast<const unsigned char*>(static_cast<uintptr_t>(
-            FileSystem->MapFileView(static_cast<unsigned long>(Map.Handle), 4, 0, 0, 0)));
+        }
+        const auto Token = static_cast<std::uint32_t>(Map.Handle);
+        const auto View = FileSystem->MapFileView(Token, 4, 0, 0, 0);
+        if (View == 0 || View == -1)
+            return 0;
+        Map.View = reinterpret_cast<const unsigned char*>(View);
         Map.Size = FileSystem->GetSize(0, 0);
         Map.Cursor = 0;
-        if (Map.View == nullptr)
-            return 0;
         const unsigned char* Riff = Map.Range(0, 0xC);
         if (Riff == nullptr)
             return 0;
@@ -723,11 +727,24 @@ namespace
     // Dist = (((1.5f - ((y*y)*x)*0.5f) * y) * x), stored as float. The products stay on the
     // x87 stack until the FSTP; the port is x87 too (/arch:IA32), and its double locals are
     // exact spills of those register values, so the single float rounding point is the same.
+    std::uint32_t FloatWord(float Value)
+    {
+        std::uint32_t Bits;
+        memcpy(&Bits, &Value, sizeof(Bits));
+        return Bits;
+    }
+
+    float WordFloat(std::uint32_t Bits)
+    {
+        float Value;
+        memcpy(&Value, &Bits, sizeof(Value));
+        return Value;
+    }
+
     float QuakeDistance(float DistSq)
     {
-        long Bits = *reinterpret_cast<long*>(&DistSq);
-        Bits = 0x5F3759DF - (Bits >> 1);
-        const float Y = *reinterpret_cast<float*>(&Bits);
+        const auto Bits = static_cast<std::int32_t>(FloatWord(DistSq));
+        const float Y = WordFloat(0x5F3759DFu - static_cast<std::uint32_t>(Bits >> 1));
         const double YD = Y;
         const double XD = DistSq;
         const double Half = ((YD * YD) * XD) * static_cast<double>(0.5f);
@@ -941,7 +958,7 @@ namespace
         {
             // 06ee18f0..1945: operator new((count + 1) * 4), zero it, collect node+0x14 events.
             EnterCriticalSection(&G_InstanceLock);
-            const unsigned long AllocBytes = G_InstanceCount * 4u + 4u;
+            const size_t AllocBytes = (G_InstanceCount + 1) * sizeof(HANDLE);
             Handles = static_cast<HANDLE*>(operator new(AllocBytes));
             memset(Handles, 0, AllocBytes);
             unsigned long Count = 0;
@@ -1024,7 +1041,7 @@ namespace
     {
         This->Buffer = nullptr;
         memset(&This->Desc, 0, sizeof(This->Desc));
-        This->Desc.dwSize = 0x24;
+        This->Desc.dwSize = sizeof(This->Desc);
         This->Desc.lpwfxFormat = Format;
         This->Desc.dwFlags = 0x10;
         This->Desc.dwBufferBytes = 4;
@@ -1207,7 +1224,7 @@ GENRESULT FSoundArchetype::FillFromPcm(const unsigned short* Fmt8, unsigned long
     Wave.cbSize = 0;
 
     DSBUFFERDESC Desc = {};
-    Desc.dwSize = 0x24;
+    Desc.dwSize = sizeof(Desc);
     Desc.dwBufferBytes = ByteCount;
     Desc.dwFlags = G_Ds3dCreateFlags;
     Desc.lpwfxFormat = &Wave;
@@ -1673,9 +1690,8 @@ GENRESULT DACOM_API FSoundManager::SetEaxPreview(int Env, float Vol, float Decay
 
     if ((CapsFlags & 4) == 0)
     {
-        // 06ee2299..22db: the 0x10-byte stack buffer is not pre-zeroed and the Get result is
-        // ignored; whatever is there lands in +0x68..+0x74.
-        unsigned long Cached[4];
+        // Cache the four EAX words returned at 06ee2299..22db.
+        std::uint32_t Cached[4]{};
         PropertySet->Get(kDsPropSetEax20Buffer, 0, nullptr, 0, Cached, 0x10, nullptr);
         Field68 = Cached[0];
         Field6C = Cached[1];
@@ -1686,13 +1702,13 @@ GENRESULT DACOM_API FSoundManager::SetEaxPreview(int Env, float Vol, float Decay
 
     struct FEaxBlob
     {
-        unsigned long Env;
+        std::uint32_t Env;
         float Vol;
         float Decay;
         float Damp;
     };
     FEaxBlob Blob;
-    Blob.Env = static_cast<unsigned long>(EaxEnv);
+    Blob.Env = static_cast<std::uint32_t>(EaxEnv);
     Blob.Vol = EaxVol;
     Blob.Decay = EaxDecay;
     Blob.Damp = EaxDamp;
@@ -1707,10 +1723,9 @@ GENRESULT DACOM_API FSoundManager::GetEaxPreview(unsigned long* Env, unsigned lo
     // LAB_06ee2350 RET 0x14: unconditional DWORD copies +0x58..+0x64. No null checks. No status:
     // EAX is left holding the +0x64 dword (06ee236f) at return.
     *Env = static_cast<unsigned long>(EaxEnv);
-    memcpy(Vol, &EaxVol, sizeof(float));
-    memcpy(Decay, &EaxDecay, sizeof(float));
-    unsigned long DampBits;
-    memcpy(&DampBits, &EaxDamp, sizeof(float));
+    *Vol = FloatWord(EaxVol);
+    *Decay = FloatWord(EaxDecay);
+    const auto DampBits = FloatWord(EaxDamp);
     *Damp = DampBits;
     return static_cast<GENRESULT>(DampBits);
 }
@@ -2704,7 +2719,7 @@ FSoundInstanceNode* FSoundManager::CreateInstanceFromKey(ISoundSource* PlayKey)
     PlayKey->AddRef();
 
     DSBCAPS Caps = {};
-    Caps.dwSize = 0x14;
+    Caps.dwSize = sizeof(Caps);
     Dup->GetCaps(&Caps);
     Node->DsCapsFlags = Caps.dwFlags;
 
@@ -2800,13 +2815,10 @@ int DACOM_API FSoundManager::CreateArchetypeFromSource(void* Source, unsigned lo
     // Device missing or fill < 0 -> Release, WARNING 0x5B3 with the unchanged next id, -1.
     // A null operator new result is carried on (06ee2df2 EDI = 0) and dereferenced unchecked.
     FSoundArchetype* Archetype = new (std::nothrow) FSoundArchetype();
-    const unsigned char* Desc = static_cast<const unsigned char*>(Source);
+    const auto* Desc = static_cast<const FSoundPcmSource*>(Source);
     if (DirectSound == nullptr ||
-        Archetype->FillFromPcm(reinterpret_cast<const unsigned short*>(Desc),
-                               *reinterpret_cast<const unsigned long*>(Desc + 0x14),
-                               *reinterpret_cast<const unsigned long*>(Desc + 0x8),
-                               *reinterpret_cast<const unsigned long*>(Desc + 0xC),
-                               *reinterpret_cast<void* const*>(Desc + 0x18), DirectSound,
+        Archetype->FillFromPcm(Desc->Format, Desc->ByteCount, Desc->LoopStart, Desc->LoopEnd,
+                               Desc->Samples, DirectSound,
                                ArchFlags) != GR_OK)
     {
         Archetype->Release();
@@ -3116,7 +3128,7 @@ GENRESULT FSoundManager::CreateDirectSound()
     DirectSound->SetCooperativeLevel(Window, DSSCL_PRIORITY);
 
     DSCAPS Caps = {};
-    Caps.dwSize = 0x60;
+    Caps.dwSize = sizeof(Caps);
     DirectSound->GetCaps(&Caps);
     Field94 = Caps.dwFreeHw3DAllBuffers;
     Field50 = Caps.dwFreeHwMixingAllBuffers;
@@ -3131,7 +3143,7 @@ GENRESULT FSoundManager::CreateDirectSound()
     }
 
     DSBUFFERDESC PrimaryDesc = {};
-    PrimaryDesc.dwSize = 0x24;
+    PrimaryDesc.dwSize = sizeof(PrimaryDesc);
     PrimaryDesc.dwFlags = DSBCAPS_PRIMARYBUFFER | DSBCAPS_CTRL3D;
     DirectSound->CreateSoundBuffer(&PrimaryDesc, &Primary, nullptr);
     if (Primary == nullptr)
@@ -3163,7 +3175,7 @@ GENRESULT FSoundManager::CreateDirectSound()
         if ((Flags & 1) != 0)
         {
             DSBUFFERDESC Probe = {};
-            Probe.dwSize = 0x24;
+            Probe.dwSize = sizeof(Probe);
             Probe.dwFlags = DSBCAPS_LOCHARDWARE;
             Probe.dwBufferBytes = 4;
             Probe.lpwfxFormat = &Fmt;
@@ -3176,7 +3188,7 @@ GENRESULT FSoundManager::CreateDirectSound()
         if ((Flags & 2) != 0)
         {
             DSBUFFERDESC Probe = {};
-            Probe.dwSize = 0x24;
+            Probe.dwSize = sizeof(Probe);
             Probe.dwFlags = DSBCAPS_LOCHARDWARE | DSBCAPS_CTRL3D;
             Probe.dwBufferBytes = 4;
             Probe.lpwfxFormat = &Fmt;
@@ -3331,7 +3343,7 @@ GENRESULT DACOM_API FSoundManager::StartupDevice(HWND Hwnd, unsigned long InFlag
         }
     }
     ReleaseComPtr(&Local);
-    *reinterpret_cast<int*>(&ReverbMix) = static_cast<int>(FloatValue);
+    ReverbMix = WordFloat(static_cast<std::uint32_t>(static_cast<int>(FloatValue)));
 
     // 06ee3e1e..3ec4: the default "{00000000-...}" (via PTR DAT_06eea024) is copied into +0x0D only
     // once a parser was obtained (06ee3e60); without one +0x0D keeps the ctor's zeros. Both copies
@@ -3607,8 +3619,8 @@ GENRESULT DACOM_API FSoundManager::ShutdownDevice()
     }
     DestroyAllArchetypes(); // 06ee49fe FUN_06ee4800
     if ((CapsFlags & 4) != 0)
-        SetEaxPreview(static_cast<int>(Field68), *reinterpret_cast<float*>(&Field74),
-                      *reinterpret_cast<float*>(&Field70), *reinterpret_cast<float*>(&Field6C));
+        SetEaxPreview(static_cast<int>(Field68), WordFloat(Field74), WordFloat(Field70),
+                      WordFloat(Field6C));
     if (Primary != nullptr)
     {
         Primary->Release();
@@ -3659,7 +3671,7 @@ GENRESULT FSoundManager::GetDeviceSnapshot(void* Out)
     {
         // 06ee4afd..4b0d: only dwSize is set before GetCaps (+0x10), whose result is ignored.
         DSCAPS Caps;
-        Caps.dwSize = 0x60;
+        Caps.dwSize = sizeof(Caps);
         DirectSound->GetCaps(&Caps);
         memcpy(Bytes + 0x10, &Caps.dwFreeHw3DAllBuffers, 4);
         memcpy(Bytes + 0x14, &Caps.dwFreeHwMixingAllBuffers, 4);

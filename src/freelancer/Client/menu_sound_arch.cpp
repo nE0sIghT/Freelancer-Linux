@@ -28,6 +28,7 @@
 #include "common_misc.h"
 #include "game_options.h"   // GetGameOption (FUN_005792b0)
 #include "sound_archetype.h"
+#include "voice_profiles.h"
 
 #include <float.h>
 #include <math.h>
@@ -92,13 +93,13 @@ namespace
         char Nickname[64];
     };
 
-    static_assert(offsetof(FClientSoundArch, NicknameId) == 4, "id @ +4");
-    static_assert(offsetof(FClientSoundArch, File) == 8, "file @ +8");
-    static_assert(offsetof(FClientSoundArch, SmArchId) == 0xC, "sm @ +0xC");
-    static_assert(offsetof(FClientSoundArch, RangeMin) == 0x10, "range @ +0x10");
-    static_assert(offsetof(FClientSoundArch, Flags) == 0x18, "flags @ +0x18");
-    static_assert(offsetof(FClientSoundArch, Linked) == 0x24, "linked @ +0x24");
-    static_assert(offsetof(FClientSoundArch, UseCount) == 0x2A, "use @ +0x2A");
+    static_assert(offsetof(FClientSoundArch, NicknameId) == sizeof(void*));
+    static_assert(offsetof(FClientSoundArch, File) == 2 * sizeof(void*));
+    static_assert(offsetof(FClientSoundArch, SmArchId) == 3 * sizeof(void*));
+    static_assert(offsetof(FClientSoundArch, RangeMin) == (sizeof(void*) == 4 ? 0x10 : 0x1c));
+    static_assert(offsetof(FClientSoundArch, Flags) == (sizeof(void*) == 4 ? 0x18 : 0x24));
+    static_assert(offsetof(FClientSoundArch, Linked) == (sizeof(void*) == 4 ? 0x24 : 0x30));
+    static_assert(offsetof(FClientSoundArch, UseCount) == (sizeof(void*) == 4 ? 0x2a : 0x3a));
 
     struct FSoundSource;
 
@@ -113,7 +114,7 @@ namespace
         FSoundSource* Value;
     };
 
-    static_assert(sizeof(FPlayingSourceNode) == 0xc, "list node 0xc");
+    static_assert(sizeof(FPlayingSourceNode) == 3 * sizeof(void*));
 
     // DAT_00667c6c (the allocator byte) / DAT_00667c70 (head node) / DAT_00667c74 (size). The
     // constructor is the static initializer LAB_004278a0, the destructor its atexit handler
@@ -1127,12 +1128,10 @@ namespace
             Arch->Linked = Arch;
 
         FClientSoundArch* Target = Arch;
-        // 0x0042bfad..0x0042bfbf: any Lod above 0 -- no upper bound -- picks the ID_String at
-        // this + 0x18 + Lod * 4 (lod1 +0x1c, lod2 +0x20).
-        if (Lod > 0)
+        // The two configured alternatives correspond to lod1 and lod2.
+        if (Lod >= 1 && Lod <= 2)
         {
-            unsigned const LodId = *reinterpret_cast<unsigned const*>(
-                reinterpret_cast<unsigned char const*>(Arch) + 0x18 + Lod * 4);
+            unsigned const LodId = Arch->Lod[Lod - 1];
             if (LodId != 0 && LodId != Arch->NicknameId)
             {
                 if (LodId == G_SoundNoneId)
@@ -1724,12 +1723,12 @@ namespace
         SourceStopLinked(Source);
     }
 
-    // The dword right after the vptr of an Archetype::ISound: FClientSoundArch::NicknameId and
-    // FVoiceMsg::Id (voice_profiles.h) both sit at +4. FUN_004291c0 compares the two
-    // archetypes by this dword (MOV EDX,[EDI+4] / CMP EDX,[ECX+4]), not by pointer.
+    // FUN_004291c0 compares the IDs of the sound archetype or voice line.
     unsigned ArchIdentity(Archetype::ISound* Arch)
     {
-        return *reinterpret_cast<unsigned const*>(reinterpret_cast<char const*>(Arch) + 4);
+        if (const auto* Voice = dynamic_cast<const FVoiceMsg*>(Arch))
+            return Voice->Id.Id;
+        return static_cast<const FClientSoundArch*>(Arch)->NicknameId;
     }
 
     // FUN_004291c0 (slot 22, RET 8) -- listing 004291c0..00429328.

@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "dacom.h"
@@ -24,6 +25,19 @@
 // The listener/source vectors this interface takes are plain 3-float records -- x86math.h's
 // FVector, which SoundManager and Thorn each used to redeclare as FVec3.
 typedef FVector FVec3;
+
+// CreateArchetypeFromSource input. The first four words match GetFormat.
+struct FSoundPcmSource
+{
+    unsigned short Format[4];
+    std::uint32_t LoopStart;
+    std::uint32_t LoopEnd;
+    std::uint32_t Reserved;
+    std::uint32_t ByteCount;
+    const void* Samples;
+};
+static_assert(offsetof(FSoundPcmSource, ByteCount) == 0x14);
+static_assert(offsetof(FSoundPcmSource, Samples) == 0x18);
 
 struct ISoundManagerStatus : IDAComponent
 {

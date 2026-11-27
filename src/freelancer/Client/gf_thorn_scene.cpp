@@ -128,10 +128,17 @@ GENRESULT DACOM_API FThorn_Scene::GetReverb(float* OutEnvironment, float* OutVol
                                            float* OutDecay, float* OutDamping)
 {
     if (DALib::Sound != nullptr)
-        DALib::Sound->GetEaxPreview(reinterpret_cast<unsigned long*>(OutEnvironment),
-                                    reinterpret_cast<unsigned long*>(OutVolume),
-                                    reinterpret_cast<unsigned long*>(OutDecay),
-                                    reinterpret_cast<unsigned long*>(OutDamping));
+    {
+        unsigned long Environment, Volume, Decay, Damping;
+        DALib::Sound->GetEaxPreview(&Environment, &Volume, &Decay, &Damping);
+        const std::uint32_t Words[] = {
+            static_cast<std::uint32_t>(Environment), static_cast<std::uint32_t>(Volume),
+            static_cast<std::uint32_t>(Decay), static_cast<std::uint32_t>(Damping)};
+        std::memcpy(OutEnvironment, &Words[0], sizeof(*OutEnvironment));
+        std::memcpy(OutVolume, &Words[1], sizeof(*OutVolume));
+        std::memcpy(OutDecay, &Words[2], sizeof(*OutDecay));
+        std::memcpy(OutDamping, &Words[3], sizeof(*OutDamping));
+    }
     return GR_OK;
 }
 

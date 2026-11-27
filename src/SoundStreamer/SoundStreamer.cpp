@@ -1683,7 +1683,7 @@ void* DACOM_API FSoundStreamer::CreateStream(const char* Path, IDAComponent* Fil
         Name = Path;
         const unsigned long Attrs = FileSystemAttributes(FileSystem, Path);
         if (Attrs == static_cast<unsigned long>(-1) || (Attrs & 0x10) != 0)
-            return reinterpret_cast<void*>(static_cast<uintptr_t>(0xFFFFFFFFu));
+            return reinterpret_cast<void*>(static_cast<intptr_t>(-1));
     }
 
     // 06ef313b..3150: operator new(0x110) + FUN_06ef1200(Name, FileSystem); a null new is
