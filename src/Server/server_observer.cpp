@@ -1027,8 +1027,7 @@ void StarSystem_DamageObject(StarSystem* Sys, GameObject* Obj, DamageList* Damag
     // (w4-server-guards) No null test on the head or on a node: 06d0bb3d
     // `MOV ESI,[EDI]` / 06d0bb3f `CMP ESI,EDI` and 06d0bb5f `CMP ESI,EDI` stop
     // only at the sentinel.
-    SystemPlayerNode* const Head =
-        reinterpret_cast<SystemPlayerNode*>(Sys->PlayerListHead);
+    SystemPlayerNode* const Head = Sys->PlayerListHead;
     for (SystemPlayerNode* Node = Head->Next; Node != Head; Node = Node->Next) {
         SystemPlayerView_DamageObject(&Node->View, ObjId, Damage, &Reduced);
     }

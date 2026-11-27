@@ -6102,23 +6102,10 @@ SERVER_API ChatHookFn g_pSystemChatHook = nullptr;    // RVA 0xAF60C
 unsigned int StarSystem::count_players(unsigned int ExcludeId) const
 {
     unsigned int Count = 0;
-    // PlayerListHead at this+0x0C is a pointer to the list sentinel
-    unsigned int const* Sentinel = reinterpret_cast<unsigned int const*>(
-        *reinterpret_cast<void* const*>(
-            reinterpret_cast<unsigned char const*>(this) + 0x0C));
-    // No null test: .text:06d0bcb0 `MOV EDX,[ECX+0xc]` / .text:06d0bcb3
-    // `MOV ECX,[EDX]` dereferences the sentinel at once.
-
-    // First node: dereference the sentinel to get the head pointer
-    // Retail: puVar1 = **(this + 0xc)
-    unsigned int const* Node = reinterpret_cast<unsigned int const*>(*Sentinel);
-    while (Node != Sentinel) {
-        // node[0x10] = player ID at offset 0x40 bytes (0x10 dwords)
-        if (Node[0x10] != ExcludeId) {
-            Count++;
-        }
-        // Advance to next node: node = *node (first dword = next pointer)
-        Node = reinterpret_cast<unsigned int const*>(*Node);
+    const SystemPlayerNode* const Sentinel = PlayerListHead;
+    for (const SystemPlayerNode* Node = Sentinel->Next; Node != Sentinel; Node = Node->Next) {
+        if (Node->View.PlayerId != ExcludeId)
+            ++Count;
     }
     return Count;
 }
@@ -6143,7 +6130,7 @@ void StarSystem::remove_player(unsigned int SessionId)
     //       .text:06d0874e  3bf0    CMP  ESI,EAX / JZ 06d08788
     //       .text:06d08753  395e40  CMP  [ESI + 0x40],EBX   ; View.PlayerId == sid?
     //       .text:06d08758  8b36    MOV  ESI,[ESI] / CMP ESI,EAX / JNZ 06d08753
-    SystemPlayerNode* const Sentinel = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Sentinel = PlayerListHead;
     // KNOWN CRASH (intentional, retail-faithful): if this faults on a garbage
     // Sentinel and the call came from PlayerDB_LeaveSystem, `this` is SysMap's
     // unconstructed head node -- a SysMap miss (bad universe.ini system id).
@@ -6281,7 +6268,7 @@ bool StarSystem::activate_object(GameObject* Obj, bool bOn, unsigned int Index)
 
     // .text:06d0d928 .. 06d0d971 -- every player node; FUN_06cf73d0 on node+8
     // only when there is no solar, IClient +0xe0 (SendServerActivateObject) with node+0x40.
-    SystemPlayerNode* const Sentinel = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Sentinel = PlayerListHead;
     for (SystemPlayerNode* Node = Sentinel->Next; Node != Sentinel; Node = Node->Next)
     {
         if (Solar == nullptr && !SystemPlayerView_IsObjectVisible(&Node->View, Obj))
@@ -6359,8 +6346,8 @@ void StarSystem::send_tractor_objects(unsigned int const& SkipPlayerId, XTractor
 {
     // .text:06d0e7b8 .. 06d0e7c8 / 06d0e8a1 .. 06d0e8ae -- every player node,
     // the sentinel re-read from +0xc on each step.
-    for (SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(PlayerListHead)->Next;
-         Node != static_cast<SystemPlayerNode*>(PlayerListHead); Node = Node->Next)
+    for (SystemPlayerNode* Node = PlayerListHead->Next;
+         Node != PlayerListHead; Node = Node->Next)
     {
         // .text:06d0e7d7 .. 06d0e7e0 -- the player named by *SkipPlayerId is skipped.
         if (Node->View.PlayerId == SkipPlayerId)
@@ -6476,8 +6463,8 @@ void StarSystem::tractor_loot(::Loot* LootObj, EqObj* Ship, unsigned int Space, 
 
     // .text:06d0eec5 .. 06d0ef09 -- every player node that sees the ship
     // (FUN_06cf7370): IClient +0x100 (SendServerItemTractored) with node+0x40.
-    for (SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(PlayerListHead)->Next;
-         Node != static_cast<SystemPlayerNode*>(PlayerListHead); Node = Node->Next)
+    for (SystemPlayerNode* Node = PlayerListHead->Next;
+         Node != PlayerListHead; Node = Node->Next)
     {
         if (!SystemPlayerView_IsObjectIdVisible(&Node->View, Tractored.Field_0x04))
             continue;
@@ -6584,8 +6571,8 @@ void StarSystem::use_item(GameObject* Obj, unsigned short EquipId, int Count)
 
     // .text:06d0f06b .. 06d0f0ad -- every player node that sees the object
     // (FUN_06cf7370): IClient +0x104 (SendServerUseItem) with node+0x40.
-    for (SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(PlayerListHead)->Next;
-         Node != static_cast<SystemPlayerNode*>(PlayerListHead); Node = Node->Next)
+    for (SystemPlayerNode* Node = PlayerListHead->Next;
+         Node != PlayerListHead; Node = Node->Next)
     {
         if (!SystemPlayerView_IsObjectIdVisible(&Node->View, Rec.Field_0x00))
             continue;
@@ -6630,8 +6617,8 @@ void StarSystem::sp_obj_update(SSPObjUpdateInfo const& Info, unsigned int Sessio
 
     // .text:06d0bc69 .. 06d0bc99 -- every player node but the sender's
     // (node+0x40 == SessionId skipped): FUN_06cf65b0 on the view at node+8.
-    for (SystemPlayerNode* Player = static_cast<SystemPlayerNode*>(PlayerListHead)->Next;
-         Player != static_cast<SystemPlayerNode*>(PlayerListHead); Player = Player->Next)
+    for (SystemPlayerNode* Player = PlayerListHead->Next;
+         Player != PlayerListHead; Player = Player->Next)
     {
         if (Player->View.PlayerId == SessionId)
             continue;
@@ -7201,7 +7188,7 @@ GameObject* StarSystem::load_object(INI_Reader& Reader)
     Cs->enable_collisions_r(true);
 
     // .text:06d0a623 .. 06d0a66f -- every player of this system.
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
     {
         Req.bMarkedBy = Wrapper->is_marked_by(Player->View.PlayerId) ? 1u : 0u;  // +0xa8
@@ -7366,7 +7353,7 @@ GameObject* StarSystem::load_object(INI_Reader& Reader)
         Cs->enable_collisions_r(true);
 
     // .text:06d0adb1 .. 06d0adf0 -- every player of this system but the owner.
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
     {
         if (Player->View.PlayerId == Copy.OwnerPlayer)
@@ -7406,7 +7393,7 @@ void StarSystem::add_player(unsigned int SessionId)
     // (FUN_06d0f330, .text:06d0f330 -- `MOV ECX,[EAX+4]` on the position node
     // with no test). The StarSystem constructor always allocates it
     // (.text:06d06d17 FUN_06d0f3e0(0,0)).
-    SystemPlayerNode* const Sentinel = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Sentinel = PlayerListHead;
 
     // .text:06d07e8a  std::list<Observer>::insert(end(), Observer(SessionId)).
     // Retail builds the element on the stack first (.text:06d07e69 PUSH EBP /
@@ -8230,7 +8217,7 @@ void SystemPlayerView_SendGroupChange(Observer* View, unsigned int ObjId)
 // DelMember (.text:06d5bb3e).
 void StarSystem_SendGroupChange(StarSystem& System, unsigned int ObjId)
 {
-    SystemPlayerNode* const Sentinel = static_cast<SystemPlayerNode*>(System.PlayerListHead);
+    SystemPlayerNode* const Sentinel = System.PlayerListHead;
     for (SystemPlayerNode* Node = Sentinel->Next; Node != Sentinel; Node = Node->Next)
         SystemPlayerView_SendGroupChange(&Node->View, ObjId);
 }
@@ -8288,8 +8275,8 @@ void SystemPlayerView_SendRemoteCargoUpdate(Observer* View, GameObject* Obj)
 //   06d0b14a .. 06d0b14f  next; the head is re-read each round
 void StarSystem_SendRemoteCargoUpdate(StarSystem& System, GameObject* Obj)
 {
-    for (SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(System.PlayerListHead)->Next;
-         Node != static_cast<SystemPlayerNode*>(System.PlayerListHead); Node = Node->Next)
+    for (SystemPlayerNode* Node = System.PlayerListHead->Next;
+         Node != System.PlayerListHead; Node = Node->Next)
     {
         if (Obj->csimple()->OwnerPlayer != Node->View.PlayerId)
             SystemPlayerView_SendRemoteCargoUpdate(&Node->View, Obj);
@@ -8328,7 +8315,7 @@ void StarSystem_CollectCreatedOwners(StarSystem* System, unsigned int PlayerId,
                                      std::set<unsigned int>* Owners)
 {
     // .text:06d0f190 / .text:06d0f193 -- head = [this+0xc], node = [head].
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(System->PlayerListHead);
+    SystemPlayerNode* const Head = System->PlayerListHead;
     for (SystemPlayerNode* Node = Head->Next; Node != Head; Node = Node->Next) {
         // .text:06d0f1a0 -- CMP [node+0x40],id; node+0x40 == View.PlayerId.
         if (Node->View.PlayerId == PlayerId) {
@@ -9065,8 +9052,8 @@ SrvAsteroid::MedMine* StarSystem::create_med_mine(unsigned int const& ObjId)
 void StarSystem::send_mine_explosion(FMineExplosion const& Rec)
 {
     FMineExplosion Local = Rec;
-    SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(PlayerListHead)->Next;
-    while (Node != static_cast<SystemPlayerNode*>(PlayerListHead)) {
+    SystemPlayerNode* Node = PlayerListHead->Next;
+    while (Node != PlayerListHead) {
         SystemPlayerView_SendMineExplosion(&Node->View, &Local);
         Node = Node->Next;
     }
@@ -9462,8 +9449,8 @@ void StarSystem::create_loot(unsigned int SourceObjId, int Mode, FLootRecord con
 
     // .text:06d08dbe .. 06d08deb -- every player view of this system:
     // FUN_06cf6c50(&Request, &Spawned) on node+8.
-    SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(PlayerListHead)->Next;
-    while (Node != static_cast<SystemPlayerNode*>(PlayerListHead)) {
+    SystemPlayerNode* Node = PlayerListHead->Next;
+    while (Node != PlayerListHead) {
         GameObject* const* const First = Spawned.empty() ? nullptr : &Spawned[0];
         GameObject* const* const Last = First + Spawned.size();
         SystemPlayerView_CreateLootForPlayer(&Node->View, &Request, First, Last);
@@ -9566,7 +9553,7 @@ void StarSystem::create_mine(FServerLaunchRecord const& Rec)
     Info.Field_0x44 = 0u;                                           // .text:06d0916d
 
     // .text:06d09225 .. 06d0924a -- every player view: FUN_06cf6d60.
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
         SystemPlayerView_CreateMineForPlayer(&Player->View, &Info, Obj);
 }
@@ -9648,7 +9635,7 @@ void StarSystem::create_counter_measure(FServerLaunchRecord const& Rec)
     Info.Field_0x44 = 0u;
 
     // Every player view: FUN_06cf6bc0.
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
         SystemPlayerView_CreateCounterForPlayer(&Player->View, &Info, Obj);
 }
@@ -9739,7 +9726,7 @@ void StarSystem::create_guided(FServerLaunchRecord const& Rec)
     Info.Pad36 = 0;
 
     // .text:06d09918 .. 06d09947 -- every player view: FUN_06cf6cf0.
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
     {
         GameObject* const* const First = &Spawned[0];
@@ -9979,8 +9966,8 @@ void StarSystem::send_comm(unsigned int SenderId, unsigned int ReceiverId, unsig
         SenderPos = Sender->get_position();                                  // .text:06d0db68
     }
 
-    for (SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(PlayerListHead)->Next;
-         Node != static_cast<SystemPlayerNode*>(PlayerListHead); Node = Node->Next)
+    for (SystemPlayerNode* Node = PlayerListHead->Next;
+         Node != PlayerListHead; Node = Node->Next)
     {
         unsigned int const PlayerId = Node->View.PlayerId;                   // .text:06d0db90
         if (!Players.is_valid(PlayerId))
@@ -10024,7 +10011,7 @@ void StarSystem::send_comm(unsigned int SenderId, unsigned int ReceiverId, unsig
 // (DAT_06d8fb14) with &node+0x40 -- the view's PlayerId -- and the record.
 void StarSystem::broadcast_fuse(FServerBurnFuseInfo const& Info)
 {
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Node = Head->Next; Node != Head; Node = Node->Next)
     {
         if (!SystemPlayerView_IsObjectIdVisible(&Node->View, Info.ObjectId))
@@ -10055,7 +10042,7 @@ void StarSystem::broadcast_fuse(FServerBurnFuseInfo const& Info)
 void StarSystem::notify_activate_equip(unsigned int const& ObjId, unsigned short const& EquipId,
                                        bool bActivate, int const& SourceClient)
 {
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Node = Head->Next; Node != Head; Node = Node->Next)
     {
         if (Node->View.PlayerId == static_cast<unsigned int>(SourceClient))
@@ -10078,7 +10065,7 @@ void StarSystem::notify_activate_equip(unsigned int const& ObjId, unsigned short
 void StarSystem::notify_cruise(unsigned int const& ObjId, bool bEngage, bool bArg2,
                                int const& SourceClient)
 {
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Node = Head->Next; Node != Head; Node = Node->Next)
     {
         if (Node->View.PlayerId == static_cast<unsigned int>(SourceClient))
@@ -10099,7 +10086,7 @@ void StarSystem::notify_cruise(unsigned int const& ObjId, bool bEngage, bool bAr
 // .text:06d0e655. The record is XActivateThrusters.
 void StarSystem::notify_thrusters(unsigned int const& ObjId, bool bActivate, int const& SourceClient)
 {
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Node = Head->Next; Node != Head; Node = Node->Next)
     {
         if (Node->View.PlayerId == static_cast<unsigned int>(SourceClient))
@@ -10136,7 +10123,7 @@ void StarSystem::notify_set_target(unsigned int const& ObjId, unsigned short con
                                    int const& SourceClient)
 {
     GameObject* const Obj = Server_LookupGameObject(ObjId);
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Node = Head->Next; Node != Head; Node = Node->Next)
     {
         if (Node->View.PlayerId == static_cast<unsigned int>(SourceClient))
@@ -10184,7 +10171,7 @@ void StarSystem::notify_jettison(GameObject* Obj, unsigned short EquipId, int Co
     Record.ItemId = EquipId;
     Record.Count = static_cast<unsigned int>(Count);
 
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Node = Head->Next; Node != Head; Node = Node->Next)
     {
         if (!SystemPlayerView_IsObjectIdVisible(&Node->View, ObjId))
@@ -10223,7 +10210,7 @@ void StarSystem::notify_fire_weapon(unsigned int const& ObjId, std::vector<unsig
     // .text:06d0e478 .. 06d0e4b5 -- every player view but SourceClient's
     // (node +0x40) that can see the shooter (FUN_06cf7370): IClient slot 0
     // (FLPACKET_COMMON_FIREWEAPON) with the player id and the record.
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
     {
         if (Player->View.PlayerId == static_cast<unsigned int>(SourceClient))
@@ -10290,7 +10277,7 @@ void StarSystem::complete_dock(GameObject* ShipObj, GameObject* Dock)
 
     // .text:06d0ca8a .. 06d0cac8 -- every player view hears that the ship left
     // the system for the dock; both ids are fetched afresh per player.
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
     {
         unsigned int const DockId = Dock->get_id();
@@ -10378,7 +10365,7 @@ void StarSystem::arrive_ship(GameObject* Obj, GameObject* JumpObj, Vector const&
     Server_MatrixToQuat(Record.Orientation, Orient);                // .text:06d0ccc9 .. 06d0ccf1
 
     // .text:06d0cd10 .. 06d0cd4b -- every player view that can see Obj.
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Node = Head->Next; Node != Head; Node = Node->Next)
     {
         if (!SystemPlayerView_IsObjectVisible(&Node->View, Obj))   // FUN_06cf73d0
@@ -10394,7 +10381,7 @@ void StarSystem::remove_ship(GameObject* Obj, PhySys::CreateParms* OutParms)
     unsigned int const Owner = Obj->csimple()->OwnerPlayer;
 
     // .text:06d0d023 .. 06d0d045 -- every view but the owner's.
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
     {
         if (Player->View.PlayerId == Owner)
@@ -10463,7 +10450,7 @@ void StarSystem::add_ship(GameObject* Obj, PhySys::CreateParms* Parms, Vector co
         CShipCreateInfo_Fill(&Info, Cs);                            // FUN_06d07690
 
     // .text:06d0d25e .. 06d0d28c -- every player view.
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
     {
         Info.bMarkedBy = Obj->is_marked_by(Player->View.PlayerId) ? 1 : 0;   // FUN_06cef450
@@ -10585,7 +10572,7 @@ void StarSystem::notify_go_tradelane(unsigned int ShipId, unsigned int EntranceI
     Record.TradelaneRing1 = EntranceId;
     Record.TradelaneRing2 = ExitId;
     Record.Field_0x0c = bFastExit;
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
     {
         if (SkipPlayer == Player->View.PlayerId)
@@ -10672,7 +10659,7 @@ void StarSystem::notify_stop_tradelane(unsigned int ShipId, unsigned int Entranc
         Behavior->Slot00(&LaneEvent);
     }
 
-    SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Head = PlayerListHead;
     for (SystemPlayerNode* Player = Head->Next; Player != Head; Player = Player->Next)
     {
         if (SkipPlayer == Player->View.PlayerId)
@@ -10810,8 +10797,8 @@ void StarSystem::on_object_destroyed(GameObject* Obj, int Kind)
         // ends only at the sentinel.
         // The next node is read AFTER the call (06d0b24f `MOV ESI,[ESI]`) and
         // the sentinel is re-read from +0xc on every step (06d0b251).
-        for (SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(PlayerListHead)->Next;
-             Node != static_cast<SystemPlayerNode*>(PlayerListHead); Node = Node->Next) {
+        for (SystemPlayerNode* Node = PlayerListHead->Next;
+             Node != PlayerListHead; Node = Node->Next) {
             // .text:06d0b24a  LEA ECX,[ESI+0x8] -- the EMBEDDED element.
             SystemPlayerView_OnObjectDestroyed(&Node->View, Obj, Kind);
         }
@@ -11006,7 +10993,7 @@ unsigned short StarSystem::add_cargo(GameObject* Obj, unsigned int ArchId,
         // .text:06d0eb92 MOV ESI,[ESI] / CMP ESI,[EBX+0xc]: head->next until the
         // sentinel, no null tests, and DAT_06d8fb14 is loaded untested
         // (.text:06d0eb6d).
-        SystemPlayerNode* const Sentinel = static_cast<SystemPlayerNode*>(PlayerListHead);
+        SystemPlayerNode* const Sentinel = PlayerListHead;
         {
             for (SystemPlayerNode* Node = Sentinel->Next;
                  Node != Sentinel; Node = Node->Next) {
@@ -11094,8 +11081,8 @@ void StarSystem::remove_cargo(GameObject* Obj, unsigned short EquipId, int Count
     // .text:06d0eceb .. .text:06d0ed2e -- every player node (sentinel re-read
     // from +0xc each step), gated on FUN_06cf73d0 (the object visibility test),
     // IClient slot 86 (+0x158).
-    for (SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(PlayerListHead)->Next;
-         Node != static_cast<SystemPlayerNode*>(PlayerListHead); Node = Node->Next) {
+    for (SystemPlayerNode* Node = PlayerListHead->Next;
+         Node != PlayerListHead; Node = Node->Next) {
         // .text:06d0ecf9  LEA ECX,[ESI+0x8] / CALL FUN_06cf73d0.
         if (!SystemPlayerView_IsObjectVisible(&Node->View, Obj))
             continue;
@@ -11162,7 +11149,7 @@ void StarSystem::unload()
     // end()) on the player list at +0x08. Per node (.text:06d0f3a2 ..
     // 06d0f3cd): unlink, the view's own destructor through its vtable slot 0
     // with flag 0, operator delete on the node, --size.
-    SystemPlayerNode* const Sentinel = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Sentinel = PlayerListHead;
     SystemPlayerNode* View = Sentinel->Next;
     while (View != Sentinel) {
         SystemPlayerNode* const Node = View;
@@ -11229,7 +11216,7 @@ void StarSystem::unload()
 // FUN_06d0f3e0(0, 0) (.text:06d0f3e0): operator new(0x50) with both links on
 // the node itself -- the player list's sentinel. 0x50 is a full node
 // (SystemPlayerNode): MSVC6's _Buynode allocates the value too.
-static void* StarSystem_NewPlayerSentinel()
+static SystemPlayerNode* StarSystem_NewPlayerSentinel()
 {
     SystemPlayerNode* const Node =
         static_cast<SystemPlayerNode*>(::operator new(sizeof(SystemPlayerNode)));
@@ -11240,7 +11227,7 @@ static void* StarSystem_NewPlayerSentinel()
 
 // .text:06d06d26 .. 06d06d36 (constructor) and FUN_06d10aa0 (copy): operator
 // new(0x20), self-linked -- the dock queue's sentinel.
-static void* StarSystem_NewDockSentinel()
+static SystemDockNode* StarSystem_NewDockSentinel()
 {
     SystemDockNode* const Node =
         static_cast<SystemDockNode*>(::operator new(sizeof(SystemDockNode)));
@@ -11341,8 +11328,8 @@ StarSystem::StarSystem(StarSystem const& Other)
     // = node, node->Prev->Next = node, the element copy-constructed at node+8,
     // ++size.
     {
-        SystemPlayerNode* const End = static_cast<SystemPlayerNode*>(PlayerListHead);
-        SystemPlayerNode* const SrcEnd = static_cast<SystemPlayerNode*>(Other.PlayerListHead);
+        SystemPlayerNode* const End = PlayerListHead;
+        SystemPlayerNode* const SrcEnd = Other.PlayerListHead;
         for (SystemPlayerNode* Src = SrcEnd->Next; Src != SrcEnd; Src = Src->Next) {
             SystemPlayerNode* const Node =
                 static_cast<SystemPlayerNode*>(::operator new(sizeof(SystemPlayerNode)));
@@ -11358,8 +11345,8 @@ StarSystem::StarSystem(StarSystem const& Other)
     // FUN_06d10a30 (.text:06d10a50 .. 06d10a91): the same over 0x20-byte nodes
     // with FUN_06d0f830, FSystemDockEntry's copy constructor.
     {
-        SystemDockNode* const End = static_cast<SystemDockNode*>(ObjectListHead);
-        SystemDockNode* const SrcEnd = static_cast<SystemDockNode*>(Other.ObjectListHead);
+        SystemDockNode* const End = ObjectListHead;
+        SystemDockNode* const SrcEnd = Other.ObjectListHead;
         for (SystemDockNode* Src = SrcEnd->Next; Src != SrcEnd; Src = Src->Next) {
             SystemDockNode* const Node =
                 static_cast<SystemDockNode*>(::operator new(sizeof(SystemDockNode)));
@@ -11410,14 +11397,14 @@ StarSystem::~StarSystem()
     VectorEnd = nullptr;
     VectorCapacity = nullptr;
 
-    SystemDockNode* const DockHead = static_cast<SystemDockNode*>(ObjectListHead);
+    SystemDockNode* const DockHead = ObjectListHead;
     erase_docks(DockHead->Next, DockHead);
     ::operator delete(ObjectListHead);
     ObjectListHead = nullptr;
     ObjectListSize = 0;
 
     // FUN_06d0f230 (.text:06d0f240 .. 06d0f284).
-    SystemPlayerNode* const Sentinel = static_cast<SystemPlayerNode*>(PlayerListHead);
+    SystemPlayerNode* const Sentinel = PlayerListHead;
     SystemPlayerNode* Node = Sentinel->Next;
     while (Node != Sentinel) {
         SystemPlayerNode* const Current = Node;
@@ -11747,7 +11734,7 @@ void StarSystem::queue_dock(GameObject* Object, GameObject* Target,
     // `EDI = ESI->Prev`, operator new(0x20), node->Next = sentinel,
     // node->Prev = EDI (the node itself when EDI is null), sentinel->Prev =
     // node, node->Prev->Next = node: a push_back.
-    SystemDockNode* const Sentinel = static_cast<SystemDockNode*>(ObjectListHead);
+    SystemDockNode* const Sentinel = ObjectListHead;
     SystemDockNode* const Node =
         static_cast<SystemDockNode*>(::operator new(sizeof(SystemDockNode)));
     Node->Next = Sentinel;

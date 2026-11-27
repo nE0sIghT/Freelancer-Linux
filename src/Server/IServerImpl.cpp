@@ -3475,7 +3475,7 @@ static void StarSystem_SendChangedAffiliations(StarSystem* Sys)
         if (Ship != 0)
         {
             GameObject* const Obj = Server_LookupGameObject(Ship);
-            SystemPlayerNode* const Head = static_cast<SystemPlayerNode*>(Sys->PlayerListHead);
+            SystemPlayerNode* const Head = Sys->PlayerListHead;
             for (SystemPlayerNode* Node = Head->Next; Node != Head; Node = Node->Next)
             {
                 if (SystemPlayerView_IsObjectVisible(&Node->View, Obj))
@@ -3536,8 +3536,8 @@ static void StarSystem_UpdateNearShips(StarSystem* Sys, float Step)
     // Geometry::Sphere and FSpatialQueryResult.
     ISpatialPartition* const Partition = static_cast<ISpatialPartition*>(Bucket);
 
-    for (SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(Sys->PlayerListHead)->Next;
-         Node != static_cast<SystemPlayerNode*>(Sys->PlayerListHead);
+    for (SystemPlayerNode* Node = Sys->PlayerListHead->Next;
+         Node != Sys->PlayerListHead;
          Node = Node->Next)
     {
         unsigned int const ShipId = Players[Node->View.PlayerId].ship_object_id;
@@ -3896,8 +3896,8 @@ static unsigned int StarSystem_Update(StarSystem* Sys, float Dt)
                 // .text:06d0c1d6 .. .text:06d0c1e4 -- walk from the sentinel's
                 // Next; the end test re-reads `[this+0x18]` every pass
                 // (.text:06d0c33f .. .text:06d0c348).
-                SystemDockNode* Node = static_cast<SystemDockNode*>(Sys->ObjectListHead)->Next;
-                while (Node != static_cast<SystemDockNode*>(Sys->ObjectListHead))
+                SystemDockNode* Node = Sys->ObjectListHead->Next;
+                while (Node != Sys->ObjectListHead)
                 {
                     // .text:06d0c1f0 .. .text:06d0c20c -- both watchers back to
                     // their wrappers.
@@ -3932,8 +3932,8 @@ static unsigned int StarSystem_Update(StarSystem* Sys, float Dt)
                         // re-read through vtable +0x20 for each view
                         // (.text:06d0c26b); Arg3 is `LEA EBP,[EBX+0x18]`, the
                         // entry's BaseId, by address.
-                        SystemPlayerNode* View = static_cast<SystemPlayerNode*>(Sys->PlayerListHead)->Next;
-                        while (View != static_cast<SystemPlayerNode*>(Sys->PlayerListHead))
+                        SystemPlayerNode* View = Sys->PlayerListHead->Next;
+                        while (View != Sys->PlayerListHead)
                         {
                             unsigned int ObjId = Obj->get_id();
                             SystemPlayerView_OnObjectLanded(&View->View, &ObjId, &TargetId,
@@ -3998,7 +3998,7 @@ static unsigned int StarSystem_Update(StarSystem* Sys, float Dt)
                 // local list; .text:06d0c3b1 .. .text:06d0c3c3 -- FUN_06d0f410
                 // empties the dock queue, [begin, end).
                 Landed.clear();
-                SystemDockNode* const DockHead = static_cast<SystemDockNode*>(Sys->ObjectListHead);
+                SystemDockNode* const DockHead = Sys->ObjectListHead;
                 Sys->erase_docks(DockHead->Next, DockHead);
                 // .text:06d0c3e4 / .text:06d0c3ee -- the second (empty) erase
                 // and the sentinel's operator delete: Landed's destructor.
@@ -4050,8 +4050,8 @@ static unsigned int StarSystem_Update(StarSystem* Sys, float Dt)
     // [ESP+0x48]:[ESP+0x44]); the end test re-reads the head [this+0xc].
     if (Sys->PlayerListSize != 0)
     {
-        for (SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(Sys->PlayerListHead)->Next;
-             Node != static_cast<SystemPlayerNode*>(Sys->PlayerListHead); Node = Node->Next)
+        for (SystemPlayerNode* Node = Sys->PlayerListHead->Next;
+             Node != Sys->PlayerListHead; Node = Node->Next)
         {
             SystemPlayerView_Update(&Node->View, Target);
         }
