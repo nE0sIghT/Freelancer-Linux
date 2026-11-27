@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 // The helpers FUN_0059e300 (Win3DDrawAll, win3d.cpp) calls around its draw loop.
 //
 // The raw-offset renderable registry that used to live here (RegisterRenderable /
@@ -22,7 +24,7 @@ struct FImmedVertex
     float X;             // +0x00
     float Y;             // +0x04
     float Z;             // +0x08
-    unsigned long Color; // +0x0c
+    std::uint32_t Color; // +0x0c
 };
 
 // The immediate line batchers DAT_0067dd90 (A, the wire controls' lines, drawn through the

@@ -28,11 +28,12 @@
 
 int G_DrawCallCount = 0;
 
-static_assert(sizeof(FImmedVertex) == 0x10, "FImmedVertex is 0x10 bytes");
-static_assert(offsetof(FImmedBatcher, VertBase) == 0x0c, "immed VertBase");
-static_assert(offsetof(FImmedBatcher, VertCount) == 0x1c, "immed VertCount");
-static_assert(offsetof(FImmedBatcher, Dirty) == 0x24, "immed Dirty");
-static_assert(sizeof(FImmedBatcher) == 0x28, "FImmedBatcher is 0x28 bytes");
+static_assert(sizeof(FImmedVertex) == 0x10);
+static_assert(offsetof(FImmedVertex, Color) == 0x0c);
+static_assert(offsetof(FImmedBatcher, VertBase) == (sizeof(void*) == 4 ? 0x0c : 0x18));
+static_assert(offsetof(FImmedBatcher, VertCount) == (sizeof(void*) == 4 ? 0x1c : 0x38));
+static_assert(offsetof(FImmedBatcher, Dirty) == (sizeof(void*) == 4 ? 0x24 : 0x40));
+static_assert(sizeof(FImmedBatcher) == (sizeof(void*) == 4 ? 0x28 : 0x48));
 
 // Static initializers LAB_005a28c0 / LAB_005a2900: +0x00..+0x18 = 0, Dirty (+0x24) = 1,
 // +0x25 = 0; +0x1c / +0x20 are not written (zero .bss).
@@ -43,6 +44,9 @@ FImmedBatcher G_ImmedBatchB = {nullptr, nullptr, nullptr, nullptr, nullptr, null
 
 namespace
 {
+    constexpr int kImmedVertexCapacity = 0xc00;
+    constexpr int kImmedIndexCapacity = 0x1800;
+
     // DAT_006105b5 — XC default 1; forces TSS COLOROP/ALPHAOP on in FUN_00417f10.
     unsigned char G_UiOverlayForceTss = 1;
 
@@ -154,10 +158,10 @@ namespace
         Desc.Flags = 2;
         Desc.Position.Base = reinterpret_cast<unsigned char const*>(Batch->VertBase);
         Desc.Position.ByteSize = 0xc;
-        Desc.Position.Stride = 0x10;
-        Desc.Diffuse.Base = reinterpret_cast<unsigned char const*>(Batch->VertBase) + 0xc;
-        Desc.Diffuse.ByteSize = 4;
-        Desc.Diffuse.Stride = 0x10;
+        Desc.Position.Stride = sizeof(FImmedVertex);
+        Desc.Diffuse.Base = reinterpret_cast<unsigned char const*>(&Batch->VertBase->Color);
+        Desc.Diffuse.ByteSize = sizeof(FImmedVertex::Color);
+        Desc.Diffuse.Stride = sizeof(FImmedVertex);
         Desc.SrcFvf = 0x42;
         Desc.SrcCount = static_cast<unsigned int>(Batch->VertCount);
 
@@ -203,8 +207,8 @@ namespace
     // null is queried from DALib::Pipeline (slot 0). The query results are not read.
     void CreateImmedBatch(FImmedBatcher* Batch)
     {
-        Batch->VertBase = static_cast<FImmedVertex*>(operator new(0xc000));
-        Batch->IndexBase = static_cast<unsigned short*>(operator new(0x3000));
+        Batch->VertBase = static_cast<FImmedVertex*>(operator new(kImmedVertexCapacity * sizeof(FImmedVertex)));
+        Batch->IndexBase = static_cast<unsigned short*>(operator new(kImmedIndexCapacity * sizeof(unsigned short)));
         Batch->VertCount = 0;
         Batch->IndexCount = 0;
         if (Batch->Vb == nullptr)
@@ -333,7 +337,8 @@ void ImmedBatchAddLine(FImmedBatcher* Batch, float const* A, float const* B,
     // FUN_005a2a40 (.text:005a2a40-005a2de0). 0x005a2a48..0x005a2ad3: 12 more indices reaching
     // 0x1800 or 8 more vertices reaching 0xc00 (signed JGE / JL) flush A, then B, then run the
     // FUN_005a29b0 body inline.
-    if (Batch->IndexCount + 12 >= 0x1800 || Batch->VertCount + 8 >= 0xc00)
+    if (Batch->IndexCount + 12 >= kImmedIndexCapacity ||
+        Batch->VertCount + 8 >= kImmedVertexCapacity)
     {
         FlushImmedBatch(&G_ImmedBatchA);
         FlushImmedBatch(&G_ImmedBatchB);
@@ -364,19 +369,21 @@ void ImmedBatchAddLine(FImmedBatcher* Batch, float const* A, float const* B,
 
     // 0x005a2c10..0x005a2dd7: eight vertices -- A, A + off, B, B + off, A, A - off, B, B - off,
     // off = (SinW, CosW, 0); the ends in Color, the offset ones in EdgeColor.
+    const auto PackedColor = static_cast<std::uint32_t>(Color);
+    const auto PackedEdgeColor = static_cast<std::uint32_t>(EdgeColor);
     FImmedVertex Vertices[8];
-    Vertices[0] = {A[0], A[1], A[2], Color};
+    Vertices[0] = {A[0], A[1], A[2], PackedColor};
     Vertices[1] = {static_cast<float>(static_cast<double>(A[0]) + SinW),
-                   static_cast<float>(static_cast<double>(A[1]) + CosW), A[2], EdgeColor};
-    Vertices[2] = {B[0], B[1], B[2], Color};
+                   static_cast<float>(static_cast<double>(A[1]) + CosW), A[2], PackedEdgeColor};
+    Vertices[2] = {B[0], B[1], B[2], PackedColor};
     Vertices[3] = {static_cast<float>(static_cast<double>(B[0]) + SinW),
-                   static_cast<float>(static_cast<double>(B[1]) + CosW), B[2], EdgeColor};
-    Vertices[4] = {A[0], A[1], A[2], Color};
+                   static_cast<float>(static_cast<double>(B[1]) + CosW), B[2], PackedEdgeColor};
+    Vertices[4] = {A[0], A[1], A[2], PackedColor};
     Vertices[5] = {static_cast<float>(static_cast<double>(A[0]) - SinW),
-                   static_cast<float>(static_cast<double>(A[1]) - CosW), A[2], EdgeColor};
-    Vertices[6] = {B[0], B[1], B[2], Color};
+                   static_cast<float>(static_cast<double>(A[1]) - CosW), A[2], PackedEdgeColor};
+    Vertices[6] = {B[0], B[1], B[2], PackedColor};
     Vertices[7] = {static_cast<float>(static_cast<double>(B[0]) - SinW),
-                   static_cast<float>(static_cast<double>(B[1]) - CosW), B[2], EdgeColor};
+                   static_cast<float>(static_cast<double>(B[1]) - CosW), B[2], PackedEdgeColor};
     for (int Index = 0; Index < 8; ++Index)
     {
         *Batch->VertCursor = Vertices[Index];

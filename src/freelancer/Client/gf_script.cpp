@@ -23,13 +23,13 @@
 #include <string.h>
 #include <cstring>
 
-static_assert(sizeof(FGfCameraSlot) == 0x40, "pool slot stride 0x40");
-static_assert(offsetof(FGfCameraSlot, Orient) == 0x10, "slot orientation +0x10");
-static_assert(offsetof(FGfCameraSlot, HalfFovXDeg) == 0x34, "slot fov +0x34");
-static_assert(offsetof(FGfCameraPool, Priority) == 0x4000, "pool priorities +0x4000");
-static_assert(offsetof(FGfCameraPool, bCanBeActive) == 0x4400, "pool flags +0x4400");
-static_assert(offsetof(FGfCameraPool, bOccupied) == 0x4500, "pool occupancy +0x4500");
-static_assert(offsetof(FGfCameraPool, ActiveIndex) == 0x4600, "pool active +0x4600");
+static_assert(sizeof(FGfCameraSlot) == (sizeof(void*) == 4 ? 0x40 : 0x48));
+static_assert(offsetof(FGfCameraSlot, Orient) == (sizeof(void*) == 4 ? 0x10 : 0x14));
+static_assert(offsetof(FGfCameraSlot, HalfFovXDeg) == (sizeof(void*) == 4 ? 0x34 : 0x38));
+static_assert(offsetof(FGfCameraPool, Priority) == (sizeof(void*) == 4 ? 0x4000 : 0x4800));
+static_assert(offsetof(FGfCameraPool, bCanBeActive) == (sizeof(void*) == 4 ? 0x4400 : 0x4c00));
+static_assert(offsetof(FGfCameraPool, bOccupied) == (sizeof(void*) == 4 ? 0x4500 : 0x4d00));
+static_assert(offsetof(FGfCameraPool, ActiveIndex) == (sizeof(void*) == 4 ? 0x4600 : 0x4e00));
 
 namespace
 {

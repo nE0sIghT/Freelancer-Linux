@@ -1012,17 +1012,7 @@ void FClientSimpleGameobj::SetWatchListed(int Unused, int bWatch)
 // EquippedObj
 // ===========================================================================
 
-namespace
-{
-    // The 0xc-byte node of the equip-FX list.
-    struct FEquipFxNode
-    {
-        FEquipFxNode* Next;
-        FEquipFxNode* Prev;
-        INotify* Wrapper;
-    };
-    static_assert(sizeof(FEquipFxNode) == 0xc, "equip-FX node 0xc");
-}
+static_assert(sizeof(FEquipFxListNode) == (sizeof(void*) == 4 ? 0x0c : 0x18));
 
 FEquippedFuseList::FEquippedFuseList(unsigned char InAllocatorByte)
 {
@@ -1064,7 +1054,7 @@ FEquipFxList::FEquipFxList(unsigned char InAllocatorByte)
     // Inlined in FUN_00532bc0: the allocator byte (0x00532bfc), the head operator_new(0xc) with
     // next = prev = itself (0x00532c02..0x00532c09), count 0 (0x00532c12).
     AllocatorByte = InAllocatorByte;
-    FEquipFxNode* const NewHead = static_cast<FEquipFxNode*>(::operator new(sizeof(FEquipFxNode)));
+    FEquipFxListNode* const NewHead = static_cast<FEquipFxListNode*>(::operator new(sizeof(FEquipFxListNode)));
     NewHead->Next = NewHead;
     NewHead->Prev = NewHead;
     Head = NewHead;
@@ -1076,11 +1066,11 @@ FEquipFxList::~FEquipFxList()
     // FUN_004a2d30 (0x004a2d30..0x004a2d7e, the shared pointer-list destructor): from
     // head->next up to the head -- next read first, unlink, the node freed (the wrapper it
     // points at is not touched), --count; then the head freed and head = count = 0.
-    FEquipFxNode* const ListHead = static_cast<FEquipFxNode*>(Head);
-    FEquipFxNode* Node = ListHead->Next;
+    FEquipFxListNode* const ListHead = static_cast<FEquipFxListNode*>(Head);
+    FEquipFxListNode* Node = ListHead->Next;
     while (Node != ListHead)
     {
-        FEquipFxNode* const Next = Node->Next;
+        FEquipFxListNode* const Next = Node->Next;
         Node->Prev->Next = Node->Next;
         Node->Next->Prev = Node->Prev;
         ::operator delete(Node);                                               // 0x004a2d54
