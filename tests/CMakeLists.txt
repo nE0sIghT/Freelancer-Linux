@@ -869,3 +869,9 @@ if(TARGET fl-common-objects)
   target_compile_options(native-ivp-vector PRIVATE -fms-extensions)
 endif()
 add_test(NAME native-ivp-vector COMMAND native-ivp-vector)
+
+if(TARGET freelancer-launcher)
+  add_test(NAME native-hd-pack-install COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/hd_pack_install.py")
+  set_tests_properties(native-hd-pack-install PROPERTIES TIMEOUT 20)
+endif()

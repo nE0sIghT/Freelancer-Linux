@@ -76,6 +76,21 @@ status and acceptance criterion. Existing native fixes must be recognized
 before porting overlapping patches. Gameplay changes need an explicit option
 or decision rather than silently becoming compatibility fixes.
 
+## Optional DATA pack installer backend
+
+`linux/tools/install_hd_pack.py` supplies installation/removal with pinned
+Git-blob identities, download-before-replace, original-file backups and receipts
+under the user's game installation. A pack can apply shared visual assets to
+both the base DATA and installed localized DATA variants. Resource-string
+containers need a separate conversion step and are not handled as executable
+modules by this DATA-only backend.
+
+Four synthetic functional fixtures cover install/restore, download failure,
+rollback after a replacement failure, and restoring overlapping packs in
+reverse order. This proves the backend operations on small synthetic files,
+not HD pack compatibility or game image quality. The real catalog and launcher
+pack-selection UI remain pending; no HD assets were added to this repository.
+
 ## What HD changes
 
 | Layer | What | Impact on the port |
