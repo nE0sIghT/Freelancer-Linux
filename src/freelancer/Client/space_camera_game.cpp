@@ -65,9 +65,17 @@ const float kGameCameraDefaultHalfFovXDeg = 35.0f;   // the literal 0x420c0000
 
 namespace
 {
-    // Retail keeps the object as its Watchable subobject, which sits 8 bytes into IObjRW.
-    // Both directions are spelled out inline at every use site rather than in a helper.
-    const int kWatchableOffset = 8;
+    CEqObj* GetShipObject(IObjRW* Object)
+    {
+        if (Object == nullptr)
+            return nullptr;
+
+        CObject* const Hull = static_cast<IObjInspectImpl*>(Object)->Object;
+        if (Hull == nullptr || (static_cast<unsigned>(Hull->ObjectClass) & 0x503u) != 0x503u)
+            return nullptr;
+
+        return static_cast<CEqObj*>(Hull);
+    }
 
     // .rdata 0x005dbfe8, the source path FUN_0051b4b0 / FUN_0051b500 hand FUN_00422610.
     const char kGamecamCpp[] = "E:\\FL\\Scratch\\Source\\Client\\space\\Gamecam.cpp";
@@ -305,14 +313,7 @@ bool GameCameraSetProperty(FGameCamera* Cam, const char* Key, const char* Value)
 
 bool GameCameraAttach(FGameCamera* Cam, void* Object)
 {
-    // 0x0051b3c0. Null unbinds; anything else is stored as its Watchable subobject.
-    // Retail then tail-jumps BaseWatcher::set_pointer (IAT); public set() is the same body
-    // after the same CMP-skip that 0x0051b3d5 already performed.
-    Watchable const* const Target =
-        (Object != nullptr)
-            ? reinterpret_cast<Watchable const*>(static_cast<unsigned char*>(Object) +
-                                                 kWatchableOffset)
-            : nullptr;
+    Watchable const* const Target = static_cast<IObjRW*>(Object);
 
     // 0x0051b3d5: re-pointing the watcher to what it already holds is skipped outright, so
     // re-attaching to the same object costs nothing and does not disturb the watcher chain.
@@ -325,23 +326,12 @@ bool GameCameraAttach(FGameCamera* Cam, void* Object)
 
 bool GameCameraHasNoTarget(const FGameCamera* Cam)
 {
-    // 0x005172f0. Retail loads the watcher, and when it is null jumps to a block that zeroes
-    // EAX and tests THAT -- so both a null watcher and a watcher holding exactly 8 (an IObjRW
-    // at address 0) report "empty". Reproduced rather than simplified because the second case
-    // is reachable in principle.
-    const unsigned char* const Raw =
-        reinterpret_cast<const unsigned char*>(Cam->Watched.target());
-    if (Raw == nullptr)
-        return true;
-    return (Raw - kWatchableOffset) == nullptr;
+    return Cam->Watched.target() == nullptr;
 }
 
-void* GameCameraGetTarget(const FGameCamera* Cam)
+IObjRW* GameCameraGetTarget(const FGameCamera* Cam)
 {
-    if (Cam->Watched.target() == nullptr)
-        return nullptr;
-    return const_cast<unsigned char*>(
-        reinterpret_cast<const unsigned char*>(Cam->Watched.target())) - kWatchableOffset;
+    return ObjRwFromWatchable(const_cast<Watchable*>(Cam->Watched.target()));
 }
 
 bool GameCameraActivate(FGameCamera* Cam, const int* ViewRect4)
@@ -370,30 +360,12 @@ void GameCameraApplyViewport(FGameCamera* Cam, const int* ViewRect4)
 
 void HudCameraAttach(FHudCamera* Cam, void* Object)
 {
-    // FUN_0051cbb0. The same watcher swap as GameCamera's 0x0051b3c0, inlined, with the same
-    // skip when the watcher already holds that Watchable.
-    BaseWatcher& Watched = Cam->Watched;
-    Watchable const* const Target =
-        (Object != nullptr)
-            ? reinterpret_cast<Watchable const*>(static_cast<unsigned char*>(Object) +
-                                                 kWatchableOffset)
-            : nullptr;
-    if (Target != Watched.target())
-        Watched.set(Target);
-
-    // 0x0051cbd3: the HUD is then retargeted from what the watcher now holds -- the IObjRW when
-    // it is a client ship (Gameobj +0x1c ManagerKind == 1), otherwise null. `watched - 8 == 0`
-    // also reads as null, exactly as at 0x0051cbdd.
-    IObjRW* HudTarget = nullptr;
-    const unsigned char* const Held = reinterpret_cast<const unsigned char*>(Watched.target());
-    if (Held != nullptr)
-    {
-        IObjRW* const Object8 =
-            reinterpret_cast<IObjRW*>(const_cast<unsigned char*>(Held - kWatchableOffset));
-        if (Object8 != nullptr && static_cast<FClientGameobj*>(Object8)->ManagerKind == 1)
-            HudTarget = Object8;
-    }
-    HudElementListSetTarget(HudTarget);   // 0x0051cbea, FUN_004c7330
+    // Retarget the HUD even when the camera already watches this object.
+    GameCameraAttach(Cam, Object);
+    IObjRW* const Held = GameCameraGetTarget(Cam);
+    IObjRW* const HudTarget =
+        Held != nullptr && static_cast<FClientGameobj*>(Held)->ManagerKind == 1 ? Held : nullptr;
+    HudElementListSetTarget(HudTarget);
 }
 
 void HudCameraApplyViewport(FHudCamera* Cam, const int* ViewRect4)
@@ -460,10 +432,8 @@ void HudCameraDerivedDeactivate(FHudCamera* Cam)
 
 void HudCameraDraw(FGameCamera* Cam)
 {
-    // FUN_0051daa0. 0x0051daa4..0x0051dab3: a watched object (and not the degenerate 8).
-    const unsigned char* const Held =
-        reinterpret_cast<const unsigned char*>(Cam->Watched.target());
-    if (Held == nullptr || Held - kWatchableOffset == nullptr)
+    // FUN_0051daa0. 0x0051daa4..0x0051dab3: a watched object.
+    if (GameCameraHasNoTarget(Cam))
         return;
 
     // 0x0051dab5..0x0051dacf: FUN_005792b0(6) [INTERFACE] and FUN_005792b0(10) HUD.
@@ -541,23 +511,17 @@ bool HudCameraOnEvent(FHudCamera* Cam, unsigned MsgId)
 
     // 0x0051d932..0x0051d944: the watched client object when it is a ship (+0x1c == 1), else
     // null -- which retail then dereferences, as the port does.
-    FClientGameobj* Ship = nullptr;
-    const unsigned char* const Held =
-        reinterpret_cast<const unsigned char*>(Cam->Watched.target());
-    if (Held != nullptr)
-    {
-        FClientGameobj* const Object = reinterpret_cast<FClientGameobj*>(
-            const_cast<unsigned char*>(Held - kWatchableOffset));
-        if (Object != nullptr && Object->ManagerKind == 1)
-            Ship = Object;
-    }
+    auto* const Object = static_cast<FClientGameobj*>(GameCameraGetTarget(Cam));
+    auto* const Ship = Object != nullptr && Object->ManagerKind == 1
+                           ? static_cast<FClientEquippedObj*>(Object)
+                           : nullptr;
 
     // 0x0051d948..0x0051d951: the object's slot 0x1cc with the record. For a ship that slot
     // is FUN_00544d70 in the one vtable that holds it (0x005dfd6c + 0x1cc = 0x005dff38, the
     // client Ship class FUN_00543380 builds); the port's client objects do not carry retail's
     // numbering there, so it is called directly -- the same devirtualisation cli_projectile_fx
     // uses for the ship's +0x34 fire slot.
-    CliShipHandleEquipUpdate((FClientEquippedObj*)Ship, &Record);
+    CliShipHandleEquipUpdate(Ship, &Record);
     return true;
 }
 
@@ -697,17 +661,7 @@ namespace
         // 0x0051ceb1..0x0051cef9: pass 3 -- the radar range: the player ship's first scanner
         // (CEquipManager::FindFirst(0x80000) on CShip + 0xe4, the ship pointer unchecked) or the
         // .data default.
-        CEqObj* PlayerShip = nullptr;
-        {
-            unsigned char* const Plus0c = reinterpret_cast<unsigned char*>(Player) + 0xc;
-            if (Plus0c != nullptr)
-            {
-                CEqObj* const EqObj = *reinterpret_cast<CEqObj**>(Plus0c + 4);
-                if (EqObj != nullptr &&
-                    (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
-                    PlayerShip = EqObj;
-            }
-        }
+        CEqObj* const PlayerShip = GetShipObject(Player);
         float RadarRange = kDefaultRadarRange;
         CEquip* const Scanner = PlayerShip->EquipManager.FindFirst(0x80000);
         if (Scanner != nullptr)
@@ -725,17 +679,7 @@ namespace
 
             // 0x0051cf39..0x0051cf6f: its ship (mask 0x503, else null -- read unchecked); only
             // while CEqObj +0x140 is below 1.0f (TEST AH,1 / JZ: a NaN passes).
-            CEqObj* Ship = nullptr;
-            {
-                unsigned char* const Plus0c = reinterpret_cast<unsigned char*>(Go) + 0xc;
-                if (Plus0c != nullptr)
-                {
-                    CEqObj* const EqObj = *reinterpret_cast<CEqObj**>(Plus0c + 4);
-                    if (EqObj != nullptr &&
-                        (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
-                        Ship = EqObj;
-                }
-            }
+            CEqObj* const Ship = GetShipObject(Go);
             if (Ship->CloakPercent >= 1.0f)
                 continue;
 
@@ -775,28 +719,8 @@ void HudCameraUpdate(FHudCamera* Cam, float DeltaSeconds)
 {
     // FUN_0051d070 (slot 0x6c, thiscall RET 4).
     //
-    // 0x0051d07b..0x0051d0b2: the watched object's CEqObj -- watcher - 8, its +0xc'd pointer's
-    // +0x4 (ObjRW + 0x10), the ship class mask 0x503 at CObject + 0x4c; anything else is null.
-    CEqObj* Ship = nullptr;
-    {
-        unsigned char* const Held = const_cast<unsigned char*>(
-            reinterpret_cast<const unsigned char*>(Cam->Watched.target()));
-        if (Held != nullptr)
-        {
-            unsigned char* const Object = Held - kWatchableOffset;
-            if (Object != nullptr)
-            {
-                unsigned char* const Plus0c = Object + 0xc;
-                if (Plus0c != nullptr)
-                {
-                    CEqObj* const EqObj = *reinterpret_cast<CEqObj**>(Plus0c + 4);
-                    if (EqObj != nullptr &&
-                        (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
-                        Ship = EqObj;
-                }
-            }
-        }
-    }
+    // 0x0051d07b..0x0051d0b2: get the ship hull of the watched client object.
+    CEqObj* const Ship = GetShipObject(GameCameraGetTarget(Cam));
 
     // 0x0051d0b4..0x0051d109: with a ship, control exclusion 4 (cinematic) drives the cursor
     // latch and the letterbox. Excluded: unless the local server tick is held (FUN_0042d730),
@@ -853,19 +777,14 @@ void HudCameraUpdate(FHudCamera* Cam, float DeltaSeconds)
         // 0x0051d1ee: FUN_0059df40(0x3006, 0, 0).
         Win3DBroadcast(0x3006u, 0u, 0u);
 
-        // The watched object again (watcher - 8, or null when the watcher is empty); its +4 is
-        // the adjustor whose slot 0x34 fires -- FUN_00534870, called directly here as
-        // cli_projectile_fx does (retail's slot numbering is not carried by the port's objects).
-        unsigned char* const Held = const_cast<unsigned char*>(
-            reinterpret_cast<const unsigned char*>(Cam->Watched.target()));
-        unsigned char* const Object = (Held != nullptr) ? Held - kWatchableOffset : nullptr;
+        IObjAffect* const FireInterface = GameCameraGetTarget(Cam);
 
         if (G_HudFireChanged != 0)
         {
             // 0x0051d201..0x0051d22b: the first frame after the key changed fires with no
             // hardpoint list at all.
             G_HudFireChanged = 0;
-            CliShipFireWeapons(Object + 4, nullptr, 0u, &Aim,
+            CliShipFireWeapons(FireInterface, nullptr, 0u, &Aim,
                                static_cast<int>(GetPlayerConnectionId()));   // DAT_00673344
         }
         else if (Ship != nullptr)
@@ -887,7 +806,7 @@ void HudCameraUpdate(FHudCamera* Cam, float DeltaSeconds)
                 Gun = CEGun::cast(Ship->EquipManager.Traverse(Walk));
             }
             if (Count != 0)
-                CliShipFireWeapons(Object + 4, HardpointIds, Count, &Aim,
+                CliShipFireWeapons(FireInterface, HardpointIds, Count, &Aim,
                                    static_cast<int>(GetPlayerConnectionId()));
         }
     }
@@ -976,10 +895,7 @@ void HudCameraUpdate(FHudCamera* Cam, float DeltaSeconds)
         // clamped to [0.1, 1], where dot is the normalised target direction against the nose
         // (minus the third column of the orientation). The ramp is NOT applied on this path.
         // Without a target the vector is left as clamped.
-        unsigned char* const Held = const_cast<unsigned char*>(
-            reinterpret_cast<const unsigned char*>(Cam->Watched.target()));
-        IObjRW* const Object =
-            reinterpret_cast<IObjRW*>((Held != nullptr) ? Held - kWatchableOffset : nullptr);
+        IObjRW* const Object = GameCameraGetTarget(Cam);
         IObjRW* Target = nullptr;
         Object->get_target(Target);
         if (Target != nullptr)
@@ -1062,19 +978,11 @@ void HudCameraUpdateShake(FHudCamera* Cam)
             G_CameraShakeAmount = 0.0f;
     }
 
-    // 0x0051db3c..0x0051db4b: only with a watched object (watcher - 8 non-null).
-    const unsigned char* const Held =
-        reinterpret_cast<const unsigned char*>(Cam->Watched.target());
+    // 0x0051db3c..0x0051db4b: only with a watched object.
+    IObjRW* const Held = GameCameraGetTarget(Cam);
     if (Held == nullptr)
         return;
-    if (Held - 8 == nullptr)
-        return;
-    // Retail reads the Ship Gameobj fields straight off that object. The port's watched object
-    // is its IObjInspect face; dynamic_cast is the port's own interface-to-object step (the same
-    // one GameobjJumpArmState makes), the downcast to the Ship class is unchecked, as retail's
-    // fixed offsets are.
-    FClientShipGameobj* const Ship = static_cast<FClientShipGameobj*>(dynamic_cast<FClientGameobj*>(
-        reinterpret_cast<IObjInspect*>(const_cast<unsigned char*>(Held - 8))));
+    auto* const Ship = static_cast<FClientShipGameobj*>(dynamic_cast<FClientGameobj*>(Held));
 
     // 0x0051db4d..0x0051db60: +0x18c bit 0 (a hull hit, set by slot 105 FUN_00545ed0 at
     // 0x00545f07) -> amplitude 0.02f (0x3ca3d70a), bit cleared.

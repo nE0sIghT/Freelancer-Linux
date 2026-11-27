@@ -41,7 +41,10 @@
 
 #include "common_goods.h"    // BaseWatcher — retail type at FGameCamera+0xc0
 
+#include <cstdint>
 #include <stddef.h>
+
+struct IObjRW;
 
 // Extra vtable slots the GameCamera layer adds past the base's twenty, with the retail
 // addresses of the implementations each concrete class installs. Only the ones marked below
@@ -116,7 +119,8 @@ struct FGameCamera : FSpaceCamera
     unsigned char  Pad0F7;
 };
 
-// The HUDCamera ctor's first own write is the vptr at +0xf8, so FGameCamera is exactly 0xf8.
+// The watcher follows the native camera base. The fields after it are fixed-width.
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(FGameCamera) == 0x0f8, "FGameCamera must be 0xf8");
 static_assert(offsetof(FGameCamera, Watched) == 0x0c0, "GC +0x0c0");
 static_assert(offsetof(FGameCamera, BaseHalfFovXDeg) == 0x0c8, "GC +0x0c8");
@@ -127,6 +131,18 @@ static_assert(offsetof(FGameCamera, FieldEC) == 0x0ec, "GC +0x0ec");
 static_assert(offsetof(FGameCamera, FieldF0) == 0x0f0, "GC +0x0f0");
 static_assert(offsetof(FGameCamera, bFlagF4) == 0x0f4, "GC +0x0f4");
 static_assert(offsetof(FGameCamera, bFlagF6) == 0x0f6, "GC +0x0f6");
+#else
+static_assert(sizeof(FGameCamera) == 0x108);
+static_assert(offsetof(FGameCamera, Watched) == 0xc8);
+static_assert(offsetof(FGameCamera, BaseHalfFovXDeg) == 0xd8);
+static_assert(offsetof(FGameCamera, VectorD0) == 0xe0);
+static_assert(offsetof(FGameCamera, Velocity) == 0xec);
+static_assert(offsetof(FGameCamera, Flags) == 0xf8);
+static_assert(offsetof(FGameCamera, FieldEC) == 0xfc);
+static_assert(offsetof(FGameCamera, FieldF0) == 0x100);
+static_assert(offsetof(FGameCamera, bFlagF4) == 0x104);
+static_assert(offsetof(FGameCamera, bFlagF6) == 0x106);
+#endif
 
 // FUN_0051ca80. Adds a SECOND base whose vptr lives at +0xf8. That base has exactly one virtual
 // method -- the abstract table at .rdata 0x005cbed8 holds a single _purecall thunk -- and the
@@ -156,10 +172,15 @@ struct FHudCamera : FGameCamera, EventHandler
     unsigned char PadFF;
 };
 
-// The RearView ctor's first own write is +0x100, so FHudCamera is exactly 0x100.
+#if INTPTR_MAX == INT32_MAX
 static_assert(sizeof(FHudCamera) == 0x100, "FHudCamera must be 0x100");
 static_assert(offsetof(FHudCamera, bFlagFC) == 0x0fc, "HC +0x0fc");
 static_assert(offsetof(FHudCamera, bFlagFE) == 0x0fe, "HC +0x0fe");
+#else
+static_assert(sizeof(FHudCamera) == 0x118);
+static_assert(offsetof(FHudCamera, bFlagFC) == 0x110);
+static_assert(offsetof(FHudCamera, bFlagFE) == 0x112);
+#endif
 
 // Single inheritance with the base first, so the subobject is always at offset zero. These
 // two spell that out where a chain of `.Base.Base` would only obscure the intent.
@@ -298,4 +319,4 @@ void CameraOrientFromForwardAndUp(float* Out, const float* M, const float* Up);
 
 // The IObjRW the watcher currently holds, or null. Retail spells this `watched - 8` inline at
 // every use site (0x005172fa, 0x0051b0e4, 0x0051b25d and others).
-void* GameCameraGetTarget(const FGameCamera* Cam);
+IObjRW* GameCameraGetTarget(const FGameCamera* Cam);
