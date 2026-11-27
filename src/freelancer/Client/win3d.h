@@ -135,6 +135,8 @@ private:
     Win3D& operator=(Win3D const&) = delete;
 };
 
+// The window tree and capture stack use native pointer members.
+#if __SIZEOF_POINTER__ == 4
 static_assert(sizeof(Win3D) == 0x7c, "retail Win3D is 0x7c bytes");
 static_assert(offsetof(Win3D, Parent) == 0x04, "Win3D +0x04 parent");
 static_assert(offsetof(Win3D, NextSibling) == 0x08, "Win3D +0x08 next sibling");
@@ -148,6 +150,23 @@ static_assert(offsetof(Win3D, Flags) == 0x6c, "Win3D +0x6c flags");
 static_assert(offsetof(Win3D, DrawLayer) == 0x70, "Win3D +0x70 draw layer");
 static_assert(offsetof(Win3D, HitPriority) == 0x74, "Win3D +0x74 hit priority");
 static_assert(offsetof(Win3D, DrawSubLayer) == 0x78, "Win3D +0x78 sub-layer");
+#else
+static_assert(sizeof(Win3D) == 0x98, "Win3D 0x98 on LP64 hosts");
+static_assert(offsetof(Win3D, Parent) == 0x08, "LP64 Win3D parent +0x08");
+static_assert(offsetof(Win3D, NextSibling) == 0x10, "LP64 Win3D next sibling +0x10");
+static_assert(offsetof(Win3D, ChildHead) == 0x18, "LP64 Win3D first child +0x18");
+static_assert(offsetof(Win3D, ClassName) == 0x20, "LP64 Win3D class name +0x20");
+static_assert(offsetof(Win3D, Name) == 0x2c, "LP64 Win3D name +0x2c");
+static_assert(offsetof(Win3D, CaptureNext) == 0x50, "LP64 Win3D capture link +0x50");
+static_assert(offsetof(Win3D, Orientation) == 0x58, "LP64 Win3D orientation +0x58");
+static_assert(offsetof(Win3D, Position) == 0x7c, "LP64 Win3D position +0x7c");
+static_assert(offsetof(Win3D, Flags) == 0x88, "LP64 Win3D flags +0x88");
+static_assert(offsetof(Win3D, DrawLayer) == 0x8c, "LP64 Win3D draw layer +0x8c");
+static_assert(offsetof(Win3D, HitPriority) == 0x90, "LP64 Win3D hit priority +0x90");
+static_assert(offsetof(Win3D, DrawSubLayer) == 0x94, "LP64 Win3D sub-layer +0x94");
+#endif
+
+static_assert(sizeof(FWin3DMouseEvent) == 0x8, "mouse event payload 0x8 at both widths");
 
 // Flag bits of Win3D::Flags (+0x6c).
 enum EWin3DFlags : unsigned char
