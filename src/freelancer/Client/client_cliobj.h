@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <cstddef>
+
 #include "common_cliobj.h"
 #include "common_id.h"
 
@@ -42,7 +44,8 @@ namespace Archetype
         T* Capacity;
     };
 
-    static_assert(sizeof(FCliVc6Vector<void*>) == 0x10, "VC6 vector header 0x10");
+    static_assert(offsetof(FCliVc6Vector<void*>, Begin) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+    static_assert(sizeof(FCliVc6Vector<void*>) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
     // MaterialLib path pair (stride 8). First dword is char* path into FUN_0041aa50 /
     // MaterialLib::Load — not a CreateID hash (RE doc correction). Arg is FUN_0041aa50's third
@@ -53,7 +56,8 @@ namespace Archetype
         unsigned Arg;
     };
 
-    static_assert(sizeof(FCliMaterialPathPair) == 8, "material path pair stride 8");
+    static_assert(offsetof(FCliMaterialPathPair, Arg) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+    static_assert(sizeof(FCliMaterialPathPair) == (sizeof(void*) == 4 ? 8 : 0x10));
 
     // FUN_0040d830 insert-at-end for a material path list (stride 8).
     void PushMaterialPathPair(FCliVc6Vector<FCliMaterialPathPair>* Vec, char const* Path,

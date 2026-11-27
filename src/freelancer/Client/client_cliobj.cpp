@@ -16,6 +16,7 @@
 #include "dacom_iids.h"
 #include "DALib.h"
 #include "engine/engbase.h"
+#include "game_random.h"
 #include "perf_options.h"      // GetPerfOptionSlot (FUN_005b3510)
 #include "readfile.h"          // IFileSystem (the inline "FileSystem" instance in FUN_0041aa50)
 #include "render/rendcomp.h"
@@ -185,29 +186,23 @@ namespace Archetype
 
         // FCliVc6Vector / FCliMaterialPathPair are declared in client_cliobj.h.
 
-        // Distance / FX record at +0x44 (stride 0x24). EffectArch id list + live instances.
-        // Layout from FUN_00555810 / 00555860 / 005559c0 — NOT StarSys (tracker mis-tag).
-        // +0x04/+0x14 are VC6 vector cookies (FUN_00406dc0 surface_hit_effects pushes into +0x04).
+        // Distance threshold, ordered effect IDs and resolved effect instances.
         struct FCliDistanceRecord
         {
-            float DistanceThreshold; // +0x00
-            unsigned char EffectIdCookie; // +0x04
-            unsigned char EffectIdPad[3];
-            unsigned* EffectIdBegin; // +0x08  CreateID keys → FUN_0040f080
-            unsigned* EffectIdEnd;   // +0x0C
-            unsigned* EffectIdCap;   // +0x10
-            unsigned char LiveCookie; // +0x14  IDPMsgHandler this for live vector
-            unsigned char LivePad[3];
-            void** LiveBegin;        // +0x18  EffectArch*
-            void** LiveEnd;          // +0x1C
-            void** LiveCap;          // +0x20
+            float DistanceThreshold;
+            FCliVc6Vector<unsigned> EffectIds;
+            FCliVc6Vector<void*> Live;
         };
 
-        static_assert(sizeof(FCliDistanceRecord) == 0x24, "distance record stride 0x24");
-        static_assert(offsetof(FCliDistanceRecord, EffectIdBegin) == 0x08, "effect ids +0x08");
-        static_assert(offsetof(FCliDistanceRecord, LiveBegin) == 0x18, "live effects +0x18");
-        static_assert(offsetof(FCliDistanceRecord, EffectIdCookie) == 0x04, "id vector header +0x04");
-        static_assert(offsetof(FCliDistanceRecord, LiveCookie) == 0x14, "live vector header +0x14");
+        static_assert(offsetof(FCliDistanceRecord, EffectIds) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+        static_assert(offsetof(FCliDistanceRecord, EffectIds) +
+                          offsetof(FCliVc6Vector<unsigned>, Begin) ==
+                      (sizeof(void*) == 4 ? 0x08 : 0x10));
+        static_assert(offsetof(FCliDistanceRecord, Live) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+        static_assert(offsetof(FCliDistanceRecord, Live) +
+                          offsetof(FCliVc6Vector<void*>, Begin) ==
+                      (sizeof(void*) == 4 ? 0x18 : 0x30));
+        static_assert(sizeof(FCliDistanceRecord) == (sizeof(void*) == 4 ? 0x24 : 0x48));
 
         static_assert(sizeof(FCliMaterialEntry) == 0x18, "MaterialLib cache entry 0x18");
 
@@ -282,12 +277,12 @@ namespace Archetype
             virtual void DestroyMostDerived();
         };
 
-        static_assert(sizeof(FCliObj) == 0x54, "ICliObj base sizeof 0x54");
-        static_assert(offsetof(FCliObj, PendingLoad) == 0x1C, "ICliObj+0x1C PendingLoad");
-        static_assert(offsetof(FCliObj, MaterialPaths) == 0x20, "ICliObj+0x20 MaterialPaths");
-        static_assert(offsetof(FCliObj, ResolvedEntries) == 0x30, "ICliObj+0x30 ResolvedEntries");
-        static_assert(offsetof(FCliObj, DistanceRecords) == 0x40, "ICliObj+0x40 DistanceRecords");
-        static_assert(offsetof(FCliObj, StateFlags) == 0x50, "ICliObj+0x50 StateFlags");
+        static_assert(sizeof(FCliObj) == (sizeof(void*) == 4 ? 0x54 : 0xA0));
+        static_assert(offsetof(FCliObj, PendingLoad) == (sizeof(void*) == 4 ? 0x1C : 0x30));
+        static_assert(offsetof(FCliObj, MaterialPaths) == (sizeof(void*) == 4 ? 0x20 : 0x38));
+        static_assert(offsetof(FCliObj, ResolvedEntries) == (sizeof(void*) == 4 ? 0x30 : 0x58));
+        static_assert(offsetof(FCliObj, DistanceRecords) == (sizeof(void*) == 4 ? 0x40 : 0x78));
+        static_assert(offsetof(FCliObj, StateFlags) == (sizeof(void*) == 4 ? 0x50 : 0x98));
 
         // Retail CliShip — operator_new(0x88), cockpit CacheString at +0x60.
         class FCliShip : public FCliObj
@@ -552,8 +547,8 @@ namespace Archetype
         };
 
         static_assert(sizeof(FCliMunition) == 0x84, "CliMunition sizeof 0x84");
-        static_assert(offsetof(FCliMunition, HitEffectIds) == 0x64, "hit ids +0x64");
-        static_assert(offsetof(FCliMunition, LiveEffects) == 0x74, "live effects +0x74");
+        static_assert(offsetof(FCliMunition, HitEffectIds) == (sizeof(void*) == 4 ? 0x64 : 0xB0));
+        static_assert(offsetof(FCliMunition, LiveEffects) == (sizeof(void*) == 4 ? 0x74 : 0xD0));
 
         // Retail Archetype::CliEQShield (vtable 005c83e4), sizeof 0x54, factory type 0xD at
         // 0040cd7c (FUN_004068d0, then the vptr). Every slot is CliRoot's except slot 10
@@ -615,7 +610,7 @@ namespace Archetype
         };
 
         static_assert(sizeof(FCliShieldGenerator) == 0x70, "CliEQShieldGenerator sizeof 0x70");
-        static_assert(offsetof(FCliShieldGenerator, ShieldHitEffects) == 0x60, "+0x60 hit effects");
+        static_assert(offsetof(FCliShieldGenerator, ShieldHitEffects) == (sizeof(void*) == 4 ? 0x60 : 0xA8));
 
         // Retail Archetype::CliEQLauncher (vtable 005c7df0), sizeof 0x84, factory types 0x12 / 0x13
         // (MineDropper / CounterMeasureDropper) at 0040ce88. Slots: ReadUnknown 0040a4d0, Redefine
@@ -1478,33 +1473,30 @@ namespace Archetype
         void* ActivateDistanceRecord(FCliDistanceRecord* Record)
         {
             // 00555813..00555824: null live begin or an empty live list -> 0.
-            if (Record->LiveBegin == nullptr)
+            if (Record->Live.Begin == nullptr)
                 return nullptr;
 
-            int Count = static_cast<int>(Record->LiveEnd - Record->LiveBegin);
+            const auto Count = static_cast<std::uint64_t>(Record->Live.End - Record->Live.Begin);
             if (Count == 0)
                 return nullptr;
 
-            // 00555839..00555851: rand()*count, CDQ, the sign mask AND 0x7fff added, SAR 15.
-            // rand() is at most 0x7fff, so the index is always below count; retail has no clamp.
-            int Raw = rand() * Count;
-            int Pick = (Raw + ((Raw >> 31) & 0x7fff)) >> 15;
-            return Record->LiveBegin[Pick];
+            const auto Pick = (Count * GameRand15()) >> 15;
+            return Record->Live.Begin[Pick];
         }
 
         void ClearLiveEffects(FCliDistanceRecord* Record)
         {
             // A null live begin is an empty range (retail FUN_005559c0 just finds begin == end).
-            if (Record->LiveBegin == nullptr)
+            if (Record->Live.Begin == nullptr)
                 return;
-            void** It = Record->LiveBegin;
-            void** End = Record->LiveEnd;
+            void** It = Record->Live.Begin;
+            void** End = Record->Live.End;
             while (It != End)
             {
                 EffectArchRelease(static_cast<FEffectArch*>(*It));
                 It += 1;
             }
-            Record->LiveEnd = Record->LiveBegin;
+            Record->Live.End = Record->Live.Begin;
         }
 
         // FUN_00555860 — rebuild live list from EffectId keys (Slot12 Arg unused by AddRef body).
@@ -1514,12 +1506,12 @@ namespace Archetype
             ClearLiveEffects(Record);
 
             int IdCount = 0;
-            if (Record->EffectIdBegin != nullptr && Record->EffectIdEnd != nullptr)
-                IdCount = static_cast<int>(Record->EffectIdEnd - Record->EffectIdBegin);
+            if (Record->EffectIds.Begin != nullptr && Record->EffectIds.End != nullptr)
+                IdCount = static_cast<int>(Record->EffectIds.End - Record->EffectIds.Begin);
 
             int LiveCap = 0;
-            if (Record->LiveBegin != nullptr && Record->LiveCap != nullptr)
-                LiveCap = static_cast<int>(Record->LiveCap - Record->LiveBegin);
+            if (Record->Live.Begin != nullptr && Record->Live.Capacity != nullptr)
+                LiveCap = static_cast<int>(Record->Live.Capacity - Record->Live.Begin);
 
             if (LiveCap < IdCount)
             {
@@ -1532,14 +1524,14 @@ namespace Archetype
 
                 // Retail copies old live entries then OnReceive-destroys old buffer — after
                 // ClearLiveEffects the live range is empty, so just swap buffers.
-                delete[] Record->LiveBegin;
-                Record->LiveBegin = NewBuf;
-                Record->LiveEnd = NewBuf;
-                Record->LiveCap = NewBuf != nullptr ? NewBuf + NewCap : nullptr;
+                delete[] Record->Live.Begin;
+                Record->Live.Begin = NewBuf;
+                Record->Live.End = NewBuf;
+                Record->Live.Capacity = NewBuf != nullptr ? NewBuf + NewCap : nullptr;
             }
 
-            unsigned* IdIt = Record->EffectIdBegin;
-            unsigned* IdEnd = Record->EffectIdEnd;
+            unsigned* IdIt = Record->EffectIds.Begin;
+            unsigned* IdEnd = Record->EffectIds.End;
             while (IdIt != IdEnd)
             {
                 // 00555980..005559a6: FUN_0040f080, and for a hit FUN_0040e960(Arg) then
@@ -1549,8 +1541,8 @@ namespace Archetype
                 if (Arch != nullptr)
                 {
                     EffectArchAddRef(Arch, Arg);
-                    *Record->LiveEnd = Arch;
-                    Record->LiveEnd += 1;
+                    *Record->Live.End = Arch;
+                    Record->Live.End += 1;
                 }
                 IdIt += 1;
             }
@@ -1601,20 +1593,11 @@ namespace Archetype
                     // FUN_00406b80 (00406bd0..00406be5): FUN_004de730 on the Live vector (+0x14)
                     // then the EffectId vector (+0x04) -- buffers freed only; the live EffectArch
                     // references are NOT released here (that is Slot13's job, FUN_00407530).
-                    delete[] It->EffectIdBegin;
-                    It->EffectIdBegin = nullptr;
-                    It->EffectIdEnd = nullptr;
-                    It->EffectIdCap = nullptr;
-                    delete[] It->LiveBegin;
-                    It->LiveBegin = nullptr;
-                    It->LiveEnd = nullptr;
-                    It->LiveCap = nullptr;
+                    DestroyVc6Buffer(&It->EffectIds);
+                    DestroyVc6Buffer(&It->Live);
                     It += 1;
                 }
-                delete[] DistanceRecords.Begin;
-                DistanceRecords.Begin = nullptr;
-                DistanceRecords.End = nullptr;
-                DistanceRecords.Capacity = nullptr;
+                DestroyVc6Buffer(&DistanceRecords);
             }
 
             DestroyVc6Buffer(&ResolvedEntries);
@@ -1625,14 +1608,8 @@ namespace Archetype
         // (no null test on the record in retail).
         void DestroyDistanceRecordBuffers(FCliDistanceRecord* Record)
         {
-            delete[] Record->LiveBegin;
-            Record->LiveBegin = nullptr;
-            Record->LiveEnd = nullptr;
-            Record->LiveCap = nullptr;
-            delete[] Record->EffectIdBegin;
-            Record->EffectIdBegin = nullptr;
-            Record->EffectIdEnd = nullptr;
-            Record->EffectIdCap = nullptr;
+            DestroyVc6Buffer(&Record->Live);
+            DestroyVc6Buffer(&Record->EffectIds);
         }
 
         // VC6 vector<POD>::operator= (FUN_005595c0 for pointers, the +0x04 block of FUN_0040e0a0
@@ -1676,52 +1653,41 @@ namespace Archetype
                 Dst->End = nullptr;
         }
 
-        // A record's +0x04 and +0x14 blocks are VC6 vector headers (cookie, begin, end, cap).
-        FCliVc6Vector<unsigned>* RecordEffectIds(FCliDistanceRecord* Record)
-        {
-            return reinterpret_cast<FCliVc6Vector<unsigned>*>(&Record->EffectIdCookie);
-        }
-
-        FCliVc6Vector<void*>* RecordLive(FCliDistanceRecord* Record)
-        {
-            return reinterpret_cast<FCliVc6Vector<void*>*>(&Record->LiveCookie);
-        }
-
         // FUN_0040dfa0 -- copy-construct a distance record in raw storage: threshold, both
         // cookies, and each vector with a buffer of exactly its size (operator_new(n * 4) even
         // for n == 0), end = cap = begin + n.
         void CopyConstructDistanceRecord(FCliDistanceRecord* Dst, FCliDistanceRecord const* Src)
         {
             Dst->DistanceThreshold = Src->DistanceThreshold;
-            Dst->EffectIdCookie = Src->EffectIdCookie;
+            Dst->EffectIds.Cookie = Src->EffectIds.Cookie;
             unsigned IdCount = 0;
-            if (Src->EffectIdBegin != nullptr)
-                IdCount = static_cast<unsigned>(Src->EffectIdEnd - Src->EffectIdBegin);
+            if (Src->EffectIds.Begin != nullptr)
+                IdCount = static_cast<unsigned>(Src->EffectIds.End - Src->EffectIds.Begin);
             unsigned* Ids = new unsigned[IdCount];
             unsigned J = 0;
             while (J < IdCount)
             {
-                Ids[J] = Src->EffectIdBegin[J];
+                Ids[J] = Src->EffectIds.Begin[J];
                 J += 1;
             }
-            Dst->EffectIdBegin = Ids;
-            Dst->EffectIdEnd = Ids + IdCount;
-            Dst->EffectIdCap = Ids + IdCount;
+            Dst->EffectIds.Begin = Ids;
+            Dst->EffectIds.End = Ids + IdCount;
+            Dst->EffectIds.Capacity = Ids + IdCount;
 
-            Dst->LiveCookie = Src->LiveCookie;
+            Dst->Live.Cookie = Src->Live.Cookie;
             unsigned LiveCount = 0;
-            if (Src->LiveBegin != nullptr)
-                LiveCount = static_cast<unsigned>(Src->LiveEnd - Src->LiveBegin);
+            if (Src->Live.Begin != nullptr)
+                LiveCount = static_cast<unsigned>(Src->Live.End - Src->Live.Begin);
             void** Live = new void*[LiveCount];
             J = 0;
             while (J < LiveCount)
             {
-                Live[J] = Src->LiveBegin[J];
+                Live[J] = Src->Live.Begin[J];
                 J += 1;
             }
-            Dst->LiveBegin = Live;
-            Dst->LiveEnd = Live + LiveCount;
-            Dst->LiveCap = Live + LiveCount;
+            Dst->Live.Begin = Live;
+            Dst->Live.End = Live + LiveCount;
+            Dst->Live.Capacity = Live + LiveCount;
         }
 
         // FUN_0040e0a0 -- distance record operator=: threshold; the id vector (skipped only on
@@ -1729,11 +1695,10 @@ namespace Archetype
         // copied.
         void AssignDistanceRecord(FCliDistanceRecord* Dst, FCliDistanceRecord const* Src)
         {
-            FCliDistanceRecord* MutableSrc = const_cast<FCliDistanceRecord*>(Src);
             Dst->DistanceThreshold = Src->DistanceThreshold;
             if (Dst != Src)
-                AssignVc6Vector(RecordEffectIds(Dst), RecordEffectIds(MutableSrc));
-            AssignVc6Vector(RecordLive(Dst), RecordLive(MutableSrc));
+                AssignVc6Vector(&Dst->EffectIds, &Src->EffectIds);
+            AssignVc6Vector(&Dst->Live, &Src->Live);
         }
 
         // FUN_0040d4b0 -- vector<distance record>::operator=. Self test only. Source count
@@ -1906,11 +1871,11 @@ namespace Archetype
                 return;
 
             unsigned Count = 0;
-            if (Record->EffectIdBegin != nullptr && Record->EffectIdEnd != nullptr)
-                Count = static_cast<unsigned>(Record->EffectIdEnd - Record->EffectIdBegin);
+            if (Record->EffectIds.Begin != nullptr && Record->EffectIds.End != nullptr)
+                Count = static_cast<unsigned>(Record->EffectIds.End - Record->EffectIds.Begin);
             unsigned Cap = 0;
-            if (Record->EffectIdBegin != nullptr && Record->EffectIdCap != nullptr)
-                Cap = static_cast<unsigned>(Record->EffectIdCap - Record->EffectIdBegin);
+            if (Record->EffectIds.Begin != nullptr && Record->EffectIds.Capacity != nullptr)
+                Cap = static_cast<unsigned>(Record->EffectIds.Capacity - Record->EffectIds.Begin);
 
             if (Count + 1 > Cap)
             {
@@ -1919,17 +1884,17 @@ namespace Archetype
                 unsigned Index = 0;
                 while (Index < Count)
                 {
-                    NewBuf[Index] = Record->EffectIdBegin[Index];
+                    NewBuf[Index] = Record->EffectIds.Begin[Index];
                     Index += 1;
                 }
-                delete[] Record->EffectIdBegin;
-                Record->EffectIdBegin = NewBuf;
-                Record->EffectIdEnd = NewBuf + Count;
-                Record->EffectIdCap = NewBuf + NewCap;
+                delete[] Record->EffectIds.Begin;
+                Record->EffectIds.Begin = NewBuf;
+                Record->EffectIds.End = NewBuf + Count;
+                Record->EffectIds.Capacity = NewBuf + NewCap;
             }
 
-            *Record->EffectIdEnd = EffectId;
-            Record->EffectIdEnd += 1;
+            *Record->EffectIds.End = EffectId;
+            Record->EffectIds.End += 1;
         }
 
         FCliObj::~FCliObj()
