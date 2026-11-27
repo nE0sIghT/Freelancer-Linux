@@ -84,7 +84,7 @@ def main():
         "--disable-vulkan", "--disable-xlib", "--enable-pthreads",
         "--enable-avcodec", "--enable-avformat", "--enable-avutil",
         "--enable-swscale", "--enable-swresample", "--enable-protocol=file",
-        "--enable-demuxer=asf",
+        "--enable-demuxer=asf", "--enable-muxer=asf",
         "--enable-decoder=wmv1,wmv2,wmv3,wmav1,wmav2,wmapro,wmavoice",
     ]
     manifest = {

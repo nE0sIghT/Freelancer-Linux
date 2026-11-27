@@ -227,7 +227,7 @@ void install(GtkButton*, gpointer opaque) {
     auto* dialog = gtk_file_chooser_dialog_new("Install from Freelancer ISO", GTK_WINDOW(app.window),
         GTK_FILE_CHOOSER_ACTION_OPEN, "Cancel", GTK_RESPONSE_CANCEL,
         "Install", GTK_RESPONSE_ACCEPT, nullptr);
-    auto* movies = gtk_check_button_new_with_label("Download HD logos and English intro (optional)");
+    auto* movies = gtk_check_button_new_with_label("Download HD movies (preserve Russian intro audio)");
     gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(dialog), movies);
     gtk_widget_show(movies);
     if (gtk_dialog_run(GTK_DIALOG(dialog)) != GTK_RESPONSE_ACCEPT) {

@@ -35,7 +35,7 @@ its separate plugin source repositories or establish their licenses.
 | Widescreen scenes and HUD | Existing native Hor+ cameras and HUD camera shift, plus scene-specific DATA changes. | Confirm cursor alignment after live mode changes and inspect cinematic entrances/exits at 16:9 and ultrawide. Existing Hor+ does not prove all scene scripts work. |
 | PNG screenshots | Linux screenshot command now selects PNG through the existing RP8/SDL3_image encoder; Windows keeps BMP. | Save correct pixels, dimensions and unique filenames in windowed/fullscreen modes. Client command builds; windowed/fullscreen capture remains to be checked. Plugin implementation has not been imported. |
 | HD textures, interiors, models and fonts | Optional installer download into the user's DATA installation, with pinned versions and file verification. | Do not package these assets in Git or AppImage. Validate selected packs and localization separately; replacing all HD DATA is not accepted yet. |
-| HD movies | Optional `--install-data --hd-movies` download already implemented. | Preserve the initial New Disc/MGS movie; DA logo can be replaced. Russian main intro retains its original audio/video until a synchronized HD-video remux is accepted. |
+| HD movies | Optional `--install-data --hd-movies` download already implemented. | Preserve the initial New Disc/MGS movie; DA logo can be replaced. Russian main intro now remuxes HD video with original Russian audio during new ISO import, without re-encoding; full playback/sync acceptance is pending. |
 
 The root tree at this pin contains no general license file. Retain upstream
 credits and check the particular component's permission/license before importing

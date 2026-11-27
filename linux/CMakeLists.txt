@@ -104,6 +104,9 @@ if(FL_BUILD_LINUX_CORE)
       INSTALL_RPATH "\$ORIGIN")
   endif()
   set_target_properties(movie PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
+  add_executable(remux-intro tools/remux_intro.cpp)
+  target_link_libraries(remux-intro PRIVATE ${fl_ffmpeg_targets})
+  set_target_properties(remux-intro PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
   add_executable(native-movie-smoke tests/native_movie_smoke.cpp)
   target_include_directories(native-movie-smoke PRIVATE include)
   target_link_libraries(native-movie-smoke PRIVATE movie fl-native-audio PkgConfig::SDL3)
@@ -291,7 +294,7 @@ if(FL_BUILD_LINUX_CORE)
   # installs project output and runtime data explicitly, including DACOM modules.
   if(TARGET RP8)
     set(fl_appimage_targets
-      freelancer freelancer-launcher import-game-resources
+      freelancer freelancer-launcher import-game-resources remux-intro
       fl-linux-platform fl-native-audio fl-native-acm movie ContentAPI fl-zlib
       dacom DALib Common Server Content rpclocal
       SoundManager SoundStreamer ReadFile x86math EngBase system

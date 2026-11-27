@@ -216,7 +216,7 @@ def default_installation():
     return data / "freelancer/game"
 
 
-def install_hd_movies(game, work):
+def install_hd_movies(game, work, remuxer):
     print("Downloading Freelancer: HD Edition v0.7.1 movies", flush=True)
     russian = game / "languages" / "ru"
     new_disc = russian.is_dir()
@@ -240,6 +240,12 @@ def install_hd_movies(game, work):
         relative = Path("DATA", "MOVIES", target)
         english_movie = variant_path(game, relative)
         movie.replace(english_movie)
+        if new_disc and not localized:
+            russian_movie = variant_path(russian, relative)
+            combined = work / "fl_intro_ru_hd.wmv"
+            print("Combining HD intro video with original Russian audio", flush=True)
+            subprocess.run([remuxer, english_movie, russian_movie, combined], check=True)
+            combined.replace(russian_movie)
         if localized and new_disc:
             russian_movie = variant_path(russian, relative)
             russian_movie.unlink(missing_ok=True)
@@ -272,7 +278,7 @@ def main():
     parser.add_argument("--destination", type=Path, default=default_installation())
     parser.add_argument("--importer", type=Path, required=True)
     parser.add_argument("--hd-movies", action="store_true",
-                        help="download the optional Freelancer: HD Edition logos and English intro")
+                        help="download HD movies; preserve New Disc logo and original Russian intro audio")
     args = parser.parse_args()
     # Unwind TemporaryDirectory on cancellation from the native launcher.
     def cancelled(signum, frame):
@@ -306,7 +312,7 @@ def main():
                 (game / "languages").mkdir()
                 variant.rename(game / "languages" / "ru")
             if args.hd_movies:
-                install_hd_movies(game, work)
+                install_hd_movies(game, work, importer.with_name("remux-intro"))
             game.rename(destination)
         print(f"Freelancer data installed in {destination / 'DATA'}")
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:

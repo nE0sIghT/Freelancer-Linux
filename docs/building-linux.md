@@ -48,8 +48,12 @@ The installer downloads about 180 MB from the pinned HD Edition commit
 `45145d95bf1c675772373e510e1d535eedfdee37` and verifies the three files before
 moving the installation into place. The New Disc edition installs about 156 MB
 and keeps its combined publisher and Microsoft logo in both languages. Both
-languages use the HD Digital Anvil logo. Russian installations keep the
-localized intro from the disc.
+languages use the HD Digital Anvil logo. Russian installations combine the HD
+intro video with the original disc's Russian audio using the bundled native
+`remux-intro` tool. Neither stream is re-encoded; timestamps are retained relative
+to each source start. The importer rejects different edits whose container
+lengths differ by more than one second. Full visual/lip-sync acceptance remains
+with the player. No external ffmpeg command is needed.
 
 If you already have a copy of the installation and only need to extract the resources, install Unshield and keep `data1.hdr` and `data2.cab` alongside `data1.cab`:
 
