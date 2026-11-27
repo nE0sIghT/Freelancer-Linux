@@ -87,9 +87,9 @@ static_assert(offsetof(DrasticEvadeBehavior, BehaviorMgrPtr) == (sizeof(void*) =
 static_assert(offsetof(DrasticEvadeBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "DrasticEvadeBehavior::NavHelper offset");
 static_assert(offsetof(DrasticEvadeBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "DrasticEvadeBehavior::Flags28 offset");
 static_assert(offsetof(DrasticEvadeBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "DrasticEvadeBehavior::Flag29 offset");
-static_assert(offsetof(DrasticEvadeBehavior, StateTimer2c) == 0x2c, "DrasticEvadeBehavior::StateTimer2c offset");
-static_assert(offsetof(DrasticEvadeBehavior, DurationThreshold30) == 0x30, "DrasticEvadeBehavior::DurationThreshold30 offset");
-static_assert(offsetof(DrasticEvadeBehavior, TargetOffset) == 0x34, "DrasticEvadeBehavior::TargetOffset offset");
-static_assert(offsetof(DrasticEvadeBehavior, TargetKind40) == 0x40, "DrasticEvadeBehavior::TargetKind40 offset");
+static_assert(offsetof(DrasticEvadeBehavior, StateTimer2c) == (sizeof(void*) == 4 ? 0x2c : 0x44));
+static_assert(offsetof(DrasticEvadeBehavior, DurationThreshold30) == (sizeof(void*) == 4 ? 0x30 : 0x48));
+static_assert(offsetof(DrasticEvadeBehavior, TargetOffset) == (sizeof(void*) == 4 ? 0x34 : 0x4c));
+static_assert(offsetof(DrasticEvadeBehavior, TargetKind40) == (sizeof(void*) == 4 ? 0x40 : 0x58));
 // Retail object size: the factory pushes 0x44 before operator new.
-static_assert(sizeof(DrasticEvadeBehavior) == 0x44, "DrasticEvadeBehavior size must match retail 0x44");
+static_assert(sizeof(DrasticEvadeBehavior) == (sizeof(void*) == 4 ? 0x44 : 0x60));

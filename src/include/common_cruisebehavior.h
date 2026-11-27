@@ -232,4 +232,4 @@ static_assert(offsetof(CruiseBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0
 // That is exactly what happened to FormationBehavior, which carried a block of DockBehavior
 // fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
 // cannot fail on an incomplete model, so it is safe to assert even where the port is short.
-static_assert(sizeof(CruiseBehavior) <= 0x2c, "CruiseBehavior must not exceed its retail size 0x2c");
+static_assert(sizeof(void*) == 4 ? sizeof(CruiseBehavior) <= 0x2c : sizeof(CruiseBehavior) == 0x48);

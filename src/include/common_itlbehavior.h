@@ -427,13 +427,13 @@ public:
                                  // CShip::go_tradelane's `float Speed`.
 };
 
-static_assert(offsetof(InstantTradeLaneBehavior, State30) == 0x30, "InstantTradeLaneBehavior::State30 offset");
-static_assert(offsetof(InstantTradeLaneBehavior, SubObjPtr34) == 0x34, "InstantTradeLaneBehavior::SubObjPtr34 offset");
-static_assert(offsetof(InstantTradeLaneBehavior, LanePtr38) == 0x38, "InstantTradeLaneBehavior::LanePtr38 offset");
-static_assert(offsetof(InstantTradeLaneBehavior, LaneStart3c) == 0x3c, "InstantTradeLaneBehavior::LaneStart3c offset");
-static_assert(offsetof(InstantTradeLaneBehavior, LaneEnd48) == 0x48, "InstantTradeLaneBehavior::LaneEnd48 offset");
-static_assert(offsetof(InstantTradeLaneBehavior, Flags54) == 0x54, "InstantTradeLaneBehavior::Flags54 offset");
-static_assert(offsetof(InstantTradeLaneBehavior, Flag55) == 0x55, "InstantTradeLaneBehavior::Flag55 offset");
-static_assert(offsetof(InstantTradeLaneBehavior, Flag56) == 0x56, "InstantTradeLaneBehavior::Flag56 offset");
-static_assert(offsetof(InstantTradeLaneBehavior, Field58) == 0x58, "InstantTradeLaneBehavior::Field58 offset");
-static_assert(sizeof(InstantTradeLaneBehavior) == 0x5c, "InstantTradeLaneBehavior size -- CONFIRMED via operator_new(0x5c) in the factory (item 1514), not just the largest field referenced");
+static_assert(offsetof(InstantTradeLaneBehavior, State30) == (sizeof(void*) == 4 ? 0x30 : 0x50));
+static_assert(offsetof(InstantTradeLaneBehavior, SubObjPtr34) == (sizeof(void*) == 4 ? 0x34 : 0x58));
+static_assert(offsetof(InstantTradeLaneBehavior, LanePtr38) == (sizeof(void*) == 4 ? 0x38 : 0x60));
+static_assert(offsetof(InstantTradeLaneBehavior, LaneStart3c) == (sizeof(void*) == 4 ? 0x3c : 0x68));
+static_assert(offsetof(InstantTradeLaneBehavior, LaneEnd48) == (sizeof(void*) == 4 ? 0x48 : 0x74));
+static_assert(offsetof(InstantTradeLaneBehavior, Flags54) == (sizeof(void*) == 4 ? 0x54 : 0x80));
+static_assert(offsetof(InstantTradeLaneBehavior, Flag55) == (sizeof(void*) == 4 ? 0x55 : 0x81));
+static_assert(offsetof(InstantTradeLaneBehavior, Flag56) == (sizeof(void*) == 4 ? 0x56 : 0x82));
+static_assert(offsetof(InstantTradeLaneBehavior, Field58) == (sizeof(void*) == 4 ? 0x58 : 0x84));
+static_assert(sizeof(InstantTradeLaneBehavior) == (sizeof(void*) == 4 ? 0x5c : 0x88));

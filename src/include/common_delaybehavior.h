@@ -204,9 +204,9 @@ static_assert(offsetof(DelayBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0
 static_assert(offsetof(DelayBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "DelayBehavior::NavHelper offset");
 static_assert(offsetof(DelayBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "DelayBehavior::Flags28 offset");
 static_assert(offsetof(DelayBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "DelayBehavior::Flag29 offset");
-static_assert(offsetof(DelayBehavior, Watcher2c) == 0x2c, "DelayBehavior::Watcher2c offset");
-static_assert(offsetof(DelayBehavior, Field40) == 0x40, "DelayBehavior::Field40 offset");
-static_assert(offsetof(DelayBehavior, Field44) == 0x44, "DelayBehavior::Field44 offset");
+static_assert(offsetof(DelayBehavior, Watcher2c) == (sizeof(void*) == 4 ? 0x2c : 0x48));
+static_assert(offsetof(DelayBehavior, Field40) == (sizeof(void*) == 4 ? 0x40 : 0x70));
+static_assert(offsetof(DelayBehavior, Field44) == (sizeof(void*) == 4 ? 0x44 : 0x74));
 
 // Retail object size, read off the factory body that allocates this class (`PUSH 0x48`
 // immediately before `CALL operator_new`). This is an UPPER bound on purpose: the existing
@@ -215,4 +215,4 @@ static_assert(offsetof(DelayBehavior, Field44) == 0x44, "DelayBehavior::Field44 
 // That is exactly what happened to FormationBehavior, which carried a block of DockBehavior
 // fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
 // cannot fail on an incomplete model, so it is safe to assert even where the port is short.
-static_assert(sizeof(DelayBehavior) <= 0x48, "DelayBehavior must not exceed its retail size 0x48");
+static_assert(sizeof(void*) == 4 ? sizeof(DelayBehavior) <= 0x48 : sizeof(DelayBehavior) == 0x78);

@@ -6,6 +6,10 @@
 
 #include "common_delaybehavior.h"
 #include "common_pathfind.h" // PathfindManager (IBehaviorManager+0x0C)
+#include "common_pub.h"
+
+#include <cstdint>
+#include <cstring>
 
 // DelayBehavior -- see common_delaybehavior.h for the full RTTI/layout
 // writeup this pass relied on. Ported from EXE/Disasm/Common.dll.txt (raw
@@ -99,8 +103,8 @@ int DelayBehavior::Update()
     if (Sum > Field40)
     {
         // Fixed sentinel/reset bit-pattern retail writes verbatim (0xccbebc20).
-        unsigned int SentinelBits = 0xccbebc20u;
-        Field44 = *reinterpret_cast<float*>(&SentinelBits);
+        const std::uint32_t SentinelBits = 0xccbebc20u;
+        std::memcpy(&Field44, &SentinelBits, sizeof(Field44));
 
         // retail: `MOV ECX,[ESI+0x20]; PUSH 0x0; PUSH 0x14; CALL FUN_062d29a0`
         // (.text:062d0b14-062d0b22) -- i.e. Slot(param_1) = 0x14, Result(param_2) = 0.
@@ -118,7 +122,7 @@ int DelayBehavior::Update()
 // (LAB_062d0b40), 10 instructions.
 bool DelayBehavior::ApplyDirective(void const* Param)
 {
-    float Value = *reinterpret_cast<float const*>(static_cast<unsigned char const*>(Param) + 0x0c);
+    const float Value = static_cast<pub::AI::DirectiveDelayOp const*>(Param)->DelaySeconds;
 
     Field40 = Value;
     Flags28 = static_cast<unsigned char>(Flags28 | 0x2);

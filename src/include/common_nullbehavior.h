@@ -157,13 +157,4 @@ static_assert(offsetof(NullBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x
 static_assert(offsetof(NullBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "NullBehavior::NavHelper offset");
 static_assert(offsetof(NullBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "NullBehavior::Flags28 offset");
 static_assert(offsetof(NullBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "NullBehavior::Flag29 offset");
-static_assert(sizeof(NullBehavior) == 0x2c, "NullBehavior size == retail operator_new argument at .text:062d16e8");
-
-// Retail object size, read off the factory body that allocates this class (`PUSH 0x2c`
-// immediately before `CALL operator_new`). This is an UPPER bound on purpose: the existing
-// `>=` asserts in this family prove the model reaches its furthest known field, but they
-// cannot catch the opposite error -- a field declared PAST the end of the retail object.
-// That is exactly what happened to FormationBehavior, which carried a block of DockBehavior
-// fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
-// cannot fail on an incomplete model, so it is safe to assert even where the port is short.
-static_assert(sizeof(NullBehavior) <= 0x2c, "NullBehavior must not exceed its retail size 0x2c");
+static_assert(sizeof(NullBehavior) == (sizeof(void*) == 4 ? 0x2c : 0x48));
