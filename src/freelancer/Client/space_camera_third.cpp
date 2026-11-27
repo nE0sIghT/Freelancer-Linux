@@ -846,15 +846,21 @@ bool ThirdPersonCameraSolve(FThirdPersonCamera* Cam, float* Out12, float DeltaSe
         // which then also recomputes W from the stored 1/dt. W is stored in +0x1ac.
         const double InvDt = 1.0f / static_cast<double>(DeltaSeconds);
         const float InvDtStored = static_cast<float>(InvDt);
+        // FLSharp camera-motion correction: these retail limits were applied
+        // once per frame. Preserve the tuned 60 FPS behavior while scaling the
+        // limits to elapsed time. The bReset initialization path stays separate.
+        const float FrameRatio = 60.0f * DeltaSeconds;
+        const float AngularAcceleration = Cam->AngularAcceleration * FrameRatio;
+        const float AngularSlerpMultiplier = Cam->AngularSlerpMultiplier * FrameRatio;
         double Rate = InvDt * Angle;
-        if (Rate - Cam->PrevAngularRate > Cam->AngularAcceleration)
-            Rate = static_cast<double>(Cam->AngularAcceleration) + Cam->PrevAngularRate;
+        if (Rate - Cam->PrevAngularRate > AngularAcceleration)
+            Rate = static_cast<double>(AngularAcceleration) + Cam->PrevAngularRate;
         float Fraction = 1.0f;
         if (static_cast<double>(Angle) > kMinTurnAngle)
             Fraction = static_cast<float>(static_cast<double>(DeltaSeconds) / Angle * Rate);
-        if (Fraction > Cam->AngularSlerpMultiplier)
+        if (Fraction > AngularSlerpMultiplier)
         {
-            Fraction = Cam->AngularSlerpMultiplier;
+            Fraction = AngularSlerpMultiplier;
             Rate = static_cast<double>(InvDtStored) * Fraction * Angle;
         }
         Cam->PrevAngularRate = static_cast<float>(Rate);
