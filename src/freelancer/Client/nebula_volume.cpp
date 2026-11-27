@@ -1435,15 +1435,10 @@ namespace
                             FMediumParams const& Medium, bool bInside)
     {
         double Sigma = (double)(Medium.HazeSigma);
-        if (bInside && Nebula->Field24 != 0)
+        if (bInside && Nebula->CurrentExclZone != nullptr)
         {
-            Exclusion::NebulaExclusionZone const* const Excl =
-                reinterpret_cast<Exclusion::NebulaExclusionZone const*>(
-                    (uintptr_t)(Nebula->Field24));
-            float Immersion = 0.0f;
-            memcpy(&Immersion, &Nebula->Field28, sizeof(float));
-            Immersion = Clamp(Immersion, 0.0f, 1.0f);
-            const float Scale = ExclusionInsideScale(Excl, Medium, S);
+            const float Immersion = Clamp(Nebula->CurrentExclImmersion, 0.0f, 1.0f);
+            const float Scale = ExclusionInsideScale(Nebula->CurrentExclZone, Medium, S);
             Sigma *= (double)(1.0f + (Scale - 1.0f) * Immersion);
         }
         const double T = (double)(Clamp(S.AsteroidSpawnTransmittance, 1.0e-4f, 0.9999f));
@@ -2548,7 +2543,6 @@ namespace
     void ReadLightningSource(FNebulaEffect const* Nebula, FNebulaVolumeSettings const& S,
                              FLightningSource* Out)
     {
-        unsigned char const* const B = reinterpret_cast<unsigned char const*>(Nebula);
         Out->Gap = 0.0;
         Out->Duration = 0.0;
         Out->Intensity = 1.0f;
@@ -2571,14 +2565,11 @@ namespace
                 Out->Intensity = Intensity > 0.0f ? Intensity : 1.0f;
             }
         }
-        float BackGap = 0.0f;
-        float BackDuration = 0.0f;
-        float BackIntensity = 0.0f;
-        float BackColour[3] = {0.0f, 0.0f, 0.0f};
-        memcpy(&BackGap, B + 0x250, sizeof(float));
-        memcpy(&BackDuration, B + 0x254, sizeof(float));
-        memcpy(BackColour, B + 0x25c, sizeof(BackColour));
-        memcpy(&BackIntensity, B + 0x268, sizeof(float));
+        const FNebulaLightningState& Lightning = Nebula->Lightning;
+        const float BackGap = Lightning.BgGap;
+        const float BackDuration = Lightning.BgDuration;
+        const float BackIntensity = Lightning.BgIntensity;
+        const float* const BackColour = Lightning.BgColor;
         if (!(Out->Gap > 0.0) && BackGap > 0.0f && BackDuration > 0.0f)
         {
             Out->Gap = (double)(BackGap);
@@ -2591,10 +2582,8 @@ namespace
             Out->Duration = 0.4;
         }
 
-        float DynamicDuration = 0.0f;
-        float DynamicColour[3] = {0.0f, 0.0f, 0.0f};
-        memcpy(&DynamicDuration, B + 0x278, sizeof(float));
-        memcpy(DynamicColour, B + 0x280, sizeof(DynamicColour));
+        const float DynamicDuration = Lightning.DynDuration;
+        const float* const DynamicColour = Lightning.DynColor;
         float const* Tint = nullptr;
         bool bWhiten = true;
         if (ColourPeak(S.LightningColour) > 0.0f)
@@ -2948,12 +2937,8 @@ namespace
     {
         if (Nebula == nullptr)
             return nullptr;
-        unsigned char const* const B = reinterpret_cast<unsigned char const*>(Nebula);
-        FGameLight* Light = nullptr;
-        float Duration = 0.0f;
-        memcpy(&Light, B + 0x270, sizeof(Light));
-        memcpy(&Duration, B + 0x278, sizeof(float));
-        return Duration > 0.0f ? Light : nullptr;
+        const FNebulaLightningState& Lightning = Nebula->Lightning;
+        return Lightning.DynDuration > 0.0f ? Lightning.DynLight : nullptr;
     }
 
     // A lit GameLight (Flags bit 3) goes dark through its vtable slot 2, as retail does it.
@@ -3417,7 +3402,7 @@ namespace
         for (size_t Index = 0; Index < GNebulae.size(); ++Index)
         {
             FNebulaEffect* const Nebula = GNebulae[Index].Nebula;
-            if (Nebula == nullptr || Nebula->FlagLoaded == 0 || Nebula->Zone == nullptr)
+            if (Nebula == nullptr || Nebula->Tail.Loaded == 0 || Nebula->Zone == nullptr)
                 continue;
             FNebulaVolumeSettings const& Settings = SettingsFor(Nebula);
             if (!(Settings.Enabled > 0.5f))

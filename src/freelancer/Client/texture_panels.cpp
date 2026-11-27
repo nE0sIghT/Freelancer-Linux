@@ -1708,9 +1708,8 @@ namespace
 void NebulaDrawCloudsPanels(FNebulaEffect* Nebula, void* Camera)
 {
     // 0x005091a6: byte +0x2c0.
-    if (Nebula->FlagLoaded == 0)
+    if (Nebula->Tail.Loaded == 0)
         return;
-    unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
 
     // 0x005091b4..0x00509220: MaterialBatcher +0x20 (1, -1); RS 0x89 = 0; FUN_004101e0 (every
     // registered light off); RS 0x8b saved into a zeroed local, then -1; FUN_00422190(0).
@@ -1723,9 +1722,7 @@ void NebulaDrawCloudsPanels(FNebulaEffect* Nebula, void* Camera)
     Win3DSetDepthWrite(0);
 
     // 0x00509225..0x0050925b: FUN_00422440(&+0x2a0, +0x2ac, +0x2b0); DAT_00675004 = 0; RS 0x16 = 1.
-    FogApplyColorAndRange(reinterpret_cast<float const*>(B + 0x2a0),
-                          *reinterpret_cast<float*>(B + 0x2ac),
-                          *reinterpret_cast<float*>(B + 0x2b0));
+    FogApplyColorAndRange(Nebula->Fog.Color, Nebula->Fog.NearCalc, Nebula->Fog.FarCalc);
     G_NebulaCloudsPassWord = 0;
     PipelineSetRenderState(DALib::Pipeline, D3DRS_CULLMODE, 1);
 

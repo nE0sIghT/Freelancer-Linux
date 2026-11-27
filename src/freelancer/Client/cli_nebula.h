@@ -13,7 +13,7 @@
 //   +0x04  VC6 tree nodes 0x5c (FUN_00509c30) — root@+0x08, head@+0x0c, count@+0x14
 //   +0x38  zone_shell map (FUN_004e7f60, VC6 nodes 0x18) — a real std::map in the port
 //   +0x270 GameLight* ambient (FUN_00537a90), driven by FUN_005097c0
-
+//
 #include "common_net.h"
 #include "common_universe.h"
 #include "texture_shapes.h"
@@ -74,8 +74,14 @@ struct FNebulaCloudsListStorage
     FNebulaCloudsListNode* Sentinel;
     unsigned Count;
 };
-static_assert(sizeof(FNebulaEffectCompanion) == 0x10, "Nebula companion size");
-static_assert(sizeof(FNebulaCloudsListStorage) == 0xc, "Nebula clouds list size");
+static_assert(sizeof(FNebulaEffectCompanion) == (sizeof(void*) == 4 ? 0x10 : 0x20),
+              "Nebula companion size");
+static_assert(sizeof(FNebulaCloudsListStorage) == (sizeof(void*) == 4 ? 0xc : 0x18),
+              "Nebula clouds list size");
+static_assert(offsetof(FNebulaCloudsListStorage, Sentinel) == (sizeof(void*) == 4 ? 0x4 : 0x8),
+              "clouds list Sentinel");
+static_assert(offsetof(FNebulaCloudsListStorage, Count) == (sizeof(void*) == 4 ? 0x8 : 0x10),
+              "clouds list Count");
 static_assert(sizeof(FShapeDB) < 0x18, "ShapeDB fits reserved storage");
 #ifdef __linux__
 static_assert(sizeof(FOwningSlot<FNebulaZoneShellMap>) < 0x14,
@@ -83,6 +89,120 @@ static_assert(sizeof(FOwningSlot<FNebulaZoneShellMap>) < 0x14,
 #else
 static_assert(sizeof(FNebulaZoneShellMap) < 0x14, "zone shell map fits reserved storage");
 #endif
+
+// Runtime records for the exterior bolts. The i686 offsets match retail.
+struct FGameLight;
+
+struct FNebulaBoltSegment
+{
+    // Retail segment record, 0x20 bytes on i686: +0x00 position relative to the zone,
+    // +0x0c radius, +0x10 the shape (a raw pointer stored as a float dword at retail),
+    // +0x14 bolt axis. LP64 grows the pointer slot (measured).
+    float Pos[3];        // retail +0x00
+    float Radius;        // retail +0x0c
+    FTexShape* Shape;    // retail +0x10
+    float Axis[3];       // retail +0x14
+};
+
+struct FNebulaBoltState
+{
+    unsigned char ReloadFlag;      // +0x00 retail +0x4c: set by Load, cleared in Update
+    unsigned char Pad01[3];
+    float SortTimer;               // +0x04 retail +0x50
+    float BoltSortTimer;           // +0x08 retail +0x54
+    float OrientTimer;             // +0x0c retail +0x58
+    FTexShape* FillShape;          // +0x10 retail +0x5c
+    FTexShape* Shapes[8];          // +0x14 retail +0x60
+    float ShapeWeights[8];         // +0x34 retail +0x80
+    int ShapeCount;                // +0x54 retail +0xa0
+    float BitRadius;               // +0x58 retail +0xa4
+    float Color[3];                // +0x5c retail +0xa8
+    float Opacity;                 // +0x68 retail +0xb4 (INI "opacity"; the draw reads +0xb8)
+    float DrawOpacity;             // +0x6c retail +0xb8
+    int PlaneSlices;               // +0x70 retail +0xbc
+    int MinBits;                   // +0x74 retail +0xc0
+    int MaxBits;                   // +0x78 retail +0xc4
+    float BitRadiusLo;             // +0x7c retail +0xc8
+    float BitRadiusHi;             // +0x80 retail +0xcc
+    float EquatorFactor;           // +0x84 retail +0xd0
+    float MoveBitPercent;          // +0x88 retail +0xd4
+    int EdgeFadeMode;              // +0x8c retail +0xd8
+    int SegCount;                  // +0x90 retail +0xdc
+    FNebulaBoltSegment* SegBuffer; // +0x94 retail +0xe0
+};
+
+// FNebulaEffect +0x100 (i686): the [Lightning] record (FUN_00552570 loads it as a float
+// array), the zone pointer the [Lightning] parse stores right after it (blob+0x148), and
+// the [BackgroundLightning]/[DynamicLightning] state (FUN_00504e60 parse, FUN_005094b0
+// gate, FUN_005097c0 ambient tick). The record
+// carries three pointer slot kinds (texture reference at float index 0xe, the UV block
+// pointer of each bolt at +0x18, the zone copy at +0x148), which widen at LP64 instead of
+// truncating; the i686 byte map is pinned by the asserts.
+struct FNebulaLightningBolt
+{
+    // Retail 0x1c-byte lightning segment (FUN_005526f0): camera-facing quad endpoints and
+    // the UV block pointer of the [Lightning] texture.
+    float A[3];   // retail segment +0x00
+    float B[3];   // retail segment +0x0c
+    float* Uv;    // retail segment +0x18 (a float pointer slot at retail)
+};
+
+struct FNebulaLightningState
+{
+    // Retail Lightning[0x00..0x0d] as indexed floats: countdown [0], intensity [5],
+    // color [7..9], gap [10], duration [11], [12]. Slots the port never touches stay
+    // raw-indexed (FUN_00552570 reads them by float index).
+    float Slots[0xe];          // region +0x00 (object +0x100)
+    FTextureRef* TexRef;       // region +0x38 (object +0x138) == Lightning[0xe]
+    float Unused3C[3];         // region +0x3c (object +0x13c) == Lightning[0xf..0x11];
+                               // LoadIni only zeroes them
+    FNebulaLightningBolt Bolts[8]; // region +0x48 (object +0x148 i686): the eight segments
+    int BoltCounters[8];       // region +0x128 (object +0x228 i686): FUN_005529b0 counter slots
+    Universe::IZone* ZoneCopy; // region +0x148 (object +0x248): Lightning[0x52]'s word
+                               // stores the zone
+    unsigned char Flag;        // region +0x14c (object +0x24c): lightning active flag
+                               // (FUN_00552570 / FUN_00552xxx); ctor store B[0x24c] = 0
+    unsigned char Pad14D[3];   // region +0x14d..0x14f
+    float BgGap;               // region +0x150 (object +0x250)
+    float BgDuration;              // retail +0x254
+    float BgAccum;                 // retail +0x258 (init -gap)
+    float BgColor[3];              // retail +0x25c
+    float BgIntensity;             // retail +0x268
+    unsigned char BgActive;        // retail +0x26c
+    unsigned char Pad26D[3];
+    FGameLight* DynLight;          // retail +0x270
+    float DynGap;                  // retail +0x274
+    float DynDuration;             // retail +0x278
+    float DynAccum;                // retail +0x27c
+    float DynColor[3];             // retail +0x280
+    float DynAmbientIntensity;     // retail +0x28c
+    float DynIntensityIncrease;    // retail +0x290
+    float Fade;                    // retail +0x294: 0..1 progression into the nebula
+};
+
+// FNebulaEffect +0x2a0 (i686): the [Fog] color and the computed fog range (FUN_00504e60
+// parse, Update's near/far blend, FUN_00509714 floor, fog-state draw).
+struct FNebulaFogState
+{
+    float Color[3];      // +0x00 retail +0x2a0
+    float NearCalc;      // +0x0c retail +0x2ac (INebula GetFloat2AC)
+    float FarCalc;       // +0x10 retail +0x2b0 (INebula GetFloat2B0)
+    float MaxCloudsReach;// +0x14 retail +0x2b4
+    unsigned char Flag2B8; // +0x18 retail +0x2b8
+    unsigned char Pad2B9[3];
+    float FarFloor;      // +0x1c retail +0x2bc
+};
+
+// FNebulaEffect +0x2c0 (i686): load flag and [NebulaLight] state.
+struct FNebulaTailState
+{
+    unsigned char Loaded;
+    unsigned char Pad2C1[3];           // retail +0x2c1..0x2c3
+    float SunBurnthroughIntensity;     // retail +0x2c4
+    float SunBurnthroughScaler;        // retail +0x2c8
+    unsigned char AmbientSet;          // retail +0x2cc
+    unsigned char AmbientBytes[3];     // retail +0x2cd..0x2cf (INebula GetAmbientBytes)
+};
 
 struct INebula
 {
@@ -111,7 +231,6 @@ struct INebula
     virtual ~INebula() {}
 };
 
-#pragma pack(push, 1)
 struct FNebulaEffect : INebula
 {
     FNebulaEffect();
@@ -143,37 +262,91 @@ struct FNebulaEffect : INebula
     unsigned char ShapePadding[0x18 - sizeof(FShapeDB)];
     float FrameDelta;                                // +0x1c
     Universe::IZone* Zone;                            // +0x20
-    unsigned Field24;                                // +0x24 TODO: exclusion state
-    unsigned Field28;                                // +0x28 TODO: exclusion state
+    Exclusion::NebulaExclusionZone* CurrentExclZone;   // +0x24 (was unsigned Field24)
+    float CurrentExclImmersion;                       // +0x28 (was unsigned Field28)
     unsigned char Flag2C;                            // +0x2c
     unsigned char Pad2D[3];
-    unsigned Field30;                                // +0x30 TODO: exclusion state
+    FNebulaZoneShell* CurrentExclShell;              // +0x30 (was unsigned Field30)
     Exclusion::NebulaExclusionZoneMgr* ExclusionMgr;  // +0x34
     FOwningSlot<FNebulaZoneShellMap> ZoneShells;     // +0x38
     unsigned char MapPadding[0x14 - sizeof(FOwningSlot<FNebulaZoneShellMap>)];
-    unsigned char Pad4C[0x98];                       // +0x4c
+    FNebulaBoltState Bolts;                          // +0x4c
     FNebulaEffectCompanion Companion;                // +0xe4
     FNebulaCloudsListStorage Clouds;                  // +0xf4
-    unsigned char Pad100[0x198];                      // +0x100
+    FNebulaLightningState Lightning;                  // +0x100
     float FogDistance;                                // +0x298
     float FogNear;                                    // +0x29c
-    unsigned char Pad2A0[0x20];                       // +0x2a0
-    unsigned char FlagLoaded;                         // +0x2c0
-    unsigned char Pad2C1[0x0f];                       // +0x2c1
+    FNebulaFogState Fog;                              // +0x2a0
+    FNebulaTailState Tail;                            // +0x2c0
 };
-#pragma pack(pop)
 
-static_assert(sizeof(FNebulaEffect) == 0x2d0, "Nebula 0x2d0");
-static_assert(offsetof(FNebulaEffect, Shapes) == 0x04, "Shapes +0x04");
-static_assert(offsetof(FNebulaEffect, FrameDelta) == 0x1c, "FrameDelta +0x1c");
-static_assert(offsetof(FNebulaEffect, Companion) == 0xe4, "Companion +0xe4");
-static_assert(offsetof(FNebulaEffect, Clouds) == 0xf4, "Clouds list +0xf4");
-static_assert(offsetof(FNebulaEffect, Zone) == 0x20, "Zone +0x20");
-static_assert(offsetof(FNebulaEffect, ExclusionMgr) == 0x34, "ExclusionMgr +0x34");
-static_assert(offsetof(FNebulaEffect, ZoneShells) == 0x38, "zone_shell map +0x38");
-static_assert(offsetof(FNebulaEffect, Clouds) + offsetof(FNebulaCloudsListStorage, Sentinel) == 0xf8, "CloudsList +0xf8");
-static_assert(offsetof(FNebulaEffect, FogDistance) == 0x298, "FogDistance +0x298");
-static_assert(offsetof(FNebulaEffect, FlagLoaded) == 0x2c0, "FlagLoaded +0x2c0");
+// Keep retail offsets on i686 and native member alignment on amd64.
+static_assert(sizeof(FNebulaEffect) == (sizeof(void*) == 4 ? 0x2d0 : 0x368), "Nebula 0x2d0");
+static_assert(offsetof(FNebulaEffect, Shapes) == (sizeof(void*) == 4 ? 0x04 : 0x8), "Shapes");
+static_assert(offsetof(FNebulaEffect, FrameDelta) == (sizeof(void*) == 4 ? 0x1c : 0x20),
+              "FrameDelta");
+static_assert(offsetof(FNebulaEffect, Zone) == (sizeof(void*) == 4 ? 0x20 : 0x28), "Zone");
+static_assert(offsetof(FNebulaEffect, CurrentExclZone) == (sizeof(void*) == 4 ? 0x24 : 0x30),
+              "excl zone");
+static_assert(offsetof(FNebulaEffect, CurrentExclImmersion) ==
+              (sizeof(void*) == 4 ? 0x28 : 0x38), "excl immersion");
+static_assert(offsetof(FNebulaEffect, CurrentExclShell) == (sizeof(void*) == 4 ? 0x30 : 0x40),
+              "excl shell");
+static_assert(offsetof(FNebulaEffect, ExclusionMgr) == (sizeof(void*) == 4 ? 0x34 : 0x48),
+              "ExclusionMgr");
+static_assert(offsetof(FNebulaEffect, ZoneShells) == (sizeof(void*) == 4 ? 0x38 : 0x50),
+              "zone shell map");
+static_assert(offsetof(FNebulaEffect, Bolts) == (sizeof(void*) == 4 ? 0x4c : 0x68),
+              "bolt state");
+static_assert(offsetof(FNebulaEffect, Companion) == (sizeof(void*) == 4 ? 0xe4 : 0x128),
+              "Companion");
+static_assert(offsetof(FNebulaEffect, Clouds) == (sizeof(void*) == 4 ? 0xf4 : 0x148),
+              "Clouds list");
+static_assert(offsetof(FNebulaEffect, Lightning) == (sizeof(void*) == 4 ? 0x100 : 0x160),
+              "lightning state");
+static_assert(offsetof(FNebulaEffect, FogDistance) == (sizeof(void*) == 4 ? 0x298 : 0x330),
+              "FogDistance");
+static_assert(offsetof(FNebulaEffect, Tail) == (sizeof(void*) == 4 ? 0x2c0 : 0x358),
+              "Tail");
+
+static_assert(sizeof(FNebulaBoltSegment) == (sizeof(void*) == 4 ? 0x20 : 0x28),
+              "bolt segment 0x20");
+static_assert(offsetof(FNebulaBoltSegment, Shape) == 0x10, "bolt segment Shape (both)");
+static_assert(sizeof(FNebulaBoltState) == (sizeof(void*) == 4 ? 0x98 : 0xc0),
+              "bolt state 0x98");
+static_assert(offsetof(FNebulaBoltState, FillShape) == 0x10,
+              "bolt FillShape");
+static_assert(offsetof(FNebulaBoltState, Shapes) == (sizeof(void*) == 4 ? 0x14 : 0x18),
+              "bolt Shapes[8]");
+static_assert(offsetof(FNebulaBoltState, ShapeWeights) == (sizeof(void*) == 4 ? 0x34 : 0x58),
+              "bolt ShapeWeights");
+static_assert(offsetof(FNebulaBoltState, SegBuffer) == (sizeof(void*) == 4 ? 0x94 : 0xb8),
+              "bolt SegBuffer");
+// The lightning record carries the texture slot, eight bolt records (each with its UV
+// pointer), the counter block, the zone and the ambient light.
+static_assert(sizeof(FNebulaLightningBolt) == (sizeof(void*) == 4 ? 0x1c : 0x20),
+              "lightning bolt 0x1c");
+static_assert(offsetof(FNebulaLightningBolt, Uv) == 0x18, "lightning bolt Uv (both)");
+static_assert(sizeof(FNebulaLightningState) == (sizeof(void*) == 4 ? 0x198 : 0x1d0),
+              "lightning state 0x198");
+static_assert(offsetof(FNebulaLightningState, TexRef) == 0x38, "lightning TexRef (both)");
+static_assert(offsetof(FNebulaLightningState, Bolts) == (sizeof(void*) == 4 ? 0x48 : 0x50),
+              "lightning bolts");
+static_assert(offsetof(FNebulaLightningState, BoltCounters) ==
+              (sizeof(void*) == 4 ? 0x128 : 0x150), "lightning bolt counters");
+static_assert(offsetof(FNebulaLightningState, ZoneCopy) ==
+              (sizeof(void*) == 4 ? 0x148 : 0x170), "lightning zone");
+static_assert(offsetof(FNebulaLightningState, BgGap) == (sizeof(void*) == 4 ? 0x150 : 0x17c),
+              "lightning BgGap");
+static_assert(offsetof(FNebulaLightningState, DynLight) == (sizeof(void*) == 4 ? 0x170 : 0x1a0),
+              "lightning DynLight");
+static_assert(offsetof(FNebulaLightningState, Fade) == (sizeof(void*) == 4 ? 0x194 : 0x1c8),
+              "lightning Fade");
+static_assert(sizeof(FNebulaFogState) == 0x20, "fog state width-invariant 0x20");
+static_assert(offsetof(FNebulaFogState, FarFloor) == 0x1c, "fog FarFloor");
+static_assert(sizeof(FNebulaTailState) == 0x10, "nebula tail size");
+static_assert(offsetof(FNebulaTailState, SunBurnthroughIntensity) == 4, "tail +4 (retail +0x2c4)");
+static_assert(offsetof(FNebulaTailState, AmbientBytes) == 0xd, "tail AmbientBytes");
 
 FNebulaEffect* NebulaConstruct(FNebulaEffect* This);
 FNebulaEffect* NebulaCreate();

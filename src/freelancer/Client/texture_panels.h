@@ -107,12 +107,12 @@ struct FTexturePanels : IPlanetRing
 };
 
 static_assert(sizeof(FShapeDB) < 0x18, "ShapeDB leaves room for reserved owner bytes");
-static_assert(sizeof(FTexturePanels) == 0x78, "TexturePanels 0x78");
-static_assert(offsetof(FTexturePanels, Shapes) == 0x04, "ShapeDB +0x04");
-static_assert(offsetof(FTexturePanels, Zone) == 0x1c, "Zone +0x1c");
-static_assert(offsetof(FTexturePanels, Shape) == 0x54, "Shape +0x54");
-static_assert(offsetof(FTexturePanels, ListSentinel) == 0x68, "list +0x68");
-static_assert(offsetof(FTexturePanels, bLoaded) == 0x74, "bLoaded +0x74");
+static_assert(sizeof(FTexturePanels) == (sizeof(void*) == 4 ? 0x78 : 0xa0), "TexturePanels 0x78");
+static_assert(offsetof(FTexturePanels, Shapes) == (sizeof(void*) == 4 ? 0x04 : 0x8), "ShapeDB +0x04");
+static_assert(offsetof(FTexturePanels, Zone) == (sizeof(void*) == 4 ? 0x1c : 0x20), "Zone +0x1c");
+static_assert(offsetof(FTexturePanels, Shape) == (sizeof(void*) == 4 ? 0x54 : 0x68), "Shape +0x54");
+static_assert(offsetof(FTexturePanels, ListSentinel) == (sizeof(void*) == 4 ? 0x68 : 0x88), "list +0x68");
+static_assert(offsetof(FTexturePanels, bLoaded) == (sizeof(void*) == 4 ? 0x74 : 0x98), "bLoaded +0x74");
 
 FTexturePanels* TexturePanelsCreate(); // FUN_0050bfa0
 
