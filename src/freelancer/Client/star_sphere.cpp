@@ -46,6 +46,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <new>
 
 constexpr int kPipelineStateViewspace = 7;
@@ -131,31 +132,17 @@ static void InitGlowDescDefaults(FStarGlowDesc* Desc, unsigned char OwnerTag)
         Desc->Scale = 1.0f;
         Desc->Alpha = 1.0f;
         Desc->Field44 = 0;
-        Desc->Field4C = 0;
-        Desc->Field48 = 0;
+        Desc->ShapeHasAlpha = 0;
+        Desc->Shape = nullptr;
     }
 
-// The lens-flare / spines 0x40 shell, inlined twice in the StarSphere ctor (0x00510d61..
-// 0x00510d9e, 0x00510da2..0x00510ddc): operator new(0x40), and on success the allocator byte
-// +0x00 (a stack byte in retail), +0x04..+0x0c (the element vector) = 0, +0x10 = 0 and name
-// byte +0x14 = 0 (both written twice), the cached shape +0x34 = 0, then the two clamp bounds
-// +0x38 / +0x3c. The rest of the inline name (+0x15..+0x33) is not written.
-static FStarFxChild40* AllocChild40(float Field38, float Field3C)
+    template <typename Child>
+    Child* AllocateStarChild(float MinScale, float MaxScale)
     {
-        FStarFxChild40* Child = static_cast<FStarFxChild40*>(operator new(0x40));
-        if (Child == nullptr)
-            return nullptr;
-        unsigned char* const Raw = Child->Raw;
-        Raw[0] = 0;
-        *reinterpret_cast<unsigned*>(Raw + 0x04) = 0;
-        *reinterpret_cast<unsigned*>(Raw + 0x08) = 0;
-        *reinterpret_cast<unsigned*>(Raw + 0x0c) = 0;
-        *reinterpret_cast<unsigned*>(Raw + 0x10) = 0;
-        Raw[0x14] = 0;
-        *reinterpret_cast<unsigned*>(Raw + 0x34) = 0;
-        *reinterpret_cast<float*>(Raw + 0x38) = Field38;
-        *reinterpret_cast<float*>(Raw + 0x3c) = Field3C;
-        return Child;
+        auto* const Result = new Child{};
+        Result->MinScale = MinScale;
+        Result->MaxScale = MaxScale;
+        return Result;
     }
 
     // ------------------------------------------------------------------ helpers
@@ -211,8 +198,8 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         // LAB_00511690 mid-body, once per descriptor: when +0x48 is still 0, look +0x04 up,
         // store the shape at +0x48 and the alpha probe at +0x4c. The caller decides which
         // descriptors get here (StarGlow untested, StarCenter behind a null test).
-        ResolveNamedShape(Desc->ShapeName, reinterpret_cast<FTexShape const**>(&Desc->Field48),
-                          &Desc->Field4C);
+        ResolveNamedShape(Desc->ShapeName, &Desc->Shape,
+                          &Desc->ShapeHasAlpha);
     }
 
     float ApproachFloat(float Current, float Target, float StepUp, float StepDown)
@@ -574,8 +561,8 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         ICamera* const Camera = static_cast<ICamera*>(Cam);
 
         // 0x0050da26..0x0050da55: both steps spilled to float locals.
-        float const StepUp = Dt / *reinterpret_cast<float*>(Base + 0x2e8);
-        float const StepDown = Dt / *reinterpret_cast<float*>(Base + 0x2ec);
+        float const StepUp = Dt / Body->FadeInSeconds;
+        float const StepDown = Dt / Body->FadeOutSeconds;
 
         // 0x0050da59..0x0050da9a: viewport (slot 5) W = r - l + 1, H = b - t + 1; the sphere's
         // screen X/Y (+0x7c/+0x80) and pixel scale (+0x88) copied.
@@ -597,7 +584,7 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
 
         // 0x0050dac0..0x0050db58: LOD = the first k whose int threshold (+0x2f8 + 4k, FILD) is
         // an ordered "greater" than the pixel scale, else 5.
-        int const* const Thresholds = reinterpret_cast<int const*>(Base + 0x2f8);
+        int const* const Thresholds = Body->LodThresholds;
         int Lod = 5;
         if (static_cast<double>(Thresholds[0]) > PixelScale)
             Lod = 0;
@@ -696,7 +683,7 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         if (LodNow > 2)
         {
             float const Mul = static_cast<float>((static_cast<double>(*MainAlpha) + 1.0) * 0.5);
-            float const Spread = *reinterpret_cast<float*>(Base + 0x2f4);
+            float const Spread = Body->InteriorRayTween;
             unsigned char* Slot = Base + 0x138;
             for (int I = 0; I < 12; I += StrideOuter)
             {
@@ -874,8 +861,8 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
     {
         // 0x0050e6f0: `this` (ESI) is used at once -- retail tests neither it nor the sphere.
         unsigned char* const Base = Body->Raw;
-        FTexShape const** ShapeSlot = reinterpret_cast<FTexShape const**>(Base + 0x2e0);
-        unsigned char* AlphaFlag = Base + 0x2e4;
+        FTexShape const** ShapeSlot = &Body->Shape;
+        unsigned char* AlphaFlag = &Body->ShapeHasAlpha;
         char const* ShapeName = reinterpret_cast<char const*>(Base + 0x2c0);
         FTexShape const* Shape = ResolveNamedShape(ShapeName, ShapeSlot, AlphaFlag);
         if (Shape == nullptr)
@@ -1012,13 +999,12 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
     // FUN_0050f850 (thiscall on the lens-flare child, RET 0xc: camera, sphere, intensity),
     // listing-traced 0x0050f850..0x0050fb3e -- the lens-flare quads in Win3D mode 8. NOT
     // ScreenQuadEnqueueFlare. No argument is tested.
-    void LensFlareDraw(FStarFxChild40* Flare, ICamera* Cam, FStarSphere* Sphere, float IntensityMul)
+    void LensFlareDraw(FLensFlare* Flare, ICamera* Cam, FStarSphere* Sphere, float IntensityMul)
     {
         // 0x0050f857..0x0050f8e5: the shape cached at +0x34; a miss looks the inline name at
         // +0x14 up in DAT_006750a0 as it is (ShapeDB.h:0xf2 warning and 0 when absent).
-        unsigned char* const Base = Flare->Raw;
-        FTexShape const** const ShapeSlot = reinterpret_cast<FTexShape const**>(Base + 0x34);
-        ResolveNamedShape(reinterpret_cast<char const*>(Base + 0x14), ShapeSlot, nullptr);
+        FTexShape const** const ShapeSlot = &Flare->Shape;
+        ResolveNamedShape(Flare->ShapeName, ShapeSlot, nullptr);
 
         // 0x0050f8e8..0x0050f939: the viewport (slot 5), the sun's screen x / y / z
         // (+0x7c..+0x84) copied, the viewport middle (l + r) * 0.5 and (t + b) * 0.5 (double
@@ -1039,10 +1025,10 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         // JNZ keeps not-greater and unordered) -> +0x3c, else below +0x38 (TEST AH,5 / JP keeps
         // greater, equal and unordered) -> +0x38.
         float Scale = Sphere->PixelScale;
-        if (Scale > *reinterpret_cast<float*>(Base + 0x3c))
-            Scale = *reinterpret_cast<float*>(Base + 0x3c);
-        else if (Scale < *reinterpret_cast<float*>(Base + 0x38))
-            Scale = *reinterpret_cast<float*>(Base + 0x38);
+        if (Scale > Flare->MaxScale)
+            Scale = Flare->MaxScale;
+        else if (Scale < Flare->MinScale)
+            Scale = Flare->MinScale;
 
         // 0x0050f976..0x0050f98a: the half-size base scale * brightness * intensity argument,
         // through a float.
@@ -1079,8 +1065,8 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         // colour (+8, +0xc, +0x10, fade * +0x14); centre sun + axis * +0 (the y product through
         // a float first); half size base * +4; the quad (u,v) (0,0) (1,0) (1,1) (0,1) at
         // (x-h,y-h) (x+h,y-h) (x+h,y+h) (x-h,y+h), z 0.
-        float** It = *reinterpret_cast<float***>(Base + 0x04);
-        while (It != *reinterpret_cast<float***>(Base + 0x08))
+        float** It = Flare->Begin;
+        while (It != Flare->End)
         {
             float const* const Elem = *It;
             Win3DColor4f(Elem[2], Elem[3], Elem[4],
@@ -1244,7 +1230,7 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
 
     // FUN_00510160 (thiscall on the spines child, RET 0xc: camera -- never read --, sphere,
     // intensity), listing-traced 0x00510160..0x0051098c -- the spine strips in Win3D mode 8.
-    void SpinesDraw(FStarFxChild40* Spines, void* /*Cam*/, FStarSphere* Sphere, float IntensityMul)
+    void SpinesDraw(FStarSpines* Spines, void* /*Cam*/, FStarSphere* Sphere, float IntensityMul)
     {
         // 0x0051016a..0x00510170: the blend func is set first, before the shape is resolved,
         // so it is applied even when the shape is missing. No argument test (Sphere->SunBody
@@ -1254,9 +1240,8 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         // 0x00510175..0x005101e6: cache test at +0x34, key = the inline chars at +0x14 with no
         // length test, FUN_00512660 (the out-of-line copy of the same cached find); a null
         // shape leaves through LAB_00510982.
-        unsigned char* const Base = Spines->Raw;
-        FTexShape const** ShapeSlot = reinterpret_cast<FTexShape const**>(Base + 0x34);
-        char const* const Name = reinterpret_cast<char const*>(Base + 0x14);
+        FTexShape const** ShapeSlot = &Spines->Shape;
+        char const* const Name = Spines->ShapeName;
         FTexShape const* Shape = ResolveNamedShape(Name, ShapeSlot, nullptr);
         if (Shape == nullptr)
             return;
@@ -1265,10 +1250,10 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         // JNZ keeps not-greater and unordered) -> +0x3c, else below +0x38 (TEST AH,5 / JP keeps
         // greater, equal and unordered) -> +0x38.
         float Scale = Sphere->PixelScale;
-        if (Scale > *reinterpret_cast<float*>(Base + 0x3c))
-            Scale = *reinterpret_cast<float*>(Base + 0x3c);
-        else if (Scale < *reinterpret_cast<float*>(Base + 0x38))
-            Scale = *reinterpret_cast<float*>(Base + 0x38);
+        if (Scale > Spines->MaxScale)
+            Scale = Spines->MaxScale;
+        else if (Scale < Spines->MinScale)
+            Scale = Spines->MinScale;
 
         // 0x00510229..0x0051027f: the sun's screen x / y (+0x7c / +0x80); from the SunEffect body
         // (+0x14): inner radius (float)(+0x2f0 * +0x2ac * scale), outer radius
@@ -1277,7 +1262,7 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         float const SunX = Sphere->ScreenX;
         float const SunY = Sphere->ScreenY;
         unsigned char const* const Body = Sphere->SunBody->Raw;
-        double const Tween = static_cast<double>(*reinterpret_cast<float const*>(Body + 0x2f0));
+        double const Tween = static_cast<double>(Sphere->SunBody->InteriorTween);
         double const BodyScale =
             static_cast<double>(*reinterpret_cast<float const*>(Body + 0x2ac));
         float const InnerR = static_cast<float>(Tween * BodyScale * Scale);
@@ -1287,10 +1272,8 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
 
         // 0x00510272..0x005102a1: element count (+8 - +4) / 0x2c, 0 when +4 is null.
         int Count = 0;
-        if (*reinterpret_cast<unsigned char* const*>(Base + 0x04) != nullptr)
-            Count = static_cast<int>(*reinterpret_cast<unsigned char* const*>(Base + 0x08) -
-                                     *reinterpret_cast<unsigned char* const*>(Base + 0x04)) /
-                    0x2c;
+        if (Spines->Begin != nullptr)
+            Count = static_cast<int>(Spines->End - Spines->Begin);
 
         // 0x005102a5..0x005102b3: the shape's texture (FUN_00425640, frame 0) bound, Begin(8) --
         // before the count test, so End always follows.
@@ -1302,8 +1285,7 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         // inner radius -> outer radius -> tip.
         for (int Index = 0; Index < Count; ++Index)
         {
-            float const* const Elem = reinterpret_cast<float const*>(
-                *reinterpret_cast<unsigned char* const*>(Base + 0x04) + Index * 0x2c);
+            float const* const Elem = Spines->Begin[Index].data();
             double const Cos = static_cast<double>(Elem[0]);
             double const Sin = static_cast<double>(Elem[1]);
 
@@ -1445,12 +1427,12 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
     {
         // 0x0050cd59..0x0050cd5e: the only test is the shape (+0x48); no null tests on the
         // arguments and no shape lookup here (UpdateIntensity LAB_00511690 resolves it).
-        FTexShape const* Shape = reinterpret_cast<FTexShape const*>(Desc->Field48);
+        FTexShape const* Shape = Desc->Shape;
         if (Shape == nullptr)
             return;
 
         Win3DEnable(kWin3DBlend);
-        if (Desc->Field4C == 0)
+        if (Desc->ShapeHasAlpha == 0)
             Win3DSetBlendFunc(2, 4);
         else
             Win3DSetBlendFunc(5, 6);
@@ -1602,17 +1584,12 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
                         // 0x0051118e..0x0051123d: the old +0x0c freed when set, a new 0x50 record
                         // (the inline ctor, or 0 when new fails) into +0x0c, FUN_0050c950 on
                         // whatever +0x0c holds; a non-zero result frees it and zeroes +0x0c.
-                        if (this->StarCenter != nullptr)
-                            operator delete(this->StarCenter);
-                        FStarGlowDesc* Center = static_cast<FStarGlowDesc*>(operator new(0x50));
-                        if (Center != nullptr)
-                            InitGlowDescDefaults(Center, 0);
-                        this->StarCenter = Center;
-                        if (StarGlowLoadFromIni(this->StarCenter, IniPath, Reader.get_value_string()) != 0)
-                        {
-                            operator delete(this->StarCenter);
-                            this->StarCenter = nullptr;
-                        }
+                        auto Center = std::make_unique<FStarGlowDesc>();
+                        InitGlowDescDefaults(Center.get(), 0);
+                        if (StarGlowLoadFromIni(Center.get(), IniPath, Reader.get_value_string()) != 0)
+                            Center.reset();
+                        delete this->StarCenter;
+                        this->StarCenter = Center.release();
                     }
                     else if (bLensFlare == 0 && Reader.is_value("lens_flare"))
                     {
@@ -1770,7 +1747,7 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
 #ifdef FREELANCER_RP9
         // Port-only: the Direct3D 9 volumetric nebula composites after this sprite, which has no
         // depth; it is told where the glow is (nebula_volume.cpp). A no-op while inactive.
-        if (this->StarGlow->Field48 != 0)
+        if (this->StarGlow->Shape != nullptr)
         {
             float GlowScale = this->StarGlow->Scale;
             if (this->StarCenter != nullptr && this->StarCenter->Scale > GlowScale)
@@ -1878,8 +1855,8 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
             // spilled to float, and the Draw returns.
             if (!(this->Field38 < 1.0f))
                 return;
-            float const StepUp = this->Dt / *reinterpret_cast<float*>(Body->Raw + 0x2e8);
-            float const StepDown = this->Dt / *reinterpret_cast<float*>(Body->Raw + 0x2ec);
+            float const StepUp = this->Dt / Body->FadeInSeconds;
+            float const StepDown = this->Dt / Body->FadeOutSeconds;
             unsigned char* Slot = Body->Raw;
             for (int I = 0; I < 13; ++I)
             {
@@ -1943,18 +1920,17 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         // (begin +0x04, end +0x08, stride 0x2c), walked while begin is non-null and the index
         // is below the element count. A new value replaces the running maximum unless the
         // maximum is strictly greater (TEST AH,0x41 / JZ), so NaN replaces it.
-        unsigned char* const SpinesRaw = this->Spines->Raw;
         double SpinesMax = 0.0;
         for (unsigned Index = 0;; ++Index)
         {
-            unsigned char* const Begin = *reinterpret_cast<unsigned char**>(SpinesRaw + 0x04);
+            FStarSpine const* const Begin = this->Spines->Begin;
             if (Begin == nullptr)
                 break;
-            unsigned char* const End = *reinterpret_cast<unsigned char**>(SpinesRaw + 0x08);
-            int const Count = static_cast<int>((End - Begin) / 0x2c);
+            FStarSpine const* const End = this->Spines->End;
+            int const Count = static_cast<int>(End - Begin);
             if (Index >= static_cast<unsigned>(Count))
                 break;
-            double const Value = *reinterpret_cast<float*>(Begin + Index * 0x2c + 0x08);
+            double const Value = Begin[Index][2];
             if (!(SpinesMax > Value))
                 SpinesMax = Value;
         }
@@ -1979,8 +1955,8 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
             // 5.0f / +0x2ec down, both kept on the FPU, and the Draw returns without drawing.
             if (!(this->Field38 < 1.0f))
                 return;
-            double const StepUp = 5.0 / *reinterpret_cast<float*>(Body->Raw + 0x2e8);
-            double const StepDown = 5.0 / *reinterpret_cast<float*>(Body->Raw + 0x2ec);
+            double const StepUp = 5.0 / Body->FadeInSeconds;
+            double const StepDown = 5.0 / Body->FadeOutSeconds;
             FadeCoronaSlotsToZero(Body, StepUp, StepDown);
             return;
         }
@@ -1991,9 +1967,9 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
             // (kept on the FPU) down; then the draw.
             if (this->Field38 < 1.0f)
             {
-                float const StepUp = this->Dt / *reinterpret_cast<float*>(Body->Raw + 0x2e8);
+                float const StepUp = this->Dt / Body->FadeInSeconds;
                 double const StepDown =
-                    static_cast<double>(this->Dt) / *reinterpret_cast<float*>(Body->Raw + 0x2ec);
+                    static_cast<double>(this->Dt) / Body->FadeOutSeconds;
                 FadeCoronaSlotsToZero(Body, StepUp, StepDown);
             }
         }
@@ -2200,21 +2176,21 @@ FSunEffectBody* SunEffectBodyInit(FSunEffectBody* Body)
     *reinterpret_cast<float*>(Body->Raw + 0x2a0) = 1.0f;
     *reinterpret_cast<float*>(Body->Raw + 0x2a4) = 1.0f;
     *reinterpret_cast<float*>(Body->Raw + 0x2a8) = 1.0f;
-    *reinterpret_cast<float*>(Body->Raw + 0x2f4) = 1.0f;
-    *reinterpret_cast<float*>(Body->Raw + 0x2e8) = 0.25f; // 0x3e800000
-    *reinterpret_cast<float*>(Body->Raw + 0x2ec) = 0.25f;
-    Body->Raw[0x2e4] = 0;
-    *reinterpret_cast<unsigned*>(Body->Raw + 0x2e0) = 0;
+    Body->InteriorRayTween = 1.0f;
+    Body->FadeInSeconds = 0.25f; // 0x3e800000
+    Body->FadeOutSeconds = 0.25f;
+    Body->ShapeHasAlpha = 0;
+    Body->Shape = nullptr;
     *reinterpret_cast<unsigned*>(Body->Raw + 0x2b0) = 0;
     *reinterpret_cast<unsigned*>(Body->Raw + 0x2b8) = 0;
-    *reinterpret_cast<float*>(Body->Raw + 0x2f0) = 0.5f; // 0x3f000000
+    Body->InteriorTween = 0.5f; // 0x3f000000
     *reinterpret_cast<float*>(Body->Raw + 0x2ac) = 2.0f;  // 0x40000000
     *reinterpret_cast<unsigned*>(Body->Raw + 0x2b4) = 5;
-    *reinterpret_cast<unsigned*>(Body->Raw + 0x2f8) = 8;
-    *reinterpret_cast<unsigned*>(Body->Raw + 0x2fc) = 0xf;
-    *reinterpret_cast<unsigned*>(Body->Raw + 0x300) = 0x19;
-    *reinterpret_cast<unsigned*>(Body->Raw + 0x304) = 0x28;
-    *reinterpret_cast<unsigned*>(Body->Raw + 0x308) = 0x3c;
+    Body->LodThresholds[0] = 8;
+    Body->LodThresholds[1] = 0xf;
+    Body->LodThresholds[2] = 0x19;
+    Body->LodThresholds[3] = 0x28;
+    Body->LodThresholds[4] = 0x3c;
     return Body;
 }
 
@@ -2367,19 +2343,19 @@ int LensGlowLoadFromIni(FSunEffectBody* Body, char const* IniPath, char const* N
             }
             else if (Reader.is_value("glow_fade_in_seconds"))
             {
-                *reinterpret_cast<float*>(Base + 0x2e8) = Reader.get_value_float(0);
+                Body->FadeInSeconds = Reader.get_value_float(0);
             }
             else if (Reader.is_value("glow_fade_out_seconds"))
             {
-                *reinterpret_cast<float*>(Base + 0x2ec) = Reader.get_value_float(0);
+                Body->FadeOutSeconds = Reader.get_value_float(0);
             }
             else if (Reader.is_value("interior_tween"))
             {
-                *reinterpret_cast<float*>(Base + 0x2f0) = Reader.get_value_float(0);
+                Body->InteriorTween = Reader.get_value_float(0);
             }
             else if (Reader.is_value("interior_ray_tween"))
             {
-                *reinterpret_cast<float*>(Base + 0x2f4) = Reader.get_value_float(0);
+                Body->InteriorRayTween = Reader.get_value_float(0);
             }
             else if (Reader.is_value("max_LOD"))
             {
@@ -2394,7 +2370,7 @@ int LensGlowLoadFromIni(FSunEffectBody* Body, char const* IniPath, char const* N
     if (bFound)
     {
         // Post-parse lerp of blended colour at +0x294..+0x29c (listing 0050d6f7).
-        float const T = *reinterpret_cast<float*>(Base + 0x2f0);
+        float const T = Body->InteriorTween;
         float const OneMinus = 1.0f - T;
         *reinterpret_cast<float*>(Base + 0x294) =
             OneMinus * *reinterpret_cast<float*>(Base + 0x288) +
@@ -2411,122 +2387,87 @@ int LensGlowLoadFromIni(FSunEffectBody* Body, char const* IniPath, char const* N
 
 // -------------------------------------------------------------------- FUN_0050f340 / 0050fb50
 
-static void LensFlareFree(FStarFxChild40* Flare)
+static void LensFlareFree(FLensFlare* Flare)
 {
     // FUN_0050f340 — free bead pointers then the pointer array.
     if (Flare == nullptr)
         return;
-    unsigned char* const Base = Flare->Raw;
-    float** Begin = *reinterpret_cast<float***>(Base + 0x04);
-    float** End = *reinterpret_cast<float***>(Base + 0x08);
+    float** Begin = Flare->Begin;
+    float** End = Flare->End;
     if (Begin != nullptr)
     {
         for (float** It = Begin; It != End; ++It)
         {
-            if (*It != nullptr)
-                operator delete(*It);
+            delete[] *It;
         }
-        operator delete(Begin);
+        delete[] Begin;
     }
-    *reinterpret_cast<void**>(Base + 0x04) = nullptr;
-    *reinterpret_cast<void**>(Base + 0x08) = nullptr;
-    *reinterpret_cast<void**>(Base + 0x0c) = nullptr;
-    *reinterpret_cast<void**>(Base + 0x34) = nullptr;
+    Flare->Begin = nullptr;
+    Flare->End = nullptr;
+    Flare->CapacityEnd = nullptr;
+    Flare->Shape = nullptr;
 }
 
-static void SpinesFree(FStarFxChild40* Spines)
+static void SpinesFree(FStarSpines* Spines)
 {
     // FUN_0050fb50 — contiguous 0x2c array; reset end=begin, clear shape.
     if (Spines == nullptr)
         return;
-    unsigned char* const Base = Spines->Raw;
-    *reinterpret_cast<void**>(Base + 0x08) = *reinterpret_cast<void**>(Base + 0x04);
-    *reinterpret_cast<void**>(Base + 0x34) = nullptr;
-    *reinterpret_cast<unsigned*>(Base + 0x10) = 0;
-    Base[0x14] = 0;
-    void* const Begin = *reinterpret_cast<void**>(Base + 0x04);
-    if (Begin != nullptr)
-        operator delete(Begin);
-    *reinterpret_cast<void**>(Base + 0x04) = nullptr;
-    *reinterpret_cast<void**>(Base + 0x08) = nullptr;
-    *reinterpret_cast<void**>(Base + 0x0c) = nullptr;
+    Spines->Shape = nullptr;
+    Spines->ShapeLen = 0;
+    Spines->ShapeName[0] = 0;
+    delete[] Spines->Begin;
+    Spines->Begin = nullptr;
+    Spines->End = nullptr;
+    Spines->CapacityEnd = nullptr;
 }
 
-static void FlarePushBead(FStarFxChild40* Flare, float const Values[6])
+static void FlarePushBead(FLensFlare* Flare, float const Values[6])
 {
-    // FUN_00537260 — push float[6]* into [+4,+8) pointer vector.
-    unsigned char* const Base = Flare->Raw;
-    float** Begin = *reinterpret_cast<float***>(Base + 0x04);
-    float** End = *reinterpret_cast<float***>(Base + 0x08);
-    float** Cap = *reinterpret_cast<float***>(Base + 0x0c);
-    if (End == Cap)
+    auto Bead = std::make_unique<float[]>(6);
+    std::copy_n(Values, 6, Bead.get());
+
+    if (Flare->End == Flare->CapacityEnd)
     {
-        int const OldCount = (Begin != nullptr) ? static_cast<int>(End - Begin) : 0;
-        int const NewCap = OldCount > 0 ? OldCount * 2 : 4;
-        float** NewBegin = static_cast<float**>(operator new(sizeof(float*) * NewCap));
-        if (NewBegin == nullptr)
-            return;
-        for (int I = 0; I < OldCount; ++I)
-            NewBegin[I] = Begin[I];
-        if (Begin != nullptr)
-            operator delete(Begin);
-        Begin = NewBegin;
-        End = Begin + OldCount;
-        Cap = Begin + NewCap;
-        *reinterpret_cast<float***>(Base + 0x04) = Begin;
-        *reinterpret_cast<float***>(Base + 0x0c) = Cap;
+        const size_t Count = Flare->Begin == nullptr ? 0 : Flare->End - Flare->Begin;
+        const size_t Capacity = Count > 0 ? Count * 2 : 4;
+        float** const NewBegin = new float*[Capacity];
+        if (Count != 0)
+            std::copy_n(Flare->Begin, Count, NewBegin);
+        delete[] Flare->Begin;
+        Flare->Begin = NewBegin;
+        Flare->End = NewBegin + Count;
+        Flare->CapacityEnd = NewBegin + Capacity;
     }
-    float* Elem = static_cast<float*>(operator new(sizeof(float) * 6));
-    if (Elem == nullptr)
-        return;
-    for (int I = 0; I < 6; ++I)
-        Elem[I] = Values[I];
-    *End = Elem;
-    ++End;
-    *reinterpret_cast<float***>(Base + 0x08) = End;
+    *Flare->End++ = Bead.release();
 }
 
-static void SpinesPushElem(FStarFxChild40* Spines, float const Elem[11])
+static void SpinesPushElem(FStarSpines* Spines, float const Elem[11])
 {
-    // FUN_005126f0 — append one 0x2c record.
-    unsigned char* const Base = Spines->Raw;
-    unsigned char* Begin = *reinterpret_cast<unsigned char**>(Base + 0x04);
-    unsigned char* End = *reinterpret_cast<unsigned char**>(Base + 0x08);
-    unsigned char* Cap = *reinterpret_cast<unsigned char**>(Base + 0x0c);
-    int const Stride = 0x2c;
-    if (End == Cap)
+    if (Spines->End == Spines->CapacityEnd)
     {
-        int const OldBytes = (Begin != nullptr) ? static_cast<int>(End - Begin) : 0;
-        int const OldCount = OldBytes / Stride;
-        int const NewCap = OldCount > 0 ? OldCount * 2 : 4;
-        unsigned char* NewBegin =
-            static_cast<unsigned char*>(operator new(static_cast<size_t>(NewCap * Stride)));
-        if (NewBegin == nullptr)
-            return;
-        if (Begin != nullptr && OldBytes > 0)
-            memcpy(NewBegin, Begin, static_cast<size_t>(OldBytes));
-        if (Begin != nullptr)
-            operator delete(Begin);
-        Begin = NewBegin;
-        End = Begin + OldCount * Stride;
-        Cap = Begin + NewCap * Stride;
-        *reinterpret_cast<unsigned char**>(Base + 0x04) = Begin;
-        *reinterpret_cast<unsigned char**>(Base + 0x0c) = Cap;
+        const size_t Count = Spines->Begin == nullptr ? 0 : Spines->End - Spines->Begin;
+        const size_t Capacity = Count > 0 ? Count * 2 : 4;
+        FStarSpine* const NewBegin = new FStarSpine[Capacity];
+        if (Count != 0)
+            std::copy_n(Spines->Begin, Count, NewBegin);
+        delete[] Spines->Begin;
+        Spines->Begin = NewBegin;
+        Spines->End = NewBegin + Count;
+        Spines->CapacityEnd = NewBegin + Capacity;
     }
-    memcpy(End, Elem, Stride);
-    End += Stride;
-    *reinterpret_cast<unsigned char**>(Base + 0x08) = End;
+    std::copy_n(Elem, 11, Spines->End->begin());
+    ++Spines->End;
 }
 
 // -------------------------------------------------------------------- FUN_0050f3a0
 
-int LensFlareLoadFromIni(FStarFxChild40* Flare, char const* IniPath, char const* Nickname)
+int LensFlareLoadFromIni(FLensFlare* Flare, char const* IniPath, char const* Nickname)
 {
     if (Flare == nullptr || IniPath == nullptr || Nickname == nullptr)
         return 1;
 
     LensFlareFree(Flare);
-    unsigned char* const Base = Flare->Raw;
 
     INI_Reader Reader;
     if (!Reader.open(IniPath, false))
@@ -2561,27 +2502,27 @@ int LensFlareLoadFromIni(FStarFxChild40* Flare, char const* IniPath, char const*
             }
             else if (Reader.is_value("min_radius"))
             {
-                *reinterpret_cast<float*>(Base + 0x38) = Reader.get_value_float(0);
+                Flare->MinScale = Reader.get_value_float(0);
             }
             else if (Reader.is_value("max_radius"))
             {
-                *reinterpret_cast<float*>(Base + 0x3c) = Reader.get_value_float(0);
+                Flare->MaxScale = Reader.get_value_float(0);
             }
             else if (Reader.is_value("shape"))
             {
                 char const* Shape = Reader.get_value_string();
                 if (Shape == nullptr)
                 {
-                    *reinterpret_cast<unsigned*>(Base + 0x10) = 0;
-                    Base[0x14] = 0;
+                    Flare->ShapeLen = 0;
+                    Flare->ShapeName[0] = 0;
                 }
                 else
                 {
                     // FUN_0050f3a0 inlines FUN_00417c50 here (0050f588..0050f5bf: REPNE SCASB,
                     // clamp to 0x1f, MOVSD/MOVSB, terminator, length to +0x10) - same semantics.
                     unsigned const Len =
-                        CopyBoundedString(reinterpret_cast<char*>(Base + 0x14), 0x20, Shape);
-                    *reinterpret_cast<unsigned*>(Base + 0x10) = Len;
+                        CopyBoundedString(Flare->ShapeName, 0x20, Shape);
+                    Flare->ShapeLen = Len;
                 }
             }
         }
@@ -2591,8 +2532,8 @@ int LensFlareLoadFromIni(FStarFxChild40* Flare, char const* IniPath, char const*
     // FUN_00512b00 / 00512a40 / 00512b70 — sort bead pointer vector by pointer address
     // (MSVC insertion/introsort on uint*). Count ≤16 → insertion; else introsort-equivalent.
     {
-        float** Begin = *reinterpret_cast<float***>(Base + 0x04);
-        float** End = *reinterpret_cast<float***>(Base + 0x08);
+        float** Begin = Flare->Begin;
+        float** End = Flare->End;
         if (Begin != nullptr && End != nullptr && End > Begin)
         {
             int const Count = static_cast<int>(End - Begin);
@@ -2609,13 +2550,12 @@ int LensFlareLoadFromIni(FStarFxChild40* Flare, char const* IniPath, char const*
 
 // -------------------------------------------------------------------- FUN_0050fba0
 
-int SpinesLoadFromIni(FStarFxChild40* Spines, char const* IniPath, char const* Nickname)
+int SpinesLoadFromIni(FStarSpines* Spines, char const* IniPath, char const* Nickname)
 {
     if (Spines == nullptr || IniPath == nullptr || Nickname == nullptr)
         return 1;
 
     SpinesFree(Spines);
-    unsigned char* const Base = Spines->Raw;
     float RadiusScale = 1.0f;
 
     INI_Reader Reader;
@@ -2651,24 +2591,24 @@ int SpinesLoadFromIni(FStarFxChild40* Spines, char const* IniPath, char const* N
                 char const* Shape = Reader.get_value_string();
                 if (Shape == nullptr)
                 {
-                    *reinterpret_cast<unsigned*>(Base + 0x10) = 0;
-                    Base[0x14] = 0;
+                    Spines->ShapeLen = 0;
+                    Spines->ShapeName[0] = 0;
                 }
                 else
                 {
                     // FUN_0050fba0: CALL FUN_00417c50(this+0x14, 0x20, value) at 0050fce0.
                     unsigned const Len =
-                        CopyBoundedString(reinterpret_cast<char*>(Base + 0x14), 0x20, Shape);
-                    *reinterpret_cast<unsigned*>(Base + 0x10) = Len;
+                        CopyBoundedString(Spines->ShapeName, 0x20, Shape);
+                    Spines->ShapeLen = Len;
                 }
             }
             else if (Reader.is_value("min_radius"))
             {
-                *reinterpret_cast<float*>(Base + 0x38) = Reader.get_value_float(0);
+                Spines->MinScale = Reader.get_value_float(0);
             }
             else if (Reader.is_value("max_radius"))
             {
-                *reinterpret_cast<float*>(Base + 0x3c) = Reader.get_value_float(0);
+                Spines->MaxScale = Reader.get_value_float(0);
             }
             else if (Reader.is_value("spine"))
             {
@@ -2684,25 +2624,25 @@ int SpinesLoadFromIni(FStarFxChild40* Spines, char const* IniPath, char const* N
     }
     Reader.close();
 
-    unsigned char* Begin = *reinterpret_cast<unsigned char**>(Base + 0x04);
-    unsigned char* End = *reinterpret_cast<unsigned char**>(Base + 0x08);
+    FStarSpine* const Begin = Spines->Begin;
+    FStarSpine* const End = Spines->End;
     int Count = 0;
     if (Begin != nullptr)
-        Count = static_cast<int>(End - Begin) / 0x2c;
+        Count = static_cast<int>(End - Begin);
     if (Count > 0)
     {
         float const Step = (kPi * 2.0f) / static_cast<float>(Count);
         float Angle = 0.0f;
         for (int I = 0; I < Count; ++I)
         {
-            float* const E = reinterpret_cast<float*>(Begin + I * 0x2c);
+            float* const E = Begin[I].data();
             E[0] = cosf(Angle);
             E[1] = sinf(Angle);
             Angle += Step;
         }
         for (int I = 0; I < Count; ++I)
         {
-            float* const E = reinterpret_cast<float*>(Begin + I * 0x2c);
+            float* const E = Begin[I].data();
             E[2] *= RadiusScale;
             E[3] *= RadiusScale;
         }
@@ -2790,14 +2730,17 @@ FStarSphere::FStarSphere(IObjInspect* InOwner)
     Owner = InOwner;
     Radius = 1000.0f; // 0x447a0000
 
-    FSunEffectBody* Body = static_cast<FSunEffectBody*>(operator new(0x30c));
-    if (Body != nullptr)
-        SunEffectBodyInit(Body);
-    SunBody = Body;
+    auto Body = std::make_unique<FSunEffectBody>();
+    SunEffectBodyInit(Body.get());
+    std::unique_ptr<FLensFlare> Flare(AllocateStarChild<FLensFlare>(5.0f, 800.0f));
+    std::unique_ptr<FStarSpines> SpineEffects(AllocateStarChild<FStarSpines>(1.0f, 1000.0f));
+    auto Glow = std::make_unique<FStarGlowDesc>();
+    InitGlowDescDefaults(Glow.get(), 0);
 
-    // Ctor allocates two 0x40 children (lens_flare defaults 5/800, spines 1/1000).
-    LensFlare = AllocChild40(5.0f, 800.0f);   // 0x40a00000 / 0x44480000
-    Spines = AllocChild40(1.0f, 1000.0f);     // 1.0 / 0x447a0000
+    SunBody = Body.release();
+    LensFlare = Flare.release();
+    Spines = SpineEffects.release();
+    StarGlow = Glow.release();
 
     IntensityFadeIn = 1.0f;
     IntensityFadeOut = 1.0f;
@@ -2805,11 +2748,6 @@ FStarSphere::FStarSphere(IObjInspect* InOwner)
     ZoneOcclusionFadeOut = 2.0f;
     Field30 = kPi;
 
-    FStarGlowDesc* Glow = static_cast<FStarGlowDesc*>(operator new(0x50));
-    if (Glow != nullptr)
-        InitGlowDescDefaults(Glow, 0);
-    // 0x00510e99..0x00510ea8: +0x10, then +0x0c = 0, +0x38 = 0, +0x34 = 0, +0x64 = 1.0f.
-    StarGlow = Glow;
     StarCenter = nullptr;
     Field38 = 0.0f;
     ZoneOcclusion = 0.0f;
@@ -2834,29 +2772,29 @@ FStarSphere::~FStarSphere()
     // +0x1c via FUN_0050fb50).
     if (StarGlow != nullptr)
     {
-        operator delete(StarGlow);
+        delete StarGlow;
         StarGlow = nullptr;
     }
     if (StarCenter != nullptr)
     {
-        operator delete(StarCenter);
+        delete StarCenter;
         StarCenter = nullptr;
     }
     if (SunBody != nullptr)
     {
-        operator delete(SunBody);
+        delete SunBody;
         SunBody = nullptr;
     }
     if (LensFlare != nullptr)
     {
         LensFlareFree(LensFlare); // FUN_0050f340
-        operator delete(LensFlare);
+        delete LensFlare;
         LensFlare = nullptr;
     }
     if (Spines != nullptr)
     {
         SpinesFree(Spines); // FUN_0050fb50
-        operator delete(Spines);
+        delete Spines;
         Spines = nullptr;
     }
 }
@@ -2864,8 +2802,8 @@ FStarSphere::~FStarSphere()
 
 // ------------------------------------------------ the star list DAT_0067517c (FUN_0050c580..6e0)
 
-static_assert(sizeof(FStarSphere) == 0x8c, "FUN_0050c630 allocates 0x8c");
-static_assert(sizeof(FStarSphereListNode) == 0xc, "std::list node 0xc");
+static_assert(sizeof(FStarSphere) == (sizeof(void*) == 4 ? 0x8c : 0xb0), "FUN_0050c630 allocates 0x8c");
+static_assert(sizeof(FStarSphereListNode) == (sizeof(void*) == 4 ? 0xc : 0x18), "std::list node 0xc");
 
 namespace
 {

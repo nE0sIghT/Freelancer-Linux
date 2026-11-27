@@ -13,7 +13,10 @@
 // Layout from FUN_00510d10 ctor + LAB_00511020 Load stores. Child at +0x14 is 0x30c
 // (FUN_0050d300); glow descriptors at +0x10/+0x0c are 0x50 (star_glow / star_center).
 
+#include <array>
 #include <cstddef>
+
+struct FTexShape;
 
 // FUN_004215b0 — write identity 3×3 into Out9 (nine floats, no translation).
 void Win3DIdentityRotation3x3(float* Out9);
@@ -28,25 +31,50 @@ struct FStarGlowDesc
     float OuterColor[3];     // +0x34
     float Alpha;             // +0x40
     unsigned Field44;        // +0x44
-    unsigned Field48;        // +0x48
-    unsigned char Field4C;   // +0x4c
+    FTexShape const* Shape;  // +0x48
+    unsigned char ShapeHasAlpha; // +0x4c
     unsigned char Pad4D[3];
 };
-static_assert(sizeof(FStarGlowDesc) == 0x50, "star_glow desc 0x50");
+static_assert(sizeof(FStarGlowDesc) == (sizeof(void*) == 4 ? 0x50 : 0x58), "star_glow desc 0x50");
 
 // SunEffect body at StarSphere+0x14 (operator_new 0x30c, FUN_0050d300).
 struct FSunEffectBody
 {
-    unsigned char Raw[0x30c];
+    // Fixed-width corona slots and lens-glow values before the cached shape.
+    alignas(float) unsigned char Raw[0x2e0];
+    FTexShape const* Shape;
+    unsigned char ShapeHasAlpha;
+    unsigned char Pad2E5[3];
+    float FadeInSeconds;
+    float FadeOutSeconds;
+    float InteriorTween;
+    float InteriorRayTween;
+    int LodThresholds[5];
 };
-static_assert(sizeof(FSunEffectBody) == 0x30c, "SunEffect body 0x30c");
+static_assert(offsetof(FSunEffectBody, Shape) == 0x2e0);
+static_assert(sizeof(FSunEffectBody) == (sizeof(void*) == 4 ? 0x30c : 0x310));
 
-// Lens-flare / spines child shell (0x40). Load parsers FUN_0050f3a0 / 0050fba0 fill
-// the element ranges; draw (FUN_0050f850 / 00510160) walks [Begin, End).
-struct FStarFxChild40
+template <typename Entry>
+struct FStarFxChild
 {
-    unsigned char Raw[0x40];
+    unsigned char Allocator;
+    Entry* Begin;
+    Entry* End;
+    Entry* CapacityEnd;
+    unsigned ShapeLen;
+    char ShapeName[0x20];
+    FTexShape const* Shape;
+    float MinScale;
+    float MaxScale;
 };
+
+using FLensFlare = FStarFxChild<float*>;
+using FStarSpine = std::array<float, 11>;
+using FStarSpines = FStarFxChild<FStarSpine>;
+
+static_assert(sizeof(FLensFlare) == (sizeof(void*) == 4 ? 0x40 : 0x58));
+static_assert(sizeof(FStarSpines) == sizeof(FLensFlare));
+static_assert(sizeof(FStarSpine) == 0x2c);
 
 struct IObjInspect;
 struct FStarSphere;
@@ -68,8 +96,8 @@ struct FStarSphere
     FStarGlowDesc* StarCenter;       // +0x0c
     FStarGlowDesc* StarGlow;         // +0x10
     FSunEffectBody* SunBody;         // +0x14  lens_glow target
-    FStarFxChild40* LensFlare;       // +0x18
-    FStarFxChild40* Spines;          // +0x1c
+    FLensFlare* LensFlare;       // +0x18
+    FStarSpines* Spines;          // +0x1c
     float IntensityFadeIn;           // +0x20  default 1
     float IntensityFadeOut;          // +0x24  default 1
     float ZoneOcclusionFadeIn;       // +0x28  default 2
@@ -88,11 +116,11 @@ struct FStarSphere
     float ScreenZFlat;               // +0x84  forced 0 for 2D corona
     float PixelScale;                // +0x88  znear·xscale / depth
 };
-static_assert(offsetof(FStarSphere, SunBody) == 0x14, "SunBody +0x14");
-static_assert(offsetof(FStarSphere, Dt) == 0x60, "Dt +0x60");
-static_assert(offsetof(FStarSphere, Intensity) == 0x64, "Intensity +0x64");
-static_assert(offsetof(FStarSphere, WorldPos) == 0x68, "WorldPos +0x68");
-static_assert(offsetof(FStarSphere, PixelScale) == 0x88, "PixelScale +0x88");
+static_assert(offsetof(FStarSphere, SunBody) == (sizeof(void*) == 4 ? 0x14 : 0x28), "SunBody +0x14");
+static_assert(offsetof(FStarSphere, Dt) == (sizeof(void*) == 4 ? 0x60 : 0x80), "Dt +0x60");
+static_assert(offsetof(FStarSphere, Intensity) == (sizeof(void*) == 4 ? 0x64 : 0x84), "Intensity +0x64");
+static_assert(offsetof(FStarSphere, WorldPos) == (sizeof(void*) == 4 ? 0x68 : 0x88), "WorldPos +0x68");
+static_assert(offsetof(FStarSphere, PixelScale) == (sizeof(void*) == 4 ? 0x88 : 0xa8), "PixelScale +0x88");
 
 // DAT_0067509c — SunEffect perf quality (LAB_00510bf0). Draw/DrawFlare gate on > 0.
 extern float G_SunEffectQuality;
@@ -102,9 +130,9 @@ int StarGlowLoadFromIni(FStarGlowDesc* Desc, char const* IniPath, char const* Ni
 // FUN_0050d420 — parse [lens_glow] into SunBody. Returns 0 on ok.
 int LensGlowLoadFromIni(FSunEffectBody* Body, char const* IniPath, char const* Nickname);
 // FUN_0050f3a0 — parse [lens_flare] into child at StarSphere+0x18. Returns 0 on ok.
-int LensFlareLoadFromIni(FStarFxChild40* Flare, char const* IniPath, char const* Nickname);
+int LensFlareLoadFromIni(FLensFlare* Flare, char const* IniPath, char const* Nickname);
 // FUN_0050fba0 — parse [spines] into child at StarSphere+0x1c. Returns 0 on ok.
-int SpinesLoadFromIni(FStarFxChild40* Spines, char const* IniPath, char const* Nickname);
+int SpinesLoadFromIni(FStarSpines* Spines, char const* IniPath, char const* Nickname);
 // FUN_0050d930 — bake corona ring positions/UVs after lens_glow load.
 int SunBodyBakeCorona(FSunEffectBody* Body);
 // FUN_0050d300
