@@ -116,13 +116,7 @@ struct FStreamingSound
     unsigned long TrimSamples;       // +0xCC
     long EncoderDelayBytes;          // +0xD0
     unsigned char* FmtBlob;          // +0xD4
-    unsigned short PcmTag;           // +0xD8
-    unsigned short PcmChannels;      // +0xDA
-    unsigned long PcmRate;           // +0xDC
-    unsigned long PcmAvg;            // +0xE0
-    unsigned short PcmBlock;         // +0xE4
-    unsigned short PcmBits;          // +0xE6
-    unsigned short PcmCbSize;        // +0xE8
+    WAVEFORMATEX PcmFormat;          // +0xD8 through +0xE9
     unsigned short FmtPad;           // +0xEA
     unsigned long AlignedSize;       // +0xEC
     unsigned long BytesPerSec;       // +0xF0
@@ -197,35 +191,36 @@ public:
     FStreamerInner Inner;         // +0x70
 };
 
-static_assert(sizeof(FSoundStreamerFactory) == 0x0C, "factory is 0xC");
-static_assert(offsetof(FSoundStreamer, DirectSound) == 0x08, "DS +0x08");
-static_assert(offsetof(FSoundStreamer, Window) == 0x0C, "HWND +0x0C");
-static_assert(offsetof(FSoundStreamer, Gain) == 0x18, "Gain +0x18");
-static_assert(offsetof(FSoundStreamer, bCoInitialized) == 0x1C, "CoInit +0x1C");
-static_assert(offsetof(FSoundStreamer, Lock) == 0x20, "CS +0x20");
-static_assert(offsetof(FSoundStreamer, ActiveCookie) == 0x38, "active cookie +0x38");
-static_assert(offsetof(FSoundStreamer, Reserved58) == 0x58, "reserved +0x58");
-static_assert(offsetof(FSoundStreamer, WorkerThread) == 0x60, "thread +0x60");
-static_assert(offsetof(FSoundStreamer, ThreadFlags) == 0x64, "flags +0x64");
-static_assert(offsetof(FSoundStreamer, Controlling) == 0x6C, "controlling +0x6C");
-static_assert(offsetof(FSoundStreamer, Inner) == 0x70, "inner +0x70");
-static_assert(sizeof(FStreamerInner) == 0x0C, "inner is 0x0C");
-static_assert(sizeof(FSoundStreamer) == 0x7C, "object is 0x7C");
-static_assert(sizeof(ACMSTREAMHEADER) == 0x54, "ACMSTREAMHEADER is 0x54");
-static_assert(sizeof(FStreamingSound) == 0x110, "StreamingSound is 0x110");
-static_assert(offsetof(FStreamingSound, FileSystem) == 0x10, "FS +0x10");
-static_assert(offsetof(FStreamingSound, AcmStream) == 0x28, "HACMSTREAM +0x28");
-static_assert(offsetof(FStreamingSound, AcmHeader) == 0x2C, "ACM header +0x2C");
-static_assert(offsetof(FStreamingSound, State) == 0x80, "state +0x80");
-static_assert(offsetof(FStreamingSound, DataPtr) == 0x9C, "data +0x9C");
-static_assert(offsetof(FStreamingSound, DecodeHeap) == 0xA8, "decode heap +0xA8");
-static_assert(offsetof(FStreamingSound, Buffer) == 0xB8, "DS buffer +0xB8");
-static_assert(offsetof(FStreamingSound, TrimSamples) == 0xCC, "trim +0xCC");
-static_assert(offsetof(FStreamingSound, EncoderDelayBytes) == 0xD0, "delay +0xD0");
-static_assert(offsetof(FStreamingSound, FmtBlob) == 0xD4, "fmt +0xD4");
-static_assert(offsetof(FStreamingSound, PcmTag) == 0xD8, "pcm tag +0xD8");
-static_assert(offsetof(FStreamingSound, AlignedSize) == 0xEC, "aligned +0xEC");
-static_assert(offsetof(FStreamingSound, BytesPerSec) == 0xF0, "bytes/sec +0xF0");
-static_assert(offsetof(FStreamingSound, EndMarkF4) == 0xF4, "drain start +0xF4");
-static_assert(offsetof(FStreamingSound, EndMarkF8) == 0xF8, "drain end +0xF8");
-static_assert(offsetof(FStreamingSound, SilenceBytes) == 0xFC, "silence +0xFC");
+static_assert(sizeof(FSoundStreamerFactory) == (sizeof(void*) == 4 ? 0xc : 0x18));
+static_assert(offsetof(FSoundStreamer, DirectSound) == (sizeof(void*) == 4 ? 0x8 : 0x10));
+static_assert(offsetof(FSoundStreamer, Window) == (sizeof(void*) == 4 ? 0xc : 0x18));
+static_assert(offsetof(FSoundStreamer, Gain) == (sizeof(void*) == 4 ? 0x18 : 0x30));
+static_assert(offsetof(FSoundStreamer, bCoInitialized) == (sizeof(void*) == 4 ? 0x1c : 0x34));
+static_assert(offsetof(FSoundStreamer, Lock) == (sizeof(void*) == 4 ? 0x20 : 0x38));
+static_assert(offsetof(FSoundStreamer, ActiveCookie) == (sizeof(void*) == 4 ? 0x38 : 0x60));
+static_assert(offsetof(FSoundStreamer, Reserved58) == (sizeof(void*) == 4 ? 0x58 : 0xa0));
+static_assert(offsetof(FSoundStreamer, WorkerThread) == (sizeof(void*) == 4 ? 0x60 : 0xb0));
+static_assert(offsetof(FSoundStreamer, ThreadFlags) == (sizeof(void*) == 4 ? 0x64 : 0xb8));
+static_assert(offsetof(FSoundStreamer, Controlling) == (sizeof(void*) == 4 ? 0x6c : 0xc8));
+static_assert(offsetof(FSoundStreamer, Inner) == (sizeof(void*) == 4 ? 0x70 : 0xd0));
+static_assert(sizeof(FStreamerInner) == (sizeof(void*) == 4 ? 0xc : 0x18));
+static_assert(sizeof(FSoundStreamer) == (sizeof(void*) == 4 ? 0x7c : 0xe8));
+static_assert(sizeof(ACMSTREAMHEADER) == (sizeof(void*) == 4 ? 0x54 : 0x68));
+static_assert(sizeof(FStreamingSound) == (sizeof(void*) == 4 ? 0x110 : 0x1d0));
+static_assert(offsetof(FStreamingSound, FileSystem) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(FStreamingSound, AcmStream) == (sizeof(void*) == 4 ? 0x28 : 0x50));
+static_assert(offsetof(FStreamingSound, AcmHeader) == (sizeof(void*) == 4 ? 0x2c : 0x58));
+static_assert(offsetof(FStreamingSound, State) == (sizeof(void*) == 4 ? 0x80 : 0xc0));
+static_assert(offsetof(FStreamingSound, DataPtr) == (sizeof(void*) == 4 ? 0x9c : 0xf8));
+static_assert(offsetof(FStreamingSound, DecodeHeap) == (sizeof(void*) == 4 ? 0xa8 : 0x110));
+static_assert(offsetof(FStreamingSound, Buffer) == (sizeof(void*) == 4 ? 0xb8 : 0x130));
+static_assert(offsetof(FStreamingSound, TrimSamples) == (sizeof(void*) == 4 ? 0xcc : 0x158));
+static_assert(offsetof(FStreamingSound, EncoderDelayBytes) == (sizeof(void*) == 4 ? 0xd0 : 0x160));
+static_assert(offsetof(FStreamingSound, FmtBlob) == (sizeof(void*) == 4 ? 0xd4 : 0x168));
+static_assert(sizeof(WAVEFORMATEX) == 0x12);
+static_assert(offsetof(FStreamingSound, PcmFormat) == (sizeof(void*) == 4 ? 0xd8 : 0x170));
+static_assert(offsetof(FStreamingSound, AlignedSize) == (sizeof(void*) == 4 ? 0xec : 0x188));
+static_assert(offsetof(FStreamingSound, BytesPerSec) == (sizeof(void*) == 4 ? 0xf0 : 0x190));
+static_assert(offsetof(FStreamingSound, EndMarkF4) == (sizeof(void*) == 4 ? 0xf4 : 0x198));
+static_assert(offsetof(FStreamingSound, EndMarkF8) == (sizeof(void*) == 4 ? 0xf8 : 0x1a0));
+static_assert(offsetof(FStreamingSound, SilenceBytes) == (sizeof(void*) == 4 ? 0xfc : 0x1a8));

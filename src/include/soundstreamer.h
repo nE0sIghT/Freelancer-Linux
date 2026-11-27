@@ -15,7 +15,7 @@
 
 struct FStreamerInitDesc
 {
-    unsigned long Size;        // +0x00 must be 0x18
+    unsigned long Size;        // sizeof(FStreamerInitDesc), 0x18 on i686
     IDirectSound* DirectSound; // +0x04
     HWND Window;               // +0x08
     unsigned long Extra;       // +0x0C never read after store

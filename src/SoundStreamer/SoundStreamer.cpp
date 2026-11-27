@@ -91,7 +91,7 @@ namespace
         if (Search == nullptr || Search->Name == nullptr)
             return TRUE;
         ACMDRIVERDETAILS Details = {};
-        Details.cbStruct = 0x398;
+        Details.cbStruct = sizeof(Details);
         if (acmDriverDetailsA(DriverId, &Details, 0) != 0)
             return TRUE;
         // SOUND-ACM-DECODE-ONLY: owner-requested compatibility; remove only on owner instruction.
@@ -291,8 +291,8 @@ namespace
 
     unsigned long PcmFrameBytes(FStreamingSound* Stream)
     {
-        const unsigned long Bits = static_cast<unsigned long>(Stream->PcmBits);
-        const unsigned long Channels = static_cast<unsigned long>(Stream->PcmChannels);
+        const unsigned long Bits = Stream->PcmFormat.wBitsPerSample;
+        const unsigned long Channels = Stream->PcmFormat.nChannels;
         const long Product = static_cast<long>(Bits * Channels);
         return static_cast<unsigned long>((Product + (Product >> 31 & 7)) >> 3);
     }
@@ -325,16 +325,18 @@ namespace
             return 0;
         IFileSystem* Fs = static_cast<IFileSystem*>(Stream->FileSystem);
         // +0x3C CreateFileMappingA-like, +0x40 MapViewOfFile-like, +0x28 GetSize
-        const unsigned long Map =
-            static_cast<unsigned long>(Fs->CreateMapping(Stream->FileHandle, 0, 2, 0, 0, 0));
-        Stream->MapHandle = Map;
-        if (Map == 0xFFFFFFFFu)
+        const auto Map = static_cast<std::uint32_t>(
+            Fs->CreateMapping(Stream->FileHandle, 0, 2, 0, 0, 0));
+        if (Map == 0 || Map == 0xFFFFFFFFu)
             return 0;
-        const std::uintptr_t View = static_cast<std::uintptr_t>(Fs->MapFileView(Map, 4, 0, 0, 0));
+        Stream->MapHandle = Map;
+        const auto View = Fs->MapFileView(Map, 4, 0, 0, 0);
+        if (View == 0 || View == -1)
+            return 0;
         Stream->MappedView = reinterpret_cast<unsigned char*>(View);
         Stream->MappedSize = Fs->GetSize(Stream->FileHandle, 0);
         Stream->ReadCursor = 0;
-        return Stream->MappedView != nullptr ? 1 : 0;
+        return 1;
     }
 
     void OpenNestedWavFile(FStreamingSound* Stream)
@@ -568,7 +570,7 @@ namespace
         acmStreamClose(Stream->AcmStream, 0);
         Stream->AcmStream = nullptr;
         WAVEFORMATEX* Src = reinterpret_cast<WAVEFORMATEX*>(Stream->FmtBlob);
-        WAVEFORMATEX* Dst = reinterpret_cast<WAVEFORMATEX*>(&Stream->PcmTag);
+        WAVEFORMATEX* Dst = &Stream->PcmFormat;
         if (acmStreamOpen(&Stream->AcmStream, G_FraunhoferDriver, Src, Dst, nullptr, 0, 0,
                           ACM_STREAMOPENF_NONREALTIME) != 0)
             Fdump(kFdumpError, 0x3FD, "StreamingSound: unable to re-open stream");
@@ -817,7 +819,7 @@ namespace
             static_cast<double>(static_cast<unsigned long long>(Buffered)) / static_cast<double>(RateF);
         if (Seconds < static_cast<double>(Thresh))
         {
-            const unsigned long Block = Stream->PcmBlock; // MOVZX word [+0xE4]
+            const unsigned long Block = Stream->PcmFormat.nBlockAlign; // MOVZX word [+0xE4]
             unsigned long Want = 0;
             if (Block != 0)
             {
@@ -1155,7 +1157,7 @@ bool FSoundStreamer::OpenOwnDirectSound()
 
 int DACOM_API FSoundStreamer::InitializeDevice(FStreamerInitDesc* Desc)
 {
-    if (Desc == nullptr || Desc->Size != 0x18)
+    if (Desc == nullptr || Desc->Size != sizeof(*Desc))
     {
         FdumpStreamer(kFdumpError, 0x1A5, "SoundStreamer - Invalid parameters."); // 06efe254
         return 0;
@@ -1329,15 +1331,15 @@ bool FSoundStreamer::OpenAcmStream(FStreamingSound* Stream)
     if (Stream->DataPtr == nullptr)
         return false;
     WAVEFORMATEX* Src = reinterpret_cast<WAVEFORMATEX*>(Stream->FmtBlob);
-    WAVEFORMATEX* Dst = reinterpret_cast<WAVEFORMATEX*>(&Stream->PcmTag);
+    WAVEFORMATEX* Dst = &Stream->PcmFormat;
     Dst->wFormatTag = WAVE_FORMAT_PCM;
-    if (acmFormatSuggest(G_FraunhoferDriver, Src, Dst, 0x12, ACM_FORMATSUGGESTF_WFORMATTAG) != 0)
+    if (acmFormatSuggest(G_FraunhoferDriver, Src, Dst, sizeof(*Dst), ACM_FORMATSUGGESTF_WFORMATTAG) != 0)
         return false;
     if (acmStreamOpen(&Stream->AcmStream, G_FraunhoferDriver, Src, Dst, nullptr, 0, 0,
                       ACM_STREAMOPENF_NONREALTIME) != 0)
         return false;
     memset(&Stream->AcmHeader, 0, sizeof(Stream->AcmHeader));
-    Stream->AcmHeader.cbStruct = 0x54;
+    Stream->AcmHeader.cbStruct = sizeof(Stream->AcmHeader);
     const unsigned long Avg = ReadUnalignedU32(Stream->FmtBlob + 8);
     // 06ef1468..147d: ftol(FILD qword(u32 avg) * float +0xC4) - low dword of the int64 truncation.
     const double Scaled = static_cast<double>(static_cast<unsigned long long>(Avg)) *
@@ -1447,7 +1449,7 @@ unsigned long FSoundStreamer::PumpStreams()
                 if (Seconds < static_cast<double>(Threshold))
                 {
                     unsigned long Want = 0;
-                    const unsigned long Block = Stream->PcmBlock;
+                    const unsigned long Block = Stream->PcmFormat.nBlockAlign;
                     if (Block != 0)
                     {
                         const unsigned long Raw = static_cast<unsigned long>(
@@ -1468,7 +1470,7 @@ unsigned long FSoundStreamer::PumpStreams()
                 if (ActiveBegin != nullptr)
                     Count = static_cast<unsigned long>(ActiveEnd - ActiveBegin);
                 unsigned long Want = 0;
-                const unsigned long Block = Emptiest->PcmBlock;
+                const unsigned long Block = Emptiest->PcmFormat.nBlockAlign;
                 if (Block != 0)
                 {
                     // FILD count; FMUL 4.0f (DAT_06efc170); FMUL 0.04f; FIMUL dword rate; _ftol.
@@ -1586,11 +1588,13 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
     char Msg[0x2000];
     if (Tag == 1)
     {
-        // 06ef1821..1867: copy 0x12 bytes to +0xD8, +0xF0 = +0xE0, then
+        // Copy the PCM record. Basic WAV PCM stores no cbSize word.
         // ftol(FILD qword(u32 avg) * float +0xC4) - the low dword of the int64 truncation.
-        CopyBytes(&Stream->PcmTag, Stream->FmtBlob, 0x12);
-        Stream->BytesPerSec = Stream->PcmAvg;
-        const double Scaled = static_cast<double>(static_cast<unsigned long long>(Stream->PcmAvg)) *
+        Stream->PcmFormat = {};
+        CopyBytes(&Stream->PcmFormat, Stream->FmtBlob,
+                  FmtSize >= sizeof(WAVEFORMATEX) ? sizeof(WAVEFORMATEX) : 0x10);
+        Stream->BytesPerSec = Stream->PcmFormat.nAvgBytesPerSec;
+        const double Scaled = static_cast<double>(Stream->BytesPerSec) *
                               static_cast<double>(Stream->Threshold);
         BufferBytes = static_cast<unsigned long>(static_cast<long long>(Scaled));
     }
@@ -1607,7 +1611,7 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
                                         Name)); // 06efe14c
             return false;
         }
-        Stream->BytesPerSec = Stream->PcmAvg;
+        Stream->BytesPerSec = Stream->PcmFormat.nAvgBytesPerSec;
         BufferBytes = Stream->AcmHeader.cbDstLength;
     }
 
@@ -1618,10 +1622,10 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
     }
 
     DSBUFFERDESC Desc = {};
-    Desc.dwSize = 0x14;
+    Desc.dwSize = sizeof(DSBUFFERDESC1);
     Desc.dwFlags = 0x100C0;
     Desc.dwBufferBytes = BufferBytes;
-    Desc.lpwfxFormat = reinterpret_cast<WAVEFORMATEX*>(&Stream->PcmTag);
+    Desc.lpwfxFormat = &Stream->PcmFormat;
     const HRESULT CreateHr = DirectSound->CreateSoundBuffer(&Desc, &Stream->Buffer, nullptr);
     if (CreateHr < 0)
     {
@@ -1633,7 +1637,7 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
     }
     // 06ef191a..1963: GetFormat (+0x14)(+0xD8, 0x12, 0), +0xBC = dwBufferBytes, +0xC0 / +0xC8 /
     // +0xB0 / +0xB4 = 0, SetVolume (+0x3C)(+0x88), SetPan (+0x40)(+0x8C) - no buffer checks.
-    Stream->Buffer->GetFormat(reinterpret_cast<WAVEFORMATEX*>(&Stream->PcmTag), 0x12, nullptr);
+    Stream->Buffer->GetFormat(&Stream->PcmFormat, sizeof(Stream->PcmFormat), nullptr);
     Stream->BufferBytes = Desc.dwBufferBytes;
     Stream->WriteCursor = 0;
     Stream->EmittedPcm = 0;

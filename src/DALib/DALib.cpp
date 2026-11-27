@@ -255,7 +255,7 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
                 Sound->GetDirectSound(&DirectSound);
 
             FStreamerInitDesc Desc = {};
-            Desc.Size = 0x18;
+            Desc.Size = sizeof(Desc);
             Desc.DirectSound = DirectSound;
             Desc.Window = Hwnd;
             if (Streamer->InitializeDevice(&Desc) == 0)

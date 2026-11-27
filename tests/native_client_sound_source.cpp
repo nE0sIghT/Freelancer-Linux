@@ -545,7 +545,7 @@ int main(int argc, char** argv)
             "actual DACOM created SoundStreamer into DALib::Streamer");
 
     FStreamerInitDesc init_desc{};
-    init_desc.Size = 0x18;
+    init_desc.Size = sizeof(init_desc);
     init_desc.DirectSound = direct;
     init_desc.Window = reinterpret_cast<HWND>(window);
     init_desc.Gain = 1.0f;
