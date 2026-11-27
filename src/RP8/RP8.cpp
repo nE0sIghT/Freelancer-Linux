@@ -927,6 +927,69 @@ unsigned long DACOM_API FRp8Inner::Release()
     return RefCount;
 }
 
+#if defined(__linux__)
+// Linux-only user-profile face (render/IRPTextureAniso.h). Lifetime forwards to the pipeline
+// outer exactly like every other face of FDirectX8: AddRef/Release drive the same reference
+// count the retail inner controller keeps, so the face can never outlive its owner's last
+// reference. Navigation follows the same forwarding: its own IID answers the face itself,
+// every other IID goes to the outer's QueryInterface, so a caller holding only this face
+// can reach the canonical component faces (IRenderPipeline et al.) under the same
+// lifetime rules -- including the aggregation-aware path the retail wrapper takes.
+GENRESULT DACOM_API FRp8TextureAnisoFace::QueryInterface(const char* Iid, void** Out)
+{
+    if (!IidEqual(Iid, Iids::RPTextureAniso))
+        return Owner->QueryInterface(Iid, Out);
+    if (Out == nullptr)
+        return GR_GENERIC;
+    *Out = nullptr;
+    AddRef();
+    *Out = this;
+    return GR_OK;
+}
+
+unsigned long DACOM_API FRp8TextureAnisoFace::AddRef()
+{
+    return Owner->AddRef();
+}
+
+unsigned long DACOM_API FRp8TextureAnisoFace::Release()
+{
+    return Owner->Release();
+}
+
+GENRESULT DACOM_API FRp8TextureAnisoFace::SetTextureMaxAnisotropy(unsigned long Requested)
+{
+    // Same lifetime check as the retail pipeline-state setters.
+    if (Owner->NeedStartup("set_texture_max_anisotropy()", __LINE__) != GR_OK)
+        return GR_GENERIC;
+    // Same request axis as the [RenderPipeline] ini key: 0/1 = off (retail behavior),
+    // > 16 is treated as 16; the device maximum is folded in below, not clamped here.
+    Owner->RequestedMaxAnisotropy_ = Requested > 16 ? 16 : (Requested < 1 ? 1 : Requested);
+    Owner->RecomputeEffectiveAnisotropy();
+    // While a device is live, re-assert only the states this setting owns (MAXANISOTROPY and
+    // the min/mag filters) through the runtime choke point -- NOT ApplyDefaultTextureStages,
+    // which additionally unbinds every texture and resets transforms, address modes and
+    // other stage state. Cache, device and GetTextureStageState all agree without touching
+    // anything the setting does not own.
+    if ((Owner->DeviceReady_ & 1u) != 0 && Owner->Device_ != nullptr)
+        Owner->ReapplyAnisotropyStageStates();
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRp8TextureAnisoFace::GetTextureMaxAnisotropy(unsigned long* OutEffective,
+                                                                  unsigned long* OutDeviceMax)
+{
+    if (OutEffective == nullptr)
+        return GR_INVALID_PARMS;
+    if (Owner->NeedStartup("get_texture_max_anisotropy()", __LINE__) != GR_OK)
+        return GR_GENERIC;
+    *OutEffective = Owner->EffectiveMaxAnisotropy_;
+    if (OutDeviceMax != nullptr)
+        *OutDeviceMax = Owner->DeviceMaxAnisotropy_;
+    return GR_OK;
+}
+#endif
+
 FRp8Factory::FRp8Factory() : RefCount(1), Name(kRp8ComponentName) {}
 
 GENRESULT DACOM_API FRp8Factory::QueryInterface(const char* Iid, void** Out)
@@ -1036,6 +1099,15 @@ FDirectX8::FDirectX8()
     memset(&ViewportCache_, 0, sizeof(ViewportCache_));
     RenderStates_.Initialize();
     Inner_.Owner = this;
+#if defined(__linux__)
+    // Retail min/mag defaults are LINEAR: the per-stage request history starts there, so
+    // a live anisotropy change on a never-written stage follows the setting exactly like
+    // the default-write path does (see AnisoFilterRequests_).
+    for (unsigned long Stage = 0; Stage < FRp8DeviceStateCaches::StageCount; ++Stage)
+        for (unsigned Axis = 0; Axis < 2; ++Axis)
+            AnisoFilterRequests_[Stage][Axis] = D3DTEXF_LINEAR;
+    AnisoFace_.Owner = this; // user-profile face, see render/IRPTextureAniso.h
+#endif
 }
 
 FDirectX8::~FDirectX8()
@@ -1080,6 +1152,10 @@ GENRESULT FDirectX8::QueryLocal(const char* Iid, void** Out)
         Face = (IRPTexture*)(this);
     else if (IidEqual(Iid, Iids::AggregateComponent))
         Face = (IAggregateComponent*)(this);
+#if defined(__linux__)
+    else if (IidEqual(Iid, Iids::RPTextureAniso))
+        Face = &AnisoFace_; // inner object, not a cast of this (see FRp8TextureAnisoFace)
+#endif
     if (Face == nullptr)
         return GR_INTERFACE_UNSUPPORTED;
     Face->AddRef();
@@ -1413,11 +1489,64 @@ void FDirectX8::ApplyAnisotropyCaps(const D3DCAPS8* Caps)
         (Caps->TextureFilterCaps & D3DPTFILTERCAPS_MINFANISOTROPIC) != 0 ? 1 : 0;
     bMagFilterAnisotropic_ =
         (Caps->TextureFilterCaps & D3DPTFILTERCAPS_MAGFANISOTROPIC) != 0 ? 1 : 0;
+    RecomputeEffectiveAnisotropy();
+}
+
+// Shared fold of the request and the cached device caps (no caps re-query): both the caps
+// path above and a live IRPTextureAniso request run through here, so the request axis and
+// the capability axis are combined in exactly one place.
+void FDirectX8::RecomputeEffectiveAnisotropy()
+{
     EffectiveMaxAnisotropy_ =
         RequestedMaxAnisotropy_ < DeviceMaxAnisotropy_ ? RequestedMaxAnisotropy_
                                                        : DeviceMaxAnisotropy_;
     if (!bMinFilterAnisotropic_ && !bMagFilterAnisotropic_)
         EffectiveMaxAnisotropy_ = 1;
+}
+
+// Linux-only: re-assert exactly the stage states the user-profile setting owns after a
+// live request or caps fold changes the effective values -- MAXANISOTROPY, plus the min/mag
+// filters re-mapped through EffectiveTextureStageValue. Everything else the stage carries
+// (address modes, coordinate indices, tex-gen, stage order, bound textures, transforms)
+// is left untouched: this is the counterpart of ApplyDefaultTextureStages for a setting
+// change, which must not disturb state the material system set at runtime. The re-map
+// follows the stage's CURRENT selection: LINEAR follows the new effective value
+// (promote/demote), an explicit ANISOTROPIC follows the axis capability, and POINT/NONE
+// (and any other selector) pass through untouched. Writes go through the runtime
+// SetTextureStageState choke point, so cache and device updates -- including the dedup
+// that makes a no-op change cheap -- are the same ones material writes get.
+void FDirectX8::ReapplyAnisotropyStageStates()
+{
+    const unsigned long Stages = StageCount();
+    for (unsigned long Stage = 0; Stage <= Stages; ++Stage)
+    {
+        FRp8PropertyMap& States = StageStateMaps_[Stage].Value;
+        for (FRp8PropertyMap::iterator It = States.begin(); It != States.end(); ++It)
+        {
+            const FRp8Property& State = It->second;
+            if (State.bEnabled == 0)
+                continue;
+            if (State.Id == (int)D3DTSS_MAXANISOTROPY)
+            {
+                // The effective value owns this state outright; the choke point clamps to
+                // the device maximum (the fold already applied it, the clamp is redundant).
+                SetTextureStageState((int)Stage, (int)D3DTSS_MAXANISOTROPY,
+                                     (int)EffectiveMaxAnisotropy_);
+                continue;
+            }
+            if (State.Id != (int)D3DTSS_MINFILTER && State.Id != (int)D3DTSS_MAGFILTER)
+                continue;
+            // Re-derive from the stage's ORIGINAL request (ctor LINEAR default, or the
+            // last MIN/MAG write), never from the effective cache: the cache cannot tell
+            // a promoted LINEAR from an explicit ANISOTROPIC. The choke point applies the
+            // current effective value to the request -- LINEAR follows the setting (and a
+            // request made while OFF comes back as LINEAR when OFF), an explicit
+            // ANISOTROPIC survives on/off toggling on capable hardware, POINT/NONE pass
+            // through untouched.
+            const unsigned Axis = State.Id == (int)D3DTSS_MINFILTER ? 0 : 1;
+            SetTextureStageState((int)Stage, State.Id, (int)AnisoFilterRequests_[Stage][Axis]);
+        }
+    }
 }
 
 // Linux-only: the device-effective value of one texture-stage write. Both
@@ -2484,6 +2613,12 @@ void FDirectX8::ApplyDefaultTextureStages()
             if (State.Id == (int)D3DTSS_MAXANISOTROPY)
                 Value = EffectiveMaxAnisotropy_;
             Value = EffectiveTextureStageValue((unsigned long)State.Id, Value);
+            // Keep the per-stage request history in sync with the defaults this reset
+            // path just wrote (see AnisoFilterRequests_): after a device reset the
+            // current request IS the stage default.
+            if (State.Id == (int)D3DTSS_MINFILTER || State.Id == (int)D3DTSS_MAGFILTER)
+                AnisoFilterRequests_[Stage][State.Id == (int)D3DTSS_MINFILTER ? 0 : 1] =
+                    State.Default;
 #endif
             FRp8TextureStageState& Tss = DeviceStates_.TextureStates[Stage][State.Id];
             Tss.bValid = 0;
@@ -4649,7 +4784,15 @@ GENRESULT DACOM_API FDirectX8::SetTextureStageState(int Stage, int Type, int Val
     // Native setting: clamp/promote before the cache probe so cache, device and
     // GetTextureStageState all observe the same effective value (types other than
     // MINFILTER/MAGFILTER/MAXANISOTROPY and an off setting pass through unchanged).
-    Value = (int)EffectiveTextureStageValue((unsigned long)Type, (unsigned long)Value);
+    const unsigned long Requested = (unsigned long)Value;
+    Value = (int)EffectiveTextureStageValue((unsigned long)Type, Requested);
+    if (Type == (int)D3DTSS_MINFILTER || Type == (int)D3DTSS_MAGFILTER)
+    {
+        // Record the RAW request (before the promote/clamp), whatever the device write
+        // returns, so a later live anisotropy change re-derives from what the material
+        // actually asked for (see AnisoFilterRequests_).
+        AnisoFilterRequests_[Stage][Type == (int)D3DTSS_MINFILTER ? 0 : 1] = Requested;
+    }
 #endif
     FRp8TextureStageState& Cache = DeviceStates_.TextureStates[Stage][Type];
     if (Cache.bValid != 0 && Cache.Value == static_cast<std::uint32_t>(Value))

@@ -9,6 +9,9 @@
 #include "dacom.h"
 #include "luaprofile.h"
 #include "render/IRenderPipeline.h"
+#if defined(__linux__)
+#include "render/IRPTextureAniso.h"
+#endif
 #include "render/d3d8_min.h"
 
 #include <stddef.h>
@@ -369,6 +372,28 @@ static_assert(offsetof(FRp8Inner, RefCount) == sizeof(void*), "inner reference c
 static_assert(offsetof(FRp8Inner, Owner) == 2 * sizeof(void*), "inner owner");
 static_assert(sizeof(FRp8Inner) == 3 * sizeof(void*), "inner controller");
 
+#if defined(__linux__)
+// Linux-only: the user-profile anisotropy face of the pipeline (render/IRPTextureAniso.h).
+// Deliberately a small inner object owned by FDirectX8 rather than another base class of it:
+// a base class would insert a second vptr ahead of the retail members and shift every
+// pinned layout offset. AddRef/Release forward to the pipeline outer (lifetime rules in the
+// interface header); QueryInterface answers its own IID and forwards every other IID to
+// the outer, so face holders can navigate to the canonical component faces as well.
+class FRp8TextureAnisoFace final : public IRPTextureAniso
+{
+public:
+    GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override;
+    unsigned long DACOM_API AddRef() override;
+    unsigned long DACOM_API Release() override;
+
+    GENRESULT DACOM_API SetTextureMaxAnisotropy(unsigned long Requested) override;
+    GENRESULT DACOM_API GetTextureMaxAnisotropy(unsigned long* OutEffective,
+                                                unsigned long* OutDeviceMax) override;
+
+    FDirectX8* Owner = nullptr;
+};
+#endif
+
 class FRp8Factory final : public IComponentFactory
 {
 public:
@@ -593,6 +618,15 @@ public:
     // MINF/MAGF anisotropic TextureFilterCaps bits with the requested value into the
     // device-effective state (Linux-port extension, not a retail function).
     void ApplyAnisotropyCaps(const D3DCAPS8* Caps);
+    // Fold RequestedMaxAnisotropy_ with the cached device maximum and filter caps into
+    // EffectiveMaxAnisotropy_. Shared by ApplyAnisotropyCaps (caps changed) and the live
+    // IRPTextureAniso request (request changed); both keep the fold in exactly one place.
+    void RecomputeEffectiveAnisotropy();
+    // Re-assert only the states the user-profile setting owns (MAXANISOTROPY, min/mag
+    // filters re-mapped through EffectiveTextureStageValue) after the effective values
+    // change while a device is live. Deliberately narrower than ApplyDefaultTextureStages,
+    // which also unbinds textures and resets transforms/address modes/other stage state.
+    void ReapplyAnisotropyStageStates();
     D3DMULTISAMPLE_TYPE PickMultiSample(D3DFORMAT Color, D3DFORMAT Depth, BOOL Windowed);
     // Device-effective value of one texture-stage write: MAXANISOTROPY requests clamped to
     // the device maximum; LINEAR min/mag promoted to ANISOTROPIC where supported, explicit
@@ -696,6 +730,18 @@ public:
     unsigned long EffectiveMaxAnisotropy_ = 1;
     unsigned char bMinFilterAnisotropic_ = 0;
     unsigned char bMagFilterAnisotropic_ = 0;
+    // Per stage, per filter axis (0=min, 1=mag): the LATEST raw MINFILTER/MAGFILTER
+    // request as written by the material system (or the retail LINEAR default before any
+    // request; initialized in the FDirectX8 constructor and refreshed by the
+    // reset-path default write). The device cache holds the promoted/effective result and
+    // CANNOT distinguish a promoted LINEAR from an explicit ANISOTROPIC; this keeps the
+    // request itself, so ReapplyAnisotropyStageStates re-derives from the request:
+    //  - a requested LINEAR follows the setting (promote ON, restore LINEAR OFF),
+    //  - an explicit ANISOTROPIC survives on/off toggling while the axis is capable,
+    //  - POINT/NONE are untouched by the setting.
+    unsigned long AnisoFilterRequests_[FRp8DeviceStateCaches::StageCount][2];
+    // The user-profile face, wired to this object in the constructor (see FRp8TextureAnisoFace).
+    FRp8TextureAnisoFace AnisoFace_;
 #endif
 };
 

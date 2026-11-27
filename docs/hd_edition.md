@@ -30,7 +30,7 @@ its separate plugin source repositories or establish their licenses.
 | Candidate | Native implementation owner and dependencies | Acceptance and current boundary |
 |---|---|---|
 | AA | RP8 device creation and render targets; DXVK device capabilities. Native RP8 accepts optional `MULTI_SAMPLE_TYPE`, default off. | Supported color/depth sample selection, reset, fallback and resolved readback are implemented. Actual i686 DXVK checks cover off, 4×, and request 16× clamped to device-supported 4×. The launcher persists a requested sample count and passes it to RP8. Native in-game controls and game image-quality acceptance remain open. |
-| AF | RP8 texture-stage state and material/filter selection. | Apply an optional setting consistently, clamp to device capabilities, and preserve it across reset and material switches. Native RP8 now accepts an optional TEXTURE_MAX_ANISOTROPY backend key; device/reset/state acceptance passes. In-game/user-profile controls and image-quality acceptance remain open. |
+| AF | RP8 texture-stage state and material/filter selection. | Apply an optional setting consistently, clamp to device capabilities, and preserve it across reset and material switches. Native RP8 accepts TEXTURE_MAX_ANISOTROPY and a live native quality face. The Linux PerfOptions registry persists texture_max_anisotropy (fraction of 16) in XDG config. Real-device enable/disable, material-state preservation and old/new profile roundtrips pass. Launcher/in-game controls and image-quality acceptance remain open. |
 | Draw distance | Separate DATA LOD settings from runtime scaling of ships, particles, characters and asteroids. | Compare the same scene and measure frame/load cost; retain an original-distance option. Exact source pins and plugin licenses remain to be examined before code adaptation. |
 | Widescreen scenes and HUD | Existing native Hor+ cameras and HUD camera shift, plus scene-specific DATA changes. | Confirm cursor alignment after live mode changes and inspect cinematic entrances/exits at 16:9 and ultrawide. Existing Hor+ does not prove all scene scripts work. |
 | PNG screenshots | Linux screenshot command now selects PNG through the existing RP8/SDL3_image encoder; Windows keeps BMP. | Save correct pixels, dimensions and unique filenames in windowed/fullscreen modes. Client command builds; windowed/fullscreen capture remains to be checked. Plugin implementation has not been imported. |
@@ -75,6 +75,29 @@ native owning function or DATA pack, dependencies, attribution, implementation
 status and acceptance criterion. Existing native fixes must be recognized
 before porting overlapping patches. Gameplay changes need an explicit option
 or decision rather than silently becoming compatibility fixes.
+
+## Native AF interface contract
+
+The Linux RP8 component answers `Iids::RPTextureAniso` (`RP8_IRPTextureAniso`)
+with the separate `IRPTextureAniso` face declared in
+`src/include/render/IRPTextureAniso.h`. The existing `IRenderPipeline` vtable is
+unchanged. The inner face retains/releases the same outer object and forwards
+queries for other interfaces to its owner; actual pipeline identity is checked.
+
+`SetTextureMaxAnisotropy` accepts 0/1 as off and requests up to 16, folded with
+device capabilities. It changes only anisotropy and min/mag filter states;
+texture bindings, transforms, address and coordinate state remain intact.
+The renderer records raw filter requests separately from effective device
+state: disabling the override restores requested LINEAR, retains explicit
+ANISOTROPIC on capable axes, and preserves POINT/NONE. Device reset initializes
+that history from its default stage state. `GetTextureMaxAnisotropy` reports
+effective and optional device-maximum values; the effective output is required.
+
+Persistence belongs to the client: `texture_max_anisotropy` is appended to the
+Linux PerfOptions registry, stored as a fraction of 16 in
+`$XDG_CONFIG_HOME/freelancer/PerfOptions.ini`. Existing profiles without that
+row remain readable. The interface itself performs no file I/O. This is new
+native code, not a reconstructed retail interface or an imported HD plugin.
 
 ## Optional DATA pack installer backend
 

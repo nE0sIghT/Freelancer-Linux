@@ -122,4 +122,9 @@ namespace Iids
     // means "Direct3D 8, use the retail path".
     static const char RenderPipelineEx[] = "RP9_IRenderPipelineEx";
     static const char RPDrawEx[] = "RP9_IRPDrawEx";
+
+    // Port-only: the live user-profile anisotropy request face of the Linux RP8.dll build
+    // only (render/IRPTextureAniso.h). RP9.dll and the Windows baseline do not answer it;
+    // a failed QueryInterface means "no live knob, the [RenderPipeline] ini value stands".
+    static const char RPTextureAniso[] = "RP8_IRPTextureAniso";
 }

@@ -25,12 +25,16 @@
 #include "input_manager.h"
 #include "menu_sound_arch.h"
 #include "render/IRenderPipeline.h"
+#if defined(__linux__)
+#include "render/IRPTextureAniso.h"
+#endif
 #include "render/shading.h"
 #include "space_solar_world.h"
 #include "star_sphere.h"
 #include "star_sys.h"
 
 #include <math.h>
+#include <cmath> // std::isfinite: sanitize the AF fraction before any integer conversion
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -238,6 +242,45 @@ namespace
             Pipe->SetPipelineState(4, bPipelineState4);
     }
 
+#if defined(__linux__)
+    // Port-only user-profile row (Linux builds only; IdsName 0: the in-game preference row
+    // is future work, and rows with no IDS stay invisible to the optlist machinery). The
+    // stored value is a fraction of 16: 0 = off (retail behavior), 1.00 = maximum request.
+    // %.2f storage keeps the 1/16 lattice exact (spacing 0.0625, print error <= 0.005), and
+    // the +0.5 rounding below recovers every level 0..16 of the round-tripped value.
+    void ApplyTextureMaxAnisotropy(float Value)
+    {
+        // Sanitize before the integer conversion: the load path already rejects values
+        // below zero, but hand-edited files or callers can still carry non-finite or
+        // out-of-range fractions. Neither reaches static_cast<unsigned long>: the safe
+        // result is off, which is also the retail behavior.
+        unsigned long Level;
+        if (!(Value > 0.f) || !std::isfinite(static_cast<double>(Value)))
+            Level = 0;
+        else
+        {
+            if (Value > 1.f)
+                Value = 1.f;
+            Level = static_cast<unsigned long>(static_cast<double>(Value) * 16.0 + 0.5);
+        }
+        if (IRenderPipeline* const Pipe = DALib::Pipeline)
+        {
+            IRPTextureAniso* Aniso = nullptr;
+            // A pipeline that does not answer the face (Windows baseline, RP9, or a port
+            // predating it) keeps the [RenderPipeline] ini behavior -- not an error here.
+            if (Pipe->QueryInterface(Iids::RPTextureAniso,
+                                     reinterpret_cast<void**>(&Aniso)) >= 0 &&
+                Aniso != nullptr)
+            {
+                // 0/1 both mean off on the pipeline's request axis; 2..16 pass through and
+                // RP8 clamps to the device maximum itself.
+                Aniso->SetTextureMaxAnisotropy(Level >= 2 ? Level : 1);
+                Aniso->Release();
+            }
+        }
+    }
+#endif
+
     // level_of_detail: the retail option object is 0x28 bytes (ctor 005b4430) -- the common
     // 0x1c head, then +0x1c an archetype enumerator (vtable PTR_LAB_005e6fb8, one slot
     // LAB_005b4540), +0x20 a byte and +0x24 a float, both written by the apply below. The
@@ -301,9 +344,11 @@ namespace
     // (0054c370), 837 (00552d30), then 1107..1131 (005b4180 .. 005b60f0) -- exactly the
     // rows below. That order drives FUN_005b40f0 (apply) and FUN_005b3ec0 (save).
     //
-    // Options with a null Apply are still registered: the [PerfCount] check compares
-    // against the full retail count of 36, and their value has to survive a load/save
-    // round trip. Their retail apply bodies drive DALib/pipeline state that is not ported.
+    // Options with a null Apply are still registered: their value has to survive a
+    // load/save round trip (the [PerfCount] gate compares the file's own count with the
+    // rows it parsed), and their retail apply bodies drive DALib/pipeline state that is
+    // not ported. Linux builds carry one extra port-only row at the end (see
+    // ApplyTextureMaxAnisotropy): appends keep every existing profile loadable.
     // ------------------------------------------------------------------
     FPerfOption G_Options[] = {
         { "mouse_speed",              0x5dd, 0, 0.f, -1.f, ApplyMouseSpeedOption },  // LAB_0041d970
@@ -348,6 +393,14 @@ namespace
         { "DIFFICULTY_SCALE",         0x57f, 0, 0.f, -1.f, ApplyDifficultyScale },
         { "autohide_maneuver_bar",    0x613, 0, 0.f, -1.f, ApplyAutohideManeuverBar },
         { "max_submitted_sounds",     0x687, 0, 0.f, -1.f, ApplyMaxSubmittedSounds },
+#if defined(__linux__)
+        // Port-only row (Linux builds): the user-profile anisotropy knob, appended last so
+        // existing PerfOptions.ini files keep loading -- the [PerfCount] gate compares the
+        // file's own count with the rows it actually parsed, so a 36/36-era file loads
+        // against this registry and the knob simply starts at its default (off). The next
+        // save writes count=37 and the row once it has been applied (Applied >= 0).
+        { "texture_max_anisotropy",   0,     0, 0.f, -1.f, ApplyTextureMaxAnisotropy },
+#endif
     };
 
     unsigned const kOptionCount = sizeof(G_Options) / sizeof(G_Options[0]);
