@@ -77,22 +77,24 @@ int RpcPacketFactory(FPacketBase** OutPacket) {
     return kPacketFactoryOk;                            // XOR EAX,EAX
 }
 
-// Vtable 06db5e54 { 06da26f0, ... }: the five classes that carry one equipment handle
-// POINTER at +0x20. Retail folds its constructor into the derived ones.
+struct FRpcEquipListPayload {
+    FRpcEquipWireHandle* EquipHandle;
+};
+
+// Shared ownership of the list handle stored at the beginning of the payload.
+template<typename TPayload = FRpcEquipListPayload>
 class FRpcEquipListPacket : public FPacketBase {
 protected:
-    explicit FRpcEquipListPacket(unsigned int InPacketId) : FPacketBase(InPacketId) {}
+    explicit FRpcEquipListPacket(unsigned int PacketId) : FPacketBase(PacketId), Body{} {}
+    TPayload Body;
 public:
-    // FUN_06da21d0
     ~FRpcEquipListPacket() override {
-        FRpcEquipWireHandle* Handle = RpcPacketField<FRpcEquipWireHandle*>(this, 0x20u);  // 06da21f4
-        if (Handle != nullptr) {                        // 06da21f7 TEST / 06da2201 JZ
-            RpcEquipHandleDestroy(Handle);              // 06da2205 CALL FUN_06d91340
-            ::operator delete(Handle);                  // 06da220b CALL FUN_06db1dc2
-        }
+        delete Body.EquipHandle;
     }
-    unsigned char EquipBody[0x04];   // +0x20 the handle pointer
 };
+static_assert(sizeof(FRpcEquipListPacket<>) == sizeof(FPacketBase) + sizeof(FRpcEquipListPayload));
+static_assert(sizeof(FRpcEquipListPacket<FPayloadServerRemoteObjectCargoUpdate>) ==
+              sizeof(FPacketBase) + sizeof(FPayloadServerRemoteObjectCargoUpdate));
 
 // Vtable 06db3fb4, slot 0 the purecall stub LAB_06db1dd0: abstract. CREATESHIP and
 // CREATESOLAR derive from it. Its constructor and destructor parts are inlined into both
@@ -117,7 +119,6 @@ public:
 FRpcCreateObjectPacket::~FRpcCreateObjectPacket() {
 }
 
-static_assert(sizeof(FRpcEquipListPacket) == 0x24u, "equipment-list packets are 0x24 bytes");
 static_assert(sizeof(FRpcCreateObjectPacket) == 0x20u,
               "the create-object header is the payload's first member, at +0x20");
 
@@ -253,6 +254,23 @@ using FRpcServerBlobReversedPacket = FRpcValuePacket<FPayloadServerBlobReversed,
     RpcEncodeWireBlobBufferFirst, RpcDecodeWireBlobBufferFirst>;
 using FRpcServerBlobReversedSkipEmptyPacket = FRpcValuePacket<FPayloadServerBlobReversed,
     RpcEncodeWireBlobBufferFirst, RpcDecodeWireBlobBufferFirstSkipEmpty>;
+
+using FRpcCollisionGroupBodyPacket = FRpcValuePacket<FRpcCollisionGroupList,
+    RpcEncodeWireCollisionGroups, RpcDecodeWireCollisionGroups>;
+
+class FRpcCollisionGroupPacket : public FRpcCollisionGroupBodyPacket {
+protected:
+    explicit FRpcCollisionGroupPacket(unsigned int PacketId) : FRpcCollisionGroupBodyPacket(PacketId) {
+        Body.Head = nullptr;
+        RpcCollisionGroupListInit(&Body);
+    }
+public:
+    ~FRpcCollisionGroupPacket() override {
+        RpcCollisionGroupListAssign(&Body, nullptr, 0u);
+        ::operator delete(Body.Head);
+    }
+};
+static_assert(sizeof(FRpcCollisionGroupPacket) == sizeof(FPacketBase) + sizeof(FRpcCollisionGroupList));
 
 // Common buffer packets either borrow the block or own it, depending on the sender.
 class FRpcCommonBufferPacket : public FPacketBase {
@@ -861,15 +879,9 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_SETSHIPARCH) == sizeof(FRpcDwordPac
 // FLPACKET_SERVER_SETEQUIPMENT -- id 0x20024, registered at 06d9be2f.
 // Factory FUN_06d9c660: operator new(0x24) + ctor FUN_06d9c6a0. Vtable .rdata:06db3cf0 =
 // { 06d91320, 06d916a0, 06d95bf0, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_SERVER_SETEQUIPMENT : public FRpcEquipListPacket {
+class FPacket_FLPACKET_SERVER_SETEQUIPMENT : public FRpcEquipListPacket<> {
 public:
-    FPacket_FLPACKET_SERVER_SETEQUIPMENT() : FRpcEquipListPacket(0x20024u) {
-        RpcPacketStoreField(this, 0x20u, 4, 0u);   // 06d9c6b4
-    }
-    // FUN_06d91310
-    ~FPacket_FLPACKET_SERVER_SETEQUIPMENT() override {
-        // Own vptr store, then JMP FUN_06da21d0 -- ~FRpcEquipListPacket.
-    }
+    FPacket_FLPACKET_SERVER_SETEQUIPMENT() : FRpcEquipListPacket(0x20024u) {}
     unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
                         unsigned int* OutLength) override {   // 06d916a0
         return RpcEncodeWireEquipList(*this, BufferHolder, Capacity, OutLength);
@@ -879,20 +891,14 @@ public:
         return RpcDecodeWireEquipList(*this, Buffer, Size, OutLength);
     }
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_SETEQUIPMENT) == 0x24u, "FLPACKET_SERVER_SETEQUIPMENT is operator new(0x24)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_SETEQUIPMENT) == sizeof(FRpcEquipListPacket<>));
 
 // FLPACKET_SERVER_SETCARGO -- id 0x20025, registered at 06d9be45.
 // Factory FUN_06d9c6d0: operator new(0x24) + ctor FUN_06d9c710. Vtable .rdata:06db3d10 =
 // { 06d91680, 06d916a0, 06d95bf0, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_SERVER_SETCARGO : public FRpcEquipListPacket {
+class FPacket_FLPACKET_SERVER_SETCARGO : public FRpcEquipListPacket<> {
 public:
-    FPacket_FLPACKET_SERVER_SETCARGO() : FRpcEquipListPacket(0x20025u) {
-        RpcPacketStoreField(this, 0x20u, 4, 0u);   // 06d9c724
-    }
-    // FUN_06d91670
-    ~FPacket_FLPACKET_SERVER_SETCARGO() override {
-        // Own vptr store, then JMP FUN_06da21d0 -- ~FRpcEquipListPacket.
-    }
+    FPacket_FLPACKET_SERVER_SETCARGO() : FRpcEquipListPacket(0x20025u) {}
     unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
                         unsigned int* OutLength) override {   // 06d916a0
         return RpcEncodeWireEquipList(*this, BufferHolder, Capacity, OutLength);
@@ -902,7 +908,7 @@ public:
         return RpcDecodeWireEquipList(*this, Buffer, Size, OutLength);
     }
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_SETCARGO) == 0x24u, "FLPACKET_SERVER_SETCARGO is operator new(0x24)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_SETCARGO) == sizeof(FRpcEquipListPacket<>));
 
 // FLPACKET_SERVER_REQUESTCREATESHIPRESP -- id 0x20027, registered at 06d9be5b.
 // Factory FUN_06d9c5f0: operator new(0x28) + ctor FUN_06d9c630. Vtable .rdata:06db4fcc =
@@ -1726,28 +1732,11 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_CREATESOLAR) == 0x20u + sizeof(FPay
 // FLPACKET_SERVER_SETCOLLISIONGROUPS -- id 0x20048, registered at 06d9c239.
 // Factory FUN_06d9e870: operator new(0x2c) + ctor FUN_06d9e8b0. Vtable .rdata:06db52ac =
 // { 06da1130, 06dacca0, 06dacd70, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_SERVER_SETCOLLISIONGROUPS : public FPacketBase {
+class FPacket_FLPACKET_SERVER_SETCOLLISIONGROUPS : public FRpcCollisionGroupPacket {
 public:
-    FPacket_FLPACKET_SERVER_SETCOLLISIONGROUPS() : FPacketBase(0x20048u) {
-        RpcPacketBuildListSentinel(this, 0x20u, 0x10u);   // 06d9e909 operator new(0x10), Head
-    }
-    // FUN_06d9e930
-    ~FPacket_FLPACKET_SERVER_SETCOLLISIONGROUPS() override {
-        // 06d9e935..06d9e978 (one body, shared with the other collision-group class):
-        // the list at +0x20 (Head +0x24, Size +0x28).
-        RpcPacketDestroyEmbeddedList(this, 0x20u);
-    }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06dacca0
-        return RpcEncodeWireCollisionGroups(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06dacd70
-        return RpcDecodeWireCollisionGroups(*this, Buffer, Size, OutLength);
-    }
-    unsigned char Body[0xc];   // +0x20
+    FPacket_FLPACKET_SERVER_SETCOLLISIONGROUPS() : FRpcCollisionGroupPacket(0x20048u) {}
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_SETCOLLISIONGROUPS) == 0x2cu, "FLPACKET_SERVER_SETCOLLISIONGROUPS is operator new(0x2c)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_SETCOLLISIONGROUPS) == sizeof(FRpcCollisionGroupPacket));
 
 // FLPACKET_SERVER_SETHULLSTATUS -- id 0x20049, registered at 06d9c24f.
 // Factory FUN_06d9e990: operator new(0x24) + ctor FUN_06d9e9d0. Vtable .rdata:06db52bc =
@@ -1863,17 +1852,9 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_PLAYERLIST) == 0x30u, "FLPACKET_SER
 // FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE -- id 0x2003d, registered at 06d9c2d3.
 // Factory FUN_06d9eca0: operator new(0x2c) + ctor FUN_06d9ece0. Vtable .rdata:06db3c70 =
 // { 06d8f820, 06d8f840, 06d8f970, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE : public FRpcEquipListPacket {
+class FPacket_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE : public FRpcEquipListPacket<FPayloadServerRemoteObjectCargoUpdate> {
 public:
-    FPacket_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE() : FRpcEquipListPacket(0x2003du) {
-        RpcPacketStoreField(this, 0x20u, 4, 0u);   // 06d9ecf4
-        RpcPacketStoreField(this, 0x24u, 1, 0u);   // 06d9ecf7
-        RpcPacketStoreField(this, 0x28u, 4, 0u);   // 06d9ecfa
-    }
-    // FUN_06d8f810
-    ~FPacket_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE() override {
-        // Own vptr store, then JMP FUN_06da21d0 -- ~FRpcEquipListPacket.
-    }
+    FPacket_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE() : FRpcEquipListPacket(0x2003du) {}
     unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
                         unsigned int* OutLength) override {   // 06d8f840
         return RpcEncodeServerRemoteObjectCargoUpdate(*this, BufferHolder, Capacity, OutLength);
@@ -1882,9 +1863,8 @@ public:
                         unsigned int* OutLength) override {   // 06d8f970
         return RpcDecodeServerRemoteObjectCargoUpdate(*this, Buffer, Size, OutLength);
     }
-    unsigned char Body[0x8];   // +0x24
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE) == 0x2cu, "FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE is operator new(0x2c)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE) == sizeof(FRpcEquipListPacket<FPayloadServerRemoteObjectCargoUpdate>));
 
 // FLPACKET_SERVER_MISCOBJUPDATE -- id 0x20054, registered at 06d9c2e9.
 // Factory FUN_06d9ed80: operator new(0x6c) + ctor FUN_06d9edc0. Vtable .rdata:06db4018 =
@@ -2072,15 +2052,9 @@ static_assert(sizeof(FPacket_FLPACKET_CLIENT_REQMODIFYITEM) == sizeof(FPacketBas
 // FLPACKET_CLIENT_REQCARGO -- id 0x30017, registered at 06d9f165.
 // Factory FUN_06d9f940: operator new(0x24) + ctor FUN_06da06a0. Vtable .rdata:06db3dfc =
 // { 06d95d00, 06d916a0, 06d95bf0, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_CLIENT_REQCARGO : public FRpcEquipListPacket {
+class FPacket_FLPACKET_CLIENT_REQCARGO : public FRpcEquipListPacket<> {
 public:
-    FPacket_FLPACKET_CLIENT_REQCARGO() : FRpcEquipListPacket(0x30017u) {
-        RpcPacketStoreField(this, 0x20u, 4, 0u);   // 06da06b4
-    }
-    // FUN_06d95cf0
-    ~FPacket_FLPACKET_CLIENT_REQCARGO() override {
-        // Own vptr store, then JMP FUN_06da21d0 -- ~FRpcEquipListPacket.
-    }
+    FPacket_FLPACKET_CLIENT_REQCARGO() : FRpcEquipListPacket(0x30017u) {}
     unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
                         unsigned int* OutLength) override {   // 06d916a0
         return RpcEncodeWireEquipList(*this, BufferHolder, Capacity, OutLength);
@@ -2090,7 +2064,7 @@ public:
         return RpcDecodeWireEquipList(*this, Buffer, Size, OutLength);
     }
 };
-static_assert(sizeof(FPacket_FLPACKET_CLIENT_REQCARGO) == 0x24u, "FLPACKET_CLIENT_REQCARGO is operator new(0x24)");
+static_assert(sizeof(FPacket_FLPACKET_CLIENT_REQCARGO) == sizeof(FRpcEquipListPacket<>));
 
 // FLPACKET_CLIENT_REQADDITEM -- id 0x30018, registered at 06d9f17b.
 // Factory FUN_06d9f8c0: operator new(0x38) + ctor FUN_06da0620. Vtable .rdata:06db4054 =
@@ -2128,15 +2102,9 @@ static_assert(sizeof(FPacket_FLPACKET_CLIENT_REQSHIPARCH) == sizeof(FRpcDwordPac
 // FLPACKET_CLIENT_REQEQUIPMENT -- id 0x30016, registered at 06d9f1a7.
 // Factory FUN_06d9f980: operator new(0x24) + ctor FUN_06da0700. Vtable .rdata:06db3de0 =
 // { 06d95bd0, 06d916a0, 06d95bf0, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_CLIENT_REQEQUIPMENT : public FRpcEquipListPacket {
+class FPacket_FLPACKET_CLIENT_REQEQUIPMENT : public FRpcEquipListPacket<> {
 public:
-    FPacket_FLPACKET_CLIENT_REQEQUIPMENT() : FRpcEquipListPacket(0x30016u) {
-        RpcPacketStoreField(this, 0x20u, 4, 0u);   // 06da0714
-    }
-    // FUN_06d95bc0
-    ~FPacket_FLPACKET_CLIENT_REQEQUIPMENT() override {
-        // Own vptr store, then JMP FUN_06da21d0 -- ~FRpcEquipListPacket.
-    }
+    FPacket_FLPACKET_CLIENT_REQEQUIPMENT() : FRpcEquipListPacket(0x30016u) {}
     unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
                         unsigned int* OutLength) override {   // 06d916a0
         return RpcEncodeWireEquipList(*this, BufferHolder, Capacity, OutLength);
@@ -2146,7 +2114,7 @@ public:
         return RpcDecodeWireEquipList(*this, Buffer, Size, OutLength);
     }
 };
-static_assert(sizeof(FPacket_FLPACKET_CLIENT_REQEQUIPMENT) == 0x24u, "FLPACKET_CLIENT_REQEQUIPMENT is operator new(0x24)");
+static_assert(sizeof(FPacket_FLPACKET_CLIENT_REQEQUIPMENT) == sizeof(FRpcEquipListPacket<>));
 
 // FLPACKET_CLIENT_MUNCOLLISION -- id 0x30003, registered at 06d9f1bd.
 // Factory FUN_06d9fbc0: operator new(0x3c) + ctor FUN_06da0790. Vtable .rdata:06db5b54 =
@@ -2742,28 +2710,11 @@ static_assert(sizeof(FPacket_FLPACKET_CLIENT_SETMANEUVER) == sizeof(FRpcThreeDwo
 // FLPACKET_CLIENT_REQCOLLISIONGROUPS -- id 0x30036, registered at 06d9f5b1.
 // Factory FUN_06da03c0: operator new(0x2c) + ctor FUN_06da10b0. Vtable .rdata:06db5df4 =
 // { 06da1130, 06dacca0, 06dacd70, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_CLIENT_REQCOLLISIONGROUPS : public FPacketBase {
+class FPacket_FLPACKET_CLIENT_REQCOLLISIONGROUPS : public FRpcCollisionGroupPacket {
 public:
-    FPacket_FLPACKET_CLIENT_REQCOLLISIONGROUPS() : FPacketBase(0x30036u) {
-        RpcPacketBuildListSentinel(this, 0x20u, 0x10u);   // 06da1109 operator new(0x10), Head
-    }
-    // FUN_06d9e930
-    ~FPacket_FLPACKET_CLIENT_REQCOLLISIONGROUPS() override {
-        // 06d9e935..06d9e978 (one body, shared with the other collision-group class):
-        // the list at +0x20 (Head +0x24, Size +0x28).
-        RpcPacketDestroyEmbeddedList(this, 0x20u);
-    }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06dacca0
-        return RpcEncodeWireCollisionGroups(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06dacd70
-        return RpcDecodeWireCollisionGroups(*this, Buffer, Size, OutLength);
-    }
-    unsigned char Body[0xc];   // +0x20
+    FPacket_FLPACKET_CLIENT_REQCOLLISIONGROUPS() : FRpcCollisionGroupPacket(0x30036u) {}
 };
-static_assert(sizeof(FPacket_FLPACKET_CLIENT_REQCOLLISIONGROUPS) == 0x2cu, "FLPACKET_CLIENT_REQCOLLISIONGROUPS is operator new(0x2c)");
+static_assert(sizeof(FPacket_FLPACKET_CLIENT_REQCOLLISIONGROUPS) == sizeof(FRpcCollisionGroupPacket));
 
 // FLPACKET_CLIENT_REQHULLSTATUS -- id 0x3003b, registered at 06d9f5c7.
 // Factory FUN_06da0400: operator new(0x24) + ctor FUN_06da1150. Vtable .rdata:06db5e04 =

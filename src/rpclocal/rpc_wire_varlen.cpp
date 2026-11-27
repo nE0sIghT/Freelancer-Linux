@@ -410,14 +410,10 @@ unsigned int RpcEncodeServerRemoteObjectCargoUpdate(FPacketBase& Packet,
                                                     unsigned int* OutLength) {
     const FPayloadServerRemoteObjectCargoUpdate* Wire =
         reinterpret_cast<const FPayloadServerRemoteObjectCargoUpdate*>(Packet.Payload());
-    // payload+0x00 is the operator new(4) handle the list hangs off; the struct declares
-    // it as a dword because every other user of the field moves it as one.
-    FRpcEquipWireHandle* const* Slot =
-        reinterpret_cast<FRpcEquipWireHandle* const*>(Packet.Payload());
 
     FRpcMarshalStream Stream(Packet, *BufferHolder, Capacity);
     Stream.PutHeaderUnchecked(RpcPacketHeaderWord(Packet.PacketId));   // 06d8f871
-    Stream.PutDword(Wire->Field_0x08);                                 // 06d8f88e / 06d8f8b8
+    Stream.PutDword(Wire->ObjectId);                                 // 06d8f88e / 06d8f8b8
     if (Stream.Failed()) {
         return Stream.GetError();                                      // 06d8f8a3
     }
@@ -425,7 +421,7 @@ unsigned int RpcEncodeServerRemoteObjectCargoUpdate(FPacketBase& Packet,
     if (Stream.Failed()) {
         return Stream.GetError();                                      // 06d8f8d7
     }
-    if (!RpcPutEquipList(Stream, Slot)) {                              // 06d8f902 FUN_06da2240
+    if (!RpcPutEquipList(Stream, &Wire->EquipHandle)) {                              // 06d8f902 FUN_06da2240
         return FRpcMarshalStream::kEncodeOverflow;                     // 06d8f909
     }
     // 06d8f913 FUN_06da13c0 -- the trailer hook, the no-op.
@@ -440,8 +436,6 @@ unsigned int RpcDecodeServerRemoteObjectCargoUpdate(FPacketBase& Packet,
                                                     unsigned int* OutLength) {
     FPayloadServerRemoteObjectCargoUpdate* Wire =
         reinterpret_cast<FPayloadServerRemoteObjectCargoUpdate*>(Packet.Payload());
-    FRpcEquipWireHandle** Slot =
-        reinterpret_cast<FRpcEquipWireHandle**>(Packet.Payload());
 
     FRpcMarshalStream Stream(Packet, const_cast<unsigned char*>(Buffer), Size);
     if (Stream.Failed()) {
@@ -451,13 +445,13 @@ unsigned int RpcDecodeServerRemoteObjectCargoUpdate(FPacketBase& Packet,
     if (!Stream.GetDword(Scratch)) {                                   // 06d8f9b7 / 06d8f9d6
         return Stream.GetError();                                      // 06d8f9cc
     }
-    Wire->Field_0x08 = Scratch;                                        // 06d8f9dd
+    Wire->ObjectId = Scratch;                                        // 06d8f9dd
     unsigned char Flag = 0;
     if (!Stream.GetByte(Flag)) {                                       // 06d8f9e5 / 06d8fa02
         return Stream.GetError();                                      // 06d8f9f8
     }
     Wire->Field_0x04 = Flag;                                           // 06d8fa14
-    if (!RpcGetEquipList(Stream, Slot)) {                              // 06d8fa17 FUN_06da2480
+    if (!RpcGetEquipList(Stream, &Wire->EquipHandle)) {                              // 06d8fa17 FUN_06da2480
         return Stream.GetError();                                      // 06d8fa1e
     }
     // 06d8fa25 FUN_06da13c0 -- the trailer hook.

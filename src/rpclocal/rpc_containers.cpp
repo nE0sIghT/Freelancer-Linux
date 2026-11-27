@@ -294,13 +294,7 @@ void RpcEquipHandleCopy(FRpcEquipWireHandle* Dest, const FRpcEquipWireHandle* So
 void RpcPacketEquipAssign(FPacketBase* Packet, const FRpcEquipWireHandle* Source) {
     FRpcEquipWireHandle** Slot = reinterpret_cast<FRpcEquipWireHandle**>(Packet->Payload());
     if (*Slot == nullptr) {                                               // 06d8fa96
-        FRpcEquipWireHandle* Handle =
-            static_cast<FRpcEquipWireHandle*>(::operator new(sizeof(FRpcEquipWireHandle),
-                                                             std::nothrow));
-        if (Handle != nullptr) {                                          // 06d8faa4
-            Handle->List = nullptr;
-        }
-        *Slot = Handle;                                                   // 06d8fab2
+        *Slot = new (std::nothrow) FRpcEquipWireHandle;
     }
     if (*Slot != nullptr) {                                               // 06d8fab8
         RpcEquipHandleCopy(*Slot, Source);

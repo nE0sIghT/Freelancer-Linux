@@ -924,7 +924,7 @@ bool RpcPutEquipList(FRpcMarshalStream& Stream, FRpcEquipWireHandle* const* Slot
     // 06da2247..06da225d: the count is zero when the payload slot is null OR when the
     // handle has no list yet. Both tests are real and both are separate.
     unsigned short Count = 0;
-    const FRpcEquipWireListHeader* Header = RpcEquipHandleGetList(*Slot);
+    const FRpcEquipWireListHeader* Header = *Slot != nullptr ? RpcEquipHandleGetList(*Slot) : nullptr;
     if (Header != nullptr) {
         Count = (unsigned short)(Header->Size & 0xffffu);               // 06da2259
     }
@@ -985,13 +985,7 @@ bool RpcGetEquipList(FRpcMarshalStream& Stream, FRpcEquipWireHandle** Slot) {
     // is NOT allocated for it.
     if (Count != 0) {
         if (*Slot == nullptr) {                                         // 06da24c8
-            FRpcEquipWireHandle* Handle =
-                static_cast<FRpcEquipWireHandle*>(::operator new(sizeof(FRpcEquipWireHandle),
-                                                                 std::nothrow));
-            if (Handle != nullptr) {
-                Handle->List = nullptr;                                 // 06da24e1
-            }
-            *Slot = Handle;                                             // 06da24eb
+            *Slot = new (std::nothrow) FRpcEquipWireHandle;
         }
         // 06da24f9: retail tests the count a SECOND time before entering the loop.
         for (unsigned short Index = 0; Index < Count; ++Index) {        // 06da26bf..06da26cb

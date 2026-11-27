@@ -186,8 +186,7 @@ struct FRpcCollisionGroupNode {
     unsigned int Field_0x04;        // +0x0c  float health fraction, bit pattern
 };
 
-static_assert(sizeof(FRpcCollisionGroupNode) == 0x10,
-              "retail CollisionGroupDesc list node is operator new(0x10)");
+static_assert(sizeof(FRpcCollisionGroupNode) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 // The 0x0c-byte list header. For the two COLLISIONGROUPS types this struct IS the
 // payload, at packet+0x20, exactly as retail keeps it.
@@ -198,8 +197,7 @@ struct FRpcCollisionGroupList {
     unsigned int Size;              // +0x08
 };
 
-static_assert(sizeof(FRpcCollisionGroupList) == 0x0c,
-              "retail std::list header is 0x0c: allocator, head, size");
+static_assert(sizeof(FRpcCollisionGroupList) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
 // The 8-byte element on its own, for callers that only want the value.
 struct FRpcCollisionGroupDescMirror {
@@ -235,8 +233,7 @@ struct FRpcEquipWireRecord {
     char* Hardpoint;                // +0x14  owned by the record
 };
 
-static_assert(sizeof(FRpcEquipWireRecord) == 0x18,
-              "retail equipment wire record is operator new(0x18)");
+static_assert(sizeof(FRpcEquipWireRecord) == (sizeof(void*) == 4 ? 0x18 : 0x20));
 
 // One node of the equipment list. operator new(0x0c) -- the value is a POINTER.
 struct FRpcEquipWireNode {
@@ -245,8 +242,7 @@ struct FRpcEquipWireNode {
     FRpcEquipWireRecord* Value;     // +0x08
 };
 
-static_assert(sizeof(FRpcEquipWireNode) == 0x0c,
-              "retail equipment list node is operator new(0x0c)");
+static_assert(sizeof(FRpcEquipWireNode) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
 // The header of the equipment list. Same 0x0c shape as the collision-group one.
 struct FRpcEquipWireListHeader {
@@ -256,8 +252,7 @@ struct FRpcEquipWireListHeader {
     unsigned int Size;              // +0x08
 };
 
-static_assert(sizeof(FRpcEquipWireListHeader) == 0x0c,
-              "retail std::list header is 0x0c: allocator, head, size");
+static_assert(sizeof(FRpcEquipWireListHeader) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
 // The 4-byte handle behind the equipment payload. FUN_06d8fa90 allocates it with
 // operator new(4) and stores its ADDRESS at packet+0x20 -- so the payload's four bytes
@@ -277,8 +272,7 @@ static_assert(sizeof(FRpcEquipWireListHeader) == 0x0c,
 // constructs null and destroys itself; the explicit RpcEquipHandleDestroy calls that
 // remain (in a packet's or record's own destructor body, where retail calls it
 // directly) leave it null, which makes the member destructor a no-op after them.
-// The handles the payload slot points at are raw operator new(4) blocks, as in retail,
-// and are torn down by hand (RpcEquipHandleDestroy + operator delete, 06da2205).
+// The packet owns the handle stored in its payload slot.
 struct FRpcEquipWireHandle {
     FRpcEquipWireListHeader* List;  // +0x00, null until the first push_back
 
@@ -288,8 +282,7 @@ struct FRpcEquipWireHandle {
     FRpcEquipWireHandle& operator=(const FRpcEquipWireHandle&) = delete;
 };
 
-static_assert(sizeof(FRpcEquipWireHandle) == 4,
-              "retail equipment payload handle is operator new(4)");
+static_assert(sizeof(FRpcEquipWireHandle) == sizeof(void*));
 
 // ===========================================================================
 // The two Common.dll containers the senders and receivers speak

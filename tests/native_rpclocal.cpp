@@ -39,6 +39,36 @@ int main(int argc, char** argv)
     require(RpcRegisterChannel2Types(&serializer) == 0, "server packet registry");
     require(RpcRegisterChannel3Types(&serializer) == 0, "actual packet registry");
 
+    const auto checkListPacket = [&serializer](unsigned channel, unsigned opcode,
+                                                const unsigned char* expected, unsigned size) {
+        FPacketBase* packet = nullptr;
+        require(serializer.Allocate(channel, opcode, &packet) == 0 && packet, "create list packet");
+        unsigned decoded = 0;
+        require(packet->Decode(expected + 2, size - 2, &decoded) == 0 && decoded == size - 2,
+                "decode list packet");
+        unsigned char storage[64]{};
+        auto* output = storage;
+        unsigned encoded = 0;
+        require(packet->Encode(&output, sizeof(storage), &encoded) == 0 &&
+                encoded == size && std::memcmp(storage, expected, size) == 0,
+                "re-encode list packet with unchanged wire bytes");
+        packet->Release();
+    };
+    const unsigned char equipmentBytes[] = {
+        0x24, 2, 1, 0, 2, 0, 0, 0, 0, 0, 0x20, 0x3f, 0x34, 0x12, 0, 0,
+        0x78, 0x56, 1, 0, 3, 0, 'H', 'p', 0
+    };
+    checkListPacket(2, 0x24, equipmentBytes, sizeof(equipmentBytes));
+    const unsigned char emptyEquipmentBytes[] = {0x24, 2, 0, 0};
+    checkListPacket(2, 0x24, emptyEquipmentBytes, sizeof(emptyEquipmentBytes));
+    const unsigned char cargoUpdate[] = {
+        0x3d, 2, 0xef, 0xcd, 0xab, 0x89, 1, 1, 0, 2, 0, 0, 0, 0, 0, 0x20, 0x3f,
+        0x34, 0x12, 0, 0, 0x78, 0x56, 1, 0, 3, 0, 'H', 'p', 0
+    };
+    checkListPacket(2, 0x3d, cargoUpdate, sizeof(cargoUpdate));
+    const unsigned char collisionGroups[] = {0x36, 3, 1, 0, 0x34, 0x12, 0, 0, 0x40, 0x3f};
+    checkListPacket(3, 0x36, collisionGroups, sizeof(collisionGroups));
+
     FPacketBase* save = nullptr;
     FPacketBase* incomingSave = nullptr;
     require(serializer.Allocate(3, 0x1e, &save) == 0 && save, "create save-game packet");

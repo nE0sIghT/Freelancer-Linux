@@ -1076,7 +1076,7 @@ static bool MarshalRemoteObjectCargoUpdate(FPacketBase* Packet, const FRpcArg* A
     FPayloadServerRemoteObjectCargoUpdate* Wire =
         Ch2Payload<FPayloadServerRemoteObjectCargoUpdate>(Packet);
     Wire->Field_0x04 = (unsigned char)(Args[3] & 0xffu);
-    Wire->Field_0x08 = Args[1];
+    Wire->ObjectId = Args[1];
     // bAll is false here and only here: retail passes 0 as FUN_06d8c750's third
     // argument (06d8c084 `XOR EAX,EAX` / 06d8c08a `PUSH EAX`), which keeps only the items
     // whose bEquipped byte is clear.
@@ -1090,7 +1090,7 @@ static bool DeliverRemoteObjectCargoUpdate(const FPacketBase* Packet, IClient* C
     // retail 06d82a6a: `MOV dword ptr [ESP+local_94],1 ; LEA EAX,[local_94] ; PUSH EAX`
     // -- this type is in the by-reference "1" family.
     unsigned int One = 1u;
-    Client->SendServerRemoteObjectCargoUpdate(One, Wire.Field_0x08, Scope.Vector, Wire.Field_0x04);
+    Client->SendServerRemoteObjectCargoUpdate(One, Wire.ObjectId, Scope.Vector, Wire.Field_0x04);
     return true;
 }
 

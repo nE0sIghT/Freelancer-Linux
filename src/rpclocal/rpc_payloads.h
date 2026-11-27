@@ -340,14 +340,15 @@ static_assert(sizeof(FPayloadCommonTractorObjects) == (sizeof(void*) == 4 ? 0x18
 // other two fields are written straight by the sender at 0x06d8c076 (a single byte at
 // +0x04) and 0x06d8c081 (a dword at +0x08), and read back by caseD_3d at 0x06d82a64
 // and 0x06d82a7d. Registry size 0x2c.
+struct FRpcEquipWireHandle;
+
 struct FPayloadServerRemoteObjectCargoUpdate {
-    unsigned int EquipHandle;    // +0x00, owned by the packet
-    unsigned char Field_0x04;    // +0x04  TODO: semantics unproven (a mode/flag byte)
-    unsigned char Pad_0x05[3];   // +0x05
-    unsigned int Field_0x08;     // +0x08  TODO: semantics unproven (an object id)
+    FRpcEquipWireHandle* EquipHandle;
+    unsigned char Field_0x04;   // mode/flag byte
+    unsigned char Pad_0x05[3];
+    unsigned int ObjectId;
 };
-static_assert(sizeof(FPayloadServerRemoteObjectCargoUpdate) == 0x0c,
-              "ch2 0x3d payload 0x0c");
+static_assert(sizeof(FPayloadServerRemoteObjectCargoUpdate) == (sizeof(void*) == 4 ? 0x0c : 0x10));
 
 // The three channel-1 codecs live in src/rpclocal/rpc_payload_ch1.cpp.
 extern const FRpcPayloadCodec GChannel1Codecs[];
