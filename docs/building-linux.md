@@ -46,8 +46,10 @@ Add `--hd-movies` to a new `--install-data` installation to download the
 English intro and two logos from [Freelancer: HD Edition v0.7.1](https://github.com/FLHDE/freelancer-hd-edition/releases/tag/0.7.1).
 The installer downloads about 180 MB from the pinned HD Edition commit
 `45145d95bf1c675772373e510e1d535eedfdee37` and verifies the three files before
-moving the installation into place. Both languages use the HD logos. Russian
-installations keep the localized intro from the disc.
+moving the installation into place. The New Disc edition installs about 156 MB
+and keeps its combined publisher and Microsoft logo in both languages. Both
+languages use the HD Digital Anvil logo. Russian installations keep the
+localized intro from the disc.
 
 If you already have a copy of the installation and only need to extract the resources, install Unshield and keep `data1.hdr` and `data2.cab` alongside `data1.cab`:
 

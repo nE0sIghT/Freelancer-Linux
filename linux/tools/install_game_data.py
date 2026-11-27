@@ -217,7 +217,12 @@ def default_installation():
 def install_hd_movies(game, work):
     print("Downloading Freelancer: HD Edition v0.7.1 movies", flush=True)
     russian = game / "languages" / "ru"
+    new_disc = russian.is_dir()
     for source, target, size, blob_id, localized in HD_MOVIES:
+        # The New Disc release includes its publisher bumper before the MGS
+        # logo in the same clip in both languages.
+        if new_disc and target == "MGS_Logo_Final.wmv":
+            continue
         movie = work / source
         digest = hashlib.sha1(f"blob {size}\0".encode("ascii"), usedforsecurity=False)
         remaining = size
@@ -233,7 +238,7 @@ def install_hd_movies(game, work):
         relative = Path("DATA", "MOVIES", target)
         english_movie = variant_path(game, relative)
         movie.replace(english_movie)
-        if localized and russian.is_dir():
+        if localized and new_disc:
             russian_movie = variant_path(russian, relative)
             russian_movie.unlink(missing_ok=True)
             os.link(english_movie, russian_movie)
