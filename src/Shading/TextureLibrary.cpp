@@ -12,6 +12,7 @@
 
 #include <cmath>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1019,12 +1020,17 @@ GENRESULT FTextureLibrary::LoadDdsTexture(IFileSystem* FileSystem, const char* N
         return GR_GENERIC;
     }
     unsigned long SourceFormat = D3dFormatToTextureFormat(Info.Format);
-    const unsigned long* Header = (const unsigned long*)Map.View;
-    const bool bPitch = (Header[2] & 8) != 0;
+    // DDS header words are little-endian DWORDs on disk, regardless of host ABI.
+    const auto HeaderWord = [&Map](std::size_t Offset) {
+        const auto* Bytes = Map.View + Offset;
+        return std::uint32_t(Bytes[0]) | (std::uint32_t(Bytes[1]) << 8) |
+               (std::uint32_t(Bytes[2]) << 16) | (std::uint32_t(Bytes[3]) << 24);
+    };
+    const bool bPitch = (HeaderWord(0x08) & 8) != 0;
     unsigned long MinimumBlock = 1;
     if (!bPitch)
     {
-        switch (Header[0x54 / 4])
+        switch (HeaderWord(0x54))
         {
         case kFourCcDxt1: MinimumBlock = 8; break;
         case kFourCcDxt2:
@@ -1059,16 +1065,19 @@ GENRESULT FTextureLibrary::LoadDdsTexture(IFileSystem* FileSystem, const char* N
         TextureDdsWarning(0x24d, "load_dds_mips: %s: failed to create texture!", Name);
         return GR_GENERIC;
     }
+    const unsigned long PitchOrSize = HeaderWord(0x14);
+    const unsigned long SourceHeight = HeaderWord(0x0c);
     FTextureDdsCursor Cursor = {Map.View + 0x80,
-        bPitch ? Header[0x14 / 4] * Header[0x0c / 4] : Header[0x14 / 4],
-        MinimumBlock, Header[0x10 / 4], Header[0x0c / 4]};
+        bPitch ? PitchOrSize * SourceHeight : PitchOrSize,
+        MinimumBlock, HeaderWord(0x10), SourceHeight};
+    const unsigned long BytesPerPixel = HeaderWord(0x58) >> 3;
     for (unsigned long Index = 0; Index < Skip; ++Index)
         Cursor.Advance();
     unsigned int UploadFormat = SourceFormat;
     for (unsigned long Level = 0; Level < Levels; ++Level)
     {
         // Retail divides the linear byte size by the WIDTH block count.
-        const unsigned long Pitch = bPitch ? (Header[0x58 / 4] >> 3) * Cursor.Width
+        const unsigned long Pitch = bPitch ? BytesPerPixel * Cursor.Width
             : Cursor.Bytes / ((Cursor.Width + 3) >> 2);
         if (Pipeline->SetTextureLevelData(Handle, Level, Cursor.Width, Cursor.Height, Pitch,
                                           &UploadFormat, Cursor.Pixels, nullptr, nullptr) < 0)
