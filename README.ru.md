@@ -24,6 +24,10 @@ chmod +x Freelancer-Linux-i686.AppImage
 
 Если данные уже подготовлены, укажите `--data /путь/к/игре/DATA`.
 
+В GNOME Wayland оформление окон обеспечивает GTK-плагин libdecor той же
+разрядности, что и игра. В Debian 13 для сборки i686 это пакет
+`libdecor-0-plugin-1-gtk:i386`.
+
 ## Сборка из исходников
 
 Установите CMake 3.27+, Ninja, Clang, multilib C/C++, pkg-config, Python 3,

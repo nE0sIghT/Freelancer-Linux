@@ -4,7 +4,6 @@
 #include <SDL3/SDL.h>
 #include <cstdlib>
 #include <filesystem>
-#include <string_view>
 #include <system_error>
 
 namespace fl_port {
@@ -54,58 +53,30 @@ bool default_ini_path(const std::string& path) {
     return normalized == "../data" || normalized == "../data/";
 }
 
-constexpr int kLanguageWindowWidth = 360;
-constexpr int kLanguageTitleHeight = 34;
-constexpr SDL_FRect kLanguageMinimize{296, 0, 32, kLanguageTitleHeight};
-constexpr SDL_FRect kLanguageClose{328, 0, 32, kLanguageTitleHeight};
-
-SDL_HitTestResult SDLCALL language_dialog_hit_test(SDL_Window*, const SDL_Point* point, void*) {
-    if (point->y < kLanguageTitleHeight && point->x < kLanguageMinimize.x)
-        return SDL_HITTEST_DRAGGABLE;
-    return SDL_HITTEST_NORMAL;
-}
-
 DataLanguageResult choose_language(std::string& language, std::string& error) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         error = SDL_GetError();
         return DataLanguageResult::Error;
     }
-    // The Wayland compositor may leave decorations to the application.
-    // Give this launcher window controls even without the host's libdecor plugin.
-    const bool drawTitle = std::string_view(SDL_GetCurrentVideoDriver()) == "wayland";
-    const int titleHeight = drawTitle ? kLanguageTitleHeight : 0;
-    SDL_Window* window = SDL_CreateWindow("Freelancer - Game language",
-        kLanguageWindowWidth, 132 + titleHeight, drawTitle ? SDL_WINDOW_BORDERLESS : 0);
-    if (window && drawTitle)
-        SDL_SetWindowHitTest(window, language_dialog_hit_test, nullptr);
+    SDL_Window* window = SDL_CreateWindow("Freelancer - Game language", 360, 132, 0);
     SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, "software") : nullptr;
     auto result = DataLanguageResult::Error;
     if (renderer) {
-        const float bodyTop = static_cast<float>(titleHeight);
-        const SDL_FRect buttons[] = {{20, bodyTop + 66, 152, 44}, {188, bodyTop + 66, 152, 44}};
+        const SDL_FRect buttons[] = {{20, 66, 152, 44}, {188, 66, 152, 44}};
         const char* labels[] = {"English", "Russian"};
         int selected = 0;
         for (;;) {
             SDL_SetRenderDrawColor(renderer, 20, 26, 35, 255);
             SDL_RenderClear(renderer);
-            if (drawTitle) {
-                const SDL_FRect title{0, 0, kLanguageWindowWidth, kLanguageTitleHeight};
-                SDL_SetRenderDrawColor(renderer, 37, 47, 62, 255);
-                SDL_RenderFillRect(renderer, &title);
-                SDL_SetRenderDrawColor(renderer, 234, 240, 249, 255);
-                SDL_RenderDebugText(renderer, 12, 13, "Freelancer");
-                SDL_RenderDebugText(renderer, kLanguageMinimize.x + 12, 12, "-");
-                SDL_RenderDebugText(renderer, kLanguageClose.x + 12, 12, "X");
-            }
             for (int i = 0; i < 2; ++i) {
                 SDL_SetRenderDrawColor(renderer, 38, i == selected ? 98 : 49, 120, 255);
                 SDL_RenderFillRect(renderer, &buttons[i]);
             }
             SDL_SetRenderScale(renderer, 2, 2);
             SDL_SetRenderDrawColor(renderer, 234, 240, 249, 255);
-            SDL_RenderDebugText(renderer, 10, 14 + bodyTop / 2, "Choose game language");
+            SDL_RenderDebugText(renderer, 10, 14, "Choose game language");
             for (int i = 0; i < 2; ++i)
-                SDL_RenderDebugText(renderer, (buttons[i].x + 20) / 2, 40 + bodyTop / 2, labels[i]);
+                SDL_RenderDebugText(renderer, (buttons[i].x + 20) / 2, 40, labels[i]);
             SDL_SetRenderScale(renderer, 1, 1);
             if (!SDL_RenderPresent(renderer)) break;
 
@@ -118,14 +89,6 @@ DataLanguageResult choose_language(std::string& language, std::string& error) {
             }
             if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_LEFT) {
                 const SDL_FPoint click{event.button.x, event.button.y};
-                if (drawTitle && SDL_PointInRectFloat(&click, &kLanguageClose)) {
-                    result = DataLanguageResult::Cancelled;
-                    break;
-                }
-                if (drawTitle && SDL_PointInRectFloat(&click, &kLanguageMinimize)) {
-                    SDL_MinimizeWindow(window);
-                    continue;
-                }
                 for (int i = 0; i < 2; ++i) {
                     if (SDL_PointInRectFloat(&click, &buttons[i])) {
                         selected = i;
