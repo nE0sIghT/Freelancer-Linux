@@ -157,7 +157,7 @@ NnNews::~NnNews()
     // 0x004a4172..0x004a41d3: the news array (vector delete, NewsBroadcastProperties' dtor), the
     // path array, the ticker text (CRT free) and widths, then 0x344 / 0x348 / 0x34c zeroed.
     delete[] News;
-    ::operator delete(static_cast<void*>(IconPaths));
+    delete[] IconPaths;
     free(TickerText);
     ::operator delete(static_cast<void*>(TickerWidths));
     TickerText = nullptr;
@@ -176,14 +176,6 @@ NnNews::~NnNews()
     // bases' destructors in that order.
 }
 
-uintptr_t NnNews::RowDword(size_t ArrayOffset, int Index) const
-{
-    uintptr_t Value = 0;
-    unsigned char const* const Bytes = reinterpret_cast<unsigned char const*>(this);
-    memcpy(&Value, Bytes + ArrayOffset + static_cast<ptrdiff_t>(Index) * 4, sizeof(Value));
-    return Value;
-}
-
 void NnNews::DeleteSelf()
 {
     Win3D* Child = ChildHead;
@@ -199,8 +191,9 @@ void NnNews::DeleteSelf()
 
 void NnNews::RevealSelected()
 {
-    // 0x004a4ca6..0x004a4cc7 / 0x004a4f54..0x004a4f75: the item's +0x28 and +0x40 texts. Retail
-    // does not test Selected first (a click below the last item reveals past the array).
+    // 0x004a4ca6..0x004a4cc7 / 0x004a4f54..0x004a4f75: the selected item's two texts.
+    if (Selected < 0 || Selected >= NewsCount)
+        return;
     NewsBroadcastProperties const& Item = News[Selected];
     KnowledgeMapRevealFmtStr(&Item.Body); // +0x28, FUN_00459950
     KnowledgeMapRevealFmtStr(&Item.Logo); // +0x40
@@ -363,7 +356,7 @@ bool NnNews::Create(Win3D* NewParent, void* Data)
 
     // 0x004a4bcf..0x004a4c7b
     IconPathCount = 7;
-    IconPaths = static_cast<char const**>(::operator new(0x1c));
+    IconPaths = new char const*[IconPathCount];
     for (int Index = 0; Index < 7; ++Index)
         IconPaths[Index] = kNewsIconMeshes[Index];
     for (int Index = 0; Index < 7; ++Index)
@@ -520,7 +513,7 @@ void NnNews::RefreshRows()
 void NnNews::ShowSelected()
 {
     // FUN_004a5580.
-    if (Selected == -1)
+    if (Selected < 0 || Selected >= NewsCount)
         return;
 
     // 0x004a55b1..0x004a55e6: the item's +0x28 text as the story headline.
@@ -709,31 +702,25 @@ void NnNews::Draw()
 {
     // FUN_004a5d80. 0x004a5d85..0x004a5e03: every child at 0x64; the hovered row's frame or box
     // 0x65, the selected row's 0x66 (gated on Clicked, indexed by Selected; the second test
-    // wins). The rows are Hovered / Selected minus the scroll offset and are not range-checked.
+    // wins). The visible rows are Hovered / Selected minus the scroll offset.
     int const SelectedRow = Selected - ScrollOffset;
     int const HoveredRow = Hovered - ScrollOffset;
-    size_t const FramesOffset = offsetof(NnNews, IconFrames);
-    size_t const BoxesOffset = offsetof(NnNews, HeadlineBoxes);
+    bool const SelectionVisible = Clicked >= 0 && SelectedRow >= 0 && SelectedRow < 5;
+    bool const HoverVisible = Hovered >= 0 && HoveredRow >= 0 && HoveredRow < 5;
     for (Win3D* Child = ChildHead; Child != nullptr; Child = Child->NextSibling)
     {
         Child->DrawLayer = 0x64;
-        if (Hovered >= 0)
-        {
-            uintptr_t const Control = PointerArg(Child->AsWinControl()); // slot 2
-            if (Control == RowDword(FramesOffset, HoveredRow) ||
-                Control == RowDword(BoxesOffset, HoveredRow))
-                Child->DrawLayer = 0x65;
-        }
-        if (Clicked >= 0)
-        {
-            uintptr_t const Control = PointerArg(Child->AsWinControl());
-            if (Control == RowDword(FramesOffset, SelectedRow) ||
-                Control == RowDword(BoxesOffset, SelectedRow))
-                Child->DrawLayer = 0x66;
-        }
+        WinControl* const Control = Child->AsWinControl();
+        if (Control == nullptr)
+            continue;
+        if (HoverVisible &&
+            (Control == IconFrames[HoveredRow] || Control == HeadlineBoxes[HoveredRow]))
+            Child->DrawLayer = 0x65;
+        if (SelectionVisible &&
+            (Control == IconFrames[SelectedRow] || Control == HeadlineBoxes[SelectedRow]))
+            Child->DrawLayer = 0x66;
     }
 
-    // 0x004a5e05..0x004a5e2b: only the box column is joined.
     WireControlsJoinColumn(HeadlineBoxes, 5); // FUN_005a4b50
     Background->DrawLayer = 0x63;
     StoryText->DrawLayer = 0x67;
@@ -846,18 +833,21 @@ intptr_t NnNews::SetProperty(int Msg, uintptr_t A, uintptr_t B)
             return 0;
         }
 
-        // 0x004a4efc..0x004a4f75: a row clicked. No match leaves Clicked at -1 and selects
-        // ScrollOffset - 1, as retail does.
-        Clicked = -1;
+        // Select only a populated row belonging to this list.
+        int ClickedRow = -1;
         for (int Row = 0; Row < 5; ++Row)
         {
             if (A == PointerArg(IconFrames[Row]) || A == PointerArg(HeadlineBoxes[Row]))
             {
-                Clicked = Row;
+                ClickedRow = Row;
                 break;
             }
         }
-        Selected = ScrollOffset + Clicked;
+        int const Item = ScrollOffset + ClickedRow;
+        if (ClickedRow < 0 || Item < 0 || Item >= NewsCount)
+            return 0;
+        Clicked = ClickedRow;
+        Selected = Item;
         RefreshRows();
         Field_0x57c = 0;
         ShowSelected();

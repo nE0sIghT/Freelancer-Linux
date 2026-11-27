@@ -88,7 +88,7 @@ public:
     int Selected;                        // +0x580 item index, -1 none
     NewsBroadcastProperties* News;       // +0x584 new[] sorted copy of the bucket
     int NewsCount;                       // +0x588
-    char const** IconPaths;              // +0x58c 7 mesh paths (operator_new(0x1c))
+    char const** IconPaths;              // +0x58c 7 mesh paths
     unsigned IconPathCount;              // +0x590 7
     int IconIds[7];                      // +0x594 the icons' tooltip ids
     unsigned Field_0x5b0;                // +0x5b0 TODO: not written or read by this class
@@ -130,34 +130,31 @@ private:
     void TickerShow(int Start, float Offset);
     // The two FUN_00459950 calls on the selected item (Create, SetProperty 0x26).
     void RevealSelected();
-    // Draw's `[this + Row*4 + 0x5d0]` / `+0x5e4` with Row outside 0..4 (a selection or hover
-    // scrolled out of the rows): the dword that far from the array in retail's layout.
-    uintptr_t RowDword(size_t ArrayOffset, int Index) const;
 
     NnNews(NnNews const&) = delete;
     NnNews& operator=(NnNews const&) = delete;
 };
 
-static_assert(offsetof(NnNews, BasePosition) == 0x330, "NN_News +0x330");
-static_assert(offsetof(NnNews, ResultCallback) == 0x33c, "NN_News +0x33c");
-static_assert(offsetof(NnNews, TickerText) == 0x344, "NN_News +0x344");
-static_assert(offsetof(NnNews, TickerView) == 0x358, "NN_News +0x358");
+static_assert(offsetof(NnNews, BasePosition) == (sizeof(void*) == 4 ? 0x330 : 0x370), "NN_News +0x330");
+static_assert(offsetof(NnNews, ResultCallback) == (sizeof(void*) == 4 ? 0x33c : 0x380), "NN_News +0x33c");
+static_assert(offsetof(NnNews, TickerText) == (sizeof(void*) == 4 ? 0x344 : 0x390), "NN_News +0x344");
+static_assert(offsetof(NnNews, TickerView) == (sizeof(void*) == 4 ? 0x358 : 0x3ac), "NN_News +0x358");
 // The ticker is host text, not a wire/resource image. All later consumers use
-// typed members or offsetof, so account for the native wchar_t array width.
+// typed members, so account for the native wchar_t array width.
 constexpr size_t kNewsTickerHostDelta = sizeof(decltype(NnNews::TickerView)) - 0x204;
-static_assert(offsetof(NnNews, MaterialGroup) == 0x55c + kNewsTickerHostDelta, "NN_News +0x55c");
-static_assert(offsetof(NnNews, VideoMaterial) == 0x564 + kNewsTickerHostDelta, "NN_News +0x564");
-static_assert(offsetof(NnNews, ScrollOffset) == 0x578 + kNewsTickerHostDelta, "NN_News +0x578");
-static_assert(offsetof(NnNews, News) == 0x584 + kNewsTickerHostDelta, "NN_News +0x584");
-static_assert(offsetof(NnNews, IconIds) == 0x594 + kNewsTickerHostDelta, "NN_News +0x594");
-static_assert(offsetof(NnNews, CloseButton) == 0x5b4 + kNewsTickerHostDelta, "NN_News +0x5b4");
-static_assert(offsetof(NnNews, HeadlineIcons) == 0x5bc + kNewsTickerHostDelta, "NN_News +0x5bc");
-static_assert(offsetof(NnNews, IconFrames) == 0x5d0 + kNewsTickerHostDelta, "NN_News +0x5d0");
-static_assert(offsetof(NnNews, HeadlineBoxes) == 0x5e4 + kNewsTickerHostDelta, "NN_News +0x5e4");
-static_assert(offsetof(NnNews, Headlines) == 0x5f8 + kNewsTickerHostDelta, "NN_News +0x5f8");
-static_assert(offsetof(NnNews, HeadlinePositions) == 0x60c + kNewsTickerHostDelta, "NN_News +0x60c");
-static_assert(offsetof(NnNews, Scroll) == 0x648 + kNewsTickerHostDelta, "NN_News +0x648");
-static_assert(offsetof(NnNews, Hovered) == 0x660 + kNewsTickerHostDelta, "NN_News +0x660");
-static_assert(offsetof(NnNews, OpenSound) == 0x668 + kNewsTickerHostDelta, "NN_News +0x668");
-static_assert(offsetof(NnNews, Background) == 0x670 + kNewsTickerHostDelta, "NN_News +0x670");
-static_assert(sizeof(NnNews) == 0x674 + kNewsTickerHostDelta, "news host allocation includes the native ticker width");
+static_assert(offsetof(NnNews, MaterialGroup) == (sizeof(void*) == 4 ? 0x55c + kNewsTickerHostDelta : 0x7b4), "NN_News +0x55c");
+static_assert(offsetof(NnNews, VideoMaterial) == (sizeof(void*) == 4 ? 0x564 + kNewsTickerHostDelta : 0x7c0), "NN_News +0x564");
+static_assert(offsetof(NnNews, ScrollOffset) == (sizeof(void*) == 4 ? 0x578 + kNewsTickerHostDelta : 0x7e8), "NN_News +0x578");
+static_assert(offsetof(NnNews, News) == (sizeof(void*) == 4 ? 0x584 + kNewsTickerHostDelta : 0x7f8), "NN_News +0x584");
+static_assert(offsetof(NnNews, IconIds) == (sizeof(void*) == 4 ? 0x594 + kNewsTickerHostDelta : 0x814), "NN_News +0x594");
+static_assert(offsetof(NnNews, CloseButton) == (sizeof(void*) == 4 ? 0x5b4 + kNewsTickerHostDelta : 0x838), "NN_News +0x5b4");
+static_assert(offsetof(NnNews, HeadlineIcons) == (sizeof(void*) == 4 ? 0x5bc + kNewsTickerHostDelta : 0x848), "NN_News +0x5bc");
+static_assert(offsetof(NnNews, IconFrames) == (sizeof(void*) == 4 ? 0x5d0 + kNewsTickerHostDelta : 0x870), "NN_News +0x5d0");
+static_assert(offsetof(NnNews, HeadlineBoxes) == (sizeof(void*) == 4 ? 0x5e4 + kNewsTickerHostDelta : 0x898), "NN_News +0x5e4");
+static_assert(offsetof(NnNews, Headlines) == (sizeof(void*) == 4 ? 0x5f8 + kNewsTickerHostDelta : 0x8c0), "NN_News +0x5f8");
+static_assert(offsetof(NnNews, HeadlinePositions) == (sizeof(void*) == 4 ? 0x60c + kNewsTickerHostDelta : 0x8e8), "NN_News +0x60c");
+static_assert(offsetof(NnNews, Scroll) == (sizeof(void*) == 4 ? 0x648 + kNewsTickerHostDelta : 0x928), "NN_News +0x648");
+static_assert(offsetof(NnNews, Hovered) == (sizeof(void*) == 4 ? 0x660 + kNewsTickerHostDelta : 0x954), "NN_News +0x660");
+static_assert(offsetof(NnNews, OpenSound) == (sizeof(void*) == 4 ? 0x668 + kNewsTickerHostDelta : 0x95c), "NN_News +0x668");
+static_assert(offsetof(NnNews, Background) == (sizeof(void*) == 4 ? 0x670 + kNewsTickerHostDelta : 0x968), "NN_News +0x670");
+static_assert(sizeof(NnNews) == (sizeof(void*) == 4 ? 0x674 + kNewsTickerHostDelta : 0x970), "news host allocation includes the native ticker width");

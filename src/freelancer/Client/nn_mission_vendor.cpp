@@ -148,7 +148,7 @@ NnMissionVendor::~NnMissionVendor()
     // (vector delete, MissionVendorProperties' dtor) and the path array freed.
     StatusText.destroy();
     delete[] Offers;
-    ::operator delete(static_cast<void*>(IconPaths));
+    delete[] IconPaths;
     // 0x0048b593..0x0048b63f
     ResetVideo();
     // 0x0048b644..0x0048b65f: MaterialLib slot 10.
@@ -156,14 +156,6 @@ NnMissionVendor::~NnMissionVendor()
     MaterialGroup = -1;
     // Then ~FmtStr, FUN_0042cc50 (~FSwappedMaterial), the string, FUN_00576010 and FUN_0059fa50
     // -- the members' and bases' destructors in that order.
-}
-
-uintptr_t NnMissionVendor::RowDword(size_t ArrayOffset, int Index) const
-{
-    uintptr_t Value = 0;
-    unsigned char const* const Bytes = reinterpret_cast<unsigned char const*>(this);
-    memcpy(&Value, Bytes + ArrayOffset + static_cast<ptrdiff_t>(Index) * 4, sizeof(Value));
-    return Value;
 }
 
 void NnMissionVendor::DeleteSelf()
@@ -190,6 +182,8 @@ void NnMissionVendor::ResetVideo()
 void NnMissionVendor::RevealSelectedOffer()
 {
     // e.g. 0x0048c3e2..0x0048c40b: title, description, briefing.
+    if (Selected < 0 || Selected >= OfferCount)
+        return;
     MissionVendorProperties const& Offer = Offers[Selected];
     // FUN_00459950 on each (the KnowledgeMap reveal).
     KnowledgeMapRevealFmtStr(&Offer.Title);
@@ -411,7 +405,7 @@ bool NnMissionVendor::Create(Win3D* NewParent, void* Data)
     // 0x0048c347..0x0048c3b8
     DrawLayer = 0x64;
     IconPathCount = 7;
-    IconPaths = static_cast<char const**>(::operator new(0x1c));
+    IconPaths = new char const*[IconPathCount];
     for (int Index = 0; Index < 7; ++Index)
         IconPaths[Index] = kMissionIconMeshes[Index];
 
@@ -531,7 +525,7 @@ void NnMissionVendor::ShowSelected()
 {
     // FUN_0048cce0.
     wchar_t Buffer[0x400];
-    if (Selected == -1)
+    if (Selected < 0 || Selected >= OfferCount)
     {
         // 0x0048cd13..0x0048ce9e: the reject line's ids, the three lines cleared, the status
         // text in the full-text pane. The video is left as it is.
@@ -600,31 +594,25 @@ void NnMissionVendor::Draw()
     {
         // 0x0048d371..0x0048d3f1: every child at 0x64; the hovered row's frame or box 0x65, the
         // selected row's 0x66 (gated on Clicked, indexed by Selected; the second test wins). The
-        // rows are Hovered / Selected minus the scroll offset and are not range-checked.
+        // visible rows are Hovered / Selected minus the scroll offset.
         int const SelectedRow = Selected - ScrollOffset;
         int const HoveredRow = Hovered - ScrollOffset;
-        size_t const FramesOffset = offsetof(NnMissionVendor, IconFrames);
-        size_t const BoxesOffset = offsetof(NnMissionVendor, SummaryBoxes);
+        bool const SelectionVisible = Clicked >= 0 && SelectedRow >= 0 && SelectedRow < 5;
+        bool const HoverVisible = Hovered >= 0 && HoveredRow >= 0 && HoveredRow < 5;
         for (Win3D* Child = ChildHead; Child != nullptr; Child = Child->NextSibling)
         {
             Child->DrawLayer = 0x64;
-            if (Hovered >= 0)
-            {
-                uintptr_t const Control = PointerArg(Child->AsWinControl()); // slot 2
-                if (Control == RowDword(FramesOffset, HoveredRow) ||
-                    Control == RowDword(BoxesOffset, HoveredRow))
-                    Child->DrawLayer = 0x65;
-            }
-            if (Clicked >= 0)
-            {
-                uintptr_t const Control = PointerArg(Child->AsWinControl());
-                if (Control == RowDword(FramesOffset, SelectedRow) ||
-                    Control == RowDword(BoxesOffset, SelectedRow))
-                    Child->DrawLayer = 0x66;
-            }
+            WinControl* const Control = Child->AsWinControl();
+            if (Control == nullptr)
+                continue;
+            if (HoverVisible &&
+                (Control == IconFrames[HoveredRow] || Control == SummaryBoxes[HoveredRow]))
+                Child->DrawLayer = 0x65;
+            if (SelectionVisible &&
+                (Control == IconFrames[SelectedRow] || Control == SummaryBoxes[SelectedRow]))
+                Child->DrawLayer = 0x66;
         }
 
-        // 0x0048d3f3..0x0048d427
         WireControlsJoinColumn(IconFrames, 5);   // FUN_005a4b50
         WireControlsJoinColumn(SummaryBoxes, 5);
         Background->DrawLayer = 0x63;
@@ -719,18 +707,21 @@ intptr_t NnMissionVendor::SetProperty(int Msg, uintptr_t A, uintptr_t B)
             return 0;
         }
 
-        // 0x0048c64d..0x0048c6ce: a row clicked. No match leaves Clicked at -1 and selects
-        // ScrollOffset - 1, as retail does.
-        Clicked = -1;
+        // Select only a populated row belonging to this list.
+        int ClickedRow = -1;
         for (int Row = 0; Row < 5; ++Row)
         {
             if (A == PointerArg(IconFrames[Row]) || A == PointerArg(SummaryBoxes[Row]))
             {
-                Clicked = Row;
+                ClickedRow = Row;
                 break;
             }
         }
-        Selected = ScrollOffset + Clicked;
+        int const Item = ScrollOffset + ClickedRow;
+        if (ClickedRow < 0 || Item < 0 || Item >= OfferCount)
+            return 0;
+        Clicked = ClickedRow;
+        Selected = Item;
         RefreshRows();
         ShowSelected();
         if (Selected != -1)

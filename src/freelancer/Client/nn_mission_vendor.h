@@ -102,7 +102,7 @@ public:
     FmtStr StatusText;                   // +0x37c the full text without a selection
     MissionVendorProperties* Offers;     // +0x394 new[] copy of the bucket
     int OfferCount;                      // +0x398
-    char const** IconPaths;              // +0x39c 7 mesh paths (operator_new(0x1c))
+    char const** IconPaths;              // +0x39c 7 mesh paths
     unsigned IconPathCount;              // +0x3a0 7
     WinControl* AcceptButton;            // +0x3a4 "MissionVendorAcceptButton"
     WinControl* CloseButton;             // +0x3a8 "MissionVendorCloseButton"
@@ -146,9 +146,6 @@ private:
     // The three FUN_00459950 calls on the selected offer (Create, SetProperty 0x26,
     // OnAcceptResult).
     void RevealSelectedOffer();
-    // Draw's `[this + Row*4 + 0x3c4]` / `+0x3d8` with Row outside 0..4 (a selection or hover
-    // scrolled out of the rows): the dword that far from the array in retail's layout.
-    uintptr_t RowDword(size_t ArrayOffset, int Index) const;
 
     NnMissionVendor(NnMissionVendor const&) = delete;
     NnMissionVendor& operator=(NnMissionVendor const&) = delete;
@@ -157,15 +154,15 @@ private:
 // Retail's VC6 std::string is 0x10 bytes; everything after +0x34c moves by the difference.
 constexpr size_t MissionVendorStringDelta = sizeof(std::string) - 0x10;
 
-static_assert(offsetof(NnMissionVendor, BasePosition) == 0x330, "NN_MissionVendor +0x330");
-static_assert(offsetof(NnMissionVendor, MaterialGroup) == 0x348, "NN_MissionVendor +0x348");
-static_assert(offsetof(NnMissionVendor, VideoTexture) == 0x34c, "NN_MissionVendor +0x34c");
-static_assert(offsetof(NnMissionVendor, VideoMaterial) == 0x35c + MissionVendorStringDelta, "NN_MissionVendor +0x35c");
-static_assert(offsetof(NnMissionVendor, StatusText) == 0x37c + MissionVendorStringDelta, "NN_MissionVendor +0x37c");
-static_assert(offsetof(NnMissionVendor, AcceptButton) == 0x3a4 + MissionVendorStringDelta, "NN_MissionVendor +0x3a4");
-static_assert(offsetof(NnMissionVendor, SummaryIcons) == 0x3b0 + MissionVendorStringDelta, "NN_MissionVendor +0x3b0");
-static_assert(offsetof(NnMissionVendor, IconFrames) == 0x3c4 + MissionVendorStringDelta, "NN_MissionVendor +0x3c4");
-static_assert(offsetof(NnMissionVendor, SummaryScroll) == 0x428 + MissionVendorStringDelta, "NN_MissionVendor +0x428");
-static_assert(offsetof(NnMissionVendor, Hovered) == 0x448 + MissionVendorStringDelta, "NN_MissionVendor +0x448");
-static_assert(offsetof(NnMissionVendor, bNoMissions) == 0x458 + MissionVendorStringDelta, "NN_MissionVendor +0x458");
-static_assert(sizeof(NnMissionVendor) == 0x45c + MissionVendorStringDelta, "retail NN_MissionVendor is 0x45c bytes (operator_new 0x0048d638)");
+static_assert(offsetof(NnMissionVendor, BasePosition) == (sizeof(void*) == 4 ? 0x330 : 0x370), "NN_MissionVendor +0x330");
+static_assert(offsetof(NnMissionVendor, MaterialGroup) == (sizeof(void*) == 4 ? 0x348 : 0x394), "NN_MissionVendor +0x348");
+static_assert(offsetof(NnMissionVendor, VideoTexture) == (sizeof(void*) == 4 ? 0x34c : 0x398), "NN_MissionVendor +0x34c");
+static_assert(offsetof(NnMissionVendor, VideoMaterial) == (sizeof(void*) == 4 ? 0x35c + MissionVendorStringDelta : 0x3b8), "NN_MissionVendor +0x35c");
+static_assert(offsetof(NnMissionVendor, StatusText) == (sizeof(void*) == 4 ? 0x37c + MissionVendorStringDelta : 0x3f0), "NN_MissionVendor +0x37c");
+static_assert(offsetof(NnMissionVendor, AcceptButton) == (sizeof(void*) == 4 ? 0x3a4 + MissionVendorStringDelta : 0x430), "NN_MissionVendor +0x3a4");
+static_assert(offsetof(NnMissionVendor, SummaryIcons) == (sizeof(void*) == 4 ? 0x3b0 + MissionVendorStringDelta : 0x448), "NN_MissionVendor +0x3b0");
+static_assert(offsetof(NnMissionVendor, IconFrames) == (sizeof(void*) == 4 ? 0x3c4 + MissionVendorStringDelta : 0x470), "NN_MissionVendor +0x3c4");
+static_assert(offsetof(NnMissionVendor, SummaryScroll) == (sizeof(void*) == 4 ? 0x428 + MissionVendorStringDelta : 0x538), "NN_MissionVendor +0x428");
+static_assert(offsetof(NnMissionVendor, Hovered) == (sizeof(void*) == 4 ? 0x448 + MissionVendorStringDelta : 0x574), "NN_MissionVendor +0x448");
+static_assert(offsetof(NnMissionVendor, bNoMissions) == (sizeof(void*) == 4 ? 0x458 + MissionVendorStringDelta : 0x590), "NN_MissionVendor +0x458");
+static_assert(sizeof(NnMissionVendor) == (sizeof(void*) == 4 ? 0x45c + MissionVendorStringDelta : 0x598), "retail NN_MissionVendor is 0x45c bytes (operator_new 0x0048d638)");
