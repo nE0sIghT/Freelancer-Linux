@@ -891,99 +891,13 @@ const unsigned int kMiscObjUpdateVariant_Formation   = 7u;   // slot 120
 // +0x0c/+0x10/+0x14/+0x18 tail), which closes the three-way check together with the
 // registry size: 0x04 + 0x0c + 0x10 == 0x20 == 0x40 - 0x20.
 //
-// NOTE the tail is copied SHALLOW in both directions -- retail never deep-copies or
-// frees it, so it is four plain fields and NOT a std::vector, whatever its
-// { byte, ptr, ptr, ptr } shape suggests.
-
-// The 0x0c-byte list element. Three dwords.
-//
-// UPDATED 2026-09-17 by the CREATESHIP/CREATESOLAR header codec FUN_06da4020, the first
-// thing in rpclocal that CONSTRUCTS one instead of copying it. 06da4883..06da487f build
-// the default value before the stream overwrites it:
-//   +0x00 <- COMMON.DLL::SUBOBJ_ID_NONE, loaded through the data import at [06db3100]
-//            and stored as a WORD (06da4888 `MOV CX,word ptr [EAX]`), so the field is a
-//            SubObjId in its low half;
-//   +0x04 <- 0xbf800000 (06da4877), i.e. -1.0f -- a float, and -1 is DamageEntry's
-//            "untouched" health, matching common_goods.h's DamageEntry;
-//   +0x08 <- 0 (06da487f, from an EBX that 06da4856 had just zeroed).
-// The encoder FUN_06da3720 ships them as word(+0x00), dword(+0x08), FLOAT(+0x04) --
-// 06da3f9d / 06da3fc6 / 06da3fee -- so only the low half of +0x00 travels.
-// The types stay `unsigned int` because every other user moves all three as raw dwords;
-// the codec bit-casts. TODO: retype +0x04 to float and +0x00 to a ushort pair once the
-// remaining movers are ported and can be changed in one pass.
-struct FRpcDamageEntryMirror {
-    unsigned int Field_0x00;        // +0x00  low half == SubObjId, SUBOBJ_ID_NONE default
-    unsigned int Field_0x04;        // +0x04  float health, -1.0f default, bit pattern
-    unsigned int Field_0x08;        // +0x08
-};
-static_assert(sizeof(FRpcDamageEntryMirror) == 0x0c, "damage entry is 0x0c (node 0x14 - 8 links)");
-
-// operator new(0x14) at 06d90413 / 06d90324.
-struct FRpcDamageEntryNode {
-    FRpcDamageEntryNode* Next;      // +0x00
-    FRpcDamageEntryNode* Prev;      // +0x04
-    FRpcDamageEntryMirror Value;    // +0x08
-};
-static_assert(sizeof(FRpcDamageEntryNode) == 0x14, "retail damage list node is operator new(0x14)");
-
-// Same 0x0c retail std::list header as the collision-group one in rpc_containers.h.
-struct FRpcDamageEntryList {
-    unsigned char Allocator;        // +0x00
-    unsigned char Pad_0x01[3];      // +0x01
-    FRpcDamageEntryNode* Head;      // +0x04  dummy node
-    unsigned int Size;              // +0x08
-};
-static_assert(sizeof(FRpcDamageEntryList) == 0x0c, "retail std::list header is 0x0c");
-
-// The 0x1c-byte retail image of Common.dll's DamageList. Nothing references it any more:
-// DAMAGEOBJECT's payload holds the real DamageList (below), and the CREATESHIP /
-// CREATESOLAR create-info record (src/include/server_createinfo.h) holds the real one too.
-// It is kept only as the documented wire image of the retail layout.
-//
-// IDENTIFIED 2026-09-18: this is Common.dll's DamageList, not a rpclocal-local shape.
-// CREATESHIP's constructor builds one at packet+0x80 by calling the export itself --
-// 06d9ccf3 `CALL dword ptr [->COMMON.DLL::DamageList::...]`, .rdata:06db310c, whose
-// XREF header reads `06d9ccf3(R),06d9e6c8(R)` and whose undecorated name in the same
-// listing block is `??0DamageList@@QAE@XZ` -- and the next store in that constructor is
-// 06d9ccfd `MOV byte ptr [ESI + 0x9c],BL`, which fixes the size at 0x1c. Matching it
-// against common_misc.h's published DamageList gives the four tail fields their
-// meanings: +0x0c bDestroyed (hence the BYTE copy), +0x10 DamageCause,
-// +0x14 InflictorId, +0x18 InflictorOwner.
-//
-// The NAMES below stay Field_0xNN on purpose. This struct is the WIRE image: its list is
-// the retail 0x0c header with hand-laid 0x14 nodes, where the port's own DamageList
-// holds a std::list<DamageEntry> plus a separate Count and has no fixed size. Retyping
-// the four would invite someone to substitute the real class, which does not have this
-// layout. TODO: rename once a converter to and from common_misc.h's DamageList exists.
-struct FRpcDamageListMirror {
-    FRpcDamageEntryList Entries;    // +0x00  std::list<DamageEntry>, _Size at +0x08
-    unsigned char Field_0x0c;       // +0x0c  copied as a byte (06d9045d / 06d9036e)
-                                    //        DamageList::is_destroyed / ::set_destroyed
-    unsigned char Pad_0x0d[3];      // +0x0d
-    unsigned int Field_0x10;        // +0x10  DamageList::get_cause / ::set_cause
-    unsigned int Field_0x14;        // +0x14  DamageList::get_inflictor_id
-    unsigned int Field_0x18;        // +0x18  DamageList::get_inflictor_owner_player
-};
-static_assert(sizeof(FRpcDamageListMirror) == 0x1c, "DAMAGEOBJECT argument struct 0x1c");
-
-// ch2 0x05 DAMAGEOBJECT holds the real Common.dll DamageList (common_misc.h), declared
-// once there. Retail's packet ctor 06d9c8d0 builds exactly that object in place at
-// packet+0x24 (06d9c90f..06d9c935: the list's operator new(0x14) dummy, _Size 0, the byte
-// at +0x30 and the three dwords behind it), its sender assigns the caller's DamageList
-// into it (FUN_06d90290) and the receiver assigns it into a stack DamageList built by
-// COMMON.DLL's own ctor (06d81ee3). The port's DamageList is modern-std shaped (no retail
-// ABI), so its size follows the build's std::list: 0x1c in Release, 0x20 in Debug and
-// DebugASan (the iterator-debugging container proxy). Retail's class is `PUSH 0x40`
-// (payload 0x20); the port sizes the class as the 0x20 packet header plus this struct
-// (rpc_packet_registry.cpp), so the block always holds it. It is the class's typed
-// member, built and destroyed with it.
+// Keep the real Common DamageList here. Its std::list owns the entries on
+// both architectures; the wire codec serializes each field explicitly.
 struct FPayloadServerDamageObject {
-    unsigned int Field_0x00;        // +0x00  the 2nd argument, by value
-    DamageList Damage;              // +0x04
+    unsigned int Field_0x00;        // Object id
+    DamageList Damage;
 };
-// The native size and alignment of the packet header are checked in rpc_packet.h.
-static_assert(offsetof(FPayloadServerDamageObject, Damage) == sizeof(unsigned int),
-              "DAMAGEOBJECT: the DamageList follows the by-value argument dword");
+static_assert(offsetof(FPayloadServerDamageObject, Damage) == alignof(DamageList));
 
 // ===========================================================================
 // ch2 0x28 FLPACKET_SERVER_CREATELOOT -- registry 0x34, payload 0x14.

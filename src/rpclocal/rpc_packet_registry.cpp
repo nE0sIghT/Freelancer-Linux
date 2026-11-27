@@ -627,28 +627,14 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_LOGINRESPONSE) == sizeof(FRpcBytePa
 // FLPACKET_SERVER_DAMAGEOBJECT -- id 0x20005, registered at 06d9bcb9.
 // Factory FUN_06d9c890: operator new(0x40) + ctor FUN_06d9c8d0. Vtable .rdata:06db3cb0 =
 // { 06d909b0, 06d90480, 06d906c0, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_SERVER_DAMAGEOBJECT : public FPacketBase {
+using FRpcServerDamageObjectPacket = FRpcValuePacket<FPayloadServerDamageObject,
+    RpcEncodeServerDamageObject, RpcDecodeServerDamageObject>;
+
+class FPacket_FLPACKET_SERVER_DAMAGEOBJECT : public FRpcServerDamageObjectPacket {
 public:
-    FPacket_FLPACKET_SERVER_DAMAGEOBJECT() : FPacketBase(0x20005u) {
-    }
-    // FUN_06d90230
-    ~FPacket_FLPACKET_SERVER_DAMAGEOBJECT() override {
-        // 06d9023b..06d9027c is the DamageList destructor inlined: every node erased with
-        // --Size, the sentinel freed, Head and Size cleared. The payload holds Common.dll's
-        // DamageList itself, whose destructor runs after this body.
-    }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06d90480
-        return RpcEncodeServerDamageObject(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06d906c0
-        return RpcDecodeServerDamageObject(*this, Buffer, Size, OutLength);
-    }
-    FPayloadServerDamageObject Wire;   // +0x20; Field_0x00 is left alone, as retail's ctor does
+    FPacket_FLPACKET_SERVER_DAMAGEOBJECT() : FRpcServerDamageObjectPacket(0x20005u) {}
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_DAMAGEOBJECT) == 0x20u + sizeof(FPayloadServerDamageObject),
-              "FLPACKET_SERVER_DAMAGEOBJECT: the payload member starts at +0x20");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_DAMAGEOBJECT) == sizeof(FRpcServerDamageObjectPacket));
 
 // FLPACKET_SERVER_DESTROYOBJECT -- id 0x20006, registered at 06d9bccf.
 // Factory FUN_06d9cac0: operator new(0x28) + ctor FUN_06d9cb00. Vtable .rdata:06db503c =

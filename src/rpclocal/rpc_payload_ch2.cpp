@@ -1578,8 +1578,12 @@ static_assert(sizeof(FServerLootDesc) == 0x48, "CREATELOOT record is 0x48 (the a
 static_assert(offsetof(FServerLootDesc, Orientation) == 0x28, "CREATELOOT record +0x28");
 static_assert(offsetof(FServerLootDesc, Velocity) == 0x38, "CREATELOOT record +0x38");
 static_assert(offsetof(FServerLootDesc, Field_0x44) == 0x44, "CREATELOOT record +0x44");
-static_assert(sizeof(FServerCreateLootRequest) == 0x14, "CREATELOOT argument struct 0x14");
-static_assert(offsetof(FServerCreateLootRequest, Items) == 0x0c, "CREATELOOT argument +0x0c");
+// The caller and receiver access this host record by member. Only the
+// pointed-to FServerLootDesc has a fixed, pointer-free layout.
+static_assert(sizeof(FServerCreateLootRequest) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(offsetof(FServerCreateLootRequest, Items) == (sizeof(void*) == 4 ? 0x0c : 0x10));
+static_assert(offsetof(FServerCreateLootRequest, Count) ==
+              offsetof(FServerCreateLootRequest, Items) + sizeof(void*));
 
 static bool MarshalCreateLoot(FPacketBase* Packet, const FRpcArg* Args,
                               unsigned int ArgCount) {

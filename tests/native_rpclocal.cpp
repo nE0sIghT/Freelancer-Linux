@@ -75,6 +75,13 @@ int main(int argc, char** argv)
     };
     checkListPacket(2, 0x35, missionObjectives, sizeof(missionObjectives));
 
+    const unsigned char damageObject[] = {
+        0x05, 2, 0x78, 0x56, 0x34, 0x12, 1, 0x19, 0, 0, 0,
+        0xef, 0xcd, 0xab, 0x89, 2, 0,
+        1, 0, 1, 0, 0, 0, 0, 0x34, 0x12, 2, 0, 0, 0, 0x3f
+    };
+    checkListPacket(2, 0x05, damageObject, sizeof(damageObject));
+
     const unsigned char playerListEntry[] = {
         0x52, 2, 1, 0, 0, 0, 0x78, 0x56, 0x34, 0x12, 1, 5,
         'A', 0, 0x16, 4, 0x3d, 0xd8, 0x80, 0xde, 0, 0
