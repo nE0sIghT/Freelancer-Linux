@@ -286,6 +286,14 @@ int main(int argc, char** argv)
         FRp8Mode mode{};mode.Field00=-1;mode.Width=64;mode.Height=64;mode.Format=-1;
         mode.WantedZ=16;mode.WantedStencil=0;mode.BufferCount=2;
         require(pipeline->CreateBuffers(window,reinterpret_cast<int*>(&mode),nullptr)==GR_OK,"actual RP8 CreateBuffers");
+        alignas(unsigned long) std::uint32_t adapter_words[] = {sentinel, sentinel};
+        std::int32_t mode_words[10]{};
+        require(pipeline->GetModeBlob(adapter_words, mode_words) == GR_OK,
+                "actual RP8 GetModeBlob on primary adapter");
+        require(adapter_words[0] == 0 && adapter_words[1] == sentinel,
+                "GetModeBlob writes one 32-bit adapter index");
+        require(mode_words[2] == 64 && mode_words[3] == 64,
+                "GetModeBlob returns active back buffer dimensions");
         movie_frame_pixels(pipeline);
         require(pipeline->SetPipelineState(8,0xff123456)==GR_OK,"actual RP8 clear color state");
         require(pipeline->ClearBuffers(1,nullptr)==GR_OK,"actual RP8 ClearBuffers");

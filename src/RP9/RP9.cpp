@@ -3829,8 +3829,9 @@ GENRESULT DACOM_API FDirectX9::GetModeBlob(void* OutAdapter, void* OutMode)
         NeedStartup("create_buffers() called outside of startup/shutdown", 2357);
     if (Ready != GR_OK)
         return Ready;
-    *(unsigned long*)(OutAdapter) = AdapterIndex_;
-    memcpy(OutMode, ModeBlob_, sizeof(ModeBlob_));
+    const auto Adapter = static_cast<std::uint32_t>(AdapterIndex_);
+    std::memcpy(OutAdapter, &Adapter, sizeof(Adapter));
+    std::memcpy(OutMode, ModeBlob_, sizeof(ModeBlob_));
     return (GENRESULT)(AdapterIndex_);
 }
 // RP8: FDirectX8::LockBuffer
