@@ -764,10 +764,6 @@ namespace
         if (Shape == nullptr)
             return;
 
-        // Cursor positions and the ortho projection use full-surface pixels.
-        // Unlike pretransformed text, these XYZ vertices also pass through the
-        // current viewport, which a preceding UI/model pass may have changed.
-        Win3DSetViewport(nullptr, __FILE__, __LINE__);
         Win3DSetOrtho2D(); // FUN_004225e0
 
         FRenderStateSave ZEnable;
