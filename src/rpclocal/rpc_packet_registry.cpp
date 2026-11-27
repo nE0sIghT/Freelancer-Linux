@@ -2370,28 +2370,14 @@ static_assert(sizeof(FPacket_FLPACKET_CLIENT_MISSIONRESPONSE) == sizeof(FRpcClie
 // FLPACKET_CLIENT_TRADERESPONSE -- id 0x30027, registered at 06d9f4eb.
 // Factory FUN_06d9fe00: operator new(0x28) + ctor FUN_06da08e0. Vtable .rdata:06db408c =
 // { 06d9a7b0, 06da9110, 06d9a660, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_CLIENT_TRADERESPONSE : public FPacketBase {
+using FRpcClientTradeResponsePacket = FRpcValuePacket<FPayloadClientTradeResponse,
+    RpcEncodeWireTradeResponse, RpcDecodeWireTradeResponse>;
+
+class FPacket_FLPACKET_CLIENT_TRADERESPONSE : public FRpcClientTradeResponsePacket {
 public:
-    FPacket_FLPACKET_CLIENT_TRADERESPONSE() : FPacketBase(0x30027u) {
-        RpcPacketStoreField(this, 0x20u, 4, 0u);   // 06da0901
-        RpcPacketStoreField(this, 0x24u, 4, 0u);   // 06da0904
-    }
-    // FUN_06d9a630
-    ~FPacket_FLPACKET_CLIENT_TRADERESPONSE() override {
-        ::operator delete(RpcPacketField<void*>(this, 0x24u));   // 06d9a633..06d9a63d, no test
-        RpcPacketField<void*>(this, 0x24u) = nullptr;            // 06d9a645
-    }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06da9110
-        return RpcEncodeWireDwordPair(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06d9a660
-        return RpcDecodeWireTradeResponse(*this, Buffer, Size, OutLength);
-    }
-    unsigned char Body[0x8];   // +0x20
+    FPacket_FLPACKET_CLIENT_TRADERESPONSE() : FRpcClientTradeResponsePacket(0x30027u) {}
 };
-static_assert(sizeof(FPacket_FLPACKET_CLIENT_TRADERESPONSE) == 0x28u, "FLPACKET_CLIENT_TRADERESPONSE is operator new(0x28)");
+static_assert(sizeof(FPacket_FLPACKET_CLIENT_TRADERESPONSE) == sizeof(FRpcClientTradeResponsePacket));
 
 // FLPACKET_CLIENT_DBGCREATESHIP -- id 0x30022, registered at 06d9f501.
 // Factory FUN_06d9f680: operator new(0x90) + ctor FUN_06da0e20. Vtable .rdata:06db5d54 =

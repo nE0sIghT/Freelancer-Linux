@@ -79,6 +79,8 @@
 #include "rpc_containers.h"
 #include "rpc_payloads.h"
 
+#include <climits>
+#include <utility>
 #include <cstddef>
 #include <cstring>
 #include <new>
@@ -1089,75 +1091,32 @@ unsigned int RpcDecodeWireEquipList(FPacketBase& Packet, const unsigned char* Bu
 }
 
 // ===========================================================================
-// ch3 0x27 FLPACKET_CLIENT_TRADERESPONSE -- LAB_06da9110 / LAB_06d9a660
-//
-// The type this file's header note was wrong about. Its vtable is 06db408c:
-//   FUN_06da08e0  06da08f4  MOV dword ptr [EAX],.rdata:PTR_FUN_06db408c
-//                 06da08fa  MOV dword ptr [EAX + 0xc],0x30027
-//   vtable 06db408c = { dtor FUN_06d9a7b0, Encode LAB_06da9110, Decode LAB_06d9a660,
-//                       IServerImpl::GetServerStats }
-// The scan that produced the header note saw only 06d9a637 -- FUN_06d9a630, the
-// DESTRUCTOR -- and concluded there was no routing header. There is one.
-//
-// THE ENCODER IS SHARED AND THE DECODER IS NOT, which is unusual and is the whole story
-// here. 06db4090 is one of THIRTEEN .rdata slots naming LAB_06da9110 (the XREF header
-// says 13 and the .rdata scan finds 13, so for once they agree), i.e. the plain
-// dword-pair encoder this file already exposes as RpcEncodeWireDwordPair. The decode
-// slot 06db4094 names LAB_06d9a660, which nothing else uses.
-//
-// AND THE PAIR DOES NOT ROUND-TRIP. rpc_payloads.h has the payload as
-// FPayloadClientBlob { unsigned int Size; void* Buffer; } -- proven from the sender,
-// IServerImpl::TradeResponse at 0x06d8dad0, which calls FUN_06d97b00, the same block
-// writer the channel-2 blob family uses, and from caseD_27, which calls IServer slot 44
-// as TradeResponse(payload+0x04, payload+0x00, Session). So payload+0x04 is a POINTER to
-// a packet-owned copy, and FUN_06d9a7b0's destructor frees it (06d9a633/06d9a63d
-// `MOV EAX,[ESI+0x24]` / `operator delete`).
-// The shared encoder ships that pointer verbatim: 06da91b7 `MOV EDX,dword ptr [EDI+0x24]`
-// / 06da91ba `MOV dword ptr [EAX],EDX`. Four bytes of address, not Size bytes of payload.
-// The decoder then makes the mirror-image mistake, and it is worth spelling out because
-// it looks like a block codec for eleven instructions and is not:
-//   06da9(6c4..6d1)  first dword -> packet+0x20 (Size), and the SAME value is pushed
-//   06d9a6d3         CALL operator_new  -- Size bytes
-//   06d9a6d8         MOV dword ptr [EDI+0x24],EAX   -- the block lands in Buffer
-//   06d9a702         MOV dword ptr [EDI+0x24],ECX   -- and the SECOND DWORD OFF THE WIRE
-//                                                     overwrites it, unread
-// The allocation is leaked on the spot, nothing is ever copied into it, and Buffer ends
-// up holding the sender's address. Retail's TRADERESPONSE simply does not survive a real
-// wire; it only works because rpclocal's local path hands the packet over by pointer.
-// Both halves are reproduced, including the leak -- correcting either one would be a
-// behaviour this port invented. The single-player path does not reach here.
-//
-// One thing checked and found NOT to be the case: this decoder does not inherit
-// PLAYER_TRADE's cross-direction error code. Both of its bounds checks store the proper
-// decoder value -- 06d9a6b2 and 06d9a6ee are each `MOV dword ptr [ESI+0xc],0x17`.
-// ===========================================================================
+// Local ch3 0x27 TRADERESPONSE uses the length-and-bytes format expected by
+// the RemoteClient decoder. The local queue also delivers the same owned bytes.
+unsigned int RpcEncodeWireTradeResponse(FPacketBase& Packet, unsigned char** BufferHolder,
+                                        unsigned int Capacity, unsigned int* OutLength) {
+    const auto& Data = reinterpret_cast<const FPayloadClientTradeResponse*>(Packet.Payload())->Data;
+    return RpcEncodeWireBuffer(Packet, Data.data(), static_cast<unsigned int>(Data.size()),
+                               BufferHolder, Capacity, OutLength);
+}
 
-// 0x06d9a660 -- Decode. The encode side is RpcEncodeWireDwordPair (0x06da9110).
 unsigned int RpcDecodeWireTradeResponse(FPacketBase& Packet, const unsigned char* Buffer,
                                         unsigned int Size, unsigned int* OutLength) {
-    FPayloadClientBlob* Wire = reinterpret_cast<FPayloadClientBlob*>(Packet.Payload());
-
-    // 06d9a677/06d9a67a: Limit = arg2, Ptr = arg1 directly.
     FRpcMarshalStream Stream(Packet, const_cast<unsigned char*>(Buffer), Size);
-    // 06d9a68a FUN_06da13c0 -- no header consumed.
-
-    if (!Stream.GetDword(Wire->Size)) {                            // 06d9a6a2..06d9a6ce
-        return Stream.GetError();                                  // 06d9a76f
-    }
-    // 06d9a6d3: allocated with the decoded size, stored into Buffer, and never written
-    // to. The very next field overwrites the pointer, so this block is unreachable from
-    // the moment it exists.
-    Wire->Buffer = ::operator new(Wire->Size, std::nothrow);       // 06d9a6d8
-    unsigned int Scratch = 0;
-    if (!Stream.GetDword(Scratch)) {                               // 06d9a6db..06d9a6fe
+    unsigned int Count = 0;
+    if (!Stream.GetDword(Count)) {
         return Stream.GetError();
     }
-    // 06d9a702 `MOV dword ptr [EDI+0x24],ECX` -- the second wire dword lands on top of
-    // the pointer. Faithful, and deliberately not repaired.
-    Wire->Buffer = reinterpret_cast<void*>(static_cast<size_t>(Scratch));
+    if (Count > INT_MAX || Count > Size - Stream.Length()) {
+        return Packet.MarshalError = FRpcMarshalStream::kDecodeOverrun;
+    }
 
-    // 06d9a70d FUN_06da13c0 -- nothing to consume.
-    *OutLength = Stream.Length();                              // 06d9a725..06d9a72b
-    RpcRecordDecodedPacket(Packet.PacketId, Stream.Length());      // 06d9a72d..06d9a766
+    std::vector<unsigned char> Data(Count);
+    if (!Stream.GetBytes(Data.data(), Count)) {
+        return Stream.GetError();
+    }
+    reinterpret_cast<FPayloadClientTradeResponse*>(Packet.Payload())->Data = std::move(Data);
+    *OutLength = Stream.Length();
+    RpcRecordDecodedPacket(Packet.PacketId, Stream.Length());
     return 0;
 }

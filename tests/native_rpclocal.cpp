@@ -82,6 +82,27 @@ int main(int argc, char** argv)
     };
     checkListPacket(2, 0x05, damageObject, sizeof(damageObject));
 
+    const unsigned char tradeResponse[] = {0x27, 3, 3, 0, 0, 0, 0x11, 0, 0x33};
+    const unsigned char emptyTradeResponse[] = {0x27, 3, 0, 0, 0, 0};
+    checkListPacket(3, 0x27, tradeResponse, sizeof(tradeResponse));
+    checkListPacket(3, 0x27, emptyTradeResponse, sizeof(emptyTradeResponse));
+
+    FPacketBase* trade = nullptr;
+    require(serializer.Allocate(3, 0x27, &trade) == 0 && trade, "create trade response packet");
+    const auto* tradeCodec = RpcFindServerCodec(3, 0x27);
+    unsigned char responseData[] = {0x11, 0, 0x33};
+    const FRpcArg tradeArgs[] = {reinterpret_cast<FRpcArg>(responseData), sizeof(responseData)};
+    require(tradeCodec && tradeCodec->Marshal(trade, tradeArgs, 2), "marshal trade response");
+    responseData[0] = 0;
+    unsigned char tradeStorage[16]{};
+    auto* tradeOutput = tradeStorage;
+    unsigned tradeBytes = 0;
+    require(trade->Encode(&tradeOutput, sizeof(tradeStorage), &tradeBytes) == 0 &&
+            tradeBytes == sizeof(tradeResponse) &&
+            std::memcmp(tradeStorage, tradeResponse, tradeBytes) == 0,
+            "trade response writes the owned data after its length");
+    trade->Release();
+
     const unsigned char playerListEntry[] = {
         0x52, 2, 1, 0, 0, 0, 0x78, 0x56, 0x34, 0x12, 1, 5,
         'A', 0, 0x16, 4, 0x3d, 0xd8, 0x80, 0xde, 0, 0

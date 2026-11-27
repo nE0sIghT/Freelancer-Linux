@@ -1726,8 +1726,7 @@ static_assert(sizeof(FPayloadClientMineAsteroid) == 0x1c, "MINEASTEROID payload 
 //     FOUR bytes per element, a dword array.
 // Count and pointer are NOT adjacent for three of the four; the counts sit in the
 // middle of the record and their pointers are parked at the end. That is retail's own
-// field order, which is why this is not a {Size, Buffer} pair family like
-// FPayloadClientBlob and cannot be folded into one.
+// field order. The four blocks have different element widths.
 //
 // The five leading dwords and the four at +0x50..+0x5c carry no sender and no receiver
 // anywhere in retail -- FLPACKET_CLIENT_DBGCREATESHIP is registered but never built in
@@ -1772,16 +1771,10 @@ struct FPayloadClientDbgDestroyObject {
 };
 static_assert(sizeof(FPayloadClientDbgDestroyObject) == 0x08, "DBGDESTROYOBJECT payload 0x08");
 
-// ch3 0x27 FLPACKET_CLIENT_TRADERESPONSE, size 0x28 -> payload 0x08.
-// Sender IServerImpl::TradeResponse 0x06d8dad0 uses FUN_06d97b00, the very same block
-// writer channel 2 uses for its blob family: length at payload+0x00, owned copy at
-// payload+0x04. Receiver caseD_27 calls IServer+0xb0 (slot 44) as
-// TradeResponse(payload+0x04, payload+0x00, Session).
-struct FPayloadClientBlob {
-    unsigned int Size;            // +0x00
-    void* Buffer;                 // +0x04  packet-owned copy
+// ch3 0x27 TRADERESPONSE. Own the response bytes until the server consumes them.
+struct FPayloadClientTradeResponse {
+    std::vector<unsigned char> Data;
 };
-static_assert(sizeof(FPayloadClientBlob) == 0x08, "TRADERESPONSE payload 0x08");
 
 // ch3 0x2d FLPACKET_CLIENT_DBGCONSOLE, size 0xa4 -> payload 0x84.
 // Encoder LAB_06db1670, decoder LAB_06db17a0, both transcribed in rpc_wire_fields.cpp.

@@ -1359,8 +1359,9 @@ unsigned int RpcDecodeWireOwnedBuffer(FPacketBase& Packet, const unsigned char* 
 // 0x06da5bc0 -- the same, but allocates Size + 1 and NUL-terminates. ch1 0x11 only.
 unsigned int RpcDecodeWireOwnedString(FPacketBase& Packet, const unsigned char* Buffer,
                                       unsigned int Size, unsigned int* OutLength);
-// 0x06d9a660 -- ch3 0x27 TRADERESPONSE's own decoder. Its ENCODE side is the shared
-// RpcEncodeWireDwordPair (0x06da9110); the pair does not round-trip, see rpc_wire_generic.cpp.
+// Local ch3 0x27 TRADERESPONSE: dword length followed by the response bytes.
+unsigned int RpcEncodeWireTradeResponse(FPacketBase& Packet, unsigned char** BufferHolder,
+                                        unsigned int Capacity, unsigned int* OutLength);
 unsigned int RpcDecodeWireTradeResponse(FPacketBase& Packet, const unsigned char* Buffer,
                                         unsigned int Size, unsigned int* OutLength);
 // 0x06d90480 / 0x06d906c0 -- ch2 0x05 DAMAGEOBJECT: three scalars, then the list's count

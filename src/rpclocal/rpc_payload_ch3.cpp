@@ -62,6 +62,7 @@
 // common_cobject.h already coexist in src/Server/server_pub.cpp.
 #include "common_cobject.h"
 
+#include <climits>
 #include <cstring>
 #include <list>
 #include <new>
@@ -627,16 +628,24 @@ static bool DeliverDock(const FPacketBase* Packet, IServer* Server, unsigned int
 // second). IServer slot 44 (+0xb0) TradeResponse(uchar const*, int, uint).
 // ===========================================================================
 static bool MarshalTradeResponse(FPacketBase* Packet, const FRpcArg* Args, unsigned int ArgCount) {
-    FPayloadClientBlob Wire;
-    Wire.Size = Args[1];
-    // FUN_06d97b00: bare operator new(len) (06d97b0b) and the copy, no guard at all.
-    Wire.Buffer = RpcCh3CopyBlock(reinterpret_cast<const void*>(Args[0]), Args[1]);
-    return RpcPayloadWrite(Packet, 0, Wire);
+    if (ArgCount < 2 || Args[1] > INT_MAX || (Args[1] != 0 && Args[0] == 0)) {
+        return false;
+    }
+
+    auto& Data = reinterpret_cast<FPayloadClientTradeResponse*>(Packet->Payload())->Data;
+    const auto* Source = reinterpret_cast<const unsigned char*>(Args[0]);
+    const auto Size = static_cast<unsigned int>(Args[1]);
+    if (Size == 0) {
+        Data.clear();
+    } else {
+        Data.assign(Source, Source + Size);
+    }
+    return true;
 }
 
 static bool DeliverTradeResponse(const FPacketBase* Packet, IServer* Server, unsigned int SessionId) {
-    const FPayloadClientBlob Wire = RpcPayloadRead<FPayloadClientBlob>(Packet, 0);
-    Server->TradeResponse(static_cast<const unsigned char*>(Wire.Buffer), (int)Wire.Size, SessionId);
+    const auto& Data = reinterpret_cast<const FPayloadClientTradeResponse*>(Packet->Payload())->Data;
+    Server->TradeResponse(Data.data(), static_cast<int>(Data.size()), SessionId);
     return true;
 }
 
@@ -1141,7 +1150,7 @@ const FRpcServerCodec GChannel3Codecs[] = {
       MarshalCh3DwordByRefAt<0>,      DeliverDock },
     { 3, 0x25, "FLPACKET_CLIENT_DBGDESTROYOBJECT",           0x08,
       nullptr,                        DeliverDbgDestroyObject },
-    { 3, 0x27, "FLPACKET_CLIENT_TRADERESPONSE",              0x08,
+    { 3, 0x27, "FLPACKET_CLIENT_TRADERESPONSE",              sizeof(FPayloadClientTradeResponse),
       MarshalTradeResponse,           DeliverTradeResponse },
     { 3, 0x2b, "FLPACKET_CLIENT_CARGOSCAN",                  0x08,
       MarshalSPScanCargo,             DeliverSPScanCargo },
