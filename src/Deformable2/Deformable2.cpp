@@ -1793,7 +1793,7 @@ static FSkeleton* ConstructSkeleton()
     int Index = 0;
     while (Index < G_MaxBoneCount)
     {
-        Skel->Bones[Index].Parent = -1;
+        Skel->Bones[Index].Archetype = G_InvalidEngineHandle;
         Index += 1;
     }
     Skel->EngineHandle = G_InvalidEngineHandle;
@@ -1809,8 +1809,7 @@ static void DestroySkeletonHandles(FSkeleton* Skel)
     int Index = 0;
     while (Index < Skel->BoneCount)
     {
-        G_Engine->ReleaseHandle(
-            (void*)((ptrdiff_t)(Skel->Bones[Index].Parent)));
+        G_Engine->ReleaseHandle(Skel->Bones[Index].Archetype);
         Index += 1;
     }
     G_Engine->ReleaseHandle(Skel->EngineHandle);
@@ -1922,8 +1921,7 @@ static bool LoadSkeleton(FSkeleton* Skel, const char* Name, IFileSystem* Fs)
                     FEngineName BoneName;
                     BoneName.Text = FindData.cFileName;
                     BoneName.Crc = DACOM_CRC::GetCRC32(FindData.cFileName);
-                    Bone->Parent = (int)((ptrdiff_t)(
-                        G_Engine->CreateArchetypeHandle(&BoneName, Child)));
+                    Bone->Archetype = G_Engine->CreateArchetypeHandle(&BoneName, Child);
                     Skel->BoneCount += 1;
                 }
             }
@@ -4461,14 +4459,14 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDes
 }
 
 // FUN_065f14f0: parent-link walk from BindCursor. Not CCD / svdcmp.
-static bool LinkBoneByParent(FLodHolder* Holder, void* BoneInst, int Parent)
+static bool LinkBoneByArchetype(FLodHolder* Holder, void* BoneInst, void* Archetype)
 {
     FSkeleton* Skel = Holder->Skeleton;
     int Cursor = Holder->BindCursor;
     if (Cursor >= Skel->BoneCount)
         return false;
 
-    while (Skel->Bones[Cursor].Parent != Parent)
+    while (Skel->Bones[Cursor].Archetype != Archetype)
     {
         Cursor += 1;
         if (Cursor >= Skel->BoneCount)
@@ -4481,17 +4479,17 @@ static bool LinkBoneByParent(FLodHolder* Holder, void* BoneInst, int Parent)
     return Slot != nullptr; // 065f153a SETNZ on FUN_065f14a0's result
 }
 
-// LAB_065f1450 cdecl: thiscall FUN_065f14f0(this=arg3, bone=arg1, parent=arg2).
-static bool __cdecl BoneLinkCallbackThunk(void* BoneInst, int Parent, FLodHolder* Holder)
+// LAB_065f1450 cdecl: thiscall FUN_065f14f0(this=arg3, bone=arg1, archetype=arg2).
+static bool __cdecl BoneLinkCallbackThunk(void* BoneInst, void* Archetype, FLodHolder* Holder)
 {
-    return LinkBoneByParent(Holder, BoneInst, Parent);
+    return LinkBoneByArchetype(Holder, BoneInst, Archetype);
 }
 
 // FUN_065f1d90 cdecl: DAT_06603150=param_1, DAT_06603154=param_2.
-static bool (__cdecl* G_BoneLinkFn)(void*, int, FLodHolder*) = nullptr;
+static bool (__cdecl* G_BoneLinkFn)(void*, void*, FLodHolder*) = nullptr;
 static FLodHolder* G_BoneLinkHolder = nullptr;
 
-static void RegisterBoneLinkCallback(bool (__cdecl* Fn)(void*, int, FLodHolder*), FLodHolder* Holder)
+static void RegisterBoneLinkCallback(bool (__cdecl* Fn)(void*, void*, FLodHolder*), FLodHolder* Holder)
 {
     G_BoneLinkFn = Fn;
     G_BoneLinkHolder = Holder;
@@ -4534,8 +4532,7 @@ unsigned char FLodHolder::AttachSkeleton(FSkeleton* Skel) // formerly AttachLodS
     {
         if (BoneSlots[BoneIndex].Instance == G_InvalidEngineHandle)
         {
-            void* ArchHandle = (void*)(
-                (ptrdiff_t)(Skeleton->Bones[BoneIndex].Parent));
+            void* ArchHandle = Skeleton->Bones[BoneIndex].Archetype;
             void* BoneInst = G_Engine->CreateInstance(ArchHandle, nullptr);
             FBoneRuntime* Slot = BindOneBoneRuntime(this, BoneIndex, BoneInst);
             Slot->Flags = (unsigned char)(Slot->Flags | 1u);
@@ -4927,7 +4924,7 @@ static unsigned char WalkInstanceHardpoints(FDeformInstance* Instance, void* Use
             Ctx.BoneInst = Lod->BoneSlots[Bone].Instance;
             Hardpoint->EnumerateHardpoints(
                 &HardpointWalkThunk,
-                (void*)((ptrdiff_t)(Lod->Skeleton->Bones[Bone].Parent)),
+                Lod->Skeleton->Bones[Bone].Archetype,
                 &Ctx);
             Bone += 1;
         }
@@ -5224,50 +5221,32 @@ static void TeardownInstance(FDeformInstance* Instance)
 
 // --- inner IDAComponent @ +0x0C (FDeformableInner: LAB_065f2400 / 065fe060 / 065f24c0) ---
 
-// .rdata:066012d0 (PE bytes): {IID string, offset from the owner}, null-terminated. An offset
-// with bit 31 set would name a pointer member instead of an embedded facet; none here does.
-struct FInnerIidEntry
-{
-    const char* Iid;
-    int Offset;
-};
-
-static const FInnerIidEntry G_InnerIidTable[] = {
-    {G_IidDeformableShort, 0},
-    {G_IidEngineComponentShort, 4},
-    {Iids::Deformable, 0},
-    {Iids::EngineComponent, 4},
-#if defined(__linux__)
-    {Iids::AggregateComponent, static_cast<int>(offsetof(FDeformableObject, Aggregate))},
-#else
-    {Iids::AggregateComponent, 4},
-#endif
-    {nullptr, 0},
-};
-
-// LAB_065f2400 (RET 0xC), 065f2400..24af: walk the table with an inlined strcmp; hit ->
+// LAB_065f2400: select the embedded interface recorded in the retail IID table.
 GENRESULT DACOM_API FDeformableInner::QueryInterface(const char* Iid, void** Out)
 {
-    int Index = 0;
-    while (G_InnerIidTable[Index].Iid != nullptr)
+    IDAComponent* Facet;
+    if (std::strcmp(Iid, G_IidDeformableShort) == 0 ||
+        std::strcmp(Iid, Iids::Deformable) == 0)
+        Facet = static_cast<IDeformable*>(Owner);
+    else if (std::strcmp(Iid, G_IidEngineComponentShort) == 0 ||
+             std::strcmp(Iid, Iids::EngineComponent) == 0)
+        Facet = static_cast<IEngineComponent*>(Owner);
+    else if (std::strcmp(Iid, Iids::AggregateComponent) == 0)
     {
-        if (std::strcmp(G_InnerIidTable[Index].Iid, Iid) == 0)
-        {
-            unsigned char* OwnerBytes = (unsigned char*)Owner;
-            const int Offset = G_InnerIidTable[Index].Offset;
-            IDAComponent* Facet = nullptr;
-            if (Offset < 0)
-                Facet = *(IDAComponent**)(OwnerBytes + (Offset & 0x7fffffff));
-            else
-                Facet = (IDAComponent*)(OwnerBytes + Offset);
-            Facet->AddRef();
-            *Out = Facet;
-            return GR_OK;
-        }
-        Index += 1;
+#if defined(__linux__)
+        Facet = &Owner->Aggregate;
+#else
+        Facet = static_cast<IEngineComponent*>(Owner);
+#endif
     }
-    *Out = nullptr;
-    return GR_INTERFACE_UNSUPPORTED;
+    else
+    {
+        *Out = nullptr;
+        return GR_INTERFACE_UNSUPPORTED;
+    }
+    Facet->AddRef();
+    *Out = Facet;
+    return GR_OK;
 }
 
 // LAB_065fe060 (ICF-shared): ++[this+4], EAX = the new count.
@@ -5560,7 +5539,7 @@ static GENRESULT DACOM_API EngineCallbackTrampoline(void* /*This*/, void* Arg1, 
     if (G_BoneLinkFn == nullptr)
         return GR_OK;
     return (GENRESULT)(
-        G_BoneLinkFn(Arg1, (int)((ptrdiff_t)Arg2), G_BoneLinkHolder));
+        G_BoneLinkFn(Arg1, Arg2, G_BoneLinkHolder));
 }
 
 

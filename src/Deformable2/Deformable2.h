@@ -357,11 +357,12 @@ struct FDeformableObject : FDeformable
 // FUN_065f36c0 ctor: 150 * 0x34 + header. FUN_065f13e0 identity at bone+4.
 struct FBoneSlot
 {
-    int Parent;
+    void* Archetype;
     float BoneToRoot[12];
 };
 
-static_assert(sizeof(FBoneSlot) == 0x34, "bone slot must be 0x34");
+static_assert(offsetof(FBoneSlot, BoneToRoot) == sizeof(void*));
+static_assert(sizeof(FBoneSlot) == (sizeof(void*) == 4 ? 0x34 : 0x38));
 
 struct FSkeleton
 {
@@ -372,8 +373,8 @@ struct FSkeleton
     int RefCount;
 };
 
-static_assert(sizeof(FSkeleton) == (sizeof(void*) == 4 ? 0x1E88 : 0x1e90), "skeleton must be 0x1e88");
-static_assert(offsetof(FSkeleton, EngineHandle) == 0x1E80, "skel handle +1e80");
+static_assert(sizeof(FSkeleton) == (sizeof(void*) == 4 ? 0x1e88 : 0x20e8));
+static_assert(offsetof(FSkeleton, EngineHandle) == (sizeof(void*) == 4 ? 0x1e80 : 0x20d8));
 
 // Engine transform callback: local pose, dirty flags and computed world pose.
 struct FBoneRuntime : IInstanceTransform
