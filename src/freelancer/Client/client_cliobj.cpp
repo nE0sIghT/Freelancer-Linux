@@ -94,7 +94,7 @@ namespace Archetype
             FLodNode* Next;
         };
 
-        static_assert(sizeof(FLodNode) == 0x34, "LOD node sizeof 0x34");
+        static_assert(sizeof(FLodNode) == (sizeof(void*) == 4 ? 0x34 : 0x38));
         static_assert(offsetof(FLodNode, ObjCrc) == 0x24, "LOD CRC +0x24");
         static_assert(offsetof(FLodNode, MinSpecLod) == 0x2C, "MinSpecLOD +0x2C");
         static_assert(offsetof(FLodNode, Next) == 0x30, "LOD next +0x30");
@@ -129,14 +129,15 @@ namespace Archetype
 
                 FLodNode* Node = *NodeSlot;
                 unsigned Index = 0;
-                while (!Reader->is_value_empty(Index) && Index < 8)
+                while (Index < 8 && !Reader->is_value_empty(Index))
                 {
                     Node->Ranges[Index] = Reader->get_value_float(Index);
                     Index += 1;
                 }
-                float* TermSlot = reinterpret_cast<float*>(
-                    reinterpret_cast<char*>(Node) + Index * 4);
-                *TermSlot = -1.0f;
+                if (Index < 8)
+                    Node->Ranges[Index] = -1.0f;
+                else
+                    Node->Terminator = -1.0f;
                 if (Index < 3)
                     Node->MinSpecLod = 0;
                 return true;
@@ -204,7 +205,7 @@ namespace Archetype
                       (sizeof(void*) == 4 ? 0x18 : 0x30));
         static_assert(sizeof(FCliDistanceRecord) == (sizeof(void*) == 4 ? 0x24 : 0x48));
 
-        static_assert(sizeof(FCliMaterialEntry) == 0x18, "MaterialLib cache entry 0x18");
+        static_assert(sizeof(FCliMaterialEntry) == (sizeof(void*) == 4 ? 0x18 : 0x28));
 
         // StateFlags (+0x50) bits from FUN_00407100 / Slot10 / Slot11 / Slot12 / Load.
         enum ECliObjStateFlags : unsigned char
@@ -314,9 +315,9 @@ namespace Archetype
             float CamTurnLookAhead;      // +0x84
         };
 
-        static_assert(sizeof(FCliShip) == 0x88, "CliShip sizeof 0x88");
-        static_assert(offsetof(FCliShip, CockpitIni) == 0x60, "CliShip cockpit +0x60");
-        static_assert(offsetof(FCliShip, CamAngularSlerp) == 0x74, "CliShip cam slerp +0x74");
+        static_assert(sizeof(FCliShip) == (sizeof(void*) == 4 ? 0x88 : 0xd8));
+        static_assert(offsetof(FCliShip, CockpitIni) == (sizeof(void*) == 4 ? 0x60 : 0xa8));
+        static_assert(offsetof(FCliShip, CamAngularSlerp) == (sizeof(void*) == 4 ? 0x74 : 0xc0));
 
         // Retail case 2: operator_new(0x88), FUN_004068d0, PTR_FUN_005c7908.
         // Two ID_String clears at +0x54/+0x58 (not init_docking_points).
@@ -355,7 +356,7 @@ namespace Archetype
             unsigned char Pad85[3];
         };
 
-        static_assert(sizeof(FCliSolar) == 0x88, "CliSolar sizeof 0x88");
+        static_assert(sizeof(FCliSolar) == (sizeof(void*) == 4 ? 0x88 : 0xd0));
 
         // Retail Archetype::CliProj (RTTI .?AUCliProj@Archetype@@, vtable 005c79a8), sizeof 0x60.
         // Factory types 0x20 (Mine) / 0x21 (CounterMeasure) at 0040cc44 / 0040cc92, and the
@@ -394,8 +395,8 @@ namespace Archetype
             unsigned char Pad59[3];
         };
 
-        static_assert(sizeof(FCliEQAttachedFX) == 0x5C, "CliEQAttachedFX sizeof 0x5c");
-        static_assert(offsetof(FCliEQAttachedFX, bUseThrottle) == 0x58, "CliEQAttachedFX +0x58");
+        static_assert(sizeof(FCliEQAttachedFX) == (sizeof(void*) == 4 ? 0x5c : 0xa8));
+        static_assert(offsetof(FCliEQAttachedFX, bUseThrottle) == (sizeof(void*) == 4 ? 0x58 : 0xa0));
 
         // Retail Archetype::CliAsteroid (vtable 005c7a3c), sizeof 0x54, factory type 4 at 0040ccc2.
         // ReadUnknown 00408ac0 only forwards to FUN_00406dc0 (the base parser, so no override);
@@ -406,7 +407,7 @@ namespace Archetype
             void Inherit(ICliObj* Donor) override;
         };
 
-        static_assert(sizeof(FCliAsteroid) == 0x54, "CliAsteroid sizeof 0x54");
+        static_assert(sizeof(FCliAsteroid) == (sizeof(void*) == 4 ? 0x54 : 0xa0));
 
         // Retail Archetype::CliDynamicAsteroid (vtable 005c7a78), sizeof 0x5C, factory type 5 at
         // 0040ccf8. Slots: ReadUnknown 00408cd0, Inherit 00408d20 (Redefine is the base 00407050).
@@ -423,8 +424,8 @@ namespace Archetype
             unsigned char Pad59[3];
         };
 
-        static_assert(sizeof(FCliDynamicAsteroid) == 0x5C, "CliDynamicAsteroid sizeof 0x5c");
-        static_assert(offsetof(FCliDynamicAsteroid, bHasParticleEffect) == 0x58, "+0x58");
+        static_assert(sizeof(FCliDynamicAsteroid) == (sizeof(void*) == 4 ? 0x5c : 0xa8));
+        static_assert(offsetof(FCliDynamicAsteroid, bHasParticleEffect) == (sizeof(void*) == 4 ? 0x58 : 0xa0));
 
         // Retail Archetype::CliEQTractor (vtable 005c7f78), sizeof 0x60, factory type 0x16 at
         // 0040cf7c. Slots: ReadUnknown 0040b320, Redefine 0040b3f0, Inherit 0040b4c0.
@@ -443,8 +444,8 @@ namespace Archetype
             ID_String CompleteSound;     // +0x5c "tractor_complete_snd"
         };
 
-        static_assert(sizeof(FCliTractor) == 0x60, "CliEQTractor sizeof 0x60");
-        static_assert(offsetof(FCliTractor, OperatingEffect) == 0x58, "CliEQTractor +0x58");
+        static_assert(sizeof(FCliTractor) == (sizeof(void*) == 4 ? 0x60 : 0xa8));
+        static_assert(offsetof(FCliTractor, OperatingEffect) == (sizeof(void*) == 4 ? 0x58 : 0xa0));
 
         // Retail Archetype::CliEQThruster (vtable 005c7d98), sizeof 0x5C, factory type 0xF at
         // 0040cf27. Slots: ReadUnknown 0040a060, Redefine 0040a0e0 (shared with CliSolar),
@@ -462,8 +463,8 @@ namespace Archetype
             CacheString HpParticles;    // +0x58 "hp_particles"
         };
 
-        static_assert(sizeof(FCliEQThruster) == 0x5C, "CliEQThruster sizeof 0x5c");
-        static_assert(offsetof(FCliEQThruster, HpParticles) == 0x58, "CliEQThruster +0x58");
+        static_assert(sizeof(FCliEQThruster) == (sizeof(void*) == 4 ? 0x5c : 0xa8));
+        static_assert(offsetof(FCliEQThruster, HpParticles) == (sizeof(void*) == 4 ? 0x58 : 0xa0));
 
         // Retail Archetype::CliEQInternalFX (vtable 005c802c), sizeof 0x64, factory type 0x18 at
         // 0040d029. Slots: ReadUnknown 0040b9f0, Redefine 0040bab0, Inherit 0040bb90.
@@ -482,8 +483,8 @@ namespace Archetype
             float OutsideConeAttenuation;    // +0x60 "outside_cone_attenuation", ctor 0
         };
 
-        static_assert(sizeof(FCliInternalFx) == 0x64, "CliEQInternalFX sizeof 0x64");
-        static_assert(offsetof(FCliInternalFx, OutsideConeAttenuation) == 0x60, "+0x60");
+        static_assert(sizeof(FCliInternalFx) == (sizeof(void*) == 4 ? 0x64 : 0xb0));
+        static_assert(offsetof(FCliInternalFx, OutsideConeAttenuation) == (sizeof(void*) == 4 ? 0x60 : 0xa8));
 
         // Retail Archetype::CliEQLight (vtable 005c7eb8), sizeof 0x98, factory type 0x15 at
         // 0040cef8 (ctor FUN_0040a9e0). Slots: ReadUnknown 0040ab30, Redefine 0040ae70, Inherit
@@ -509,11 +510,11 @@ namespace Archetype
             float LightsourceCone;   // +0x94 "lightsource_cone", ctor 180
         };
 
-        static_assert(sizeof(FCliEQLight) == 0x98, "CliEQLight sizeof 0x98");
-        static_assert(offsetof(FCliEQLight, MinColor) == 0x6c, "CliEQLight +0x6c");
-        static_assert(offsetof(FCliEQLight, BulbSize) == 0x78, "CliEQLight +0x78");
-        static_assert(offsetof(FCliEQLight, FlareConeCos) == 0x8c, "CliEQLight +0x8c");
-        static_assert(offsetof(FCliEQLight, LightsourceCone) == 0x94, "CliEQLight +0x94");
+        static_assert(sizeof(FCliEQLight) == (sizeof(void*) == 4 ? 0x98 : 0xe0));
+        static_assert(offsetof(FCliEQLight, MinColor) == (sizeof(void*) == 4 ? 0x6c : 0xb4));
+        static_assert(offsetof(FCliEQLight, BulbSize) == (sizeof(void*) == 4 ? 0x78 : 0xc0));
+        static_assert(offsetof(FCliEQLight, FlareConeCos) == (sizeof(void*) == 4 ? 0x8c : 0xd4));
+        static_assert(offsetof(FCliEQLight, LightsourceCone) == (sizeof(void*) == 4 ? 0x94 : 0xdc));
 
         // Retail Archetype::CliMunition : CliProj (vtable 005c8420), sizeof 0x84, factory type
         // 0x1F at 0040cbbd. Slots: ReadUnknown 004083a0, Redefine 004084b0, Inherit 00408520,
@@ -560,7 +561,7 @@ namespace Archetype
             void Slot10() override;
         };
 
-        static_assert(sizeof(FCliEQShield) == 0x54, "CliEQShield sizeof 0x54");
+        static_assert(sizeof(FCliEQShield) == (sizeof(void*) == 4 ? 0x54 : 0xa0));
 
         // Retail Archetype::CliEQRepairDroid (vtable 005c83a8), sizeof 0x58, factory type 0x19 at
         // 0040d0ab. Slots: ReadUnknown 0040c810, Redefine 00409bd0 (shared with
@@ -577,7 +578,7 @@ namespace Archetype
             ID_String ActiveEffect;      // +0x54 "active_effect"
         };
 
-        static_assert(sizeof(FCliRepairDroid) == 0x58, "CliEQRepairDroid sizeof 0x58");
+        static_assert(sizeof(FCliRepairDroid) == (sizeof(void*) == 4 ? 0x58 : 0xa0));
 
         // Retail Archetype::CliEQShieldGenerator (vtable 005c7cfc), sizeof 0x70, factory type 0xE
         // at 0040cdba. Slots: ReadUnknown 004098b0, Redefine 00409bd0, Inherit 00409c80, scalar
@@ -609,7 +610,7 @@ namespace Archetype
             FCliVc6Vector<FCliDistanceRecord> ShieldHitEffects; // +0x60 "shield_hit_effects"
         };
 
-        static_assert(sizeof(FCliShieldGenerator) == 0x70, "CliEQShieldGenerator sizeof 0x70");
+        static_assert(sizeof(FCliShieldGenerator) == (sizeof(void*) == 4 ? 0x70 : 0xc8));
         static_assert(offsetof(FCliShieldGenerator, ShieldHitEffects) == (sizeof(void*) == 4 ? 0x60 : 0xA8));
 
         // Retail Archetype::CliEQLauncher (vtable 005c7df0), sizeof 0x84, factory types 0x12 / 0x13
@@ -692,11 +693,11 @@ namespace Archetype
             ID_String CruiseDisruptEffect;    // +0xa8
         };
 
-        static_assert(sizeof(FCliEngine) == 0xAC, "CliEQEngine sizeof 0xac");
-        static_assert(offsetof(FCliEngine, RumbleSound) == 0x60, "CliEQEngine +0x60");
-        static_assert(offsetof(FCliEngine, CharacterPitchRange) == 0x7c, "CliEQEngine +0x7c");
-        static_assert(offsetof(FCliEngine, EngineKillSound) == 0x84, "CliEQEngine +0x84");
-        static_assert(offsetof(FCliEngine, CruiseDisruptEffect) == 0xa8, "CliEQEngine +0xa8");
+        static_assert(sizeof(FCliEngine) == (sizeof(void*) == 4 ? 0xac : 0xf8));
+        static_assert(offsetof(FCliEngine, RumbleSound) == (sizeof(void*) == 4 ? 0x60 : 0xa8));
+        static_assert(offsetof(FCliEngine, CharacterPitchRange) == (sizeof(void*) == 4 ? 0x7c : 0xc4));
+        static_assert(offsetof(FCliEngine, EngineKillSound) == (sizeof(void*) == 4 ? 0x84 : 0xcc));
+        static_assert(offsetof(FCliEngine, CruiseDisruptEffect) == (sizeof(void*) == 4 ? 0xa8 : 0xf0));
 
         // Retail Archetype::CliEQTradeLane (vtable 005c8074), sizeof 0xC8, factory type 0x1D at
         // 0040d083 (ctor FUN_0040bd90). Slots: ReadUnknown 0040be90, Redefine 0040c290, Inherit
@@ -1369,9 +1370,10 @@ namespace Archetype
                         memcpy(&Node->Ranges[I], &BlendSource[I], sizeof(float));
                         I += 1;
                     }
-                    float* const Slot =
-                        reinterpret_cast<float*>(reinterpret_cast<char*>(Node) + I * 4);
-                    *Slot = -1.0f;
+                    if (I < 8)
+                        Node->Ranges[I] = -1.0f;
+                    else
+                        Node->Terminator = -1.0f;
                     Node = Node->Next;
                 }
             }
@@ -2944,34 +2946,12 @@ namespace Archetype
             return false;
         }
 
-        // FUN_0040a0e0 (also CliSolar's slot 4): FUN_00407050's body inlined, then the dwords at
-        // +0x54 and +0x58 copied when they differ (0040a174..0040a187).
-        void CliRedefineTwoDwords(FCliObj* This, ICliObj* Donor)
-        {
-            unsigned* Dst = reinterpret_cast<unsigned*>(reinterpret_cast<char*>(This) + 0x54);
-            unsigned const* Src =
-                reinterpret_cast<unsigned const*>(reinterpret_cast<char const*>(Donor) + 0x54);
-            if (Src[0] != Dst[0])
-                Dst[0] = Src[0];
-            if (Src[1] != Dst[1])
-                Dst[1] = Src[1];
-        }
-
-        // FUN_00409bd0 (slot 4 of CliEQShieldGenerator and CliEQRepairDroid): FUN_00407050's body
-        // inlined, then 00409c64..00409c6c: the dword at +0x54 copied when it differs.
-        void CliRedefineFirstDword(FCliObj* This, ICliObj* Donor)
-        {
-            unsigned* Dst = reinterpret_cast<unsigned*>(reinterpret_cast<char*>(This) + 0x54);
-            unsigned const* Src =
-                reinterpret_cast<unsigned const*>(reinterpret_cast<char const*>(Donor) + 0x54);
-            if (Src[0] != Dst[0])
-                Dst[0] = Src[0];
-        }
-
         void FCliEQThruster::Redefine(ICliObj* Donor)
         {
             FCliObj::Redefine(Donor);
-            CliRedefineTwoDwords(this, Donor);
+            auto const* const Src = static_cast<FCliEQThruster const*>(Donor);
+            Particles = Src->Particles;
+            HpParticles = Src->HpParticles;
         }
 
         // CliSolar's vtable 005c7908 slot 4 is the same FUN_0040a0e0: open_sound (+0x54) and
@@ -2979,7 +2959,9 @@ namespace Archetype
         void FCliSolar::Redefine(ICliObj* Donor)
         {
             FCliObj::Redefine(Donor);
-            CliRedefineTwoDwords(this, Donor);
+            auto const* const Src = static_cast<FCliSolar const*>(Donor);
+            Id54 = Src->Id54;
+            Id58 = Src->Id58;
         }
 
         // FUN_0040a190: __RTDynamicCast to CliEQThruster (no null test), RefCount saved,
@@ -3518,7 +3500,7 @@ namespace Archetype
         void FCliRepairDroid::Redefine(ICliObj* Donor)
         {
             FCliObj::Redefine(Donor);
-            CliRedefineFirstDword(this, Donor);
+            ActiveEffect = static_cast<FCliRepairDroid const*>(Donor)->ActiveEffect;
         }
 
         // FUN_0040c860: __RTDynamicCast to CliEQRepairDroid (no null test), RefCount saved,
@@ -3614,7 +3596,7 @@ namespace Archetype
         void FCliShieldGenerator::Redefine(ICliObj* Donor)
         {
             FCliObj::Redefine(Donor);
-            CliRedefineFirstDword(this, Donor);
+            CollapseParticle = static_cast<FCliShieldGenerator const*>(Donor)->CollapseParticle;
         }
 
         // LAB_00409c80: __RTDynamicCast to CliEQShieldGenerator (no null test), RefCount saved;
