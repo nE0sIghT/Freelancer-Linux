@@ -1348,6 +1348,9 @@ unsigned int RpcDecodeWireBlobSizeFirst(FPacketBase& Packet, const unsigned char
                                         unsigned int Size, unsigned int* OutLength);
 // 0x06da6190 -- {count, bytes}, payload {Buffer, Size}. Four different decoders pair
 // with this one encoder; the differences between them are real, see the .cpp.
+unsigned int RpcEncodeWireBuffer(FPacketBase& Packet, const void* Data, unsigned int Size,
+                                 unsigned char** BufferHolder, unsigned int Capacity,
+                                 unsigned int* OutLength);
 unsigned int RpcEncodeWireBlobBufferFirst(FPacketBase& Packet, unsigned char** BufferHolder,
                                           unsigned int Capacity, unsigned int* OutLength);
 // 0x06d97730 -- allocates unconditionally.

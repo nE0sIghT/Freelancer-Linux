@@ -35,7 +35,31 @@ int main(int argc, char** argv)
     require(dynamic_cast<IChatServer*>(proxy) && dynamic_cast<IChatServer*>(server), "real chat facets");
 
     FPacketSerializer serializer;
+    require(RpcRegisterChannel1Types(&serializer) == 0, "common packet registry");
     require(RpcRegisterChannel3Types(&serializer) == 0, "actual packet registry");
+    FPacketBase* weaponGroup = nullptr;
+    FPacketBase* decodedGroup = nullptr;
+    require(serializer.Allocate(1, 0x11, &weaponGroup) == 0 && weaponGroup, "create weapon group packet");
+    require(serializer.Allocate(1, 0x11, &decodedGroup) == 0 && decodedGroup, "create incoming weapon group packet");
+    char groups[] = "1,2";
+    const FRpcArg groupArgs[] = {1u, reinterpret_cast<FRpcArg>(groups), 3u};
+    const auto* groupCodec = RpcFindPayloadCodec(1, 0x11);
+    require(groupCodec && groupCodec->Marshal(weaponGroup, groupArgs, 3), "marshal borrowed weapon group");
+    unsigned char groupBytes[16]{};
+    auto* groupOutput = groupBytes;
+    unsigned groupLength = 0;
+    require(weaponGroup->Encode(&groupOutput, sizeof(groupBytes), &groupLength) == 0, "encode weapon group");
+    const unsigned char expectedGroup[] = {0x11, 1, 3, 0, 0, 0, '1', ',', '2'};
+    require(groupLength == sizeof(expectedGroup) &&
+            std::memcmp(groupBytes, expectedGroup, sizeof(expectedGroup)) == 0, "weapon group wire bytes");
+    require(decodedGroup->Decode(groupBytes + 2, groupLength - 2, &groupLength) == 0 &&
+            groupLength == sizeof(expectedGroup) - 2, "decode weapon group");
+    const auto* group = reinterpret_cast<const FPayloadCommonBuffer*>(decodedGroup->Payload());
+    require(group->bOwnsBuffer && group->Size == 3 && std::strcmp(static_cast<const char*>(group->Buffer), groups) == 0,
+            "incoming weapon group owns a terminated copy");
+    decodedGroup->Release();
+    weaponGroup->Release();
+
     FPacketBase* item = nullptr;
     require(serializer.Allocate(3, 0x18, &item) == 0 && item, "create add-item packet");
     const char hardpoint[] = "HpWeapon01";

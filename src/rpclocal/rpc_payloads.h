@@ -194,7 +194,7 @@ struct FPayloadCommonChatMsg {
     unsigned int Size;         // +0x08  operator new() argument and memcpy length
     void* Buffer;              // +0x0c  owned by the packet
 };
-static_assert(sizeof(FPayloadCommonChatMsg) == 0x10, "CHATMSG payload 0x10");
+static_assert(sizeof(FPayloadCommonChatMsg) == (sizeof(void*) == 4 ? 0x10 : 0x18));
 
 // ch1 op 0x08 FLPACKET_COMMON_ACTIVATEEQUIP, packet size 0x28 -> payload 0x08.
 // Sender 0x06d8bbb0 (IClient+0x004), receiver case 8. Mirrors XActivateEquip with the
@@ -268,7 +268,7 @@ struct FPayloadCommonBuffer {
     unsigned char bOwnsBuffer; // +0x08  the destructor frees Buffer when set
     unsigned char Pad_0x09[3]; // +0x09
 };
-static_assert(sizeof(FPayloadCommonBuffer) == 0x0c, "buffer-family payload 0x0c");
+static_assert(sizeof(FPayloadCommonBuffer) == (sizeof(void*) == 4 ? 0x0c : 0x10));
 
 // ch1 op 0x12 FLPACKET_COMMON_PLAYER_TRADE, packet size 0x44 -> payload 0x24.
 // Eight senders, 0x06d8b8e0 / 0x06d8b980 / 0x06d8b930 / 0x06d8b9d0 / 0x06d8ba20 /
@@ -1734,7 +1734,7 @@ struct FPayloadClientReqAddItem {
     unsigned char Pad_0x11[3];
     char* Hardpoint;              // +0x14  packet-owned copy
 };
-static_assert(sizeof(FPayloadClientReqAddItem) == 0x18, "REQADDITEM payload 0x18");
+static_assert(sizeof(FPayloadClientReqAddItem) == (sizeof(void*) == 4 ? 0x18 : 0x20));
 
 // ch3 0x1a FLPACKET_CLIENT_REQMODIFYITEM, size 0x38 -> payload 0x18.
 // Sender IServerImpl::ReqModifyItem 0x06d8d300, block writer FUN_06d9a5f0 (same code as
@@ -1750,7 +1750,7 @@ struct FPayloadClientReqModifyItem {
     unsigned char Pad_0x11[3];
     char* Hardpoint;              // +0x14  packet-owned copy
 };
-static_assert(sizeof(FPayloadClientReqModifyItem) == 0x18, "REQMODIFYITEM payload 0x18");
+static_assert(sizeof(FPayloadClientReqModifyItem) == (sizeof(void*) == 4 ? 0x18 : 0x20));
 
 // ch3 0x1e FLPACKET_CLIENT_SAVEGAME, size 0x228 -> payload 0x208.
 // Sender IServerImpl::SaveGame 0x06d8db10: CHARACTER_ID::operator= into packet+0x20,

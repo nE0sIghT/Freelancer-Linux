@@ -656,7 +656,7 @@ unsigned int RpcDecodeWireBlobSizeFirst(FPacketBase& Packet, const unsigned char
 //   ch1 0x17 REQUEST_GROUP_POSITIONS, 0x18 REQUEST_PLAYER_STATS,
 //   ch1 0x19 SET_MISSION_LOG, 0x1a REQUEST_RANK_LEVEL, 0x1c SET_INTERFACE_STATE,
 //   ch2 0x1f GFUPDATEAMBIENTSCRIPT, ch3 0x23 DBGLOADSYSTEM.
-// The eight channel-1 ones carry the 0x0c FPayloadCommonBuffer; the last two carry the
+// The eight channel-1 ones carry FPayloadCommonBuffer; the last two carry the
 // 0x08 FPayloadServerBlobReversed. Both start {Buffer, Size}, which is all this encoder
 // touches, so one body really does serve both.
 // ===========================================================================
@@ -667,16 +667,22 @@ unsigned int RpcEncodeWireBlobBufferFirst(FPacketBase& Packet, unsigned char** B
     const FPayloadServerBlobReversed* Wire =
         reinterpret_cast<const FPayloadServerBlobReversed*>(Packet.Payload());
 
+    return RpcEncodeWireBuffer(Packet, Wire->Buffer, Wire->Size, BufferHolder, Capacity, OutLength);
+}
+
+unsigned int RpcEncodeWireBuffer(FPacketBase& Packet, const void* Data, unsigned int Size,
+                                 unsigned char** BufferHolder, unsigned int Capacity,
+                                 unsigned int* OutLength) {
     FRpcMarshalStream Stream(Packet, *BufferHolder, Capacity);
     Stream.PutHeaderUnchecked(RpcPacketHeaderWord(Packet.PacketId));   // 06da61c1
-    Stream.PutDword(Wire->Size);                                       // 06da6205
+    Stream.PutDword(Size);                                       // 06da6205
     if (Stream.Failed()) {
         return Stream.GetError();                                      // 06da61fa / 06da6232
     }
     // 06da6217 advances the cursor by the count, then 06da624e/06da6255 copy. The
     // destination pointer is spilled at 06da624a into [ESP+0x18] -- the function's own
     // second argument slot -- and read back at 06da6257; see the file header.
-    Stream.PutBytes(Wire->Buffer, Wire->Size);
+    Stream.PutBytes(Data, Size);
     if (Stream.Failed()) {
         return Stream.GetError();                                      // 06da6279
     }
