@@ -10,6 +10,7 @@
 #include "render/IRenderPipeline.h"
 #include "screen_quad_state.h"
 
+#include <cstdint>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -28,11 +29,14 @@ namespace
         float Y;
         float Z;
         float Rhw;
-        unsigned long Diffuse;
-        unsigned long Specular;
+        std::uint32_t Diffuse;
+        std::uint32_t Specular;
         float U;
         float V;
     };
+
+    static_assert(sizeof(FScreenVertex) == 32 && offsetof(FScreenVertex, Diffuse) == 16 &&
+                  offsetof(FScreenVertex, Specular) == 20 && offsetof(FScreenVertex, U) == 24);
 
     IRenderPipeline* GetPipeline()
     {
