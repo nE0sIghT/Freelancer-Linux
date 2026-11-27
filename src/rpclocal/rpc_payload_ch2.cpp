@@ -2733,17 +2733,7 @@ struct FCharacterInfoLocalList {
     FRpcCharacterInfoWireList List;
 
     FCharacterInfoLocalList() {
-        List.Allocator = 0;          // 06d844cc stores an uninitialised stack byte here
-        List.Pad_0x01[0] = 0;
-        List.Pad_0x01[1] = 0;
-        List.Pad_0x01[2] = 0;
-        FRpcCharacterInfoWireNode* Dummy = static_cast<FRpcCharacterInfoWireNode*>(
-            ::operator new(sizeof(FRpcCharacterInfoWireNode)));     // 06d844d0
-        Dummy->Next = Dummy;                                         // 06d844d5
-        Dummy->Prev = Dummy;                                         // 06d844d7
-        Dummy->Value = nullptr;      // the dummy's value is never read
-        List.Head = Dummy;                                           // 06d844dd
-        List.Size = 0;                                               // 06d844e1
+        RpcCharacterInfoWireListInit(&List);
     }
 
     ~FCharacterInfoLocalList() {

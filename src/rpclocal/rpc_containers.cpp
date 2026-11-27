@@ -1161,8 +1161,8 @@ void RpcCharacterInfoRecordToWire(FRpcCharacterInfoWireRecord* Wire,
     Wire->Name = Source->Id;                         // 06d899ef CHARACTER_ID::operator=
     Wire->Field_0x200 = Source->bIsRestart;          // 06d899f5
     Wire->Field_0x201 = Source->bIsAutoSave;         // 06d89a05
-    Wire->TextA = Source->Name;                      // 06d89a2f basic_string::assign
-    Wire->TextB = Source->Description;               // 06d89a50
+    Wire->TextA = PortableUtf16::Encode(Source->Name);
+    Wire->TextB = PortableUtf16::Encode(Source->Description);
     Wire->Field_0x224 = Source->DescripStrId;        // 06d89a56
     Wire->Field_0x228 = Source->TimestampLow;        // 06d89a66
     Wire->Field_0x22c = Source->TimestampHigh;       // 06d89a76
@@ -1249,8 +1249,8 @@ void RpcCharacterInfoRecordFromWire(CCharacterSet::CharacterInfo* Dest,
     // flags to 0/1 instead of copying the byte back verbatim.
     Dest->bIsRestart = (unsigned char)(Wire->Field_0x200 != 0 ? 1 : 0);
     Dest->bIsAutoSave = (unsigned char)(Wire->Field_0x201 != 0 ? 1 : 0);
-    Dest->Name = Wire->TextA;                        // 06d84669
-    Dest->Description = Wire->TextB;                 // 06d84686
+    Dest->Name = PortableUtf16::Decode(Wire->TextA);
+    Dest->Description = PortableUtf16::Decode(Wire->TextB);
     Dest->DescripStrId = Wire->Field_0x224;          // 06d8468c
     Dest->TimestampLow = Wire->Field_0x228;          // 06d84698
     Dest->TimestampHigh = Wire->Field_0x22c;         // 06d846a4
@@ -1318,6 +1318,14 @@ void RpcCharacterInfoRecordFromWire(CCharacterSet::CharacterInfo* Dest,
 // stored through the never-null `&node->value` test. The dummy is the one the packet
 // constructor built (06d9d52f..06d9d549, FPacket_FLPACKET_SERVER_CHARACTERINFO), so it is
 // read without a test, as retail reads packet+0x28.
+void RpcCharacterInfoWireListInit(FRpcCharacterInfoWireList* List) {
+    auto* Sentinel = new FRpcCharacterInfoWireNode{};
+    Sentinel->Next = Sentinel;
+    Sentinel->Prev = Sentinel;
+    *List = {};
+    List->Head = Sentinel;
+}
+
 void RpcCharacterInfoWireListPushBack(FRpcCharacterInfoWireList* List,
                                       FRpcCharacterInfoWireRecord* Record) {
     FRpcCharacterInfoWireNode* Dummy = List->Head;
@@ -1670,6 +1678,26 @@ static bool RpcDecodeIdBlock(FRpcMarshalStream& Stream, FRpcIdArrayBlockWire** O
     return true;
 }
 
+static void RpcPutCharacterInfoText(FRpcMarshalStream& Stream, const std::u16string& Text) {
+    const auto Count = static_cast<unsigned short>(Text.size());
+    const auto Bytes = PortableUtf16::Bytes(std::u16string_view(Text).substr(0, Count));
+    Stream.PutWord(Count);
+    Stream.PutBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()));
+}
+
+static bool RpcGetCharacterInfoText(FRpcMarshalStream& Stream, std::u16string& Text) {
+    unsigned short Count = 0;
+    if (!Stream.GetWord(Count)) {
+        return false;
+    }
+    std::string Bytes(static_cast<unsigned int>(Count) * 2u, '\0');
+    if (!Stream.GetBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()))) {
+        return false;
+    }
+    Text = PortableUtf16::ReadLE(Bytes.data(), Count);
+    return true;
+}
+
 unsigned int RpcEncodeServerCharacterInfo(FPacketBase& Packet, unsigned char** BufferHolder,
                                           unsigned int Capacity, unsigned int* OutLength) {
     const FPayloadServerCharacterInfo* Wire =
@@ -1695,15 +1723,8 @@ unsigned int RpcEncodeServerCharacterInfo(FPacketBase& Packet, unsigned char** B
             Stream.PutBytes(Record->Name.Buffer, NameLen);          // 06d94afe
             Stream.PutByte(Record->Field_0x200);                    // 06d94b42
             Stream.PutByte(Record->Field_0x201);                    // 06d94b6b
-            // 06d94b73 / 06d94ba8: the length is in CHARACTERS and the run is 2*that.
-            const unsigned short LenA = (unsigned short)(Record->TextA.size() & 0xffffu);
-            Stream.PutWord(LenA);
-            Stream.PutBytes(LenA != 0 ? Record->TextA.data() : nullptr,
-                            (unsigned int)LenA * 2u);
-            const unsigned short LenB = (unsigned short)(Record->TextB.size() & 0xffffu);
-            Stream.PutWord(LenB);                                   // 06d94c1b
-            Stream.PutBytes(LenB != 0 ? Record->TextB.data() : nullptr,
-                            (unsigned int)LenB * 2u);
+            RpcPutCharacterInfoText(Stream, Record->TextA);
+            RpcPutCharacterInfoText(Stream, Record->TextB);
             Stream.PutDword(Record->Field_0x224);                   // 06d94ca7
             Stream.PutDword(Record->Field_0x22c);                   // 06d94cd4
             Stream.PutDword(Record->Field_0x228);                   // 06d94d01
@@ -1814,22 +1835,8 @@ unsigned int RpcDecodeServerCharacterInfo(FPacketBase& Packet, const unsigned ch
         NameBytes[Length] = '\0';
         if (!Stream.GetByte(Record->Field_0x200)) { return Stream.GetError(); }   // 06d93710
         if (!Stream.GetByte(Record->Field_0x201)) { return Stream.GetError(); }   // 06d93739
-        // 06d93761..06d937f5: the CHARACTER count, append(count, 0x20) through
-        // FUN_06d94420, then 2*count bytes over it.
-        if (!Stream.GetWord(Length)) {
-            return Stream.GetError();
-        }
-        Record->TextA.append((size_t)Length, L' ');
-        if (!Stream.GetBytes(Length != 0 ? &Record->TextA[0] : nullptr,
-                             (unsigned int)Length * 2u)) {
-            return Stream.GetError();
-        }
-        if (!Stream.GetWord(Length)) {                               // 06d9384a
-            return Stream.GetError();
-        }
-        Record->TextB.append((size_t)Length, L' ');
-        if (!Stream.GetBytes(Length != 0 ? &Record->TextB[0] : nullptr,
-                             (unsigned int)Length * 2u)) {
+        if (!RpcGetCharacterInfoText(Stream, Record->TextA) ||
+            !RpcGetCharacterInfoText(Stream, Record->TextB)) {
             return Stream.GetError();
         }
         if (!Stream.GetDword(Record->Field_0x224)) { return Stream.GetError(); }  // 06d9393a

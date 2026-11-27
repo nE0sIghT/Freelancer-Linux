@@ -713,33 +713,23 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_REQUEST_RETURNED) == sizeof(FRpcSer
 // FLPACKET_SERVER_CHARACTERINFO -- id 0x20003, registered at 06d9bd11.
 // Factory FUN_06d9d4b0: operator new(0x30) + ctor FUN_06d9d4f0. Vtable .rdata:06db3dc4 =
 // { 06d95b70, 06d949d0, 06d934d0, 06d93310 }.
-class FPacket_FLPACKET_SERVER_CHARACTERINFO : public FPacketBase {
+using FRpcServerCharacterInfoPacket = FRpcValuePacket<FPayloadServerCharacterInfo,
+    RpcEncodeServerCharacterInfo, RpcDecodeServerCharacterInfo>;
+
+class FPacket_FLPACKET_SERVER_CHARACTERINFO : public FRpcServerCharacterInfoPacket {
 public:
-    FPacket_FLPACKET_SERVER_CHARACTERINFO() : FPacketBase(0x20003u) {
-        RpcPacketBuildListSentinel(this, 0x24u, 0x0cu);   // 06d9d549 operator new(0xc), Head
+    FPacket_FLPACKET_SERVER_CHARACTERINFO() : FRpcServerCharacterInfoPacket(0x20003u) {
+        Body.Field_0x00 = 0;
+        RpcCharacterInfoWireListInit(&Body.Records);
     }
-    // FUN_06d93350
     ~FPacket_FLPACKET_SERVER_CHARACTERINFO() override {
-        // 06d9337c..06d9346c: every record first (two id blocks, the collision list, the
-        // equipment handle, the two strings, the record), then 06d93472..06d934ab the
-        // nodes through FUN_06d901f0 and the sentinel.
-        RpcCharacterInfoWireListRelease(
-            reinterpret_cast<FRpcCharacterInfoWireList*>(Payload() + 0x04));
+        RpcCharacterInfoWireListRelease(&Body.Records);
     }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06d949d0
-        return RpcEncodeServerCharacterInfo(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06d934d0
-        return RpcDecodeServerCharacterInfo(*this, Buffer, Size, OutLength);
-    }
-    void Dump(std::ostream& Out) const override {   // 06d93310
+    void Dump(std::ostream& Out) const override {
         RpcDumpServerCharacterInfo(*this, Out);
     }
-    unsigned char Body[0x10];   // +0x20
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_CHARACTERINFO) == 0x30u, "FLPACKET_SERVER_CHARACTERINFO is operator new(0x30)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_CHARACTERINFO) == sizeof(FRpcServerCharacterInfoPacket));
 
 // FLPACKET_SERVER_LAUNCH -- id 0x20007, registered at 06d9bd27.
 // Factory FUN_06d9d570: operator new(0x48) + ctor FUN_06d9d5b0. Vtable .rdata:06db50ec =

@@ -892,8 +892,7 @@ struct FRpcIdArrayBlockWire {
     int Count;                      // +0x10
     unsigned int* Ids;              // +0x14  operator new(Count << 2)
 };
-static_assert(sizeof(FRpcIdArrayBlockWire) == 0x18,
-              "the wire id block is operator new(0x18)");
+static_assert(sizeof(FRpcIdArrayBlockWire) == (sizeof(void*) == 4 ? 0x18 : 0x20));
 
 // The wire record, 0x27c in retail. Field order below is retail's field order; the arrow
 // names the CALLER-side offset each one comes from, and every one of those pairs is
@@ -912,10 +911,8 @@ struct FRpcCharacterInfoWireRecord {
     // CHARACTER count and then length*2 bytes (06d94ba8 `SHL ECX,0x1`), the decoder
     // pads with FUN_06d94420, a 16-bit STOSW fill (06d94445), and terminates with
     // `MOV word ptr [EDX + EAX*0x2],0x0` (06d937d0).
-    // VC6 spelled wchar_t `unsigned short`, so these are retail's wide strings; the
-    // modern equivalent is std::wstring.
-    std::wstring TextA;             // +0x204
-    std::wstring TextB;             // +0x214
+    std::u16string TextA;
+    std::u16string TextB;
     unsigned int Field_0x224;       // +0x224 <- src+0x224
     unsigned int Field_0x228;       // +0x228 <- src+0x228
     unsigned int Field_0x22c;       // +0x22c <- src+0x22c
@@ -978,13 +975,16 @@ struct FRpcCharacterInfoWireList {
     FRpcCharacterInfoWireNode* Head;        // +0x04
     unsigned int Size;                      // +0x08
 };
-static_assert(sizeof(FRpcCharacterInfoWireList) == 0x0c, "retail std::list header is 0x0c");
+static_assert(sizeof(FRpcCharacterInfoWireNode) == 3 * sizeof(void*));
+static_assert(sizeof(FRpcCharacterInfoWireList) == (sizeof(void*) == 4 ? 0x0c : 0x18));
+
+void RpcCharacterInfoWireListInit(FRpcCharacterInfoWireList* List);
 
 struct FPayloadServerCharacterInfo {
     unsigned int Field_0x00;                // +0x00 <- argument struct +0x14
     FRpcCharacterInfoWireList Records;      // +0x04 .. +0x0f
 };
-static_assert(sizeof(FPayloadServerCharacterInfo) == 0x10, "CHARACTERINFO payload 0x10");
+static_assert(sizeof(FPayloadServerCharacterInfo) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 
 // FUN_06d955c0 -- the sender's transfer of its temporary list into the packet. Retail
 // builds the deep copy twice (once into a stack list, then again into the packet, each

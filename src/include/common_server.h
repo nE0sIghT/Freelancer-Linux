@@ -1481,7 +1481,7 @@ SERVER_API int __cdecl FindHardpoint(char const* Name, unsigned int ShipArchId, 
                                      Matrix& OutRot);
 } // namespace pub
 
-static_assert(sizeof(OwnerList<pub::SpaceObj::CargoDesc>) == 0x14, "OwnerList sizeof 0x14");
+static_assert(sizeof(OwnerList<pub::SpaceObj::CargoDesc>) == (sizeof(void*) == 4 ? 0x14 : 0x28));
 
 // Member-level export on purpose: class-level dllexport (or an extern-template base) also exports
 // all of MetaList<CargoDesc>, which retail never exports; MSVC member-level export has no ??_7, the one known gap (toy test 2026-09-24).
