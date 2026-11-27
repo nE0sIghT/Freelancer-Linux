@@ -123,7 +123,7 @@ namespace
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
             // LAB_066f5220: validate size/name, construct controller, then Slot22.
-            if (Desc->size != 0x14)
+            if (Desc->size != sizeof(FMaterialAggregateDesc))
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;

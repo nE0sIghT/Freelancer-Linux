@@ -1022,7 +1022,8 @@ public:
     {
         if (!VMeshHandleValid(Handle))
             return 0;
-        std::memcpy(Out, ((FVMeshPart*)Handle)->Ref->Box14, 6 * sizeof(unsigned long));
+        const auto& Bounds = static_cast<FVMeshPart*>(Handle)->Ref->Box14;
+        std::memcpy(Out, Bounds, sizeof(Bounds));
         return 1;
     }
 

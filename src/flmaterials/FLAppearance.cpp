@@ -95,7 +95,7 @@ namespace
     }
 
     // Camera wrapper borrows its inner camera and adjusts the projected scale.
-    class FCameraBlob : public IDAComponent
+    class FCameraBlob final : public ICamera
     {
     public:
         FCameraBlob()
@@ -120,7 +120,7 @@ namespace
                 return GR_INTERFACE_UNSUPPORTED;
             }
             AddRef();
-            *Out = (IDAComponent*)this;
+            *Out = static_cast<ICamera*>(this);
             return GR_OK;
         }
 
@@ -144,7 +144,7 @@ namespace
         }
 
         // +0x0C LAB_066fdc60: byte+9 → this+0x30, else inner GetPosition.
-        virtual float const* DACOM_API GetPosition()
+        float const* DACOM_API GetPosition() override
         {
             if (Byte9_ != 0)
                 return TransformA_ + 9;
@@ -152,7 +152,7 @@ namespace
         }
 
         // +0x10 LAB_066fdc80: byte+9 → this+0x0C, else inner GetOrientation.
-        virtual float const* DACOM_API GetOrientation()
+        float const* DACOM_API GetOrientation() override
         {
             if (Byte9_ != 0)
                 return TransformA_;
@@ -160,16 +160,16 @@ namespace
         }
 
         // +0x14 LAB_066fdcc0: tail-call inner GetViewport.
-        virtual int const* DACOM_API GetViewport() { return Inner_->GetViewport(); }
+        int const* DACOM_API GetViewport() override { return Inner_->GetViewport(); }
 
         // +0x18 LAB_066fdcd0: tail-call inner GetHalfFovXDeg. Float in ST0, not EAX.
-        virtual float DACOM_API GetHalfFovXDeg() { return Inner_->GetHalfFovXDeg(); }
+        float DACOM_API GetHalfFovXDeg() override { return Inner_->GetHalfFovXDeg(); }
 
         // +0x1C LAB_066fdce0: tail-call inner GetFovYDeg.
-        virtual float DACOM_API GetFovYDeg() { return Inner_->GetFovYDeg(); }
+        float DACOM_API GetFovYDeg() override { return Inner_->GetFovYDeg(); }
 
         // +0x20 LAB_066fdcf0: byte+8 → 1.0, else inner GetZNear.
-        virtual float DACOM_API GetZNear()
+        float DACOM_API GetZNear() override
         {
             if (Byte8_ != 0)
                 return kCameraNearConst;
@@ -177,7 +177,7 @@ namespace
         }
 
         // +0x24 LAB_066fdd10: byte+8 → 200000, else inner GetZFar.
-        virtual float DACOM_API GetZFar()
+        float DACOM_API GetZFar() override
         {
             if (Byte8_ != 0)
                 return kCameraFarConst;
@@ -185,10 +185,10 @@ namespace
         }
 
         // +0x28 LAB_066fdd30: tail-call inner GetAspect.
-        virtual float DACOM_API GetAspect() { return Inner_->GetAspect(); }
+        float DACOM_API GetAspect() override { return Inner_->GetAspect(); }
 
         // Round each inner scale result to float before dividing.
-        virtual double DACOM_API GetXScaleOverNear()
+        double DACOM_API GetXScaleOverNear() override
         {
             const float First = (float)(Inner_->GetXScaleOverNear());
             if (Byte8_ == 0)
@@ -197,7 +197,7 @@ namespace
         }
 
         // +0x30 FUN_066fdd80: same shape as slot 11, on GetYScaleOverNear.
-        virtual double DACOM_API GetYScaleOverNear()
+        double DACOM_API GetYScaleOverNear() override
         {
             const float First = (float)(Inner_->GetYScaleOverNear());
             if (Byte8_ == 0)
@@ -206,20 +206,20 @@ namespace
         }
 
         // +0x34 LAB_066fddc0 RET 0x14: tail-call inner Project.
-        virtual int DACOM_API Project(float* OutX, float* OutY, float* OutZ, float const* World)
+        int DACOM_API Project(float* OutX, float* OutY, float* OutZ, float const* World) override
         {
             return Inner_->Project(OutX, OutY, OutZ, World);
         }
 
         // +0x38 LAB_066fddd0 RET 0x10: tail-call inner Unproject.
-        virtual void DACOM_API Unproject(float* OutWorld3, float ScreenX, float ScreenY)
+        void DACOM_API Unproject(float* OutWorld3, float ScreenX, float ScreenY) override
         {
             Inner_->Unproject(OutWorld3, ScreenX, ScreenY);
         }
 
         // +0x3C LAB_066fddf0 RET 0xC. Byte+8 clear forwards ClassifySphere. Byte+8 set
         // classifies against this object's near/far and the axes at +0x6C/+0x78.
-        virtual int DACOM_API ClassifySphere(float const* Center, float Radius)
+        int DACOM_API ClassifySphere(float const* Center, float Radius) override
         {
             if (Byte8_ == 0)
                 return Inner_->ClassifySphere(Center, Radius);
@@ -258,16 +258,28 @@ namespace
         }
 
         // +0x40 LAB_066fdca0: byte+9 → this+0x3C, else inner GetViewTransform.
-        virtual float const* DACOM_API GetViewTransform()
+        float const* DACOM_API GetViewTransform() override
         {
             if (Byte9_ != 0)
                 return TransformB_;
             return Inner_->GetViewTransform();
         }
 
-        void BindArg(void* Arg, unsigned char Flag8, unsigned char Flag9)
+        int DACOM_API ProjectVec(float* Out3, float const* World) override
         {
-            Inner_ = (ICamera*)Arg;
+            return Inner_->ProjectVec(Out3, World);
+        }
+
+        void GetVelocity(float* Out3) override { Inner_->GetVelocity(Out3); }
+
+        int SetProperty(char const* Key, char const* Value) override
+        {
+            return Inner_->SetProperty(Key, Value);
+        }
+
+        void BindArg(ICamera* Arg, unsigned char Flag8, unsigned char Flag9)
+        {
+            Inner_ = Arg;
             Byte8_ = Flag8;
             Byte9_ = Flag9;
         }
@@ -338,7 +350,7 @@ namespace
         unsigned long RefCount_;
     };
 
-    static_assert(sizeof(FCameraBlob) == 0x88, "retail camera object is 0x88");
+    static_assert(sizeof(FCameraBlob) == (sizeof(void*) == 4 ? 0x88 : 0x98));
 
     void CopyVec3(float* Dest, const float* Source)
     {
@@ -474,7 +486,7 @@ namespace
         IRenderPipeline* Pipeline_;
         IVertexBufferManager* VertexBuffers_;
         IDAComponent* TextureLibrary_;
-        void* Scratch88_;
+        FCameraBlob* DrawCamera_;
         IDAComponent* Outer_;
         FInner Inner_;
 #if defined(__linux__)
@@ -512,7 +524,7 @@ namespace
           Pipeline_(nullptr),
           VertexBuffers_(nullptr),
           TextureLibrary_(nullptr),
-          Scratch88_(nullptr),
+          DrawCamera_(nullptr),
           Outer_(nullptr)
     {
         Inner_.RefCount = 1;
@@ -526,7 +538,7 @@ namespace
     {
         // LAB_066ff8d0: base phase, overrides, direct camera deletion, owner free.
         ReleaseOverrides();
-        delete (FCameraBlob*)Scratch88_;
+        delete DrawCamera_;
     }
 
     GENRESULT DACOM_API FFLAppearanceBase::FEngineFace::QueryInterface(const char* Iid, void** Out)
@@ -731,9 +743,8 @@ namespace
         G_FlmEngineOuter = Engine_;
         CreateOverrides(Reference.Library);
 
-        FCameraBlob* Camera = new (std::nothrow) FCameraBlob();
-        Scratch88_ = Camera;
-        return GR_OK;
+        DrawCamera_ = new (std::nothrow) FCameraBlob();
+        return DrawCamera_ != nullptr ? GR_OK : GR_GENERIC;
     }
 
     GENRESULT DACOM_API FFLAppearanceBase::SetInstanceValue(int Id, void* Value)
@@ -1153,9 +1164,9 @@ namespace
     {
         if (Renderer_ == nullptr)
             return GR_OK;
-        FCameraBlob* Camera = (FCameraBlob*)Scratch88_;
+        FCameraBlob* Camera = DrawCamera_;
         IDAComponent* const Override = G_Overrides[5];
-        Camera->BindArg(A, 1, 0);
+        Camera->BindArg(static_cast<ICamera*>(A), 1, 0);
         CallSetPerspective(Pipeline_, Camera);
         FillLocalAxes(Camera);
         if (Camera->Byte9() != 0)
@@ -1170,9 +1181,9 @@ namespace
         }
         // LAB_066fe41c: Inst is the second argument, Extra is the Backdrop override.
         IRenderer2* const Renderer = Renderer_;
-        Camera = (FCameraBlob*)Scratch88_;
+        Camera = DrawCamera_;
         Renderer->RenderInstance(Camera, Extra, 1.0f, 0, nullptr, Override);
-        Camera = (FCameraBlob*)Scratch88_;
+        Camera = DrawCamera_;
         if (Camera->Byte8() != 0)
         {
             Camera->SetByte8(0);
@@ -1189,8 +1200,8 @@ namespace
         // 0x066fe598..0x066fe5cb: the pipeline (+0x14) is used with no null test.
         FAppearanceRenderStateScope SavedState(Pipeline_);
         IDAComponent* const Override = G_Overrides[6];
-        FCameraBlob* Camera = (FCameraBlob*)Scratch88_;
-        Camera->BindArg(A, 0, 1);
+        FCameraBlob* Camera = DrawCamera_;
+        Camera->BindArg(static_cast<ICamera*>(A), 0, 1);
         {
             const float* Orientation = ((ICamera*)A)->GetOrientation();
             float Translation[3];
@@ -1206,9 +1217,9 @@ namespace
         }
         // LAB_066fe667: Inst is the second argument, Extra is the Starsphere override.
         IRenderer2* const Renderer = Renderer_;
-        Camera = (FCameraBlob*)Scratch88_;
+        Camera = DrawCamera_;
         Renderer->RenderInstance(Camera, Extra, 1.0f, 0x80, nullptr, Override);
-        Camera = (FCameraBlob*)Scratch88_;
+        Camera = DrawCamera_;
         if (Camera->Byte8() != 0)
         {
             Camera->SetByte8(0);
