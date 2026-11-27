@@ -204,8 +204,17 @@ bool Measure(Font& font, const wchar_t* text, int count, int maxWidth, int* fit,
     return true;
 }
 std::shared_ptr<Bitmap> MakeBitmap(int width, int height) {
-    if (width <= 0 || height <= 0 || width > std::numeric_limits<int>::max()/4 ||
-        std::uint64_t(width)*height > std::vector<std::uint32_t>().max_size()) { Fail(); return {}; }
+    if (width <= 0 || height <= 0 || width > std::numeric_limits<int>::max()/4) {
+        Fail();
+        return {};
+    }
+    const auto pixels = std::uint64_t(width) * height;
+    // GetDIBits reports the byte size through BITMAPINFOHEADER::biSizeImage.
+    if (pixels > std::numeric_limits<DWORD>::max() / sizeof(std::uint32_t) ||
+        pixels > std::vector<std::uint32_t>().max_size()) {
+        Fail();
+        return {};
+    }
     return std::make_shared<Bitmap>(width,height);
 }
 } // namespace
