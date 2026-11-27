@@ -7055,7 +7055,7 @@ static GENRESULT DACOM_API HardpointEngineComponentInitialize(void* Nested)
 // FUN_06626d00 (thiscall, ECX unused, RET 4). Case-sensitive compares, in this order:
 // "Fixed" -> 0, "Revolute" -> 2, "Prismatic" -> 1; anything else FDUMPs 0x100002
 // HardPoint.cpp 0x25F and returns 0 (JT_FIXED, as the message says). No null check.
-static long ParseHardpointJointType(const char* Name)
+static std::int32_t ParseHardpointJointType(const char* Name)
 {
     if (std::strcmp(Name, G_NameFixed) == 0)
         return 0;
@@ -7163,7 +7163,7 @@ static GENRESULT DACOM_API HardpointCreateArchetype(void* Nested, FArchetypeHand
                     Entry->second.push_back(Temp);
                 }
                 unsigned char* Data = Entry->second.back().Data;
-                const long Type = ParseHardpointJointType(Outer.cFileName);
+                const std::int32_t Type = ParseHardpointJointType(Outer.cFileName);
                 std::memcpy(Data, &Type, sizeof(Type));
                 // 066260a3 JZ (0 -> Position), 066260a9 JLE (< 0 -> FDUMP), 066260b2 JG (> 2 ->
                 // FDUMP): signed compares against 0 and 2.
