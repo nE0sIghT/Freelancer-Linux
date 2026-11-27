@@ -9,6 +9,7 @@
 
 #include "space_camera_death.h"
 
+#include "common_cobject.h"  // CShip::AtmosphereSolar
 #include "common_iface.h"   // IObjInspect -- the watched object's thiscall getters
 
 #include <math.h>
@@ -43,11 +44,6 @@ namespace
     // divides rand()'s result by this to get a 0..1 fraction, so the port must use the same
     // divisor rather than RAND_MAX -- on this CRT they differ by one and the angle would drift.
     const float kRandToUnit = 3.0517578125e-05f;
-
-    // 0x005494cf: the CEqObj type mask the attach slot tests. Both bits must be set.
-    const unsigned kEqObjShipTypeMask = 0x503;
-
-    const int kWatchableOffset = 8;
 
     // 0x005496bc..0x005496df / 0x00549723..0x00549748: an angle uniformly in [-Amplitude,
     // +Amplitude], spelled `frac * (hi - lo) + lo` with lo = -hi (a float, FST [ESP+0x18] /
@@ -120,24 +116,9 @@ void DeathCameraConstruct(FDeathCamera* Cam)
 
 void DeathCameraAttach(FDeathCamera* Cam, void* Object)
 {
-    // 0x00549470: `this` (ECX) is used without a null test.
-    // 0x0054947b: the usual watcher swap with the usual short-circuit.
-    Watchable const* const Target =
-        (Object != nullptr)
-            ? reinterpret_cast<Watchable const*>(static_cast<unsigned char*>(Object) +
-                                                 kWatchableOffset)
-            : nullptr;
-
-    if (Target != Cam->Watched.target())
-        Cam->Watched.set(Target);
-
-    // 0x0054949c: with nothing watched, everything is zeroed and the drift points along -X.
-    // Retail tests the stored pointer AND the pointer minus eight, the same inlined
-    // Watchable::get() the other cameras use.
-    unsigned char* const Watched =
-        const_cast<unsigned char*>(
-            reinterpret_cast<const unsigned char*>(Cam->Watched.target()));
-    if (Watched == nullptr || (Watched - kWatchableOffset) == nullptr)
+    GameCameraAttach(Cam, Object);
+    IObjRW* const Watchee = GameCameraGetTarget(Cam);
+    if (Watchee == nullptr)
     {
         // 0x005495e3.
         Cam->BasePosition[0] = 0.0f;
@@ -149,37 +130,22 @@ void DeathCameraAttach(FDeathCamera* Cam, void* Object)
         return;
     }
 
-    void* const Watchee = Watched - kWatchableOffset;
-
-    // 0x005494b1 .. 0x005494ef: a live SHIP gets a lower speed cap. The chain is the retail one
-    // walked literally -- the IObjRW's CEqObj at +0x10, its type word at +0x4c masked with
-    // 0x503, and a non-null field at +0x218. Any link missing leaves the controller's 100.0f.
-    //
-    // The +0x218 field is not identified; it is tested for non-null and nothing more, so the
-    // port tests it the same way rather than guessing what it means.
-    unsigned char* const EqObj = *reinterpret_cast<unsigned char**>(
-        static_cast<unsigned char*>(Watchee) + 0x10);
-    if (EqObj != nullptr)
+    // A ship in a solar object's atmosphere gets the lower drift speed cap.
+    CShip* const Ship = CameraShipOf(Watchee);
+    if (Ship != nullptr && Ship->AtmosphereSolar != nullptr)
     {
-        const unsigned TypeWord = *reinterpret_cast<const unsigned*>(EqObj + 0x4c);
-        const void* const Field218 = *reinterpret_cast<void* const*>(EqObj + 0x218);
-        if ((TypeWord & kEqObjShipTypeMask) == kEqObjShipTypeMask && Field218 != nullptr)
-        {
-            Cam->MaxDriftSpeed = kDeathShipMaxDriftSpeed;
-            Cam->DriftDamping = kDeathDriftDamping;
-        }
+        Cam->MaxDriftSpeed = kDeathShipMaxDriftSpeed;
+        Cam->DriftDamping = kDeathDriftDamping;
     }
 
-    // 0x00549506: `MOV ECX,obj / CALL [EDX]` -- IObjInspect::get_position (slot 0, __thiscall).
-    IObjInspect* const Inspect = static_cast<IObjInspect*>(Watchee);
-    const Vector& World = Inspect->get_position();
+    const Vector& World = Watchee->get_position();
     Cam->BasePosition[0] = World.x;
     Cam->BasePosition[1] = World.y;
     Cam->BasePosition[2] = World.z;
 
     // 0x00549534: `PUSH &local / CALL [EDX+4]` -- IObjInspect::get_velocity (slot 1), a
     // __thiscall returning Vector by value through the hidden buffer.
-    const Vector Velocity = Inspect->get_velocity();
+    const Vector Velocity = Watchee->get_velocity();
     Cam->DriftDirection[0] = Velocity.x;
     Cam->DriftDirection[1] = Velocity.y;
     Cam->DriftDirection[2] = Velocity.z;

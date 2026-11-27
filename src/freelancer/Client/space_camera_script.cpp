@@ -33,10 +33,6 @@
 
 namespace
 {
-    // Same convention as the other cameras: a watcher holds the Watchable subobject, which sits
-    // eight bytes into the IObjRW, which is where retail's ubiquitous `- 8` comes from.
-    const int kWatchableOffset = 8;
-
     // The name literal at .rdata 0x005dc1e4, returned by slot 0x54.
     const char kScriptCameraClassName[] = "ScriptCamera";
 
@@ -116,18 +112,9 @@ namespace
         Position3[0] = 0.0f; Position3[1] = 0.0f; Position3[2] = 0.0f;
     }
 
-    // 0x0051e258 / 0x0051e2e8: the sink reaches its driven object the same way every camera
-    // does -- the stored Watchable pointer minus eight, with the null tested BOTH before and
-    // after the subtraction, which is retail's inlined `Watchable::get()`.
-    void* WatchedObjectOf(const BaseWatcher& Watcher)
+    IObjRW* WatchedObjectOf(const BaseWatcher& Watcher)
     {
-        if (Watcher.target() == nullptr)
-            return nullptr;
-        unsigned char* const Object =
-            const_cast<unsigned char*>(
-                reinterpret_cast<const unsigned char*>(Watcher.target())) -
-            kWatchableOffset;
-        return Object;
+        return ObjRwFromWatchable(const_cast<Watchable*>(Watcher.target()));
     }
 
     // ------------------------------------------------------------------ shared sink slots
@@ -289,12 +276,12 @@ GENRESULT DACOM_API FScriptCamObjectTransform::SetOrientation(float* /*Orientati
 GENRESULT DACOM_API FScriptCamObjectTransform::GetPosition(float* OutPosition3)
 {
     // LAB_0051e250.
-    void* const Object = WatchedObjectOf(Watched);
+    IObjRW* const Object = WatchedObjectOf(Watched);
     if (Object != nullptr)
     {
         // 0x0051e276: `MOV ECX,obj / CALL [EAX]` -- IObjInspect::get_position (slot 0,
         // __thiscall, no stack argument), cached in the sink's SECOND position field.
-        const Vector& World = static_cast<IObjInspect*>(Object)->get_position();
+        const Vector& World = Object->get_position();
         PositionB[0] = World.x;
         PositionB[1] = World.y;
         PositionB[2] = World.z;
@@ -317,12 +304,12 @@ GENRESULT DACOM_API FScriptCamObjectTransform::GetPosition(float* OutPosition3)
 GENRESULT DACOM_API FScriptCamObjectTransform::GetOrientation(float* OutOrientation9)
 {
     // LAB_0051e2e0, the orientation counterpart.
-    void* const Object = WatchedObjectOf(Watched);
+    IObjRW* const Object = WatchedObjectOf(Watched);
     if (Object != nullptr)
     {
         // 0x0051e308: `CALL [EAX+0xc]` -- IObjInspect slot 3 (get_transform, __thiscall; its
         // body is folded with get_orientation), the first nine floats cached in OrientationB.
-        const Transform& World = static_cast<IObjInspect*>(Object)->get_transform();
+        const Transform& World = Object->get_transform();
         memcpy(OrientationB, &World, 9 * sizeof(float));
     }
 
@@ -447,12 +434,7 @@ void ScriptCameraSetup(FScriptCamera* Cam, const char* ScriptName, void* Object,
 
     // 0x0051e430 .. 0x0051e44d: point the object sink at the new object, skipping the write when
     // it already holds exactly that -- the same short-circuit GameCameraAttach has.
-    Watchable const* const Target =
-        (Object != nullptr)
-            ? reinterpret_cast<Watchable const*>(static_cast<unsigned char*>(Object) +
-                                                 kWatchableOffset)
-            : nullptr;
-
+    Watchable const* const Target = static_cast<IObjRW*>(Object);
     if (Target != Cam->ObjectTransform->Watched.target())
         Cam->ObjectTransform->Watched.set(Target);
 

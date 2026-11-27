@@ -45,6 +45,7 @@
 #include <stddef.h>
 
 struct IObjRW;
+struct CShip;
 
 // Extra vtable slots the GameCamera layer adds past the base's twenty, with the retail
 // addresses of the implementations each concrete class installs. Only the ones marked below
@@ -320,3 +321,4 @@ void CameraOrientFromForwardAndUp(float* Out, const float* M, const float* Up);
 // The IObjRW the watcher currently holds, or null. Retail spells this `watched - 8` inline at
 // every use site (0x005172fa, 0x0051b0e4, 0x0051b25d and others).
 IObjRW* GameCameraGetTarget(const FGameCamera* Cam);
+CShip* CameraShipOf(IObjRW* Object);

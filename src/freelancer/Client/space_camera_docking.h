@@ -44,10 +44,10 @@ struct FDockingCamera : FGameCamera
     float         ElapsedSeconds;    // +0x100  ctor writes 0
 };
 
-static_assert(sizeof(FDockingCamera) == 0x104, "FDockingCamera is 0x104");
-static_assert(offsetof(FDockingCamera, bFadePending) == 0x0f8, "DC +0x0f8");
-static_assert(offsetof(FDockingCamera, TotalSeconds) == 0x0fc, "DC +0x0fc");
-static_assert(offsetof(FDockingCamera, ElapsedSeconds) == 0x100, "DC +0x100");
+static_assert(sizeof(FDockingCamera) == (sizeof(void*) == 4 ? 0x104 : 0x118), "FDockingCamera is 0x104");
+static_assert(offsetof(FDockingCamera, bFadePending) == (sizeof(void*) == 4 ? 0x0f8 : 0x108), "DC +0x0f8");
+static_assert(offsetof(FDockingCamera, TotalSeconds) == (sizeof(void*) == 4 ? 0x0fc : 0x10c), "DC +0x0fc");
+static_assert(offsetof(FDockingCamera, ElapsedSeconds) == (sizeof(void*) == 4 ? 0x100 : 0x110), "DC +0x100");
 
 // FUN_0051ea20.
 void DockingCameraConstruct(FDockingCamera* Cam);

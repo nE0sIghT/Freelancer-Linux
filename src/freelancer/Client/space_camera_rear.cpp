@@ -63,33 +63,9 @@ void RearViewCameraUpdate(FRearViewCamera* Cam, float DeltaSeconds)
     FHudCamera* const Hud = (FHudCamera*)Cam;
     FSpaceCamera* const Space = SpaceCameraOf(Hud);
 
-    // 0x0051b0d6..0x0051b112: only with a watched client ship -- watcher - 8, its +0xc'd
-    // pointer's +0x4, CObject mask 0x503. Every test falls through to HUDCamera's update.
-    bool bShip = false;
+    IObjRW* const Object = GameCameraGetTarget(Hud);
+    if (CameraShipOf(Object) != nullptr)
     {
-        unsigned char* const Held = const_cast<unsigned char*>(
-            reinterpret_cast<const unsigned char*>(Hud->Watched.target()));
-        if (Held != nullptr)
-        {
-            unsigned char* const Object = Held - 8;
-            if (Object != nullptr)
-            {
-                unsigned char* const Plus0c = Object + 0xc;
-                if (Plus0c != nullptr)
-                {
-                    CEqObj* const EqObj = *reinterpret_cast<CEqObj**>(Plus0c + 4);
-                    if (EqObj != nullptr &&
-                        (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
-                        bShip = true;
-                }
-            }
-        }
-    }
-
-    if (bShip)
-    {
-        IObjRW* const Object = static_cast<IObjRW*>(GameCameraGetTarget((FGameCamera*)Hud));
-
         // 0x0051b12d..0x0051b143: the ship's orientation (slot 0xc), nine dwords to the stack.
         float Orientation[9];
         memcpy(Orientation, &Object->get_transform().Rotation.E[0][0], sizeof(Orientation));

@@ -110,33 +110,33 @@ struct FThirdPersonCamera : FHudCamera
 // exactly 0x218 bytes; every field offset below is checked against the listing. That the
 // inherited part lands exactly on +0x100 is an independent check on the whole hierarchy:
 // 0xc0 (FSpaceCamera) + 0x38 (FGameCamera) + 0x8 (FHudCamera) = 0x100.
-static_assert(sizeof(FThirdPersonCamera) == 0x218, "FThirdPersonCamera must be 0x218");
-static_assert(offsetof(FThirdPersonCamera, HardpointPos) == 0x100, "TP +0x100");
-static_assert(offsetof(FThirdPersonCamera, HardpointOrient) == 0x10c, "TP +0x10c");
-static_assert(offsetof(FThirdPersonCamera, TranslationCache) == 0x130, "TP +0x130");
-static_assert(offsetof(FThirdPersonCamera, Field140) == 0x140, "TP +0x140");
-static_assert(offsetof(FThirdPersonCamera, OffsetX) == 0x144, "TP +0x144");
-static_assert(offsetof(FThirdPersonCamera, OffsetY) == 0x148, "TP +0x148");
-static_assert(offsetof(FThirdPersonCamera, Field14C) == 0x14c, "TP +0x14c");
-static_assert(offsetof(FThirdPersonCamera, Field154) == 0x154, "TP +0x154");
-static_assert(offsetof(FThirdPersonCamera, TargetOrientB) == 0x17c, "TP +0x17c");
-static_assert(offsetof(FThirdPersonCamera, PrevAngularRate) == 0x1ac, "TP +0x1ac");
-static_assert(offsetof(FThirdPersonCamera, TargetOrientA) == 0x1b0, "TP +0x1b0");
-static_assert(offsetof(FThirdPersonCamera, AngularAcceleration) == 0x1d4, "TP +0x1d4");
-static_assert(offsetof(FThirdPersonCamera, TurnLookAheadSlerpAmount) == 0x1e8, "TP +0x1e8");
-static_assert(offsetof(FThirdPersonCamera, UpAxis) == 0x204, "TP +0x204");
-static_assert(offsetof(FThirdPersonCamera, Field210) == 0x210, "TP +0x210");
-static_assert(offsetof(FThirdPersonCamera, bInitialised) == 0x214, "TP +0x214");
+static_assert(sizeof(FThirdPersonCamera) == (sizeof(void*) == 4 ? 0x218 : 0x230), "FThirdPersonCamera must be 0x218");
+static_assert(offsetof(FThirdPersonCamera, HardpointPos) == (sizeof(void*) == 4 ? 0x100 : 0x114), "TP +0x100");
+static_assert(offsetof(FThirdPersonCamera, HardpointOrient) == (sizeof(void*) == 4 ? 0x10c : 0x120), "TP +0x10c");
+static_assert(offsetof(FThirdPersonCamera, TranslationCache) == (sizeof(void*) == 4 ? 0x130 : 0x144), "TP +0x130");
+static_assert(offsetof(FThirdPersonCamera, Field140) == (sizeof(void*) == 4 ? 0x140 : 0x154), "TP +0x140");
+static_assert(offsetof(FThirdPersonCamera, OffsetX) == (sizeof(void*) == 4 ? 0x144 : 0x158), "TP +0x144");
+static_assert(offsetof(FThirdPersonCamera, OffsetY) == (sizeof(void*) == 4 ? 0x148 : 0x15c), "TP +0x148");
+static_assert(offsetof(FThirdPersonCamera, Field14C) == (sizeof(void*) == 4 ? 0x14c : 0x160), "TP +0x14c");
+static_assert(offsetof(FThirdPersonCamera, Field154) == (sizeof(void*) == 4 ? 0x154 : 0x168), "TP +0x154");
+static_assert(offsetof(FThirdPersonCamera, TargetOrientB) == (sizeof(void*) == 4 ? 0x17c : 0x190), "TP +0x17c");
+static_assert(offsetof(FThirdPersonCamera, PrevAngularRate) == (sizeof(void*) == 4 ? 0x1ac : 0x1c0), "TP +0x1ac");
+static_assert(offsetof(FThirdPersonCamera, TargetOrientA) == (sizeof(void*) == 4 ? 0x1b0 : 0x1c4), "TP +0x1b0");
+static_assert(offsetof(FThirdPersonCamera, AngularAcceleration) == (sizeof(void*) == 4 ? 0x1d4 : 0x1e8), "TP +0x1d4");
+static_assert(offsetof(FThirdPersonCamera, TurnLookAheadSlerpAmount) == (sizeof(void*) == 4 ? 0x1e8 : 0x1fc), "TP +0x1e8");
+static_assert(offsetof(FThirdPersonCamera, UpAxis) == (sizeof(void*) == 4 ? 0x204 : 0x218), "TP +0x204");
+static_assert(offsetof(FThirdPersonCamera, Field210) == (sizeof(void*) == 4 ? 0x210 : 0x224), "TP +0x210");
+static_assert(offsetof(FThirdPersonCamera, bInitialised) == (sizeof(void*) == 4 ? 0x214 : 0x228), "TP +0x214");
 
-static_assert(offsetof(FThirdPersonCamera, bCameraLevelEnabled) == 0x13c, "TP +0x13c");
-static_assert(offsetof(FThirdPersonCamera, ResetOrient) == 0x158, "TP +0x158");
-static_assert(offsetof(FThirdPersonCamera, LevelAxis) == 0x1a0, "TP +0x1a0");
-static_assert(offsetof(FThirdPersonCamera, PrevSpeed) == 0x1ec, "TP +0x1ec");
-static_assert(offsetof(FThirdPersonCamera, LookAheadMultiplier) == 0x1f0, "TP +0x1f0");
-static_assert(offsetof(FThirdPersonCamera, AccelerationLimit) == 0x1f4, "TP +0x1f4");
-static_assert(offsetof(FThirdPersonCamera, SmoothedSpeed) == 0x1f8, "TP +0x1f8");
-static_assert(offsetof(FThirdPersonCamera, SpeedSlack) == 0x1fc, "TP +0x1fc");
-static_assert(offsetof(FThirdPersonCamera, TurnRateScale) == 0x200, "TP +0x200");
+static_assert(offsetof(FThirdPersonCamera, bCameraLevelEnabled) == (sizeof(void*) == 4 ? 0x13c : 0x150), "TP +0x13c");
+static_assert(offsetof(FThirdPersonCamera, ResetOrient) == (sizeof(void*) == 4 ? 0x158 : 0x16c), "TP +0x158");
+static_assert(offsetof(FThirdPersonCamera, LevelAxis) == (sizeof(void*) == 4 ? 0x1a0 : 0x1b4), "TP +0x1a0");
+static_assert(offsetof(FThirdPersonCamera, PrevSpeed) == (sizeof(void*) == 4 ? 0x1ec : 0x200), "TP +0x1ec");
+static_assert(offsetof(FThirdPersonCamera, LookAheadMultiplier) == (sizeof(void*) == 4 ? 0x1f0 : 0x204), "TP +0x1f0");
+static_assert(offsetof(FThirdPersonCamera, AccelerationLimit) == (sizeof(void*) == 4 ? 0x1f4 : 0x208), "TP +0x1f4");
+static_assert(offsetof(FThirdPersonCamera, SmoothedSpeed) == (sizeof(void*) == 4 ? 0x1f8 : 0x20c), "TP +0x1f8");
+static_assert(offsetof(FThirdPersonCamera, SpeedSlack) == (sizeof(void*) == 4 ? 0x1fc : 0x210), "TP +0x1fc");
+static_assert(offsetof(FThirdPersonCamera, TurnRateScale) == (sizeof(void*) == 4 ? 0x200 : 0x214), "TP +0x200");
 
 
 // FUN_005187d0. Opens the cockpit ini and validates it; returns false when the file is missing

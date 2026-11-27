@@ -114,25 +114,10 @@ bool TurretCameraComputeView(FTurretCamera* Cam, float* Out12, float DeltaSecond
     // update) is never read.
     FHudCamera* const Hud = (FHudCamera*)Cam;
 
-    // 0x0051a7d6..0x0051a82b: the watcher at +0xc0 and the object (watcher - 8), read twice,
-    // then its +0xc'd pointer's +0x4 and the ship mask 0x503 -- any miss answers true.
-    {
-        const unsigned char* const Held =
-            reinterpret_cast<const unsigned char*>(Hud->Watched.target());
-        if (Held == nullptr || Held - 8 == nullptr)
-            return true;
-        const unsigned char* const Plus0c = Held - 8 + 0xc;
-        if (Plus0c == nullptr)
-            return true;
-        CEqObj* const EqObj = *reinterpret_cast<CEqObj* const*>(Plus0c + 4);
-        if (EqObj == nullptr ||
-            (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) != 0x503u)
-            return true;
-    }
+    IObjRW* const Object = GameCameraGetTarget(Hud);
+    if (CameraShipOf(Object) == nullptr)
+        return true;
 
-    // 0x0051a831..0x0051a84a: the ship's transform (slot 0xc); its rotation is read through this
-    // pointer below.
-    IObjRW* const Object = static_cast<IObjRW*>(GameCameraGetTarget((FGameCamera*)Hud));
     const float* const ShipRot = &Object->get_transform().Rotation.E[0][0];
 
     // 0x0051a84c..0x0051a943: this frame's yaw (stack float) and pitch (kept on the FPU).
@@ -273,7 +258,7 @@ bool TurretCameraComputeView(FTurretCamera* Cam, float* Out12, float DeltaSecond
                                              *reinterpret_cast<FVector const*>(Cam->Tether));
 
     // 0x0051ab7d..0x0051abd5: the watcher re-read, the object's position (slot 0) added.
-    IObjRW* const Again = static_cast<IObjRW*>(GameCameraGetTarget((FGameCamera*)Hud));
+    IObjRW* const Again = GameCameraGetTarget(Hud);
     Vector const& ShipPos = Again->get_position();
 
     // 0x0051abd9..0x0051ac04: {orientation, position} out; 0x0051ac09 answers false.

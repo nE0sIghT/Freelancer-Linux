@@ -45,7 +45,6 @@ namespace
     const char kCockpitCpp[] = "E:\\FL\\Scratch\\Source\\Client\\space\\Cockpit.cpp";
 
     // A BaseWatcher holds the Watchable eight bytes into the client object.
-    const int kWatchableOffset = 8;
 
     // FUN_00518f20's constants, every one read out of the exe.
     const float  kMinDeltaTime = 9.999999747378752e-06f;   // .rdata 0x005d7e84
@@ -189,29 +188,14 @@ namespace
         View12[8] = 1.0f;
     }
 
-    // The watcher, and the object behind it (watcher - 8, null when there is none) -- retail
-    // re-reads +0xc0 each time it needs the object.
     IObjRW* WatchedObject(FThirdPersonCamera* Cam)
     {
-        return static_cast<IObjRW*>(GameCameraGetTarget((FGameCamera*)Cam));
+        return GameCameraGetTarget(Cam);
     }
 
-    // The watcher chain every solver entry tests: watcher, watcher - 8, its +0xc'd pointer's
-    // +0x4 (ObjRW + 0x10) and the ship class mask 0x503 at CObject + 0x4c.
-    CEqObj* WatchedShip(FThirdPersonCamera* Cam)
+    CShip* WatchedShip(FThirdPersonCamera* Cam)
     {
-        const unsigned char* const Held =
-            reinterpret_cast<const unsigned char*>(Cam->Watched.target());
-        if (Held == nullptr || Held - kWatchableOffset == nullptr)
-            return nullptr;
-        const unsigned char* const Plus0c = Held - kWatchableOffset + 0xc;
-        if (Plus0c == nullptr)
-            return nullptr;
-        CEqObj* const EqObj = *reinterpret_cast<CEqObj* const*>(Plus0c + 4);
-        if (EqObj == nullptr ||
-            (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) != 0x503u)
-            return nullptr;
-        return EqObj;
+        return CameraShipOf(WatchedObject(Cam));
     }
 }
 
@@ -241,15 +225,7 @@ bool ThirdPersonCameraOnEvent(FThirdPersonCamera* Cam, unsigned MsgId)
     // 0x0051a1cd..0x0051a1d5: flip +0x13c (face + 0x44).
     Cam->bCameraLevelEnabled = (Cam->bCameraLevelEnabled == 0) ? 1 : 0;
 
-    // 0x0051a1d8..0x0051a1fc: the watched object (face - 0x38 = +0xc0, minus eight, null when
-    // there is none) -> GetBehaviorManager -> update_level_camera(flag) when there is a manager.
-    const unsigned char* const Held =
-        reinterpret_cast<const unsigned char*>(Cam->Watched.target());
-    IObjRW* const Target =
-        (Held != nullptr)
-            ? reinterpret_cast<IObjRW*>(const_cast<unsigned char*>(Held - kWatchableOffset))
-            : nullptr;
-    IBehaviorManager* const Manager = GetBehaviorManager(Target);
+    IBehaviorManager* const Manager = GetBehaviorManager(WatchedObject(Cam));
     if (Manager != nullptr)
         Manager->update_level_camera(Cam->bCameraLevelEnabled != 0);
     return true;
@@ -362,9 +338,7 @@ void ThirdPersonCameraAttach(FThirdPersonCamera* Cam, void* Object)
     Cam->Field150 = 0.0f;
     Cam->Field154 = 0.0f;
 
-    const unsigned char* const Held =
-        reinterpret_cast<const unsigned char*>(Cam->Watched.target());
-    if (Held != nullptr && Held - kWatchableOffset != nullptr)
+    if (!GameCameraHasNoTarget(Cam))
     {
         // 0x00518b30..0x00518bc3: with a client ship, the camera block of its archetype's
         // companion (CObject::get_archetype, Root + 0x04, the block at + 0x68) -- retail reads
@@ -440,9 +414,7 @@ void ThirdPersonCameraAttach(FThirdPersonCamera* Cam, void* Object)
     }
 
     // 0x00518d3b..0x00518d4e: the watcher tested again.
-    const unsigned char* const HeldAgain =
-        reinterpret_cast<const unsigned char*>(Cam->Watched.target());
-    if (HeldAgain == nullptr || HeldAgain - kWatchableOffset == nullptr)
+    if (GameCameraHasNoTarget(Cam))
     {
         // 0x00518e00..0x00518e20: Cockpit.cpp line 0x3c9, through the import, unguarded.
         FDUMP(0x100001, "%s(%d) : *** ERROR: %s", kCockpitCpp, 0x3c9,
@@ -687,13 +659,10 @@ bool ThirdPersonCameraSolve(FThirdPersonCamera* Cam, float* Out12, float DeltaSe
             // 0x0051952d..0x005195c0: in the Ship Gameobj's +0x158 states 2 or 3 (the object is
             // tested but not its class), an up other than exactly (0, 1, 0) -- a NaN counts as
             // other -- is replaced by it and pushed to the manager.
-            const unsigned char* const Held =
-                reinterpret_cast<const unsigned char*>(Cam->Watched.target());
-            if (Held != nullptr && Held - kWatchableOffset != nullptr)
+            IObjRW* const Held = WatchedObject(Cam);
+            if (Held != nullptr)
             {
-                FClientShipGameobj* const ShipGo = static_cast<FClientShipGameobj*>(
-                    dynamic_cast<FClientGameobj*>(reinterpret_cast<IObjInspect*>(
-                        const_cast<unsigned char*>(Held - kWatchableOffset))));
+                auto* const ShipGo = static_cast<FClientShipGameobj*>(dynamic_cast<FClientGameobj*>(Held));
                 const int State = ShipGo->Field_0x158;
                 if ((State == 2 || State == 3) &&
                     (V14[0] != 0.0f || V14[1] != 1.0f || V14[2] != 0.0f))

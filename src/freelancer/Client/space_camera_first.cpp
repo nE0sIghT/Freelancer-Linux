@@ -192,7 +192,7 @@ void FirstPersonCameraAttach(FFirstPersonCamera* Cam, void* Object)
 
     FSpaceCamera* const Space = SpaceCameraOf((FHudCamera*)Cam);
 
-    IObjRW* const Watched = static_cast<IObjRW*>(GameCameraGetTarget((FGameCamera*)Cam));
+    IObjRW* const Watched = GameCameraGetTarget(Cam);
     if (Watched != nullptr)
     {
         IObjInspect* const Inspect = Watched;
@@ -232,7 +232,7 @@ void FirstPersonCameraAttach(FFirstPersonCamera* Cam, void* Object)
     }
 
     // 0x00517a04: the watcher is tested again.
-    IObjRW* const Again = static_cast<IObjRW*>(GameCameraGetTarget((FGameCamera*)Cam));
+    IObjRW* const Again = GameCameraGetTarget(Cam);
     if (Again != nullptr)
     {
         I3DMathEngine* const Math = FirstPersonMathEngine();
@@ -282,33 +282,9 @@ void FirstPersonCameraUpdate(FFirstPersonCamera* Cam, float DeltaSeconds)
     FHudCamera* const Hud = (FHudCamera*)Cam;
     FSpaceCamera* const Space = SpaceCameraOf(Hud);
 
-    // 0x00517ba9..0x00517be5: only with a watched client ship -- watcher - 8, its +0xc'd
-    // pointer's +0x4, CObject mask 0x503.
-    bool bShip = false;
+    IObjRW* const Object = GameCameraGetTarget(Hud);
+    if (CameraShipOf(Object) != nullptr)
     {
-        unsigned char* const Held = const_cast<unsigned char*>(
-            reinterpret_cast<const unsigned char*>(Hud->Watched.target()));
-        if (Held != nullptr)
-        {
-            unsigned char* const Object = Held - 8;
-            if (Object != nullptr)
-            {
-                unsigned char* const Plus0c = Object + 0xc;
-                if (Plus0c != nullptr)
-                {
-                    CEqObj* const EqObj = *reinterpret_cast<CEqObj**>(Plus0c + 4);
-                    if (EqObj != nullptr &&
-                        (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
-                        bShip = true;
-                }
-            }
-        }
-    }
-
-    if (bShip)
-    {
-        IObjRW* const Object = static_cast<IObjRW*>(GameCameraGetTarget((FGameCamera*)Hud));
-
         // 0x00517c01: the ship's transform (slot 0xc); its rotation is read through this pointer
         // for the rest of the function.
         Transform const& ShipXform = Object->get_transform();
@@ -506,12 +482,7 @@ void FirstPersonCameraSceneDraw(FFirstPersonCamera* Cam, unsigned LayerFlags, un
     FHudCamera* const Hud = (FHudCamera*)Cam;
     FSpaceCamera* const Space = SpaceCameraOf(Hud);
 
-    // 0x00518426..0x00518439: the watcher at +0xc0 set, and the object (watcher - 8) non-null.
-    const unsigned char* const Held =
-        reinterpret_cast<const unsigned char*>(Hud->Watched.target());
-    if (Held == nullptr)
-        return;
-    if (Held - 8 == nullptr)
+    if (GameCameraHasNoTarget(Hud))
         return;
 
     // 0x0051843f..0x0051844a: FUN_0051c200(LayerFlags, Param2).

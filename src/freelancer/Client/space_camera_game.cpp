@@ -65,18 +65,6 @@ const float kGameCameraDefaultHalfFovXDeg = 35.0f;   // the literal 0x420c0000
 
 namespace
 {
-    CEqObj* GetShipObject(IObjRW* Object)
-    {
-        if (Object == nullptr)
-            return nullptr;
-
-        CObject* const Hull = static_cast<IObjInspectImpl*>(Object)->Object;
-        if (Hull == nullptr || (static_cast<unsigned>(Hull->ObjectClass) & 0x503u) != 0x503u)
-            return nullptr;
-
-        return static_cast<CEqObj*>(Hull);
-    }
-
     // .rdata 0x005dbfe8, the source path FUN_0051b4b0 / FUN_0051b500 hand FUN_00422610.
     const char kGamecamCpp[] = "E:\\FL\\Scratch\\Source\\Client\\space\\Gamecam.cpp";
 
@@ -332,6 +320,18 @@ bool GameCameraHasNoTarget(const FGameCamera* Cam)
 IObjRW* GameCameraGetTarget(const FGameCamera* Cam)
 {
     return ObjRwFromWatchable(const_cast<Watchable*>(Cam->Watched.target()));
+}
+
+CShip* CameraShipOf(IObjRW* Object)
+{
+    if (Object == nullptr)
+        return nullptr;
+
+    CObject* const Hull = static_cast<IObjInspectImpl*>(Object)->Object;
+    if (Hull == nullptr || (static_cast<unsigned>(Hull->ObjectClass) & 0x503u) != 0x503u)
+        return nullptr;
+
+    return static_cast<CShip*>(Hull);
 }
 
 bool GameCameraActivate(FGameCamera* Cam, const int* ViewRect4)
@@ -661,7 +661,7 @@ namespace
         // 0x0051ceb1..0x0051cef9: pass 3 -- the radar range: the player ship's first scanner
         // (CEquipManager::FindFirst(0x80000) on CShip + 0xe4, the ship pointer unchecked) or the
         // .data default.
-        CEqObj* const PlayerShip = GetShipObject(Player);
+        CEqObj* const PlayerShip = CameraShipOf(Player);
         float RadarRange = kDefaultRadarRange;
         CEquip* const Scanner = PlayerShip->EquipManager.FindFirst(0x80000);
         if (Scanner != nullptr)
@@ -679,7 +679,7 @@ namespace
 
             // 0x0051cf39..0x0051cf6f: its ship (mask 0x503, else null -- read unchecked); only
             // while CEqObj +0x140 is below 1.0f (TEST AH,1 / JZ: a NaN passes).
-            CEqObj* const Ship = GetShipObject(Go);
+            CEqObj* const Ship = CameraShipOf(Go);
             if (Ship->CloakPercent >= 1.0f)
                 continue;
 
@@ -720,7 +720,7 @@ void HudCameraUpdate(FHudCamera* Cam, float DeltaSeconds)
     // FUN_0051d070 (slot 0x6c, thiscall RET 4).
     //
     // 0x0051d07b..0x0051d0b2: get the ship hull of the watched client object.
-    CEqObj* const Ship = GetShipObject(GameCameraGetTarget(Cam));
+    CEqObj* const Ship = CameraShipOf(GameCameraGetTarget(Cam));
 
     // 0x0051d0b4..0x0051d109: with a ship, control exclusion 4 (cinematic) drives the cursor
     // latch and the letterbox. Excluded: unless the local server tick is held (FUN_0042d730),
