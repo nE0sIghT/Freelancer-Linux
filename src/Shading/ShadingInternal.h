@@ -549,7 +549,7 @@ struct FTexBlock
 {
     const char* Name;           // +0
     int TextureId;              // +4
-    unsigned long Handle;       // +8  TexLib +0x70 writes 5 dwords from here
+    unsigned long Handle;       // Native texture handle.
     float Uv0;                  // +C
     float Uv1;                  // +10
     float Uv2;                  // +14
@@ -561,15 +561,17 @@ struct FTexBlock
     unsigned char Pad29[3];
 };
 
-static_assert(sizeof(FTexBlock) == 0x2C, "FTexBlock stride 0x2C");
+static_assert(offsetof(FTexBlock, Handle) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(sizeof(FTexBlock) == (sizeof(void*) == 4 ? 0x2C : 0x48));
 
 // Serialized frame first word selects a canonical child, never a GPU handle.
 struct FTextureFrame
 {
-    unsigned long ChildIndex;
+    std::uint32_t ChildIndex;
     float Uv[4];
 };
 static_assert(sizeof(FTextureFrame) == 0x14, "Texture frame file payload");
+static_assert(offsetof(FTextureFrame, Uv) == 4);
 
 // Canonical name record: own GPU handle, frame descriptors and child pointers.
 // Playback state is independently owned by FTexturePlayback in TextureLibrary.h.

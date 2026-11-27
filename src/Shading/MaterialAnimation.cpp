@@ -86,13 +86,13 @@ static void ParseMaKeys(void* FileSystem, FMaKeyBlock* Block)
     IFileSystem* Fs = AsFileSystem(FileSystem);
     FFileSystemDesc Desc;
     unsigned long BytesRead;
-    unsigned long Scalar;
+    std::uint32_t Scalar;
     InitializeMaFileDesc(&Desc, "MACount");
     int Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
-        const int ReadResult = Fs->Read(Handle, &Scalar, 4, &BytesRead, 0);
-        if (ReadResult != 0 && BytesRead == 4)
+        const int ReadResult = Fs->Read(Handle, &Scalar, sizeof(Scalar), &BytesRead, 0);
+        if (ReadResult != 0 && BytesRead == sizeof(Scalar))
             Block->Count = Scalar;
         Fs->CloseFile(Handle);
     }
@@ -103,8 +103,8 @@ static void ParseMaKeys(void* FileSystem, FMaKeyBlock* Block)
     Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
-        const int ReadResult = Fs->Read(Handle, &Scalar, 4, &BytesRead, 0);
-        if (ReadResult != 0 && BytesRead == 4)
+        const int ReadResult = Fs->Read(Handle, &Scalar, sizeof(Scalar), &BytesRead, 0);
+        if (ReadResult != 0 && BytesRead == sizeof(Scalar))
             Block->Flags = Scalar;
         Fs->CloseFile(Handle);
     }

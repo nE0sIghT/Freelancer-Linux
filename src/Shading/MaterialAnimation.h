@@ -28,9 +28,9 @@ public:
     unsigned long RefCount; // +18
 };
 
-static_assert(offsetof(FImaData, NameCrc) == 0x04, "IMAData CRC +4");
-static_assert(offsetof(FImaData, Keys) == 0x08, "IMAData keys +8");
-static_assert(offsetof(FImaData, RefCount) == 0x18, "IMAData ref +18");
+static_assert(offsetof(FImaData, NameCrc) == sizeof(void*));
+static_assert(offsetof(FImaData, Keys) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(FImaData, RefCount) == (sizeof(void*) == 4 ? 0x18 : 0x28));
 
 class FImaInstance final : public IImaInstance
 {
@@ -56,12 +56,12 @@ public:
     unsigned long RefCount; // +18
 };
 
-static_assert(offsetof(FImaInstance, Data) == 0x04, "IMAInstance data +4");
-static_assert(offsetof(FImaInstance, Time) == 0x08, "IMAInstance time +8");
-static_assert(offsetof(FImaInstance, Frame) == 0x0C, "IMAInstance frame +C");
-static_assert(offsetof(FImaInstance, Next) == 0x10, "IMAInstance next +10");
-static_assert(offsetof(FImaInstance, Prev) == 0x14, "IMAInstance prev +14");
-static_assert(offsetof(FImaInstance, RefCount) == 0x18, "IMAInstance ref +18");
+static_assert(offsetof(FImaInstance, Data) == sizeof(void*));
+static_assert(offsetof(FImaInstance, Time) == 2 * sizeof(void*));
+static_assert(offsetof(FImaInstance, Frame) == (sizeof(void*) == 4 ? 0x0C : 0x18));
+static_assert(offsetof(FImaInstance, Next) == (sizeof(void*) == 4 ? 0x10 : 0x20));
+static_assert(offsetof(FImaInstance, Prev) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(FImaInstance, RefCount) == (sizeof(void*) == 4 ? 0x18 : 0x30));
 
 class FMaterialAnimation;
 

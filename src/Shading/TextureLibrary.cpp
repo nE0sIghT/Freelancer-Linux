@@ -222,18 +222,18 @@ namespace
 
     struct FTextureFormatChannel
     {
-        unsigned long BitCount;
-        unsigned long Mask;
-        unsigned long Shift;
-        unsigned long ExpansionShift;
+        std::uint32_t BitCount;
+        std::uint32_t Mask;
+        std::uint32_t Shift;
+        std::uint32_t ExpansionShift;
     };
 
     // Full private DAT_06ed5230 record, including masks and shifts. This is
     // texture conversion data, not a VC6 container or a cross-DLL structure.
     struct FTextureFormatDescriptor
     {
-        unsigned long Id;
-        unsigned long BitsPerPixel;
+        std::uint32_t Id;
+        std::uint32_t BitsPerPixel;
         FTextureFormatChannel Red;
         FTextureFormatChannel Green;
         FTextureFormatChannel Blue;
@@ -783,8 +783,8 @@ GENRESULT FTextureLibrary::LoadLegacyTextureRecord(IFileSystem* RootFileSystem,
                                                   const char* Name, FTextureEntry** Out,
                                                   bool bRetain)
 {
-    unsigned long TextureCount = 0;
-    if (!ReadTextureProperty(TextureFileSystem, "Texture count", &TextureCount, 4))
+    std::uint32_t TextureCount = 0;
+    if (!ReadTextureProperty(TextureFileSystem, "Texture count", &TextureCount, sizeof(TextureCount)))
         return (GENRESULT)-8;
     std::vector<FTextureEntry*> Children;
     Children.reserve(TextureCount);
@@ -808,15 +808,15 @@ GENRESULT FTextureLibrary::LoadLegacyTextureRecord(IFileSystem* RootFileSystem,
     float StoredFramesPerSecond;
     if (ReadTextureProperty(TextureFileSystem, "FPS", &StoredFramesPerSecond, 4))
         FramesPerSecond = StoredFramesPerSecond;
-    unsigned long FrameCount = 0;
+    std::uint32_t FrameCount = 0;
     // Retail's late-property failures deliberately do not release earlier child refs.
-    if (!ReadTextureProperty(TextureFileSystem, "Frame count", &FrameCount, 4))
+    if (!ReadTextureProperty(TextureFileSystem, "Frame count", &FrameCount, sizeof(FrameCount)))
         return GR_GENERIC;
     FTextureFrame DefaultFrame = {};
     DefaultFrame.Uv[2] = 1.0f;
     DefaultFrame.Uv[3] = 1.0f;
     std::vector<FTextureFrame> Frames(FrameCount, DefaultFrame);
-    unsigned long FrameBytes = FrameCount * 20u;
+    unsigned long FrameBytes = FrameCount * static_cast<std::uint32_t>(sizeof(FTextureFrame));
     FFileSystemDesc RectDesc = MakeTextureDescriptor("Frame rects");
     const int RectHandle = TextureFileSystem->OpenByDesc(&RectDesc);
     if (RectHandle == -1)

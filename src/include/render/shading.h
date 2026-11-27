@@ -12,6 +12,7 @@
 #include "render/texture_frame.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 
 // Tagged DWORD payload with explicit string/component ownership.
@@ -271,13 +272,15 @@ static_assert(sizeof(FMaKey) == 0x10, "FMaKey 0x10");
 
 struct FMaKeyBlock
 {
-    unsigned long Count; // +0 MACount
-    unsigned long Flags; // +4 MAFlags
-    FMaDelta* Deltas;    // +8 MADeltas
-    FMaKey* Keys;        // +C MAKeys
+    std::uint32_t Count; // MACount
+    std::uint32_t Flags; // MAFlags
+    FMaDelta* Deltas;    // MADeltas
+    FMaKey* Keys;        // MAKeys
 };
 
-static_assert(offsetof(FMaKeyBlock, Keys) == 0x0C, "key block +C");
+static_assert(offsetof(FMaKeyBlock, Deltas) == 8);
+static_assert(offsetof(FMaKeyBlock, Keys) == 8 + sizeof(void*));
+static_assert(sizeof(FMaKeyBlock) == 8 + 2 * sizeof(void*));
 
 class IImaData : public IDAComponent
 {
