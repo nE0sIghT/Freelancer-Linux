@@ -898,7 +898,7 @@ public:
     // Listing barrel 0x34: hp instance, HardpointInfo 3x3 @ +0x04, pos @ +0x28.
     struct Barrel
     {
-        int EngineIndex;              // +0x00  -1 unused
+        long EngineIndex;             // Engine instance, -1 when unbound
         Matrix Orient;                // +0x04
         Vector Position;              // +0x28
     };
@@ -935,12 +935,13 @@ public:
     Barrel Barrels[8];                    // +0x54  8 * 0x34
 };
 
-static_assert(sizeof(CELauncher::Barrel) == 0x34, "CELauncher::Barrel sizeof 0x34");
-static_assert(offsetof(CELauncher::Barrel, Position) == 0x28, "CELauncher::Barrel+0x28");
-static_assert(sizeof(CELauncher) == 0x1F4, "CELauncher sizeof 0x1F4");
-static_assert(offsetof(CELauncher, Projectile) == 0x4c, "CELauncher+0x4c projectile");
-static_assert(offsetof(CELauncher, RefireElapsed) == 0x50, "CELauncher+0x50 refire");
-static_assert(offsetof(CELauncher, Barrels) == 0x54, "CELauncher+0x54 barrels");
+static_assert(offsetof(CELauncher::Barrel, Orient) == sizeof(long));
+static_assert(sizeof(CELauncher::Barrel) == (sizeof(void*) == 4 ? 0x34 : 0x38));
+static_assert(offsetof(CELauncher::Barrel, Position) == (sizeof(void*) == 4 ? 0x28 : 0x2c));
+static_assert(sizeof(CELauncher) == (sizeof(void*) == 4 ? 0x1F4 : 0x248));
+static_assert(offsetof(CELauncher, Projectile) == (sizeof(void*) == 4 ? 0x4c : 0x78));
+static_assert(offsetof(CELauncher, RefireElapsed) == (sizeof(void*) == 4 ? 0x50 : 0x80));
+static_assert(offsetof(CELauncher, Barrels) == (sizeof(void*) == 4 ? 0x54 : 0x88));
 
 // Listing CEGun operator_new(0x270). Type 0x80. Fire JMP CELauncher::Fire; CanFire adds cone.
 // Seeker==2 lock: BaseWatcher at +0x250 (Watchable* = CSimple+0x9c), subid +0x258,
@@ -1074,15 +1075,15 @@ static_assert(offsetof(CEGun::JointChannel, bLimited) == (sizeof(void*) == 4 ? 0
 static_assert(offsetof(CEGun::JointChannel, Desired) == (sizeof(void*) == 4 ? 0x10 : 0x1c));
 static_assert(offsetof(CEGun::JointChannel, Current) == (sizeof(void*) == 4 ? 0x14 : 0x20));
 static_assert(offsetof(CEGun::JointChannel, bSettled) == (sizeof(void*) == 4 ? 0x18 : 0x24));
-static_assert(sizeof(CEGun) == (sizeof(void*) == 4 ? 0x270 : 0x2c8));
-static_assert(offsetof(CEGun, Yaw) == (sizeof(void*) == 4 ? 0x1f4 : 0x228));
-static_assert(offsetof(CEGun, Pitch) == (sizeof(void*) == 4 ? 0x210 : 0x250));
-static_assert(offsetof(CEGun, TurretFrame) == (sizeof(void*) == 4 ? 0x22c : 0x278));
-static_assert(offsetof(CEGun, LockWatcher) == (sizeof(void*) == 4 ? 0x250 : 0x2a0));
-static_assert(offsetof(CEGun, LockSubId) == (sizeof(void*) == 4 ? 0x258 : 0x2b0));
-static_assert(offsetof(CEGun, TargetPoint) == (sizeof(void*) == 4 ? 0x25c : 0x2b4));
-static_assert(offsetof(CEGun, TargetPointAge) == (sizeof(void*) == 4 ? 0x268 : 0x2c0));
-static_assert(offsetof(CEGun, LockElapsed) == (sizeof(void*) == 4 ? 0x26c : 0x2c4));
+static_assert(sizeof(CEGun) == (sizeof(void*) == 4 ? 0x270 : 0x2e8));
+static_assert(offsetof(CEGun, Yaw) == (sizeof(void*) == 4 ? 0x1f4 : 0x248));
+static_assert(offsetof(CEGun, Pitch) == (sizeof(void*) == 4 ? 0x210 : 0x270));
+static_assert(offsetof(CEGun, TurretFrame) == (sizeof(void*) == 4 ? 0x22c : 0x298));
+static_assert(offsetof(CEGun, LockWatcher) == (sizeof(void*) == 4 ? 0x250 : 0x2c0));
+static_assert(offsetof(CEGun, LockSubId) == (sizeof(void*) == 4 ? 0x258 : 0x2d0));
+static_assert(offsetof(CEGun, TargetPoint) == (sizeof(void*) == 4 ? 0x25c : 0x2d4));
+static_assert(offsetof(CEGun, TargetPointAge) == (sizeof(void*) == 4 ? 0x268 : 0x2e0));
+static_assert(offsetof(CEGun, LockElapsed) == (sizeof(void*) == 4 ? 0x26c : 0x2e4));
 
 class CEShield;
 
@@ -1670,7 +1671,7 @@ protected:
     virtual FireResult CanFire(Vector const& Target) const override;
 };
 
-static_assert(sizeof(CEMineDropper) == 500, "CEMineDropper sizeof 500");
+static_assert(sizeof(CEMineDropper) == sizeof(CELauncher));
 
 class COMMON_API CECounterMeasureDropper : public CELauncher
 {
@@ -1697,7 +1698,7 @@ public:
     Archetype::CounterMeasure const* CounterMeasureArch();
 };
 
-static_assert(sizeof(CECounterMeasureDropper) == 500, "CECounterMeasureDropper sizeof 500");
+static_assert(sizeof(CECounterMeasureDropper) == sizeof(CELauncher));
 
 class COMMON_API CELightEquip : public CExternalEquip
 {

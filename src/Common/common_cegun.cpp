@@ -1082,8 +1082,8 @@ bool CEGun::ComputeTgtLeadPosition(Vector& Out) const
     // called unconditionally. Non-null: that CObject's WorldPosition (+0x2c, a field read) and
     // its vtable +0x54 get_velocity(); null (06298d1f): the owner's (+0x4) WorldPosition and
     // get_velocity(). Each difference is rounded to float (FSTP).
-    CObject* Shooter = (CObject*)(DALib::Engine->GetInstanceUserData(
-        (void*)((long)(Barrels[0].EngineIndex))));
+    auto* Shooter = static_cast<CObject*>(
+        DALib::Engine->GetInstanceUserData(reinterpret_cast<void*>(Barrels[0].EngineIndex)));
     if (Shooter == nullptr)
         Shooter = Owner;
     Vector RelPos;

@@ -217,7 +217,7 @@ bool CELauncher::Connect(char const* HpName)
                   0x6f, Arch->DaArchetype.Value);
             return false;
         }
-        Barrels[Barrel].EngineIndex = (int)(Found);
+        Barrels[Barrel].EngineIndex = Found;
         memcpy(&Barrels[Barrel].Orient, &Info.Orient, sizeof(Matrix));
         memcpy(&Barrels[Barrel].Position, &Info.Position, sizeof(Vector));
     }
