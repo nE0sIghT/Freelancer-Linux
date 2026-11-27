@@ -136,8 +136,8 @@ python3 linux/tools/bookworm_appimage_inputs.py --architecture "$arch" \
 
 Pass `--host-allowlist linux/appimage/bookworm-host-libraries.txt` and
 `--max-glibc-version 2.36` to both staging and packaging. The system supplies
-glibc and the compiler runtimes used by host graphics drivers. SDL still
-loads the desktop's video and audio backends at runtime.
+glibc, compiler runtimes and the Wayland libraries shared with its graphics
+drivers. SDL loads the desktop's video and audio backends at runtime.
 
 An example of a hand-written dependency list follows.
 

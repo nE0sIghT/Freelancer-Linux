@@ -8,3 +8,7 @@ libm.so.6
 libpthread.so.0
 librt.so.1
 libstdc++.so.6
+
+# The host Wayland clients are shared with its EGL/Vulkan drivers.
+libwayland-client.so.0
+libwayland-cursor.so.0
