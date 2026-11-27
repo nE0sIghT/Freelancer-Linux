@@ -36,6 +36,9 @@ struct FFormation;            // Encounters.h (TU31)
 // anything above 0x19 give null); returns *Out != null.
 bool __cdecl CreateObjListDirective(int Type, FObjListDirective** Out);
 
+// The directive argument sent with the NPC's comm-line-complete message (0x1006).
+unsigned int ObjListCommDoneArgument(FObjListDirective& Directive);
+
 // FUN_06f25260 (cdecl; callers TU38 06f107b7, 06f18296): one [ObjList] section. *OutNickname
 // = CreateID("") first, then the "nickname" key; every directive key appends a new directive
 // (its Name = the whole line, then its Parse) to List, which holds one reference on it.
@@ -367,20 +370,16 @@ public:
     pub::AI::DirectiveTractorBeamOp Op;              // +0x10c
 };
 
-// Retail reads some directive members by raw offset, choosing the offset only by the
-// directive's GetType() code (the NPC ship's comm-line-done FUN_06f34100: 3/4/5 -> +0x17c,
-// 7 -> +0x10c, 8/9 -> +0x1c8). GetType 5 is shared by GotoVec, Guide and GuideShip (all
-// three vtables' slot +0x14 are 06ee99a0), so the +0x17c read also lands on the Guide ops'
-// GotoParams.Field_64. These asserts pin the offsets that read depends on.
-static_assert(offsetof(FObjListGotoShip, Field_0x17c) == 0x17c, "GotoShip +0x17c");
-static_assert(offsetof(FObjListGotoSpline, Field_0x17c) == 0x17c, "GotoSpline +0x17c");
-static_assert(offsetof(FObjListGotoVec, Field_0x17c) == 0x17c, "GotoVec +0x17c");
-static_assert(offsetof(FObjListFollow, Field_0x10c) == 0x10c, "Follow +0x10c");
+// Host locations of the fields carried by the comm-line-complete message.
+static_assert(offsetof(FObjListGotoShip, Field_0x17c) == (sizeof(void*) == 4 ? 0x17c : 0x188));
+static_assert(offsetof(FObjListGotoSpline, Field_0x17c) == (sizeof(void*) == 4 ? 0x17c : 0x188));
+static_assert(offsetof(FObjListGotoVec, Field_0x17c) == (sizeof(void*) == 4 ? 0x17c : 0x188));
+static_assert(offsetof(FObjListFollow, Field_0x10c) == (sizeof(void*) == 4 ? 0x10c : 0x110));
 static_assert(offsetof(FObjListGuide, Op) + offsetof(pub::AI::DirectiveGuideOp, GotoParams) +
-                  offsetof(pub::AI::DirectiveGotoOp, Field_64) == 0x17c,
-              "Guide +0x17c is GotoParams.Field_64");
+                  offsetof(pub::AI::DirectiveGotoOp, Field_64) ==
+              (sizeof(void*) == 4 ? 0x17c : 0x188));
 static_assert(offsetof(FObjListGuideShip, Op) + offsetof(pub::AI::DirectiveGuideOp, GotoParams) +
-                  offsetof(pub::AI::DirectiveGotoOp, Field_64) == 0x17c,
-              "GuideShip +0x17c is GotoParams.Field_64");
-static_assert(offsetof(FObjListGuide, Field_0x1c8) == 0x1c8, "Guide +0x1c8");
-static_assert(offsetof(FObjListGuideShip, Field_0x1c8) == 0x1c8, "GuideShip +0x1c8");
+                  offsetof(pub::AI::DirectiveGotoOp, Field_64) ==
+              (sizeof(void*) == 4 ? 0x17c : 0x188));
+static_assert(offsetof(FObjListGuide, Field_0x1c8) == (sizeof(void*) == 4 ? 0x1c8 : 0x1e0));
+static_assert(offsetof(FObjListGuideShip, Field_0x1c8) == (sizeof(void*) == 4 ? 0x1c8 : 0x1e0));

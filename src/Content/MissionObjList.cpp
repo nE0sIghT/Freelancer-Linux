@@ -125,6 +125,41 @@ namespace
 // 0xb/0xc 0x110, 0xd/0xe 0x180, 0xf 0x124, 0x10 0x120, 0x11/0x12 0x10c, 0x13 0x16c, 0x14 0x124,
 // 0x15 0x124, 0x16 0x13c (FUN_06f25140), 0x19 0x120 (FUN_06f251b0); 0x17, 0x18 and > 0x19 ->
 // null. *Out = the object; returns it != null.
+unsigned int ObjListCommDoneArgument(FObjListDirective& Directive)
+{
+    switch (Directive.GetType())
+    {
+    case 3:
+        return static_cast<unsigned int>(static_cast<FObjListGotoShip&>(Directive).Field_0x17c);
+    case 4:
+        return static_cast<unsigned int>(static_cast<FObjListGotoSpline&>(Directive).Field_0x17c);
+    case 5:
+    {
+        // GotoVec, Guide and GuideShip all report 5. The guide directives supply
+        // the binary representation of GotoParams.Field_64 to the controller.
+        const float* Value;
+        if (const auto* Guide = dynamic_cast<const FObjListGuide*>(&Directive))
+            Value = &Guide->Op.GotoParams.Field_64;
+        else if (const auto* GuideShip = dynamic_cast<const FObjListGuideShip*>(&Directive))
+            Value = &GuideShip->Op.GotoParams.Field_64;
+        else
+            return static_cast<unsigned int>(static_cast<FObjListGotoVec&>(Directive).Field_0x17c);
+        unsigned int Bits;
+        static_assert(sizeof(Bits) == sizeof(*Value));
+        std::memcpy(&Bits, Value, sizeof(Bits));
+        return Bits;
+    }
+    case 7:
+        return static_cast<unsigned int>(static_cast<FObjListFollow&>(Directive).Field_0x10c);
+    case 8:
+        return static_cast<unsigned int>(static_cast<FObjListGuide&>(Directive).Field_0x1c8);
+    case 9:
+        return static_cast<unsigned int>(static_cast<FObjListGuideShip&>(Directive).Field_0x1c8);
+    default:
+        return 0;
+    }
+}
+
 bool __cdecl CreateObjListDirective(int Type, FObjListDirective** Out)
 {
     FObjListDirective* Directive = nullptr;

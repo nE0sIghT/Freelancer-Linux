@@ -27,21 +27,8 @@
 #include "common_server.h"
 #include "common_server_controller.h"
 
-#include <cstring>
-
 namespace
 {
-    // FUN_06f34100's read: the dword at a fixed byte offset of the directive, the offset
-    // chosen by its GetType() code alone (no cast in retail). MissionObjList.h pins every
-    // class's member at these offsets with static_asserts.
-    unsigned int ReadDirectiveDword(FObjListDirective const* Directive, size_t Offset)
-    {
-        unsigned int Value;
-        memcpy(&Value, reinterpret_cast<unsigned char const*>(Directive) + Offset,
-               sizeof(Value));
-        return Value;
-    }
-
     // Message 0x100e (ship_in_sights_event) to SpaceSupport.
     struct FNpcShipSightMsg
     {
@@ -835,7 +822,6 @@ bool FContentNpcShip::GetField1b1() const
 // the owning controller. Retail reads the raw offsets by type code, with no cast: GetType 5
 // is reported by GotoVec and also by the Guide / GuideShip directives (their vtables share
 // 06ee99a0), whose +0x17c is GotoParams.Field_64 (float bits); no directive reports 8 or 9.
-// The offsets are pinned in MissionObjList.h.
 void FContentNpcShip::OnCommLineDone()
 {
     --CommLinesLeft;
@@ -847,16 +833,7 @@ void FContentNpcShip::OnCommLineDone()
     Msg.Field_0x04 = 0;
     Msg.Field_0x08 = 1;
     if (!Directives.Items.empty())
-    {
-        FObjListDirective* First = Directives.Items.front();
-        int DirectiveType = First->GetType();
-        if (DirectiveType == 3 || DirectiveType == 4 || DirectiveType == 5)
-            Msg.Field_0x04 = ReadDirectiveDword(First, 0x17c);
-        else if (DirectiveType == 7)
-            Msg.Field_0x04 = ReadDirectiveDword(First, 0x10c);
-        else if (DirectiveType == 8 || DirectiveType == 9)
-            Msg.Field_0x04 = ReadDirectiveDword(First, 0x1c8);
-    }
+        Msg.Field_0x04 = ObjListCommDoneArgument(*Directives.Items.front());
     unsigned int Controller = ControllerId;
     pub::Controller::_SendMessage(Controller, pub::Controller::EMessage::Msg0x1006, &Msg);
 }
