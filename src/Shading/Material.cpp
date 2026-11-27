@@ -1724,7 +1724,7 @@ GENRESULT DACOM_API FMaterial::ResolveTextures(float /*Delta*/)
             if (Entry.TextureId == -1)
                 Entry.Handle = 0;
             else if (Entry.bSkipResolve == 0)
-                TexLib->GetFrame(Entry.TextureId, -1, &Entry.Handle);
+                TexLib->GetFrameHandle(Entry.TextureId, -1, &Entry.Handle);
         }
         // +0xC from the record base is record 1.Value, not Active.
         bAtmosphereReady = GetMaterialGlobalRecordValue(1) >= 1 ? 1 : 0;
@@ -1741,7 +1741,7 @@ GENRESULT DACOM_API FMaterial::ResolveTextures(float /*Delta*/)
         }
         if (Entry->bSkipResolve != 0)
             continue;
-        TexLib->GetFrame(Entry->TextureId, -1, &Entry->Handle);
+        TexLib->GetFrameHandle(Entry->TextureId, -1, &Entry->Handle);
     }
     if (BindKind == BindDcDtEt)
         bSecondaryTextureEnabled = GetMaterialGlobalRecordValue(2) >= 1;
@@ -2771,7 +2771,7 @@ GENRESULT __thiscall FMaterial::Setup()
                 if (Library->CreatePlaybackGroup(Record, &Block->TextureId) >= 0 &&
                     Block->bSkipResolve != 0)
                 {
-                    Library->GetFrame(Block->TextureId, 0, &Block->Handle);
+                    Library->GetFrameHandle(Block->TextureId, 0, &Block->Handle);
                 }
                 Library->ReleaseTextureRecord(Record);
             }

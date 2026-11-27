@@ -179,8 +179,8 @@ bool NnMontageDrawTileAt(FButtonMontageTile const* Tile, float const* Position,
         return false;
 
     // 0x00559921..0x0055994e: frame 0 of the shape's texture record (handle, u0, v0, u1, v1).
-    unsigned long Frame[5];
-    DALib::TextureLib->GetTextureFrame(Tile->Shape->Texture, 0, Frame);
+    FTextureFrameResult Frame{};
+    DALib::TextureLib->GetTextureFrame(Tile->Shape->Texture, 0, &Frame);
 
     // 0x00559952..0x00559a20: the tile's square, inset by 1/256, mirrored per Mode.
     double const Inset = static_cast<double>(0.00390625f);   // DAT_005d748c
@@ -223,7 +223,7 @@ bool NnMontageDrawTileAt(FButtonMontageTile const* Tile, float const* Position,
         break;
     }
     if (bRect)
-        memcpy(&Frame[1], Rect, sizeof(Rect));
+        memcpy(Frame.Uv, Rect, sizeof(Frame.Uv));
 
     // 0x00559a24..0x00559a72: the "buttons" key, the batch node, the icon (the RGBA bytes as a
     // D3DCOLOR A:R:G:B).

@@ -1280,8 +1280,8 @@ void Win3DDrawFuzzyLine(FWin3DFuzzyLine const* Line)
 
     // 0x00423ce2..0x00423d31: frame 0 of the texture (ITextureLibrary2 +0x58), additive blend.
     float Cur[3] = {Line->Start[0], Line->Start[1], Line->Start[2]};
-    unsigned long Frame[5];
-    DALib::TextureLib->GetTextureFrame(Line->Texture, 0, Frame);
+    FTextureFrameResult Frame{};
+    DALib::TextureLib->GetTextureFrame(Line->Texture, 0, &Frame);
     Win3DEnable(kWin3DBlend);
     Win3DSetBlendFunc(kWin3DBlendOne, kWin3DBlendOne);
 
@@ -1335,7 +1335,7 @@ void Win3DDrawFuzzyLine(FWin3DFuzzyLine const* Line)
         float const SideQuad[3] = {SideWide[0] * Line->SideScale, SideWide[1] * Line->SideScale,
                                    SideWide[2] * Line->SideScale};
 
-        FuzzyEmitQuad(Frame[0], Mid, Along, SideQuad);
+        FuzzyEmitQuad(Frame.Handle, Mid, Along, SideQuad);
 
         // 0x0042416f..0x0042418e.
         Cur[0] = Next[0];
@@ -1448,8 +1448,8 @@ void Win3DDrawFuzzyArc(FWin3DFuzzyLine const* Line)
     // 0x0042340b..0x00423459: frame 0 of the texture, additive blend. No colour is set on this
     // path.
     float Cur[3] = {Line->Start[0], Line->Start[1], Line->Start[2]};
-    unsigned long Frame[5];
-    DALib::TextureLib->GetTextureFrame(Line->Texture, 0, Frame);
+    FTextureFrameResult Frame{};
+    DALib::TextureLib->GetTextureFrame(Line->Texture, 0, &Frame);
     Win3DEnable(kWin3DBlend);
     Win3DSetBlendFunc(kWin3DBlendOne, kWin3DBlendOne);
 
@@ -1514,7 +1514,7 @@ void Win3DDrawFuzzyArc(FWin3DFuzzyLine const* Line)
         float const SideQuad[3] = {Side[0] * kFuzzyArcQuadScale, Side[1] * kFuzzyArcQuadScale,
                                    Side[2] * kFuzzyArcQuadScale};
 
-        FuzzyEmitQuad(Frame[0], Mid, Along, SideQuad);
+        FuzzyEmitQuad(Frame.Handle, Mid, Along, SideQuad);
 
         // 0x004238f3..0x00423912.
         Cur[0] = Next[0];

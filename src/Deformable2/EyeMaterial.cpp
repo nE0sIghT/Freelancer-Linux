@@ -807,7 +807,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::ResolveTextures(float /*Delta*/)
         if (Row->Handle == -1)
             Row->Frame = 0;
         else if (Row->bSingleFrame == 0)
-            TextureLib->GetFrame(Row->Handle, -1, &Row->Frame);
+            TextureLib->GetFrameHandle(Row->Handle, -1, &Row->Frame);
         Index += 1;
     }
     return GR_OK;
@@ -1119,7 +1119,7 @@ GENRESULT __thiscall FEyeMaterialImpl::Setup()
                 Row->bSingleFrame = FrameCount == 1 ? 1 : 0;
                 if (Library->CreatePlaybackGroup(Texture, &Row->Handle) >= 0 &&
                     Row->bSingleFrame != 0)
-                    Library->GetFrame(Row->Handle, 0, &Row->Frame);
+                    Library->GetFrameHandle(Row->Handle, 0, &Row->Frame);
                 Library->ReleaseTextureRecord(Texture);
             }
         }

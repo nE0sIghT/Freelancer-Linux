@@ -1021,9 +1021,9 @@ namespace
         }
         else
         {
-            unsigned long Frame[5];
-            if (Texture.Library->GetTextureFrame(Texture.Record, 0, Frame) >= 0)
-                Handle = Frame[0];
+            FTextureFrameResult Frame{};
+            if (Texture.Library->GetTextureFrame(Texture.Record, 0, &Frame) >= 0)
+                Handle = Frame.Handle;
         }
         if (Handle == 0)
             return (GENRESULT)-1;

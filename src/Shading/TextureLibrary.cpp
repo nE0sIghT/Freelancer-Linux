@@ -1438,16 +1438,12 @@ void FTextureLibrary::AddRefEntryRecursive(FTextureEntry* Entry)
         AddRefEntryRecursive(Entry->Children[Index]);
 }
 
-static void WriteEmptyFrame(unsigned long* Out)
+static void WriteEmptyFrame(FTextureFrameResult* Out)
 {
-    Out[0] = 0;
-    Out[1] = 0;
-    Out[2] = 0;
-    Out[3] = 0x3f800000;
-    Out[4] = 0x3f800000;
+    *Out = {0, {0.0f, 0.0f, 1.0f, 1.0f}};
 }
 
-static GENRESULT ReadPlaybackFrame(FTexturePlayback* Playback, unsigned int Frame, unsigned long* Out)
+static GENRESULT ReadPlaybackFrame(FTexturePlayback* Playback, unsigned int Frame, FTextureFrameResult* Out)
 {
     // FUN_06ebe7f0: cache count lazily, then select the child via the frame's first word.
     if (Playback->FrameCount == 0)
@@ -1464,12 +1460,12 @@ static GENRESULT ReadPlaybackFrame(FTexturePlayback* Playback, unsigned int Fram
     else if (Selected >= Count)
         Selected = Count - 1;
     const FTextureFrame& Value = Playback->Source->Frames[Selected];
-    Out[0] = Playback->Source->Children[Value.ChildIndex]->GpuHandle;
-    std::memcpy(Out + 1, Value.Uv, sizeof(Value.Uv));
+    Out->Handle = Playback->Source->Children[Value.ChildIndex]->GpuHandle;
+    std::memcpy(Out->Uv, Value.Uv, sizeof(Out->Uv));
     return GR_OK;
 }
 
-GENRESULT DACOM_API FTextureLibrary::GetFrame(int Id, int Frame, unsigned long* Out)
+GENRESULT DACOM_API FTextureLibrary::GetFrame(int Id, int Frame, FTextureFrameResult* Out)
 {
     // FUN_06ec3310 ignores the frame core's return for a valid ID.
     FTexturePlayback* Playback = FindPlayback(Id);
@@ -1479,7 +1475,7 @@ GENRESULT DACOM_API FTextureLibrary::GetFrame(int Id, int Frame, unsigned long* 
     return GR_OK;
 }
 
-GENRESULT DACOM_API FTextureLibrary::GetTextureFrame(void* Tex, int Frame, unsigned long* Out)
+GENRESULT DACOM_API FTextureLibrary::GetTextureFrame(void* Tex, int Frame, FTextureFrameResult* Out)
 {
     // LAB_06ec2ee0: canonical source; only -2 selects the last frame.
     FTextureEntry* Source = (FTextureEntry*)Tex;
@@ -1492,8 +1488,8 @@ GENRESULT DACOM_API FTextureLibrary::GetTextureFrame(void* Tex, int Frame, unsig
         if (Selected < Count)
         {
             const FTextureFrame& Value = Source->Frames[Selected];
-            Out[0] = Source->Children[Value.ChildIndex]->GpuHandle;
-            std::memcpy(Out + 1, Value.Uv, sizeof(Value.Uv));
+            Out->Handle = Source->Children[Value.ChildIndex]->GpuHandle;
+            std::memcpy(Out->Uv, Value.Uv, sizeof(Out->Uv));
             return GR_OK;
         }
     }

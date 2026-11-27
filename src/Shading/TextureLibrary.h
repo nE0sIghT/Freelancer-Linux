@@ -110,13 +110,13 @@ public:
     GENRESULT DACOM_API SetFrameHandle(void* Record, int Index, unsigned long Handle) override;
     GENRESULT DACOM_API SetFrameRect(void* Record, int Index, float U0, float V0, float U1,
                                      float V1) override;
-    GENRESULT DACOM_API GetTextureFrame(void* Tex, int Frame, unsigned long* Out) override;
+    GENRESULT DACOM_API GetTextureFrame(void* Tex, int Frame, FTextureFrameResult* Out) override;
     GENRESULT DACOM_API GetGroupPixelFormat(void* Record, void* Unused, int* OutFormat) override;
     GENRESULT DACOM_API SetTileRate(void* Record, float Value) override;
     GENRESULT DACOM_API GetTileRate(void* Record, float* Out) override;
     GENRESULT DACOM_API GetFrameCount(void* Record, int* Out) override;
     GENRESULT DACOM_API ResolveTextureRecord(int Id, void** Out) override;
-    GENRESULT DACOM_API GetFrame(int Id, int Frame, unsigned long* Out) override;
+    GENRESULT DACOM_API GetFrame(int Id, int Frame, FTextureFrameResult* Out) override;
     GENRESULT DACOM_API SetElapsedTime(int Id, float Seconds) override;
     GENRESULT DACOM_API GetElapsedTime(int Id, float* Out) override;
     GENRESULT DACOM_API SetFrameIndex(int Id, unsigned int Index) override;

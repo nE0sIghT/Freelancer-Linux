@@ -127,12 +127,12 @@ namespace
         float BlinkBrightness;              // +0x7c
         unsigned char bPlayerOwned;         // +0x80 FUN_004fd9d0's argument
         unsigned char Pad81[3];
-        unsigned long TexFrame[5];          // +0x84 TextureLib slot +0x58 frame of "shine"
+        FTextureFrameResult TexFrame;          // +0x84 TextureLib slot +0x58 frame of "shine"
         FCliEquipGameLight* EngineLight;    // +0x98 the real light (player-owned only)
     };
-    static_assert(sizeof(FCliEquipLight) == (sizeof(void*) == 4 ? 0x9c : 0xe0));
+    static_assert(sizeof(FCliEquipLight) == (sizeof(void*) == 4 ? 0x9c : 0xd0));
     static_assert(offsetof(FCliEquipLight, Companion) == (sizeof(void*) == 4 ? 0x6c : 0x90));
-    static_assert(offsetof(FCliEquipLight, EngineLight) == (sizeof(void*) == 4 ? 0x98 : 0xd8));
+    static_assert(offsetof(FCliEquipLight, EngineLight) == (sizeof(void*) == 4 ? 0x98 : 0xc8));
 
     // The real light FUN_004fda00 creates for a player-owned CliEquipLight: FUN_00537a90(0x130),
     // GameLight constructor FUN_005374e0, +0x12c = the owner, vtable PTR_FUN_005da424 =
@@ -142,7 +142,7 @@ namespace
         void Tick(float Dt) override;
         FCliEquipLight* Owner;              // +0x12c
     };
-    static_assert(sizeof(FCliEquipGameLight) == (sizeof(void*) == 4 ? 0x130 : 0x170));
+    static_assert(sizeof(FCliEquipGameLight) == (sizeof(void*) == 4 ? 0x130 : 0x178));
 
     // EquippedObj+0xb8 list node (FUN_0042a7e0 operator_new(0xc)), published as FEquipFxListNode.
     using FCliEquipFxListNode = FEquipFxListNode;
@@ -349,7 +349,7 @@ namespace
         // when missing), then TextureLib slot +0x58 on the record's texture -- no test of the
         // record in between.
         FTexShape* const Shine = G_EffectShapeDB.Find("shine");
-        DALib::TextureLib->GetTextureFrame(Shine->Texture, 0, Self->TexFrame);
+        DALib::TextureLib->GetTextureFrame(Shine->Texture, 0, &Self->TexFrame);
 
         // 0x004fdb38..0x004fdb4c: TEST AH,0x41 / JNZ -- only an intensity above zero.
         if (View->Intensity > 0.0f)

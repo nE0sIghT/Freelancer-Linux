@@ -8,6 +8,7 @@
 
 #include "alchemy_types.h"
 #include "alchemy_common.h"
+#include "render/texture_frame.h"
 
 #include <cstring>
 
@@ -103,10 +104,7 @@ namespace AlchemyImpl
     {
         unsigned long TexCrc;     // +0x00
         int Handle;               // +0x04 ITextureLibrary +0x34 id, -1 = none
-        // +0x08..+0x18: ITextureLibrary +0x70 GetFrame output -- the frame's texture
-        // dword, then its UV rect. The draw fills read [1..4] as floats and copy [0]
-        // out bitwise.
-        float Frame[5];
+        FTextureFrameResult Frame; // GetFrame result
         int FrameCount;           // +0x1C ITextureLibrary +0x68
         // +0x20: zeroed by FUN_06244b20; no other access in alchemy.dll (every
         // `+ 0xd4]` operand on an appearance is a vtable call). TODO: meaning unknown.
@@ -117,7 +115,7 @@ namespace AlchemyImpl
         void SetTexture(const FFxTextureKey* Key);  // FUN_06244b80
         void Resolve();                             // FUN_06244df0
         void Advance(const float& Dt);              // FUN_06244ef0
-        void LookupFrame(int FrameIndex, float* Out); // FUN_06244f30
+        void LookupFrame(int FrameIndex, FTextureFrameResult& Out); // FUN_06244f30
     };
 
     // One case of a billboard descriptor's bool setter (descriptor vt+0x20): the hash and

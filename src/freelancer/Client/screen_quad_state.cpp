@@ -30,7 +30,7 @@
 // DAT_006101d8 -- the default texture frame {no texture, u0 0, v0 0, u1 1, v1 1} (.data, never
 // written). Copied into a new container's key by FUN_00402f40 and FUN_00403ea0, and handed to
 // FUN_00402e30 by the core bars (0x004d54a2) and the IME background (0x00563f91).
-unsigned long const G_ScreenQuadDefaultFrame[5] = {0u, 0u, 0u, 0x3f800000u, 0x3f800000u};
+const FTextureFrameResult G_ScreenQuadDefaultFrame{0, {0.0f, 0.0f, 1.0f, 1.0f}};
 
 namespace
 {
@@ -372,12 +372,11 @@ namespace
     // dropped (bFind 0) or replaced by the first live node that matches (bFind 1); with none, a
     // node from FUN_00402ed0 goes to the live tail with the texture, the blend and empty counts.
     FScreenQuadBatchNode* ContainerBeginBatch(FScreenQuadBatchContainer* C,
-                                              unsigned long const* Frame, int BlendMode,
+                                              const FTextureFrameResult& Frame, int BlendMode,
                                               bool bFind)
     {
-        C->TextureKey = reinterpret_cast<void*>(static_cast<uintptr_t>(Frame[0]));
-        for (int Index = 0; Index < 4; ++Index)
-            C->UvBits[Index] = static_cast<unsigned>(Frame[Index + 1]);
+        C->TextureKey = reinterpret_cast<void*>(Frame.Handle);
+        memcpy(C->UvBits, Frame.Uv, sizeof(C->UvBits));
         void* const Texture = C->TextureKey;
         if (C->Current != nullptr && C->Current->TextureHandle != Texture)
         {
@@ -423,9 +422,8 @@ namespace
             return C;
 
         // 0x00403091..0x004030ab: a new entry takes the default frame as its key.
-        C->TextureKey = reinterpret_cast<void*>(static_cast<uintptr_t>(G_ScreenQuadDefaultFrame[0]));
-        for (int Index = 0; Index < 4; ++Index)
-            C->UvBits[Index] = static_cast<unsigned>(G_ScreenQuadDefaultFrame[Index + 1]);
+        C->TextureKey = reinterpret_cast<void*>(G_ScreenQuadDefaultFrame.Handle);
+        memcpy(C->UvBits, G_ScreenQuadDefaultFrame.Uv, sizeof(C->UvBits));
         void* const Texture = C->TextureKey;
 
         // 0x004030ad..0x004030cf: a current node of another texture is replaced by the first
@@ -935,7 +933,7 @@ unsigned char ScreenQuadEnqueueFlare(ICamera* Cam, float const* Position, float 
     return 1;
 }
 
-void ScreenQuadBeginBatchFrame(unsigned long const* Frame, int BlendMode, bool bFind)
+void ScreenQuadBeginBatchFrame(const FTextureFrameResult& Frame, int BlendMode, bool bFind)
 {
     // FUN_00402e30 = FUN_00402f40 (0x00402e34), then the body FUN_004045d0 has as a container
     // method (0x00402e39..0x00402ebd: key copy, current-node keep / drop / find, new node at
@@ -1251,12 +1249,8 @@ void __cdecl ScreenQuadDrawBigImageTile(void* TextureHandle, unsigned long Packe
 
     // 0x00404a2a..0x00404a53: the frame {handle, UvQuad[0], UvQuad[7], UvQuad[6], UvQuad[1]}
     // (u0, v0, u1, v1), copied as dwords.
-    unsigned long Frame[5];
-    Frame[0] = static_cast<unsigned long>(reinterpret_cast<uintptr_t>(TextureHandle));
-    memcpy(&Frame[1], &UvQuad[0], sizeof(unsigned long));
-    memcpy(&Frame[2], &UvQuad[7], sizeof(unsigned long));
-    memcpy(&Frame[3], &UvQuad[6], sizeof(unsigned long));
-    memcpy(&Frame[4], &UvQuad[1], sizeof(unsigned long));
+    const FTextureFrameResult Frame{reinterpret_cast<std::uintptr_t>(TextureHandle),
+                                    {UvQuad[0], UvQuad[7], UvQuad[6], UvQuad[1]}};
 
     // 0x00404a57..0x00404a73: FUN_00402f40, then FUN_004045d0(frame, blend 2, bFind 0) -> ESI.
     FScreenQuadBatchNode* const Node =
@@ -1267,14 +1261,10 @@ void __cdecl ScreenQuadDrawBigImageTile(void* TextureHandle, unsigned long Packe
     float Y0 = DestXy[1];   // [ESP+0x50]
     float X1 = DestXy[2];   // [ESP+0x54]
     float Y1 = DestXy[3];   // [ESP+0x58]
-    float U0 = 0.0f;        // [ESP+0x60]
-    float V0 = 0.0f;        // [ESP+0x64]
-    float U1 = 0.0f;        // [ESP+0x68]
-    float V1 = 0.0f;        // [ESP+0x6c]
-    memcpy(&U0, &Frame[1], sizeof(float));
-    memcpy(&V0, &Frame[2], sizeof(float));
-    memcpy(&U1, &Frame[3], sizeof(float));
-    memcpy(&V1, &Frame[4], sizeof(float));
+    float U0 = Frame.Uv[0];
+    float V0 = Frame.Uv[1];
+    float U1 = Frame.Uv[2];
+    float V1 = Frame.Uv[3];
 
     // 0x00404a88..0x00404ad7: FUN_00404670 on x against [0, DAT_00610850 - 1] (FILD of the
     // decremented int), span X1 - X0 stored as a float; 0 skips to 0x00404b97.

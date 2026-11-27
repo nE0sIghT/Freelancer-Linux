@@ -56,6 +56,9 @@ From cheap to expensive; do not jump straight to the last steps.
 - `ITextureLibrary2::FindTextureByCrc` takes an `FTextureCrcQuery` from
   `render/shading.h`. The CRC follows the native name pointer. A successful
   lookup retains the texture record when the caller supplies an output slot.
+- `ITextureLibrary2` slots 22 and 28 write an `FTextureFrameResult` with
+  a native GPU handle and four UV floats. `GetFrameHandle` copies only the
+  handle for callers that do not use the UV rectangle.
 - ReadFile uses the two DOS/UTF prefix sizes and the complete MEM size
   declared in `readfile.h`. These are native descriptor byte counts. The
   on-disk UTF records use 32-bit words on both architectures.

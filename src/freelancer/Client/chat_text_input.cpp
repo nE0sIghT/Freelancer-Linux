@@ -205,9 +205,9 @@ bool FChatBackground::Draw(float const* Orientation, float Width, float Height)
 
     // 0x0045e5d6..0x0045e602: TextureLib slot 22 (texture, frame 0, 5-dword out); on success
     // the handle (out[0]) goes to stage 0 (Pipeline slot 66).
-    unsigned long Frame[5];
-    if (DALib::TextureLib->GetTextureFrame(TextureId, 0, Frame) == 0)
-        DALib::Pipeline->SetTextureStageTexture(0, reinterpret_cast<void*>(Frame[0]));
+    FTextureFrameResult Frame{};
+    if (DALib::TextureLib->GetTextureFrame(TextureId, 0, &Frame) == 0)
+        DALib::Pipeline->SetTextureStageTexture(0, reinterpret_cast<void*>(Frame.Handle));
 
     // 0x0045e608..0x0045e617: Pipeline slot 31 with the control's orientation.
     DALib::Pipeline->SetModelview(Orientation);

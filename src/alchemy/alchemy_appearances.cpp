@@ -247,12 +247,11 @@ namespace AlchemyImpl
         // (the SAME slot GetTextureHandle's own doc comment, alchemy_
         // genericfx.h, already cites for this exact call) and
         // RenderPipeline::SetTransform(const float*) at vtable+0x7c.
-        void CallRenderPipelineSetTexture(IRenderPipeline* Pipeline, int Stage, int Handle)
+        void CallRenderPipelineSetTexture(IRenderPipeline* Pipeline, int Stage, std::uintptr_t Handle)
         {
             if (Pipeline == nullptr)
                 return;
-            Pipeline->SetTextureStageTexture(
-                Stage, reinterpret_cast<void*>(static_cast<ptrdiff_t>(Handle)));
+            Pipeline->SetTextureStageTexture(Stage, reinterpret_cast<void*>(Handle));
         }
 
         void CallRenderPipelineSetTransform(IRenderPipeline* Pipeline, const float* Xform12)
@@ -518,37 +517,37 @@ namespace AlchemyImpl
         // Frame block {texture, U0, V0, U1, V1}: descriptor flag 0x1000 swaps U0/U1, 0x2000
         // swaps V0/V1 (0x06216645 / 0x06216825 in the quad, 0x06217003 / 0x06217319 in the
         // triangle).
-        void FlipBasicAppearanceFrame(unsigned long Flags, float* FrameBlock)
+        void FlipBasicAppearanceFrame(unsigned long Flags, FTextureFrameResult& FrameBlock)
         {
             if ((Flags & 0x1000u) != 0)
             {
                 std::uint32_t Previous;
-                std::memcpy(&Previous, &FrameBlock[3], sizeof(Previous));
-                FrameBlock[3] = static_cast<float>(LoadAppearanceScalar(FrameBlock[1]));
-                std::memcpy(&FrameBlock[1], &Previous, sizeof(Previous));
+                std::memcpy(&Previous, &FrameBlock.Uv[2], sizeof(Previous));
+                FrameBlock.Uv[2] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[0]));
+                std::memcpy(&FrameBlock.Uv[0], &Previous, sizeof(Previous));
             }
             if ((Flags & 0x2000u) != 0)
             {
                 std::uint32_t Previous;
-                std::memcpy(&Previous, &FrameBlock[4], sizeof(Previous));
-                FrameBlock[4] = static_cast<float>(LoadAppearanceScalar(FrameBlock[2]));
-                std::memcpy(&FrameBlock[2], &Previous, sizeof(Previous));
+                std::memcpy(&Previous, &FrameBlock.Uv[3], sizeof(Previous));
+                FrameBlock.Uv[3] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[1]));
+                std::memcpy(&FrameBlock.Uv[1], &Previous, sizeof(Previous));
             }
         }
 
-        void ApplyFrameFlips(unsigned long Flags, float* FrameBlock)
+        void ApplyFrameFlips(unsigned long Flags, FTextureFrameResult& FrameBlock)
         {
             if ((Flags & 0x1000u) != 0)
             {
-                const float Swap = FrameBlock[1];
-                FrameBlock[1] = FrameBlock[3];
-                FrameBlock[3] = Swap;
+                const float Swap = FrameBlock.Uv[0];
+                FrameBlock.Uv[0] = FrameBlock.Uv[2];
+                FrameBlock.Uv[2] = Swap;
             }
             if ((Flags & 0x2000u) != 0)
             {
-                const float Swap = FrameBlock[2];
-                FrameBlock[2] = FrameBlock[4];
-                FrameBlock[4] = Swap;
+                const float Swap = FrameBlock.Uv[1];
+                FrameBlock.Uv[1] = FrameBlock.Uv[3];
+                FrameBlock.Uv[3] = Swap;
             }
         }
 
@@ -577,11 +576,11 @@ namespace AlchemyImpl
         }
 
         // Table into the frame rect: U*(U1-U0)+U0, V*(V1-V0)+V0 (0x062170d7..0x06217153).
-        void MapTriangleUvTable(const float* FrameBlock, float* TriU, float* TriV,
+        void MapTriangleUvTable(const FTextureFrameResult& FrameBlock, float* TriU, float* TriV,
                                 bool bInitial, bool bMap = true)
         {
-            const volatile double SpanU = static_cast<double>(FrameBlock[3]) - FrameBlock[1];
-            const double SpanVUnrounded = static_cast<double>(FrameBlock[4]) - FrameBlock[2];
+            const volatile double SpanU = static_cast<double>(FrameBlock.Uv[2]) - FrameBlock.Uv[0];
+            const double SpanVUnrounded = static_cast<double>(FrameBlock.Uv[3]) - FrameBlock.Uv[1];
             // 062170f5 stores the initial V span; 0621736d retains the new frame's span.
             const volatile float InitialSpanV = bInitial ? static_cast<float>(SpanVUnrounded) : 0.0f;
             const double SpanV = bInitial ?
@@ -589,11 +588,11 @@ namespace AlchemyImpl
             if (!bMap)
                 return;
             for (int Corner = 0; Corner < 3; ++Corner)
-                TriU[Corner] = static_cast<float>(TriU[Corner] * SpanU + FrameBlock[1]);
+                TriU[Corner] = static_cast<float>(TriU[Corner] * SpanU + FrameBlock.Uv[0]);
             for (int Corner = 0; Corner < 3; ++Corner)
             {
                 TriV[Corner] = static_cast<float>(
-                    static_cast<double>(TriV[Corner]) * SpanV + FrameBlock[2]);
+                    static_cast<double>(TriV[Corner]) * SpanV + FrameBlock.Uv[1]);
             }
         }
 
@@ -1143,7 +1142,7 @@ namespace AlchemyImpl
                 const std::uint32_t Span = Texture_.FrameCount - 1u;
                 const std::int64_t Frame = static_cast<std::int64_t>(static_cast<double>(Span) * Position);
                 static_cast<ITextureLibrary2*>(G_TextureLibrary)->GetFrame(Texture_.Handle,
-                    static_cast<int>(Frame), reinterpret_cast<unsigned long*>(Texture_.Frame));
+                    static_cast<int>(Frame), &Texture_.Frame);
             }
         }
         else if (Texture_.FrameCount != 1)
@@ -1303,8 +1302,7 @@ namespace AlchemyImpl
         G_RenderPipeline->SetRenderState(D3DRS_DESTBLEND, static_cast<int>(Descriptor_->BlendInfo[1]));
 
         // node+0xbc: the first dword of the frame block FUN_06244f30 fills (Texture_.Frame[0]).
-        void* FrameTexture = nullptr;
-        std::memcpy(&FrameTexture, &Texture_.Frame[0], sizeof(FrameTexture));
+        void* const FrameTexture = reinterpret_cast<void*>(Texture_.Frame.Handle);
         G_RenderPipeline->SetTextureStageTexture(0, FrameTexture);
 
         const float IdentityXform12[12] = {
@@ -1376,8 +1374,7 @@ namespace AlchemyImpl
         ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
         float ViewWorld[12];
         ComposeTransform(ViewWorld, Camera->GetViewTransform(), NodeWorldXform_);
-        float FrameBlock[5];
-        std::memcpy(FrameBlock, Texture_.Frame, sizeof(FrameBlock));
+        FTextureFrameResult FrameBlock = Texture_.Frame;
         FlipBasicAppearanceFrame(Descriptor_->Flags, FrameBlock);
         std::int32_t LastFrame = -1;
         for (; Particle != nullptr; Particle = Particle->Next)
@@ -1483,14 +1480,14 @@ namespace AlchemyImpl
             unsigned short Indices[4];
             for (unsigned long Corner = 0; Corner < 4; ++Corner)
             {
-                const unsigned long UIndex = bStreak ? (Corner < 2 ? 3 : 1) :
-                    ((Corner == 0 || Corner == 2) ? 3 : 1);
-                const unsigned long VIndex = bStreak ? ((Corner == 0 || Corner == 2) ? 2 : 4) :
-                    (Corner < 2 ? 2 : 4);
+                const unsigned long UIndex = bStreak ? (Corner < 2 ? 2 : 0) :
+                    ((Corner == 0 || Corner == 2) ? 2 : 0);
+                const unsigned long VIndex = bStreak ? ((Corner == 0 || Corner == 2) ? 1 : 3) :
+                    (Corner < 2 ? 1 : 3);
                 double V = 0.0;
                 if (Corner == 0)
-                    V = LoadAppearanceScalar(FrameBlock[VIndex]);
-                const double U = LoadAppearanceScalar(FrameBlock[UIndex]);
+                    V = LoadAppearanceScalar(FrameBlock.Uv[VIndex]);
+                const double U = LoadAppearanceScalar(FrameBlock.Uv[UIndex]);
                 const long Count = G_BasicDrawContext.VertCount;
                 Indices[Corner] = static_cast<unsigned short>(G_BasicDrawContext.RequestedVerts);
                 if (Count > static_cast<long>(G_BasicDrawContext.RequestedVerts))
@@ -1509,7 +1506,7 @@ namespace AlchemyImpl
                                       (static_cast<double>(C[0]) - Px) - Uy;
                 Vertex->Diffuse = Diffuse;
                 if (Corner != 0)
-                    std::memcpy(&Vertex->V, &FrameBlock[VIndex], sizeof(float));
+                    std::memcpy(&Vertex->V, &FrameBlock.Uv[VIndex], sizeof(float));
                 Vertex->X = static_cast<float>(X);
                 double Y;
                 if (bStreak)
@@ -1569,8 +1566,7 @@ namespace AlchemyImpl
             *reinterpret_cast<const FTransform*>(NodeWorldXform_));
         float ViewWorld[12];
         std::memcpy(ViewWorld, &ViewTemporary, sizeof(ViewTemporary));
-        float FrameBlock[5];
-        std::memcpy(FrameBlock, Texture_.Frame, sizeof(FrameBlock));
+        FTextureFrameResult FrameBlock = Texture_.Frame;
         const FAppearanceRampDescriptor* const InitialDescriptor = Descriptor_;
         FlipBasicAppearanceFrame(InitialDescriptor->Flags, FrameBlock);
         float TriU[3];
@@ -1809,7 +1805,7 @@ namespace AlchemyImpl
                 ITextureLibrary2* const Library = static_cast<ITextureLibrary2*>(G_TextureLibrary);
                 const std::int64_t Frame = static_cast<std::int64_t>(static_cast<double>(Span) * Position);
                 Library->GetFrame(Handle, static_cast<int>(Frame),
-                    reinterpret_cast<unsigned long*>(Texture_.Frame));
+                    &Texture_.Frame);
             }
         }
         else if (Texture_.FrameCount != 1)
@@ -1953,9 +1949,7 @@ namespace AlchemyImpl
         CallSetRenderState(G_RenderPipeline, 0x13, static_cast<int>(Blend[0]));
         CallSetRenderState(G_RenderPipeline, 0x14, static_cast<int>(Blend[1]));
 
-        unsigned long FrameTexture = 0;
-        std::memcpy(&FrameTexture, &Texture_.Frame[0], sizeof(FrameTexture));
-        CallRenderPipelineSetTexture(G_RenderPipeline, 0, static_cast<int>(FrameTexture));
+        CallRenderPipelineSetTexture(G_RenderPipeline, 0, Texture_.Frame.Handle);
 
         float ViewWorld[12];
         ComposeTransform(ViewWorld, GetDrawCameraTransform(), NodeWorldXform_);
@@ -1992,21 +1986,20 @@ namespace AlchemyImpl
         float InverseW;
         ComputeGeneralInverseTransform(*reinterpret_cast<const FTransform*>(NodeWorldXform_),
             InvNode, InverseW);
-        float FrameBlock[5];
-        std::memcpy(FrameBlock, Texture_.Frame, sizeof(FrameBlock));
+        FTextureFrameResult FrameBlock = Texture_.Frame;
         if ((Descriptor_->Flags & 0x1000u) != 0)
         {
             std::uint32_t Previous;
-            std::memcpy(&Previous, &FrameBlock[3], sizeof(Previous));
-            FrameBlock[3] = static_cast<float>(LoadAppearanceScalar(FrameBlock[1]));
-            std::memcpy(&FrameBlock[1], &Previous, sizeof(Previous));
+            std::memcpy(&Previous, &FrameBlock.Uv[2], sizeof(Previous));
+            FrameBlock.Uv[2] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[0]));
+            std::memcpy(&FrameBlock.Uv[0], &Previous, sizeof(Previous));
         }
         if ((Descriptor_->Flags & 0x2000u) != 0)
         {
             std::uint32_t Previous;
-            std::memcpy(&Previous, &FrameBlock[4], sizeof(Previous));
-            FrameBlock[4] = static_cast<float>(LoadAppearanceScalar(FrameBlock[2]));
-            std::memcpy(&FrameBlock[2], &Previous, sizeof(Previous));
+            std::memcpy(&Previous, &FrameBlock.Uv[3], sizeof(Previous));
+            FrameBlock.Uv[3] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[1]));
+            std::memcpy(&FrameBlock.Uv[1], &Previous, sizeof(Previous));
         }
         std::int32_t LastFrame = -1;
         ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
@@ -2123,16 +2116,16 @@ namespace AlchemyImpl
                     if ((Descriptor_->Flags & 0x1000u) != 0)
                     {
                         std::uint32_t Previous;
-                        std::memcpy(&Previous, &FrameBlock[3], sizeof(Previous));
-                        FrameBlock[3] = static_cast<float>(LoadAppearanceScalar(FrameBlock[1]));
-                        std::memcpy(&FrameBlock[1], &Previous, sizeof(Previous));
+                        std::memcpy(&Previous, &FrameBlock.Uv[2], sizeof(Previous));
+                        FrameBlock.Uv[2] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[0]));
+                        std::memcpy(&FrameBlock.Uv[0], &Previous, sizeof(Previous));
                     }
                     if ((Descriptor_->Flags & 0x2000u) != 0)
                     {
                         std::uint32_t Previous;
-                        std::memcpy(&Previous, &FrameBlock[4], sizeof(Previous));
-                        FrameBlock[4] = static_cast<float>(LoadAppearanceScalar(FrameBlock[2]));
-                        std::memcpy(&FrameBlock[2], &Previous, sizeof(Previous));
+                        std::memcpy(&Previous, &FrameBlock.Uv[3], sizeof(Previous));
+                        FrameBlock.Uv[3] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[1]));
+                        std::memcpy(&FrameBlock.Uv[1], &Previous, sizeof(Previous));
                     }
                 }
             }
@@ -2201,8 +2194,8 @@ namespace AlchemyImpl
             FAlDrawContext& Context = G_RectDrawContext;
             // Vertex stores are inlined below: skipped capacity paths do no coordinate arithmetic.
             unsigned short IndexA;
-            const double VA = FrameBlock[2];
-            const double UA = FrameBlock[3];
+            const double VA = FrameBlock.Uv[1];
+            const double UA = FrameBlock.Uv[2];
             if (static_cast<long>(Context.VertCount) > static_cast<long>(Context.RequestedVerts))
                 IndexA = static_cast<unsigned short>(Context.RequestedVerts);
             else
@@ -2219,8 +2212,8 @@ namespace AlchemyImpl
                 Context.VertCount = static_cast<unsigned short>(Context.VertCount + 1);
             }
             unsigned short IndexB;
-            const double VB = FrameBlock[2];
-            const double UB = FrameBlock[1];
+            const double VB = FrameBlock.Uv[1];
+            const double UB = FrameBlock.Uv[0];
             if (static_cast<long>(Context.VertCount) > static_cast<long>(Context.RequestedVerts))
                 IndexB = static_cast<unsigned short>(Context.RequestedVerts);
             else
@@ -2237,8 +2230,8 @@ namespace AlchemyImpl
                 Context.VertCount = static_cast<unsigned short>(Context.VertCount + 1);
             }
             unsigned short IndexC;
-            const double VC = FrameBlock[4];
-            const double UC = FrameBlock[3];
+            const double VC = FrameBlock.Uv[3];
+            const double UC = FrameBlock.Uv[2];
             if (static_cast<long>(Context.VertCount) > static_cast<long>(Context.RequestedVerts))
                 IndexC = static_cast<unsigned short>(Context.RequestedVerts);
             else
@@ -2255,8 +2248,8 @@ namespace AlchemyImpl
                 Context.VertCount = static_cast<unsigned short>(Context.VertCount + 1);
             }
             unsigned short IndexD;
-            const double VD = FrameBlock[4];
-            const double UD = FrameBlock[1];
+            const double VD = FrameBlock.Uv[3];
+            const double UD = FrameBlock.Uv[0];
             if (static_cast<long>(Context.VertCount) > static_cast<long>(Context.RequestedVerts))
                 IndexD = static_cast<unsigned short>(Context.RequestedVerts);
             else
@@ -2327,7 +2320,7 @@ namespace AlchemyImpl
                 ITextureLibrary2* const Library = static_cast<ITextureLibrary2*>(G_TextureLibrary);
                 const std::int64_t Frame = static_cast<std::int64_t>(static_cast<double>(Span) * Position);
                 Library->GetFrame(Handle, static_cast<int>(Frame),
-                    reinterpret_cast<unsigned long*>(Texture_.Frame));
+                    &Texture_.Frame);
             }
         }
         else if (Texture_.FrameCount != 1)
@@ -2485,8 +2478,7 @@ namespace AlchemyImpl
         G_RenderPipeline->SetRenderState(D3DRS_SRCBLEND, static_cast<int>(Descriptor_->BlendInfo[0]));
         G_RenderPipeline->SetRenderState(D3DRS_DESTBLEND, static_cast<int>(Descriptor_->BlendInfo[1]));
 
-        void* FrameTexture = nullptr;
-        std::memcpy(&FrameTexture, &Texture_.Frame[0], sizeof(FrameTexture));
+        void* const FrameTexture = reinterpret_cast<void*>(Texture_.Frame.Handle);
         G_RenderPipeline->SetTextureStageTexture(0, FrameTexture);
 
         ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
@@ -2529,21 +2521,20 @@ namespace AlchemyImpl
         float InverseW;
         ComputeGeneralInverseTransform(*reinterpret_cast<const FTransform*>(NodeWorldXform_),
                                        InvNode, InverseW);
-        float FrameBlock[5];
-        std::memcpy(FrameBlock, Texture_.Frame, sizeof(FrameBlock));
+        FTextureFrameResult FrameBlock = Texture_.Frame;
         if ((Descriptor_->Flags & 0x1000u) != 0)
         {
             std::uint32_t Previous;
-            std::memcpy(&Previous, &FrameBlock[3], sizeof(Previous));
-            FrameBlock[3] = static_cast<float>(LoadAppearanceScalar(FrameBlock[1]));
-            std::memcpy(&FrameBlock[1], &Previous, sizeof(Previous));
+            std::memcpy(&Previous, &FrameBlock.Uv[2], sizeof(Previous));
+            FrameBlock.Uv[2] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[0]));
+            std::memcpy(&FrameBlock.Uv[0], &Previous, sizeof(Previous));
         }
         if ((Descriptor_->Flags & 0x2000u) != 0)
         {
             std::uint32_t Previous;
-            std::memcpy(&Previous, &FrameBlock[4], sizeof(Previous));
-            FrameBlock[4] = static_cast<float>(LoadAppearanceScalar(FrameBlock[2]));
-            std::memcpy(&FrameBlock[2], &Previous, sizeof(Previous));
+            std::memcpy(&Previous, &FrameBlock.Uv[3], sizeof(Previous));
+            FrameBlock.Uv[3] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[1]));
+            std::memcpy(&FrameBlock.Uv[1], &Previous, sizeof(Previous));
         }
         std::int32_t LastFrame = -1;
         ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
@@ -2672,16 +2663,16 @@ namespace AlchemyImpl
                     if ((Descriptor_->Flags & 0x1000u) != 0)
                     {
                         std::uint32_t Previous;
-                        std::memcpy(&Previous, &FrameBlock[1], sizeof(Previous));
-                        FrameBlock[1] = static_cast<float>(LoadAppearanceScalar(FrameBlock[3]));
-                        std::memcpy(&FrameBlock[3], &Previous, sizeof(Previous));
+                        std::memcpy(&Previous, &FrameBlock.Uv[0], sizeof(Previous));
+                        FrameBlock.Uv[0] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[2]));
+                        std::memcpy(&FrameBlock.Uv[2], &Previous, sizeof(Previous));
                     }
                     if ((Descriptor_->Flags & 0x2000u) != 0)
                     {
                         std::uint32_t Previous;
-                        std::memcpy(&Previous, &FrameBlock[2], sizeof(Previous));
-                        FrameBlock[2] = static_cast<float>(LoadAppearanceScalar(FrameBlock[4]));
-                        std::memcpy(&FrameBlock[4], &Previous, sizeof(Previous));
+                        std::memcpy(&Previous, &FrameBlock.Uv[1], sizeof(Previous));
+                        FrameBlock.Uv[1] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[3]));
+                        std::memcpy(&FrameBlock.Uv[3], &Previous, sizeof(Previous));
                     }
                 }
             }
@@ -2726,8 +2717,8 @@ namespace AlchemyImpl
             const double DifferenceY = static_cast<double>(ScaledAxisY) - ScaledNormalY;
             const double DifferenceZ = static_cast<double>(ScaledAxisZ) - ScaledNormalZ;
             FAlDrawContext& Context = G_PerpDrawContext;
-            const double V0 = FrameBlock[2];
-            const double U1 = FrameBlock[3];
+            const double V0 = FrameBlock.Uv[1];
+            const double U1 = FrameBlock.Uv[2];
             unsigned short IndexA;
             if (static_cast<long>(Context.VertCount) > static_cast<long>(Context.RequestedVerts))
                 IndexA = static_cast<unsigned short>(Context.RequestedVerts);
@@ -2753,10 +2744,10 @@ namespace AlchemyImpl
             {
                 FAlchemyVertex* const Vertex = static_cast<FAlchemyVertex*>(Context.LockedVerts);
                 std::memcpy(&Vertex->Z, &VertexBZ, sizeof(VertexBZ));
-                std::memcpy(&Vertex->U, &FrameBlock[1], sizeof(Vertex->U));
+                std::memcpy(&Vertex->U, &FrameBlock.Uv[0], sizeof(Vertex->U));
                 Vertex->X = static_cast<float>(static_cast<double>(Position.X) - SumX);
                 Vertex->Diffuse = Diffuse;
-                std::memcpy(&Vertex->V, &FrameBlock[2], sizeof(Vertex->V));
+                std::memcpy(&Vertex->V, &FrameBlock.Uv[1], sizeof(Vertex->V));
                 Vertex->Y = static_cast<float>(VertexBY);
                 Context.LockedVerts = Vertex + 1;
                 IndexB = Context.VertCount;
@@ -2771,10 +2762,10 @@ namespace AlchemyImpl
             {
                 FAlchemyVertex* const Vertex = static_cast<FAlchemyVertex*>(Context.LockedVerts);
                 std::memcpy(&Vertex->Z, &VertexCZ, sizeof(VertexCZ));
-                std::memcpy(&Vertex->U, &FrameBlock[3], sizeof(Vertex->U));
+                std::memcpy(&Vertex->U, &FrameBlock.Uv[2], sizeof(Vertex->U));
                 Vertex->X = static_cast<float>(static_cast<double>(SumX) + Position.X);
                 Vertex->Diffuse = Diffuse;
-                std::memcpy(&Vertex->V, &FrameBlock[4], sizeof(Vertex->V));
+                std::memcpy(&Vertex->V, &FrameBlock.Uv[3], sizeof(Vertex->V));
                 Vertex->Y = static_cast<float>(VertexCY);
                 Context.LockedVerts = Vertex + 1;
                 IndexC = Context.VertCount;
@@ -2786,8 +2777,8 @@ namespace AlchemyImpl
             else
             {
                 FAlchemyVertex Vertex;
-                Vertex.V = FrameBlock[4];
-                Vertex.U = FrameBlock[1];
+                Vertex.V = FrameBlock.Uv[3];
+                Vertex.U = FrameBlock.Uv[0];
                 Vertex.Diffuse = Diffuse;
                 Vertex.Z = static_cast<float>(static_cast<double>(Position.Z) - DifferenceZ);
                 Vertex.Y = static_cast<float>(static_cast<double>(Position.Y) - DifferenceY);
@@ -2865,7 +2856,7 @@ namespace AlchemyImpl
                 const std::uint32_t Span = Texture_.FrameCount - 1u;
                 const std::int64_t Frame = static_cast<std::int64_t>(static_cast<double>(Span) * Position);
                 static_cast<ITextureLibrary2*>(G_TextureLibrary)->GetFrame(Texture_.Handle,
-                    static_cast<int>(Frame), reinterpret_cast<unsigned long*>(Texture_.Frame));
+                    static_cast<int>(Frame), &Texture_.Frame);
             }
         }
         else if (Texture_.FrameCount != 1)
@@ -3029,8 +3020,7 @@ namespace AlchemyImpl
             ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
             std::memcpy(&CameraPosition, Camera->GetPosition(), sizeof(CameraPosition));
         }
-        float FrameBlock[5];
-        std::memcpy(FrameBlock, Texture_.Frame, sizeof(FrameBlock));
+        FTextureFrameResult FrameBlock = Texture_.Frame;
         const FAppearanceRampDescriptor* const InitialDescriptor = Descriptor_;
         FlipBasicAppearanceFrame(InitialDescriptor->Flags, FrameBlock);
         const float Scale = static_cast<float>(ForwardAppearanceSingleEval(
@@ -3152,16 +3142,16 @@ namespace AlchemyImpl
                     if ((FrameDescriptor->Flags & 0x1000u) != 0)
                     {
                         std::uint32_t Previous;
-                        std::memcpy(&Previous, &FrameBlock[1], sizeof(Previous));
-                        FrameBlock[1] = static_cast<float>(LoadAppearanceScalar(FrameBlock[3]));
-                        std::memcpy(&FrameBlock[3], &Previous, sizeof(Previous));
+                        std::memcpy(&Previous, &FrameBlock.Uv[0], sizeof(Previous));
+                        FrameBlock.Uv[0] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[2]));
+                        std::memcpy(&FrameBlock.Uv[2], &Previous, sizeof(Previous));
                     }
                     if ((FrameDescriptor->Flags & 0x2000u) != 0)
                     {
                         std::uint32_t Previous;
-                        std::memcpy(&Previous, &FrameBlock[2], sizeof(Previous));
-                        FrameBlock[2] = static_cast<float>(LoadAppearanceScalar(FrameBlock[4]));
-                        std::memcpy(&FrameBlock[4], &Previous, sizeof(Previous));
+                        std::memcpy(&Previous, &FrameBlock.Uv[1], sizeof(Previous));
+                        FrameBlock.Uv[1] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[3]));
+                        std::memcpy(&FrameBlock.Uv[3], &Previous, sizeof(Previous));
                     }
                 }
             }
@@ -3201,8 +3191,8 @@ namespace AlchemyImpl
                 double V = 0.0;
                 if (Corner == 0)
                 {
-                    V = LoadAppearanceScalar(FrameBlock[2]);
-                    U = LoadAppearanceScalar(FrameBlock[3]);
+                    V = LoadAppearanceScalar(FrameBlock.Uv[1]);
+                    U = LoadAppearanceScalar(FrameBlock.Uv[2]);
                     Z = LoadAppearanceScalar(Corners[0][2]);
                     Y = LoadAppearanceScalar(Corners[0][1]);
                 }
@@ -3226,16 +3216,16 @@ namespace AlchemyImpl
                 {
                     std::memcpy(&Vertex->Z, &Corners[Corner][2], sizeof(float));
                     Vertex->X = static_cast<float>(LoadAppearanceScalar(Corners[Corner][0]));
-                    std::memcpy(&Vertex->U, &FrameBlock[Corner == 1 ? 1 : 3], sizeof(float));
+                    std::memcpy(&Vertex->U, &FrameBlock.Uv[Corner == 1 ? 0 : 2], sizeof(float));
                     Vertex->Y = static_cast<float>(Y);
                     Vertex->Diffuse = Diffuse;
-                    std::memcpy(&Vertex->V, &FrameBlock[Corner == 1 ? 2 : 4], sizeof(float));
+                    std::memcpy(&Vertex->V, &FrameBlock.Uv[Corner == 1 ? 1 : 3], sizeof(float));
                 }
                 else
                 {
                     float Values[5];
-                    Values[4] = static_cast<float>(LoadAppearanceScalar(FrameBlock[4]));
-                    Values[3] = static_cast<float>(LoadAppearanceScalar(FrameBlock[1]));
+                    Values[4] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[3]));
+                    Values[3] = static_cast<float>(LoadAppearanceScalar(FrameBlock.Uv[0]));
                     Values[2] = static_cast<float>(LoadAppearanceScalar(Corners[3][2]));
                     Values[1] = static_cast<float>(LoadAppearanceScalar(Corners[3][1]));
                     Values[0] = static_cast<float>(LoadAppearanceScalar(Corners[3][0]));
@@ -3257,8 +3247,7 @@ namespace AlchemyImpl
         ++G_DrawCounters[1];
         G_RenderPipeline->SetRenderState(D3DRS_SRCBLEND, static_cast<int>(Descriptor_->BlendInfo[0]));
         G_RenderPipeline->SetRenderState(D3DRS_DESTBLEND, static_cast<int>(Descriptor_->BlendInfo[1]));
-        void* FrameTexture;
-        std::memcpy(&FrameTexture, Texture_.Frame, sizeof(FrameTexture));
+        void* const FrameTexture = reinterpret_cast<void*>(Texture_.Frame.Handle);
         G_RenderPipeline->SetTextureStageTexture(0, FrameTexture);
         ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
         float ViewWorld[12];
@@ -3364,7 +3353,7 @@ namespace AlchemyImpl
                     ITextureLibrary2* const Library = static_cast<ITextureLibrary2*>(LibrarySlot);
                     const std::int64_t Frame = ConvertAlchemyFpuInteger(WideSpan * Position);
                     Library->GetFrame(Handle, static_cast<int>(Frame),
-                                      reinterpret_cast<unsigned long*>(Texture_.Frame));
+                                      &Texture_.Frame);
                 }
             }
         }
@@ -3546,25 +3535,24 @@ namespace AlchemyImpl
 
         if (AlDrawContextBegin(G_DustDrawContext, 4, VertCount, IndexCount))
         {
-            float FrameBlock[5];
-            std::memcpy(FrameBlock, Texture_.Frame, sizeof(FrameBlock));
+            FTextureFrameResult FrameBlock = Texture_.Frame;
             const unsigned long Flags = Descriptor_->Flags;
             if ((Flags & 0x1000u) != 0)
             {
-                const double Swap = LoadAppearanceScalar(FrameBlock[1]);
-                std::memcpy(&FrameBlock[1], &FrameBlock[3], sizeof(float));
-                StoreAlchemyFpuFloat(FrameBlock[3], (Swap));
+                const double Swap = LoadAppearanceScalar(FrameBlock.Uv[0]);
+                std::memcpy(&FrameBlock.Uv[0], &FrameBlock.Uv[2], sizeof(float));
+                StoreAlchemyFpuFloat(FrameBlock.Uv[2], (Swap));
             }
             if ((Flags & 0x2000u) != 0)
             {
-                const double Swap = LoadAppearanceScalar(FrameBlock[2]);
-                std::memcpy(&FrameBlock[2], &FrameBlock[4], sizeof(float));
-                StoreAlchemyFpuFloat(FrameBlock[4], (Swap));
+                const double Swap = LoadAppearanceScalar(FrameBlock.Uv[1]);
+                std::memcpy(&FrameBlock.Uv[1], &FrameBlock.Uv[3], sizeof(float));
+                StoreAlchemyFpuFloat(FrameBlock.Uv[3], (Swap));
             }
-            const float& U0 = FrameBlock[1];
-            const float& V0 = FrameBlock[2];
-            const float& U1 = FrameBlock[3];
-            const float& V1 = FrameBlock[4];
+            const float& U0 = FrameBlock.Uv[0];
+            const float& V0 = FrameBlock.Uv[1];
+            const float& U1 = FrameBlock.Uv[2];
+            const float& V1 = FrameBlock.Uv[3];
             for (; Particle != nullptr; Particle = Particle->Next)
             {
                 float* LastView =
@@ -3746,9 +3734,7 @@ namespace AlchemyImpl
                 ++G_DrawCounters[1];
                 CallSetRenderState(G_RenderPipeline, 0x13, static_cast<int>(Descriptor_->BlendInfo[0]));
                 CallSetRenderState(G_RenderPipeline, 0x14, static_cast<int>(Descriptor_->BlendInfo[1]));
-                unsigned long FrameTexture = 0;
-                std::memcpy(&FrameTexture, &Texture_.Frame[0], sizeof(FrameTexture));
-                CallRenderPipelineSetTexture(G_RenderPipeline, 0, static_cast<int>(FrameTexture));
+                CallRenderPipelineSetTexture(G_RenderPipeline, 0, Texture_.Frame.Handle);
                 float Identity[12];
                 FillIdentity3x3(Identity);
                 Identity[9] = 0.0f;
@@ -4207,7 +4193,7 @@ namespace AlchemyImpl
         G_RenderPipeline->SetRenderState(D3DRS_DESTBLEND, static_cast<int>(Descriptor_->BlendInfo[1]));
 
         int FillMode = 0;
-        unsigned long Texture = 0;
+        std::uintptr_t Texture = 0;
         if ((GetAppearanceRampDescriptor()->Flags & 0x400u) == 0x400u)
         {
             FillMode = 2;
@@ -4215,7 +4201,7 @@ namespace AlchemyImpl
         }
         else
         {
-            std::memcpy(&Texture, &Texture_.Frame[0], sizeof(Texture));
+            Texture = Texture_.Frame.Handle;
             FillMode = 3;
         }
         G_RenderPipeline->SetTextureStageTexture(0, reinterpret_cast<void*>(Texture));
@@ -4493,16 +4479,16 @@ namespace AlchemyImpl
                 const float WidthA = static_cast<float>(LoadAppearanceScalar(HalfWidth));
                 BeamScale(Side, BasisColumn, WidthA);
                 BeamSubtract(VertexPos, Tip, Side);
-                NewIdx[0] = StoreBeamRawVertex(VertexPos, Diffuse, State.Node->Texture_.Frame[1], V);
+                NewIdx[0] = StoreBeamRawVertex(VertexPos, Diffuse, State.Node->Texture_.Frame.Uv[0], V);
                 BeamAdd(VertexPos, Tip, Side);
-                NewIdx[1] = StoreBeamRawVertex(VertexPos, Diffuse, State.Node->Texture_.Frame[3], V);
+                NewIdx[1] = StoreBeamRawVertex(VertexPos, Diffuse, State.Node->Texture_.Frame.Uv[2], V);
                 BeamBasis(BasisColumn, State.Xform, 1);
                 const float WidthB = static_cast<float>(LoadAppearanceScalar(HalfWidth));
                 BeamScale(Side, BasisColumn, WidthB);
                 BeamSubtract(VertexPos, Tip, Side);
-                NewIdx[2] = StoreBeamRawVertex(VertexPos, Diffuse, State.Node->Texture_.Frame[1], V);
+                NewIdx[2] = StoreBeamRawVertex(VertexPos, Diffuse, State.Node->Texture_.Frame.Uv[0], V);
                 BeamAdd(VertexPos, Tip, Side);
-                NewIdx[3] = StoreBeamRawVertex(VertexPos, Diffuse, State.Node->Texture_.Frame[3], V);
+                NewIdx[3] = StoreBeamRawVertex(VertexPos, Diffuse, State.Node->Texture_.Frame.Uv[2], V);
 
                 if (State.Idx[0] != 0xffff)
                     JoinRing(State, Tip, Diffuse, NewIdx);
@@ -4574,7 +4560,7 @@ namespace AlchemyImpl
         const FLBeamAppearance* const Node = State.Node;
         const long Parity = Node->bRibbonParity_ ? 1 : 0;
         const float* const V = ((State.Counter & 1) == Parity)
-            ? &Node->Texture_.Frame[2] : &Node->Texture_.Frame[4];
+            ? &Node->Texture_.Frame.Uv[1] : &Node->Texture_.Frame.Uv[3];
         std::memcpy(OutV, V, sizeof(float));
     }
     #pragma float_control(pop)
@@ -4633,7 +4619,7 @@ namespace AlchemyImpl
         float V;
         const FLBeamAppearance* const Node = State.Node;
         const float* const VWord = ((State.Counter & 1) == (Node->bRibbonParity_ ? 1 : 0))
-            ? &Node->Texture_.Frame[2] : &Node->Texture_.Frame[4];
+            ? &Node->Texture_.Frame.Uv[1] : &Node->Texture_.Frame.Uv[3];
         std::memcpy(&V, VWord, sizeof(float));
         const unsigned long Diffuse = PackRingColor(Rgba);
 
@@ -4648,9 +4634,9 @@ namespace AlchemyImpl
         const float WidthA = static_cast<float>(LoadAppearanceScalar(HalfWidth));
         BeamScale(Side, BasisColumn, WidthA);
         BeamSubtract(VertexPos, Pos, Side);
-        NewIdx[0] = StoreBeamConvertedVertex(VertexPos, Diffuse, State.Node->Texture_.Frame[1], V);
+        NewIdx[0] = StoreBeamConvertedVertex(VertexPos, Diffuse, State.Node->Texture_.Frame.Uv[0], V);
         BeamAdd(VertexPos, Pos, Side);
-        NewIdx[1] = StoreBeamConvertedVertex(VertexPos, Diffuse, State.Node->Texture_.Frame[3], V);
+        NewIdx[1] = StoreBeamConvertedVertex(VertexPos, Diffuse, State.Node->Texture_.Frame.Uv[2], V);
         // Unlike rail A, rail B multiplies the loaded X/Y/Z values before storing.
         const double Bx = LoadAppearanceScalar(State.Xform[1]);
         const double By = LoadAppearanceScalar(State.Xform[4]);
@@ -4659,9 +4645,9 @@ namespace AlchemyImpl
         StoreAlchemyFpuFloat(Side[1], By * HalfWidth);
         StoreAlchemyFpuFloat(Side[0], Bx * HalfWidth);
         BeamSubtract(VertexPos, Pos, Side);
-        NewIdx[2] = StoreBeamConvertedVertex(VertexPos, Diffuse, State.Node->Texture_.Frame[1], V);
+        NewIdx[2] = StoreBeamConvertedVertex(VertexPos, Diffuse, State.Node->Texture_.Frame.Uv[0], V);
         BeamAdd(VertexPos, Pos, Side);
-        NewIdx[3] = StoreBeamConvertedVertex(VertexPos, Diffuse, State.Node->Texture_.Frame[3], V);
+        NewIdx[3] = StoreBeamConvertedVertex(VertexPos, Diffuse, State.Node->Texture_.Frame.Uv[2], V);
 
         if (State.Idx[0] != 0xffff)
             JoinRing(State, Pos, Diffuse, NewIdx);

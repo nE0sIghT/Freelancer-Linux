@@ -358,10 +358,10 @@ void HUD_Core::DrawBars(float DesignY, unsigned long Color, float Ratio)
         Record.Y1 = Y1;
         Record.DepthA = 1.0f;
         Record.DepthB = 1.0f;
-        std::memcpy(&Record.U0, &G_ScreenQuadDefaultFrame[1], sizeof(float));
-        std::memcpy(&Record.V0, &G_ScreenQuadDefaultFrame[2], sizeof(float));
-        std::memcpy(&Record.U1, &G_ScreenQuadDefaultFrame[3], sizeof(float));
-        std::memcpy(&Record.V1, &G_ScreenQuadDefaultFrame[4], sizeof(float));
+        Record.U0 = G_ScreenQuadDefaultFrame.Uv[0];
+        Record.V0 = G_ScreenQuadDefaultFrame.Uv[1];
+        Record.U1 = G_ScreenQuadDefaultFrame.Uv[2];
+        Record.V1 = G_ScreenQuadDefaultFrame.Uv[3];
         Record.ColorBits = Color;
         ScreenQuadAppendRecord(Record);
         // TEST AH,0x41 / JZ: only a strictly greater (ordered) next left edge ends the row.

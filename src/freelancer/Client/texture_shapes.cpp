@@ -112,9 +112,9 @@ void* TexShapeGetGpuHandle(FTextureRef const* Ref, int Frame)
     if (Ref->Texture == nullptr)
         return nullptr;
 
-    unsigned long FrameInfo[5];
-    DALib::TextureLib->GetTextureFrame(Ref->Texture, Frame, FrameInfo);
-    return reinterpret_cast<void*>(FrameInfo[0]);
+    FTextureFrameResult FrameInfo{};
+    DALib::TextureLib->GetTextureFrame(Ref->Texture, Frame, &FrameInfo);
+    return reinterpret_cast<void*>(FrameInfo.Handle);
 }
 
 // -------------------------------------------------------------------- FUN_00425680
@@ -138,8 +138,8 @@ void TexShapeSetRect(FTexShape* Shape, float X, float Y, float W, float H, float
 {
     // 004256ca: Slot22(record, frame 0, out5) with no check of either the record or the
     // result. Retail leaves out5 uninitialised; the port zeroes it so a failed call reads 0.
-    unsigned long Frame[5] = {0, 0, 0, 0, 0};
-    DALib::TextureLib->GetTextureFrame(Shape->Texture, 0, Frame);
+    FTextureFrameResult Frame{};
+    DALib::TextureLib->GetTextureFrame(Shape->Texture, 0, &Frame);
 
     // 004256e7: Pipeline slot +0xcc with the handle and three out pointers; the two sizes are
     // zeroed first (004256d6/004256da) and the result is not checked.
@@ -147,7 +147,7 @@ void TexShapeSetRect(FTexShape* Shape, float X, float Y, float W, float H, float
     unsigned int TexH = 0;
     int Levels = 0;
     DALib::Pipeline
-        ->GetTextureDim(reinterpret_cast<void*>(Frame[0]), &TexW, &TexH, &Levels);
+        ->GetTextureDim(reinterpret_cast<void*>(Frame.Handle), &TexW, &TexH, &Levels);
 
     // FILD of the {size, 0} qword: the sizes are unsigned.
     float const FTexW = static_cast<float>(TexW);

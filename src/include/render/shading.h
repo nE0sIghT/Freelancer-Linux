@@ -9,6 +9,7 @@
 #include "dacom.h"
 #include "render/IBatchedMaterial.h"
 #include "render/IMaterial.h"
+#include "render/texture_frame.h"
 
 #include <cstddef>
 #include <cstring>
@@ -199,9 +200,9 @@ struct ITextureLibrary2 : IDAComponent
     virtual GENRESULT DACOM_API SetFrameHandle(void* Record, int Index, unsigned long Handle) = 0;
     virtual GENRESULT DACOM_API SetFrameRect(void* Record, int Index, float U0, float V0, float U1,
                                              float V1) = 0;
-    // 22 +0x58 LAB_06ec2ee0 RET 0x10: tex* from slot 12, frame, out 5 dwords (handle+UV).
+    // 22 +0x58: resolve the texture handle and its UV rectangle.
     // frame==-2 → last. Miss/null: 0,0,0,1.0,1.0 and EAX=-1. flmaterials efxshadow after +0x30.
-    virtual GENRESULT DACOM_API GetTextureFrame(void* Tex, int Frame, unsigned long* Out) = 0;
+    virtual GENRESULT DACOM_API GetTextureFrame(void* Tex, int Frame, FTextureFrameResult* Out) = 0;
     // 23 +0x5C FUN_06ec3780: multi-frame record's first child's GPU pixel format.
     // Retail stdcall RET 0x10 = this + Record + Unused + OutFormat (Unused unread).
     virtual GENRESULT DACOM_API GetGroupPixelFormat(void* Record, void* Unused, int* OutFormat) = 0;
@@ -212,7 +213,15 @@ struct ITextureLibrary2 : IDAComponent
     // 27 +0x6C FUN_06ec3290: resolve an id-map entry to the corresponding
     // texture record. Retail returns -1 for id==-1/miss and leaves Out intact.
     virtual GENRESULT DACOM_API ResolveTextureRecord(int Id, void** Out) = 0;
-    virtual GENRESULT DACOM_API GetFrame(int Id, int Frame, unsigned long* Out) = 0; // 28 +0x70 RET 0x10
+    virtual GENRESULT DACOM_API GetFrame(int Id, int Frame, FTextureFrameResult* Out) = 0; // 28 +0x70 RET 0x10
+    GENRESULT GetFrameHandle(int Id, int Frame, unsigned long* Handle)
+    {
+        FTextureFrameResult Result{};
+        const GENRESULT Status = GetFrame(Id, Frame, &Result);
+        if (Status >= 0)
+            *Handle = static_cast<unsigned long>(Result.Handle);
+        return Status;
+    }
     // 29–37 playback-state accessors on record+0x18, keyed by id.
     virtual GENRESULT DACOM_API SetElapsedTime(int Id, float Seconds) = 0;
     virtual GENRESULT DACOM_API GetElapsedTime(int Id, float* Out) = 0;

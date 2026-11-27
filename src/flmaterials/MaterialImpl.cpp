@@ -2423,7 +2423,7 @@ GENRESULT DACOM_API FMaterialImpl::ResolveTextures(float Delta)
             if (PlaybackGroupId == -1)
                 *Handle = 0;
             else if (Entry[0x28] == 0)
-                TextureLibrary_->GetFrame(PlaybackGroupId, -1, Handle);
+                TextureLibrary_->GetFrameHandle(PlaybackGroupId, -1, Handle);
         }
 
         if (MaterialLibrary_ != nullptr)
@@ -2479,7 +2479,7 @@ GENRESULT DACOM_API FMaterialImpl::ResolveTextures(float Delta)
         if (PlaybackGroupId == -1)
             *Handle = 0;
         else if (Entry[0x28] == 0)
-            TextureLibrary_->GetFrame(PlaybackGroupId, -1, Handle);
+            TextureLibrary_->GetFrameHandle(PlaybackGroupId, -1, Handle);
     }
     return GR_OK;
 }
@@ -2968,7 +2968,7 @@ GENRESULT __thiscall FMaterialImpl::Setup()
                 *SingleFrameFlag = FrameCount == 1 ? 1 : 0;
                 if (Library->CreatePlaybackGroup(ResolvedRecord, PlaybackGroupId) >= 0 &&
                     *SingleFrameFlag != 0)
-                    Library->GetFrame(*PlaybackGroupId, 0, ResolvedHandle);
+                    Library->GetFrameHandle(*PlaybackGroupId, 0, ResolvedHandle);
                 Library->ReleaseTextureRecord(ResolvedRecord);
             }
             else
@@ -3755,10 +3755,10 @@ void FMaterialImpl::BindEnvMap(void* Context)
     }
     if (ShadowHandle_ != 0)
     {
-        unsigned long Out[5];
+        FTextureFrameResult Out{};
         if (TextureLibrary_->GetTextureFrame(
-                (void*)(ShadowHandle_), 0, Out) >= 0)
-            EnvMapResolvedHandle_ = Out[0];
+                (void*)(ShadowHandle_), 0, &Out) >= 0)
+            EnvMapResolvedHandle_ = Out.Handle;
     }
     if (EnvMapFlag_ == 0 && EnvMapResolvedHandle_ != 0)
     {
@@ -3813,9 +3813,9 @@ GENRESULT FMaterialImpl::BindShadow(void* Context)
                     "couldnt find texture 'efxshadow' (from efx.txm?)");
             else
             {
-                unsigned long Frame[5];
-                if (ShadowTextureLibrary_->GetTextureFrame(ShadowTextureRecord_, 0, Frame) >= 0)
-                    ShadowResolvedHandle_ = Frame[0];
+                FTextureFrameResult Frame{};
+                if (ShadowTextureLibrary_->GetTextureFrame(ShadowTextureRecord_, 0, &Frame) >= 0)
+                    ShadowResolvedHandle_ = Frame.Handle;
             }
         }
     }

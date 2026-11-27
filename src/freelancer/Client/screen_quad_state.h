@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "render/texture_frame.h"
+
 // Screen-quad / 2D batcher — retail FUN_00402d30 / FUN_00402e30 / FUN_00403ea0 / FUN_004042c0 /
 // FUN_004034a0 / FUN_00404670 / FUN_004038f0 / FUN_00402ed0..FUN_004032a0 cluster.
 //
@@ -84,7 +86,7 @@ void ScreenQuadResetDrawBatchCache();
 // DAT_006101d8 -- the default texture frame {no texture, u0 0, v0 0, u1 1.0f, v1 1.0f} (.data,
 // never written): a new container's key (FUN_00402f40 / FUN_00403ea0) and the frame the core
 // bars (0x004d54a2) and the IME background (0x00563f91) hand to FUN_00402e30.
-extern unsigned long const G_ScreenQuadDefaultFrame[5];
+extern const FTextureFrameResult G_ScreenQuadDefaultFrame;
 
 // FUN_004038f0 (cdecl) -- a light's flare at Position through Cam: 0 when it is not in front of
 // the near plane (depth z * 0.999) or both horizontal radii (size * near * x-scale-over-near /
@@ -102,7 +104,7 @@ unsigned char ScreenQuadEnqueueFlare(ICamera* Cam, float const* Position, float 
 // list with the texture, BlendMode and empty buffers. BlendMode as FUN_004042c0 reads it:
 // 0 opaque, 1 SRC/DEST 2/2 (ONE/ONE), 2 SRC/DEST 5/6 (SRCALPHA/INVSRCALPHA). The records go in
 // through ScreenQuadAppendRecord (retail's inline append into the returned node).
-void ScreenQuadBeginBatchFrame(unsigned long const* Frame, int BlendMode, bool bFind);
+void ScreenQuadBeginBatchFrame(const FTextureFrameResult& Frame, int BlendMode, bool bFind);
 
 // The record append retail inlines into the callers of FUN_00402e30 (NumberString paint
 // LAB_004137a0 00413bb7..00413c6a / 00413cfe..00413dc1, FUN_004034a0 0x004035e6..0x004036a8):

@@ -421,11 +421,7 @@ namespace AlchemyImpl
     FFxTextureWrapper::FFxTextureWrapper()
         : TexCrc(0), Handle(-1), FrameCount(0), Field_0x20(0)
     {
-        Frame[0] = 0.0f;
-        Frame[1] = 0.0f;
-        Frame[2] = 0.0f;
-        Frame[3] = 0.0f;
-        Frame[4] = 0.0f;
+        Frame = {};
     }
 
     // FUN_06244b50: Handle != -1 and DAT_06257bbc != 0 -> library +0x40(Handle), Handle =
@@ -482,17 +478,17 @@ namespace AlchemyImpl
         TexInfoLibrary()->GetFrameCount(Record, &FrameCount);
         TexInfoLibrary()->ReleaseTextureRecord(Record);
         Handle = Id;
-        Frame[0] = 0.0f; // MOV dword [+8], 0
+        Frame.Handle = 0;
         TexInfoLibrary()->SetWrapMode(Id, 0);
-        TexInfoLibrary()->GetFrame(Handle, -1, reinterpret_cast<unsigned long*>(Frame));
+        TexInfoLibrary()->GetFrame(Handle, -1, &Frame);
     }
 
     // FUN_06244f30 (RET 8): Handle != -1 -> library +0x70(Handle, FrameIndex, Out).
-    void FFxTextureWrapper::LookupFrame(int FrameIndex, float* Out)
+    void FFxTextureWrapper::LookupFrame(int FrameIndex, FTextureFrameResult& Out)
     {
         if (Handle == -1)
             return;
-        TexInfoLibrary()->GetFrame(Handle, FrameIndex, reinterpret_cast<unsigned long*>(Out));
+        TexInfoLibrary()->GetFrame(Handle, FrameIndex, &Out);
     }
 
     FGenericFxObjectBase::~FGenericFxObjectBase() noexcept(false)
@@ -1592,7 +1588,7 @@ namespace AlchemyImpl
                 const long long Frame = static_cast<long long>(
                     static_cast<double>(Span) * static_cast<double>(Pos));
                 TexInfoLibrary()->GetFrame(Texture_.Handle, static_cast<int>(Frame),
-                                           reinterpret_cast<unsigned long*>(Texture_.Frame));
+                                           &Texture_.Frame);
             }
         }
         else if (Texture_.FrameCount != 1)
