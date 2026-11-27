@@ -1,5 +1,7 @@
 // Original client mode selection against actual DALib/RP8, without game DATA.
 #include "globals.h"
+#include "type_select.h"
+#include "space_camera.h"
 #include "client_frame_tick.h"
 #include "DALib.h"
 #include "font_imp.h"
@@ -18,8 +20,34 @@ static void require(bool ok, const char* message)
     if (!ok) { std::fprintf(stderr, "client display mode: %s\n", message); std::exit(1); }
 }
 
+static void check_main_menu_caption_picking()
+{
+    TextMsgButton button;
+    button.Width = 0.25f;
+    button.Height = 0.064f; // Old world-space box: 32 font pixels * 0.002.
+    button.Position[0] = 0.0f;
+    button.Position[1] = 0.1725f;
+    button.Position[2] = -1.0f;
+    button.Text.LayoutGen = G_FontLayoutGeneration;
+    button.Text.ExtentW = 100;
+    button.Text.ExtentH = 32;
+    FSpaceCamera* const camera = Win3DGetCamera();
+    float const savedScale = camera->YScale;
+    for (float scale : {2000.0f, 1000.0f})
+    {
+        camera->YScale = -scale;
+        float inside[] = {0.1f, 0.1725f - 16.0f / scale, -1.0f};
+        float below[] = {0.1f, 0.1725f - 48.0f / scale, -1.0f};
+        require(button.TextWin::HitTest(below), "old caption box extends below text");
+        require(button.HitTest(inside), "caption midpoint is clickable");
+        require(!button.HitTest(below), "space below caption is not clickable");
+    }
+    camera->YScale = savedScale;
+}
+
 int main(int argc, char** argv)
 {
+    check_main_menu_caption_picking();
     require(argc == 2, "module directory");
     std::filesystem::current_path(std::filesystem::absolute(argv[1]));
     require(SDL_Init(SDL_INIT_VIDEO), "SDL video initialization");

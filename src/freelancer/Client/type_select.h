@@ -37,6 +37,9 @@ public:
     // slot 0 FUN_0059cda0 -> FUN_0059ce40 = JMP FUN_005a1af0 (the TextWin dtor, nothing more)
     ~TextMsgButton() override;
 
+    // Native menu picking follows the rendered caption height at any resolution.
+    bool HitTest(float const* Ray) override;
+
     // slot 15 FUN_005664e0 (RET 4) -- if (+0xe6) FUN_00564700 (the rollover sound).
     void MouseEnter(float const* Ray) override;
     // slot 19 FUN_005664a0 (RET 4) -- Field1 == 2 && +0xe6 && Field0 == -1 && parent:

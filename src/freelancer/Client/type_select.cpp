@@ -15,6 +15,9 @@
 #include "common_errorhandler.h" // ErrorHandler::log_last_error, SeverityWarning
 #include "common_text.h"  // RenderDisplayList
 
+#include "space_camera.h"
+
+#include <math.h>
 #include <mmsystem.h>
 #include <string.h>
 
@@ -98,6 +101,32 @@ TextMsgButton::TextMsgButton()
 TextMsgButton::~TextMsgButton()
 {
     // FUN_0059ce40: JMP FUN_005a1af0 -- the TextWin destructor does the work.
+}
+
+bool TextMsgButton::HitTest(float const* Ray)
+{
+#if defined(__linux__)
+    // The retail box uses Normal font pixels * 0.002 as world units. Native
+    // fonts scale with resolution, so that box can extend well below the
+    // visible ButtonText caption. Convert its current pixel height through
+    // the same camera that TextWin::Draw uses instead.
+    if (Ray[2] == 0.0f)
+        return false;
+    int Extent[2] = {};
+    FontStringGetExtent(&Text, Extent);
+    FSpaceCamera const* const Camera = Win3DGetCamera();
+    double const Scale = fabs(static_cast<double>(Camera->YScale));
+    if (!(Scale > 0.0) || Extent[1] <= 0)
+        return false;
+    double const Depth = fabs(static_cast<double>(Position[2]));
+    double const CaptionHeight = static_cast<double>(Extent[1]) * Depth / Scale;
+    double const T = static_cast<double>(Position[2]) / Ray[2];
+    double const X = T * Ray[0] - Position[0];
+    double const Y = static_cast<double>(Position[1]) - T * Ray[1];
+    return X >= 0.0 && X <= Width && Y >= 0.0 && Y <= CaptionHeight;
+#else
+    return TextWin::HitTest(Ray);
+#endif
 }
 
 void TextMsgButton::MouseEnter(float const* /*Ray*/)

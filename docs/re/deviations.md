@@ -378,3 +378,15 @@ ownership contract guarantees no surviving instance can refer to that array.
 The optional FL_TEST_CHARACTER_DATA fixture in native_engine_facet_lifetime.cpp
 covers repeated paired actors and a bone reparented outside its character.
 This component reproducer does not prove the cause of a desktop save-load crash.
+
+### Native main-menu caption picking (MAIN-MENU-HIT-HEIGHT, 2026-11-27)
+
+On Linux, `TextMsgButton` uses the rendered caption extent, converted from
+pixels through the current UI camera, for its vertical hit range. The retail
+main-menu setup multiplies the Normal font line height by 0.002 and stores
+that as world units. Native font scaling makes that region extend below the
+ButtonText caption at high resolutions. The row's horizontal range is retained.
+Other controls and Windows retain their original hit testing. This correction
+does not change cursor coordinates or display viewports. The synthetic caption
+case in `native-client-display-mode` covers a point inside the caption and one
+below it at two projection scales; actual menu validation remains separate.
