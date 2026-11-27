@@ -107,7 +107,8 @@ namespace PhySys
 
         CObject* Owner; // +0x08
     };
-    static_assert(sizeof(PhySurfaceManager) == 0x0c, "PhySys::PhySurfaceManager is operator new(0xc)");
+    static_assert(sizeof(PhySurfaceManager) == 3 * sizeof(void*));
+    static_assert(offsetof(PhySurfaceManager, Owner) == 2 * sizeof(void*));
 
     // vtable .rdata:0639baec (RTTI COL 063a6bf4), one slot (06285ec0). Built on the stack by
     // PhySurfaceManager::insert_all_ledges_hitting_ray: the IVP_Ray_Solver_Os constructor
@@ -126,7 +127,8 @@ namespace PhySys
 
         PhySurfaceManager* Manager; // +0x50
     };
-    static_assert(sizeof(RaySolver_MaskedSurface) == 0x54, "PhySys::RaySolver_MaskedSurface size");
+    static_assert(sizeof(RaySolver_MaskedSurface) == (sizeof(void*) == 4 ? 0x54 : 0x68));
+    static_assert(offsetof(RaySolver_MaskedSurface, Manager) == (sizeof(void*) == 4 ? 0x50 : 0x60));
 }
 
 namespace

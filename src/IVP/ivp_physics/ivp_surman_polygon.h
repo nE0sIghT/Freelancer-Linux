@@ -28,11 +28,10 @@
 //     06285faa -> 0634ac50, 06285e94/06285ead -> 0634a500 / 0634a4e0).
 
 #include <cstdint>
+#include <cstddef>
 #include "ivp_surface_manager.h"
 
 class IVP_Compact_Surface;
-
-#pragma pack(push, 4)
 
 class IVP_SurfaceManager_Polygon : public IVP_SurfaceManager
 {
@@ -75,6 +74,6 @@ public:
 
     const IVP_Compact_Surface* compact_surface; // +0x04
 };
-static_assert(sizeof(IVP_SurfaceManager_Polygon) == 0x08, "IVP_SurfaceManager_Polygon size");
-
-#pragma pack(pop)
+static_assert(sizeof(IVP_SurfaceManager_Polygon) == 2 * sizeof(void*));
+static_assert(offsetof(IVP_SurfaceManager_Polygon, compact_surface) == sizeof(void*));
+static_assert(alignof(IVP_SurfaceManager_Polygon) == alignof(void*));

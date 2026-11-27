@@ -15,6 +15,7 @@
 // by collect_objects (06350740) and freed on exit by the vector's own inline-buffer test
 // (0628d525-0628d542, also the EH unwind state 0 at 0628d4dd).
 
+#include <cstddef>
 #include <cstdint>
 
 #include "../ivp_utility/ivp_math.h"
@@ -51,4 +52,6 @@ public:
     // FUN_063507e0 (.text:063507e0-06350a57, thiscall RET 0xc), recursive over the OV tree.
     void collect_objects_in_node(IVP_OV_Node* Node, const IVP_U_Point* HalfSize, const IVP_U_Point* QueryCenter);
 };
-static_assert(sizeof(IVP_Sphere_Object_Query) == 0x224, "0628d450 reserves 0x224 bytes at local_230");
+static_assert(sizeof(IVP_Sphere_Object_Query) == (sizeof(void*) == 4 ? 0x224 : 0x430));
+static_assert(offsetof(IVP_Sphere_Object_Query, Center) == (sizeof(void*) == 4 ? 0x208 : 0x410));
+static_assert(offsetof(IVP_Sphere_Object_Query, TreeManager) == (sizeof(void*) == 4 ? 0x220 : 0x428));
