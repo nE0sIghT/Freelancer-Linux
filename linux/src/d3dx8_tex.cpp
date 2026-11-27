@@ -278,7 +278,10 @@ static bool decode_dds(const uint8_t* d, size_t n, ImageData& out) {
   const uint32_t caps2 = rd32le(d + 112);
   (void)caps;
 
-  if (width == 0 || height == 0 || depth != 0 || width > 0x8000u || height > 0x8000u)
+  // Some 2D DDS writers store a unit depth without DDSD_DEPTH (HD HUD assets).
+  // Accept that spelling while keeping volume textures outside this 2D reader.
+  if (width == 0 || height == 0 || depth > 1 || (caps2 & 0x00200000u) != 0 ||
+      width > 0x8000u || height > 0x8000u)
     return false;
   const bool cube = (caps2 & 0x00000200u) != 0;
   if (cube && (caps2 & 0x0000fc00u) != 0x0000fc00u)
@@ -1015,8 +1018,11 @@ static HRESULT build_selected_memory_image(const void* source, D3DFORMAT format,
     return 0;
   }
 
-  if (r.left % 4 != 0 || r.top % 4 != 0 || r.right % 4 != 0 || r.bottom % 4 != 0 ||
-      width % 4 != 0 || height % 4 != 0)
+  // The final 2x2/1x1 mip still occupies one complete compressed block.
+  // Raw-memory input has no surface extent; permit these only from origin.
+  if (r.left % 4 != 0 || r.top % 4 != 0 ||
+      (width % 4 != 0 && !(r.left == 0 && width < 4)) ||
+      (height % 4 != 0 && !(r.top == 0 && height < 4)))
     return D3DERR_INVALIDCALL;
   const unsigned block = block_bytes(pf);
   if (block == 0)
@@ -1415,11 +1421,14 @@ static HRESULT get_surface_rect(LPDIRECT3DSURFACE8 surface, const RECT* dest_rec
   return 0;
 }
 
-static bool compressed_rect_allowed(D3DFORMAT format, const RECT& r) {
+static bool compressed_rect_allowed(D3DFORMAT format, const RECT& r,
+                                    unsigned width, unsigned height) {
   const unsigned pf = pf_for_d3d(format);
   if (pf == 0 || !TexConvert::IsBlock(pf))
     return true;
-  return r.left % 4 == 0 && r.top % 4 == 0 && r.right % 4 == 0 && r.bottom % 4 == 0;
+  return r.left % 4 == 0 && r.top % 4 == 0 &&
+         (r.right % 4 == 0 || r.right == (LONG)width) &&
+         (r.bottom % 4 == 0 || r.bottom == (LONG)height);
 }
 
 static HRESULT validate_surface_rect(LPDIRECT3DSURFACE8 s, const RECT* rect, D3DSURFACE_DESC* local,
@@ -1435,7 +1444,7 @@ static HRESULT validate_surface_rect(LPDIRECT3DSURFACE8 s, const RECT* rect, D3D
     return D3DERR_INVALIDCALL;
   if (r.right > (LONG)local->Width || r.bottom > (LONG)local->Height)
     return D3DERR_INVALIDCALL;
-  if (compressed && !compressed_rect_allowed(local->Format, r))
+  if (compressed && !compressed_rect_allowed(local->Format, r, local->Width, local->Height))
     return D3DERR_INVALIDCALL;
   *full_rect = r;
   *compressed_out = compressed;
@@ -1583,7 +1592,7 @@ static HRESULT write_texture_level(LPDIRECT3DTEXTURE8 tex, UINT level, const REC
     return D3DERR_INVALIDCALL;
   if (r.right > (LONG)desc.Width || r.bottom > (LONG)desc.Height)
     return D3DERR_INVALIDCALL;
-  if (!compressed_rect_allowed(desc.Format, r))
+  if (!compressed_rect_allowed(desc.Format, r, desc.Width, desc.Height))
     return D3DERR_INVALIDCALL;
   const bool compressed = TexConvert::IsBlock(pf_for_d3d(desc.Format));
 

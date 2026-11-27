@@ -318,3 +318,15 @@ release, page exit and revert/apply paths. Missing optional test archetypes are
 skipped after a single lookup rather than repeatedly requested while dragging.
 Vanilla DATA does not define both optional preview sounds, so this does not add
 audio assets or promise a new sample where no sound is defined.
+
+### HD HUD DDS compatibility
+
+The native DDS reader accepts unit-depth 2D headers used by the HD
+`backgroundpattern.tga` texture. Compressed surface uploads also accept whole
+2x2 and 1x1 terminal mip levels; interior rectangles retain block alignment.
+Without these fixes the menu background texture failed and buttons appeared
+with a light opaque fill, while `HUD_targetingelement` failed at mip 10.
+
+Verified on Linux i686 Release with the actual HD background and targeting DDS
+payloads through native D3DX and DXVK surface uploads: every level through 1x1
+loads successfully. The visual main-menu result awaits user confirmation.
