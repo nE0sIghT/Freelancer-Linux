@@ -286,28 +286,46 @@ static_assert(offsetof(PathfindManager, BlendStart) == 0x1A4, "PathfindManager+0
 static_assert(offsetof(PathfindManager, bBlendEnabled) == 0x1B0, "PathfindManager+0x1B0");
 static_assert(offsetof(PathfindManager, TargetPosition) == 0x1B4, "PathfindManager+0x1B4");
 static_assert(offsetof(PathfindManager, Owner) == 0x1C0, "PathfindManager+0x1C0 Owner");
-static_assert(offsetof(PathfindManager, OwnerType) == 0x1C4, "PathfindManager+0x1C4");
-static_assert(offsetof(PathfindManager, Watcher1C8) == 0x1C8, "PathfindManager+0x1C8");
-static_assert(offsetof(PathfindManager, Field_1D0) == 0x1D0, "PathfindManager+0x1D0");
-static_assert(offsetof(PathfindManager, Timer1E0) == 0x1E0, "PathfindManager+0x1E0");
-static_assert(offsetof(PathfindManager, MaxEngineSpeed) == 0x1F4, "PathfindManager+0x1F4");
-static_assert(offsetof(PathfindManager, CachedTargetPosition) == 0x200, "PathfindManager+0x200");
-static_assert(offsetof(PathfindManager, Timer20C) == 0x20C, "PathfindManager+0x20C");
-static_assert(offsetof(PathfindManager, Field_214) == 0x214, "PathfindManager+0x214");
-static_assert(offsetof(PathfindManager, Watcher218) == 0x218, "PathfindManager+0x218");
-static_assert(offsetof(PathfindManager, Field_238) == 0x238, "PathfindManager+0x238");
-static_assert(offsetof(PathfindManager, Field_244) == 0x244, "PathfindManager+0x244");
-static_assert(offsetof(PathfindManager, Flag245) == 0x245, "PathfindManager+0x245");
-static_assert(offsetof(PathfindManager, Field_248) == 0x248, "PathfindManager+0x248");
-static_assert(offsetof(PathfindManager, Field_250) == 0x250, "PathfindManager+0x250");
-static_assert(offsetof(PathfindManager, Field_255) == 0x255, "PathfindManager+0x255");
-static_assert(offsetof(PathfindManager, CachedObstacleId) == 0x260, "PathfindManager+0x260");
-static_assert(offsetof(PathfindManager, bHasCachedObstacle) == 0x264, "PathfindManager+0x264");
-static_assert(offsetof(PathfindManager, Avoidance) == 0x268, "PathfindManager+0x268 Avoidance");
-static_assert(offsetof(PathfindManager, Avoidance) + offsetof(ObstacleAvoidance, HasContact) == 0x574,
-              "PathfindManager+0x574 Avoidance.HasContact (FUN_062de160)");
-static_assert(sizeof(PathfindManager) == 0x580,
-    "PathfindManager must match retail's operator_new(0x580) at .text:062d2327");
+static_assert(offsetof(PathfindManager, OwnerType) == (sizeof(void*) == 4 ? 0x1c4 : 0x1c8),
+              "PathfindManager OwnerType layout");
+static_assert(offsetof(PathfindManager, Watcher1C8) == (sizeof(void*) == 4 ? 0x1c8 : 0x1d0),
+              "PathfindManager Watcher1C8 layout");
+static_assert(offsetof(PathfindManager, Field_1D0) == (sizeof(void*) == 4 ? 0x1d0 : 0x1e0),
+              "PathfindManager Field_1D0 layout");
+static_assert(offsetof(PathfindManager, Timer1E0) == (sizeof(void*) == 4 ? 0x1e0 : 0x1f0),
+              "PathfindManager Timer1E0 layout");
+static_assert(offsetof(PathfindManager, MaxEngineSpeed) == (sizeof(void*) == 4 ? 0x1f4 : 0x204),
+              "PathfindManager MaxEngineSpeed layout");
+static_assert(offsetof(PathfindManager, CachedTargetPosition) == (sizeof(void*) == 4 ? 0x200 : 0x210),
+              "PathfindManager CachedTargetPosition layout");
+static_assert(offsetof(PathfindManager, Timer20C) == (sizeof(void*) == 4 ? 0x20c : 0x21c),
+              "PathfindManager Timer20C layout");
+static_assert(offsetof(PathfindManager, Field_214) == (sizeof(void*) == 4 ? 0x214 : 0x224),
+              "PathfindManager Field_214 layout");
+static_assert(offsetof(PathfindManager, Watcher218) == (sizeof(void*) == 4 ? 0x218 : 0x228),
+              "PathfindManager Watcher218 layout");
+static_assert(offsetof(PathfindManager, Field_238) == (sizeof(void*) == 4 ? 0x238 : 0x250),
+              "PathfindManager Field_238 layout");
+static_assert(offsetof(PathfindManager, Field_244) == (sizeof(void*) == 4 ? 0x244 : 0x25c),
+              "PathfindManager Field_244 layout");
+static_assert(offsetof(PathfindManager, Flag245) == (sizeof(void*) == 4 ? 0x245 : 0x25d),
+              "PathfindManager Flag245 layout");
+static_assert(offsetof(PathfindManager, Field_248) == (sizeof(void*) == 4 ? 0x248 : 0x260),
+              "PathfindManager Field_248 layout");
+static_assert(offsetof(PathfindManager, Field_250) == (sizeof(void*) == 4 ? 0x250 : 0x268),
+              "PathfindManager Field_250 layout");
+static_assert(offsetof(PathfindManager, Field_255) == (sizeof(void*) == 4 ? 0x255 : 0x26d),
+              "PathfindManager Field_255 layout");
+static_assert(offsetof(PathfindManager, CachedObstacleId) == (sizeof(void*) == 4 ? 0x260 : 0x278),
+              "PathfindManager CachedObstacleId layout");
+static_assert(offsetof(PathfindManager, bHasCachedObstacle) == (sizeof(void*) == 4 ? 0x264 : 0x27c),
+              "PathfindManager bHasCachedObstacle layout");
+static_assert(offsetof(PathfindManager, Avoidance) == (sizeof(void*) == 4 ? 0x268 : 0x280),
+              "PathfindManager Avoidance layout");
+static_assert(offsetof(PathfindManager, Avoidance) + offsetof(ObstacleAvoidance, HasContact) == (sizeof(void*) == 4 ? 0x574 : 0x590),
+              "PathfindManager Avoidance.HasContact layout");
+static_assert(sizeof(PathfindManager) == (sizeof(void*) == 4 ? 0x580 : 0x5a0),
+              "PathfindManager size layout");
 
 // FUN_062db7c0 (sole caller FUN_062d2830 at .text:062d2879), thiscall on the
 // PathfindManager, `RET 4`. With a database: Avoidance.PhysSystemId (+0x26C) =

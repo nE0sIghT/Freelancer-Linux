@@ -34,19 +34,9 @@ namespace CmnIdea
         return Result;
     }
 
-    // Shared by MoveIdea::SetPosition/SetWatchObject/Commit and (independently)
-    // by SplineMoveIdea's own SetContext/Commit (common_splinemoveidea.cpp): retail reaches an
-    // external "owning slot array" through `*(BaseIdea::Context + 0xc)` and then
-    // writes fixed offsets inside it (+0x64 for an object id, +0x200..+0x208 for
-    // a Vector). This is the same array common_behavior.h models as
-    // FormationMoveFx::SlotOwner -- which independently confirms that class's
-    // "SlotOwner" at +0x0c is nothing but BaseIdea::Context under another name.
-    //
-    // Context is the IBehaviorManager and its +0x0c the owned PathfindManager; retail
-    // dereferences both levels unguarded (e.g. 062d584e/062d5865), and so does this.
-    inline unsigned char* SlotArrayOf(void* Context)
+    inline PathfindManager& PathfindOf(void* Context)
     {
-        return *reinterpret_cast<unsigned char**>(static_cast<unsigned char*>(Context) + 0x0c);
+        return *static_cast<IBehaviorManager*>(Context)->Pathfind;
     }
 
     // BaseIdea::Handle is the owning SystemManager: retail reaches its SelfTarget as

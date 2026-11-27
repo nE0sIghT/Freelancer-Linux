@@ -133,18 +133,30 @@ struct ObstacleAvoidance
     bool GetAvoidPoint(Vector* OutPoint, unsigned* OutObjectId) const;
 };
 
-static_assert(offsetof(ObstacleAvoidance, NoseDistance) == 0x08, "ObstacleAvoidance+0x08 NoseDistance");
-static_assert(offsetof(ObstacleAvoidance, Breadth) == 0x0c, "ObstacleAvoidance+0x0c Breadth");
-static_assert(offsetof(ObstacleAvoidance, ElapsedTime) == 0x10, "ObstacleAvoidance+0x10 ElapsedTime");
-static_assert(offsetof(ObstacleAvoidance, Slots) == 0x14, "ObstacleAvoidance+0x14 Slots");
-static_assert(offsetof(ObstacleAvoidance, CursorIndex) == 0x2d0, "ObstacleAvoidance+0x2d0 CursorIndex");
-static_assert(offsetof(ObstacleAvoidance, ContactPoint) == 0x2d8, "ObstacleAvoidance+0x2d8 ContactPoint");
-static_assert(offsetof(ObstacleAvoidance, ContactNormal) == 0x2e4, "ObstacleAvoidance+0x2e4 ContactNormal");
-static_assert(offsetof(ObstacleAvoidance, ContactObjectId) == 0x2f0, "ObstacleAvoidance+0x2f0 ContactObjectId");
-static_assert(offsetof(ObstacleAvoidance, AvoidDirection) == 0x2f4, "ObstacleAvoidance+0x2f4 AvoidDirection");
-static_assert(offsetof(ObstacleAvoidance, AvoidPoint) == 0x300, "ObstacleAvoidance+0x300 AvoidPoint");
-static_assert(offsetof(ObstacleAvoidance, ContactTimer) == 0x310, "ObstacleAvoidance+0x310 ContactTimer");
-static_assert(sizeof(ObstacleAvoidance) == 0x318, "ObstacleAvoidance sizeof 0x318");
+static_assert(offsetof(ObstacleAvoidance, NoseDistance) == (sizeof(void*) == 4 ? 0x08 : 0x0c),
+              "ObstacleAvoidance NoseDistance layout");
+static_assert(offsetof(ObstacleAvoidance, Breadth) == (sizeof(void*) == 4 ? 0x0c : 0x10),
+              "ObstacleAvoidance Breadth layout");
+static_assert(offsetof(ObstacleAvoidance, ElapsedTime) == (sizeof(void*) == 4 ? 0x10 : 0x14),
+              "ObstacleAvoidance ElapsedTime layout");
+static_assert(offsetof(ObstacleAvoidance, Slots) == (sizeof(void*) == 4 ? 0x14 : 0x18),
+              "ObstacleAvoidance Slots layout");
+static_assert(offsetof(ObstacleAvoidance, CursorIndex) == (sizeof(void*) == 4 ? 0x2d0 : 0x2d4),
+              "ObstacleAvoidance CursorIndex layout");
+static_assert(offsetof(ObstacleAvoidance, ContactPoint) == (sizeof(void*) == 4 ? 0x2d8 : 0x2dc),
+              "ObstacleAvoidance ContactPoint layout");
+static_assert(offsetof(ObstacleAvoidance, ContactNormal) == (sizeof(void*) == 4 ? 0x2e4 : 0x2e8),
+              "ObstacleAvoidance ContactNormal layout");
+static_assert(offsetof(ObstacleAvoidance, ContactObjectId) == (sizeof(void*) == 4 ? 0x2f0 : 0x2f4),
+              "ObstacleAvoidance ContactObjectId layout");
+static_assert(offsetof(ObstacleAvoidance, AvoidDirection) == (sizeof(void*) == 4 ? 0x2f4 : 0x2f8),
+              "ObstacleAvoidance AvoidDirection layout");
+static_assert(offsetof(ObstacleAvoidance, AvoidPoint) == (sizeof(void*) == 4 ? 0x300 : 0x304),
+              "ObstacleAvoidance AvoidPoint layout");
+static_assert(offsetof(ObstacleAvoidance, ContactTimer) == (sizeof(void*) == 4 ? 0x310 : 0x314),
+              "ObstacleAvoidance ContactTimer layout");
+static_assert(sizeof(ObstacleAvoidance) == (sizeof(void*) == 4 ? 0x318 : 0x320),
+              "ObstacleAvoidance size layout");
 
 // FUN_062de2a0, __thiscall on &Slots[0], RET 8. For every active (Timer > 0) slot,
 // accumulates `2 * normalize(Ship.Translation - Slot.Point) + Slot.Direction`, then
