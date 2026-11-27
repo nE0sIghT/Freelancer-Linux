@@ -114,7 +114,12 @@ int TakeClientScreenShot()
     {
         G_ScreenShotCounter = G_ScreenShotCounter + 1;
         sprintf(FileName, "screen%d", G_ScreenShotCounter);
+#if defined(__linux__)
+        // Native RP8 already supports PNG through the bundled SDL3_image codec.
+        _makepath(FullPath, nullptr, ShotDir, FileName, "PNG");
+#else
         _makepath(FullPath, nullptr, ShotDir, FileName, "BMP");
+#endif
     } while (_access(FullPath, 0) != -1);
 
     // 0042521a..00425277: QI DALib::Pipeline for IRPTexture (slot 0); on GR_OK slot 3

@@ -23,7 +23,7 @@
 bool ClientQuitRequested();
 void SetClientQuitRequested(bool bQuit);
 
-// FUN_00425170 -- USER_SCREEN_SHOT: next free "<GetScreenShotPath>\screen<N>.BMP", then
+// FUN_00425170 -- USER_SCREEN_SHOT: next free screen<N>.BMP (PNG on Linux), then
 // IRPTexture::PrintScreen(0, path). Returns the running shot counter (DAT_006679fc), or -1 when
 // GetScreenShotPath fails.
 int TakeClientScreenShot();
