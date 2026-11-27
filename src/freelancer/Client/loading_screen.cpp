@@ -23,6 +23,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#if defined(__linux__)
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_init.h>
+#endif
+
 static_assert(sizeof(void*) != 4 || offsetof(LoadingProgressBar, Field32c) == 0x32c,
               "LoadingProgressBar +0x32c");
 static_assert(sizeof(void*) != 4 || offsetof(LoadingProgressBar, Phase) == 0x330,
@@ -158,6 +163,13 @@ LoadingScreen::~LoadingScreen()
 void LoadingScreen::Refresh()
 {
     // FUN_00578e90.
+#if defined(__linux__)
+    // Loading callbacks also run between frames and while the loading screen
+    // is disabled. Service the compositor without dispatching game messages
+    // into partially loaded state.
+    if (SDL_IsMainThread() && SDL_WasInit(SDL_INIT_VIDEO))
+        SDL_PumpEvents();
+#endif
     if (bDisabled != 0)
         return;
 

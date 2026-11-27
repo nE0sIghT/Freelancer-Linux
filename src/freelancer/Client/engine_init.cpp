@@ -434,6 +434,17 @@ namespace
                 } while (UpdateMovie());
             }
             StopMovie();
+#if defined(__linux__)
+            // UpdateMovie can return immediately when Escape is pressed.
+            // Service events before opening the next file or loading game data.
+            if (!PumpInitMessages())
+            {
+                Blit(DALib::Pipeline, nullptr, 0, 0);
+                Shutdown();
+                FreeLibrary(MovieDll);
+                return false;
+            }
+#endif
         }
 
         Shutdown();
