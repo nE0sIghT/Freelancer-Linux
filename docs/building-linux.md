@@ -53,7 +53,10 @@ intro video with the original disc's Russian audio using the bundled native
 `remux-intro` tool. Neither stream is re-encoded; timestamps are retained relative
 to each source start. The importer rejects different edits whose container
 lengths differ by more than one second. Full visual/lip-sync acceptance remains
-with the player. No external ffmpeg command is needed.
+with the player. No external ffmpeg command is needed. Existing installations can select
+**HD Movies** in the launcher's HD components dialog. This uses the same pinned
+files and remux helper, backs up existing EN/localized movies and restores them
+when deselected. It does not require another ISO import.
 
 If you already have a copy of the installation and only need to extract the resources, install Unshield and keep `data1.hdr` and `data2.cab` alongside `data1.cab`:
 

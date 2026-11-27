@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 import shutil
 import signal
 import sys
+import subprocess
 import tempfile
 from urllib.parse import quote
 from urllib.request import urlopen
@@ -103,13 +104,15 @@ def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: Non
                 restore(game, pending)
             else:
                 shutil.rmtree(pending)
-        total = sum(item['size'] for item in pack['files'])
+        items = [item for item in pack['files']
+                 if not (item.get('preserve_new_disc_logo') and (game / 'languages/ru').is_dir())]
+        total = sum(item['size'] for item in items)
         done = 0
         with tempfile.TemporaryDirectory(prefix='.fl-hd-download-', dir=game) as directory:
             work = Path(directory)
             staged = []
             targets = set()
-            for index, item in enumerate(pack['files']):
+            for index, item in enumerate(items):
                 relative = data_relative(item['target'])
                 payload = work / str(index)
                 url = ('https://raw.githubusercontent.com/' + pack['repository'] + '/' +
@@ -138,7 +141,14 @@ def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: Non
                     if target_key.lower() in targets:
                         raise RuntimeError(f'Duplicate target in pack: {target_key}')
                     targets.add(target_key.lower())
-                    staged.append((payload, target, target_key))
+                    selected = payload
+                    if root != game and item.get('preserve_localized_audio'):
+                        if not target.is_file():
+                            raise RuntimeError(f'Original localized intro is unavailable: {target}')
+                        selected = work / f'{index}-{root.name}-localized.wmv'
+                        helper = Path(__file__).resolve().parent.parent / 'bin/remux-intro'
+                        subprocess.run([helper, payload, target, selected], check=True)
+                    staged.append((selected, target, target_key))
             pending = state / ('.pending-' + pack_id)
             pending.mkdir()
             plan = {'id': pack_id, 'repository': pack['repository'], 'commit': pack['commit'],
@@ -188,7 +198,7 @@ def main():
             if pack is None:
                 raise ValueError(f'Unknown pack: {args.install}')
             install_pack(args.game, pack, progress=lambda n, total: print(f'PROGRESS {n} {total}', flush=True))
-    except (OSError, RuntimeError, ValueError) as error:
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f'HD pack installation: {error}\n')
 
 

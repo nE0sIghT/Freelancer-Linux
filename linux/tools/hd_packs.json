@@ -5854,6 +5854,35 @@
           "blob": "2ec04306b537a0efb7a424058ea753ce184e5e4c"
         }
       ]
+    },
+    {
+      "id": "hd-movies",
+      "repository": "FLHDE/freelancer-hd-edition",
+      "commit": "45145d95bf1c675772373e510e1d535eedfdee37",
+      "attribution": "Freelancer: HD Edition v0.7.1 movie remasters, BC46/C.S. Melis and contributors. Optional direct download of remastered commercial game media; no permissive license asserted. Original localized intro audio retained; New Disc/MGS bumper preserved. Source: https://github.com/FLHDE/freelancer-hd-edition/tree/45145d95bf1c675772373e510e1d535eedfdee37",
+      "localized_assets": true,
+      "files": [
+        {
+          "path": "DATA/MOVIES/mgs_logo_final.wmv",
+          "target": "DATA/MOVIES/MGS_Logo_Final.wmv",
+          "size": 24069540,
+          "blob": "e5577fc02a7279006c922e6e1f48463f078a2bdd",
+          "preserve_new_disc_logo": true
+        },
+        {
+          "path": "DATA/MOVIES/da_logo_final.wmv",
+          "target": "DATA/MOVIES/DA_Logo_Final.wmv",
+          "size": 52005576,
+          "blob": "378379c4f2d07615cac1239f02910099502c0c64"
+        },
+        {
+          "path": "DATA/MOVIES/fl_intro_en_hd.wmv",
+          "target": "DATA/MOVIES/FL_Intro.wmv",
+          "size": 103798818,
+          "blob": "04a4654f105816001b2e4d119be6242c8b294214",
+          "preserve_localized_audio": true
+        }
+      ]
     }
   ]
 }
