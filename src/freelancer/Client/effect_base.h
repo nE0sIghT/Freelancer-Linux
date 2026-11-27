@@ -10,6 +10,7 @@
 #include "x86math.h"
 
 #include <cstddef>
+#include <cstdint>
 
 // Shared Effect head — Client/space/Effect.cpp (FUN_004f79f0).
 // BeamEffect / ParticleEffect / CliEquipLight share this through +0x68.
@@ -23,7 +24,7 @@ struct FEffectBase
     explicit FEffectBase(unsigned TypeId);
     void AddRef();
     int Release();
-    void Attach(void* WatchableOwner, int EngineIndex, FTransform const* LocalXform);
+    void Attach(void* WatchableOwner, std::intptr_t EngineIndex, FTransform const* LocalXform);
     virtual unsigned char Start(FEffectArch* Arch);
     virtual void Kill();
     virtual float GetWorldPos(FVector* Out) = 0;
@@ -44,7 +45,7 @@ struct FEffectBase
     unsigned char Pad09[3];
     float Priority0C;              // +0x0C
     FTransform LocalXform;         // +0x10 … +0x3F
-    int EngineIndex;               // +0x40  = -1
+    std::intptr_t EngineIndex;    // Engine instance, -1 when unbound
     BaseWatcher Watcher;           // +0x44 … +0x4B
     unsigned char Pad4C[0x0C];     // +0x4C … +0x57
     unsigned RefCount;             // +0x58  FUN_004f7a80 / FUN_004f7a90
@@ -53,10 +54,10 @@ struct FEffectBase
     void* LinkNext;                // +0x64
     void* LinkSelf;                // +0x68
 };
-static_assert(sizeof(FEffectBase) == 0x6c, "EffectBase through +0x68");
-static_assert(offsetof(FEffectBase, EngineIndex) == 0x40, "EngineIndex");
-static_assert(offsetof(FEffectBase, RefCount) == 0x58, "RefCount");
-static_assert(offsetof(FEffectBase, EffectTypeId) == 0x5c, "EffectTypeId");
+static_assert(sizeof(FEffectBase) == (sizeof(void*) == 4 ? 0x6c : 0x90));
+static_assert(offsetof(FEffectBase, EngineIndex) == (sizeof(void*) == 4 ? 0x40 : 0x48));
+static_assert(offsetof(FEffectBase, RefCount) == (sizeof(void*) == 4 ? 0x58 : 0x6c));
+static_assert(offsetof(FEffectBase, EffectTypeId) == (sizeof(void*) == 4 ? 0x5c : 0x70));
 
 // FUN_004f79a0 — size==0x84 → Heap::Malloc on the pool DAT_00674ccc; else malloc.
 void* EffectAlloc(unsigned Size);
@@ -90,11 +91,10 @@ unsigned char EffectBaseStart(FEffectBase* This, FEffectArch* Arch);
 void EffectBaseDestruct(FEffectBase* This);
 
 // FUN_004f7d20 — attach Watchable(+8) + EngineIndex + local xform (shared).
-void EffectAttach(FEffectBase* This, void* WatchableOwner, int EngineIndex,
+void EffectAttach(FEffectBase* This, void* WatchableOwner, std::intptr_t EngineIndex,
                   FTransform const* LocalXform);
 
-// The object the effect's watcher holds (+0x44 minus 8), or null. Retail spells this inline
-// everywhere: `[+0x44] == 0 → null; [+0x44] - 8 == 0 → null`.
+// Recover the owning IObjRW from its watched base subobject.
 void* EffectWatchedObject(FEffectBase const* This);
 
 // FUN_004f7db0 (__thiscall, no args) — detach the effect from its engine instance and keep it

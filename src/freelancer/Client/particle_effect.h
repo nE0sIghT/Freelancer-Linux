@@ -45,11 +45,11 @@ struct FParticleEffect : FEffectBase
     float Float80;                 // +0x80  = 1.0; the ALCHEMY_LOD blend (FUN_0042dcd0)
 };
 
-static_assert(sizeof(FParticleEffect) == 0x84, "ParticleEffect 0x84");
-static_assert(offsetof(FParticleEffect, Vis) == 0x04, "Vis @ +0x04");
-static_assert(offsetof(FParticleEffect, FxEffect) == 0x6c, "FxEffect @ +0x6c");
-static_assert(offsetof(FParticleEffect, FxNode) == 0x70, "FxNode @ +0x70");
-static_assert(offsetof(FParticleEffect, Flags7C) == 0x7c, "Flags7C @ +0x7c");
+static_assert(sizeof(FParticleEffect) == (sizeof(void*) == 4 ? 0x84 : 0xb0));
+static_assert(offsetof(FParticleEffect, Vis) == (sizeof(void*) == 4 ? 0x04 : 0x08));
+static_assert(offsetof(FParticleEffect, FxEffect) == (sizeof(void*) == 4 ? 0x6c : 0x90));
+static_assert(offsetof(FParticleEffect, FxNode) == (sizeof(void*) == 4 ? 0x70 : 0x98));
+static_assert(offsetof(FParticleEffect, Flags7C) == (sizeof(void*) == 4 ? 0x7c : 0xa8));
 
 // NPC cruise exhaust (FUN_00528980 local_58): sizeof 0x90 = ParticleEffect + float@+0x84.
 // Vtable PTR_FUN_005dd144 — Start/ArmDeath shared with trail; destroy = FUN_00528cc0
@@ -64,8 +64,8 @@ struct FParticleEffectCruise : FParticleEffect
     unsigned char Pad88[8];    // +0x88 … +0x8f — retail alloc 0x90
 };
 
-static_assert(sizeof(FParticleEffectCruise) == 0x90, "ParticleEffectCruise 0x90");
-static_assert(offsetof(FParticleEffectCruise, CruiseScale) == 0x84, "CruiseScale @ +0x84");
+static_assert(sizeof(FParticleEffectCruise) == (sizeof(void*) == 4 ? 0x90 : 0xc0));
+static_assert(offsetof(FParticleEffectCruise, CruiseScale) == (sizeof(void*) == 4 ? 0x84 : 0xb0));
 
 struct FJumpParticleEffect : FParticleEffect
 {
@@ -146,7 +146,7 @@ void ParticleEffectAddRef(FParticleEffect* This);
 int ParticleEffectRelease(FParticleEffect* This);
 
 // Shared attach FUN_004f7d20 (same layout as BeamEffect).
-void ParticleEffectAttach(FParticleEffect* This, void* WatchableOwner, int EngineIndex,
+void ParticleEffectAttach(FParticleEffect* This, void* WatchableOwner, std::intptr_t EngineIndex,
                           FTransform const* LocalXform);
 
 // LAB_004f6e70 — EffectAlloc(0x84) (Heap pool) + Construct(0).
@@ -189,10 +189,10 @@ struct FCameraParticles : FEffectBase
     unsigned char Pad71[3];
     void* Camera;                  // +0x74  ctor 0; Start: FUN_0040f130 (the listener camera)
 };
-static_assert(sizeof(FCameraParticles) == 0x78, "CameraParticles 0x78 (LAB_004f6e40)");
-static_assert(offsetof(FCameraParticles, Timer) == 0x6c, "Timer @ +0x6c");
-static_assert(offsetof(FCameraParticles, bStartOpaque) == 0x70, "bStartOpaque @ +0x70");
-static_assert(offsetof(FCameraParticles, Camera) == 0x74, "Camera @ +0x74");
+static_assert(sizeof(FCameraParticles) == (sizeof(void*) == 4 ? 0x78 : 0xa0));
+static_assert(offsetof(FCameraParticles, Timer) == (sizeof(void*) == 4 ? 0x6c : 0x90));
+static_assert(offsetof(FCameraParticles, bStartOpaque) == (sizeof(void*) == 4 ? 0x70 : 0x94));
+static_assert(offsetof(FCameraParticles, Camera) == (sizeof(void*) == 4 ? 0x74 : 0x98));
 
 // FUN_004f8d00 (thiscall, no args) -- the CameraParticles constructor.
 void CameraParticlesConstruct(FCameraParticles* This);

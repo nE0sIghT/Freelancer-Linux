@@ -130,9 +130,9 @@ namespace
         unsigned long TexFrame[5];          // +0x84 TextureLib slot +0x58 frame of "shine"
         FCliEquipGameLight* EngineLight;    // +0x98 the real light (player-owned only)
     };
-    static_assert(sizeof(FCliEquipLight) == 0x9c, "CliEquipLight 0x9c");
-    static_assert(offsetof(FCliEquipLight, Companion) == 0x6c, "Companion");
-    static_assert(offsetof(FCliEquipLight, EngineLight) == 0x98, "EngineLight");
+    static_assert(sizeof(FCliEquipLight) == (sizeof(void*) == 4 ? 0x9c : 0xe0));
+    static_assert(offsetof(FCliEquipLight, Companion) == (sizeof(void*) == 4 ? 0x6c : 0x90));
+    static_assert(offsetof(FCliEquipLight, EngineLight) == (sizeof(void*) == 4 ? 0x98 : 0xd8));
 
     // The real light FUN_004fda00 creates for a player-owned CliEquipLight: FUN_00537a90(0x130),
     // GameLight constructor FUN_005374e0, +0x12c = the owner, vtable PTR_FUN_005da424 =
@@ -694,7 +694,7 @@ namespace
     {
         // FUN_00531cf0. 0x00531d0e..0x00531d3a: FUN_004f79a0(0x9c), then FUN_004fd9d0 with
         // "the host is the player" (FUN_0054baf0, a raw pointer compare).
-        void* const Mem = EffectAlloc(0x9c);
+        void* const Mem = EffectAlloc(sizeof(FCliEquipLight));
         FCliEquipLight* Light = nullptr;
         if (Mem != nullptr)
         {
@@ -722,7 +722,7 @@ namespace
         Local.Translation.Y = Hardpoint.Position.y;
         Local.Translation.Z = Hardpoint.Position.z;
         long const Part = External->GetParentConnector(false);
-        EffectAttach(Light, Host, static_cast<int>(Part), &Local);
+        EffectAttach(Light, Host, Part, &Local);
 
         // 0x00531d95..0x00531da9: the arch's +4 (Companion, the CliEQLight), null without an
         // equipment.
@@ -1748,7 +1748,7 @@ namespace
             FCliEngineNozzleSlot* const Slot = CliEngineNozzlePushBack(Wrapper);
             Slot->SubObjId = Cur->SubObjId;
             FTransform const* const Local = reinterpret_cast<FTransform const*>(&HpXform);
-            int const Part = static_cast<int>(Cur->ParentInstance);
+            auto const Part = Cur->ParentInstance;
 
             // 0x00528b52..0x00528bc5: trail -- EffectAlloc(0x84) + FUN_004f8060(0) (a failed
             // allocation leaves null, used anyway), FUN_004f7d20 (host, nozzle +8, frame),

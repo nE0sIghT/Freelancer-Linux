@@ -79,14 +79,14 @@ struct FBeamEffect : FEffectBase
     float ProgressDenom80;         // +0x80  = 0.1
 };
 
-static_assert(sizeof(FBeamEffect) == 0x84, "BeamEffect 0x84");
-static_assert(offsetof(FBeamEffect, LocalXform) == 0x10, "xform @ +0x10");
-static_assert(offsetof(FBeamEffect, Watcher) == 0x44, "BaseWatcher @ +0x44");
-static_assert(offsetof(FBeamEffect, RefCount) == 0x58, "ref @ +0x58");
-static_assert(offsetof(FBeamEffect, EffectTypeId) == 0x5c, "type @ +0x5c");
-static_assert(offsetof(FBeamEffect, LinkPrev) == 0x60, "link @ +0x60");
-static_assert(offsetof(FBeamEffect, Arch) == 0x6c, "Arch @ +0x6c");
-static_assert(offsetof(FBeamEffect, Flags70) == 0x70, "Flags @ +0x70");
+static_assert(sizeof(FBeamEffect) == (sizeof(void*) == 4 ? 0x84 : 0xb0));
+static_assert(offsetof(FBeamEffect, LocalXform) == (sizeof(void*) == 4 ? 0x10 : 0x18));
+static_assert(offsetof(FBeamEffect, Watcher) == (sizeof(void*) == 4 ? 0x44 : 0x50));
+static_assert(offsetof(FBeamEffect, RefCount) == (sizeof(void*) == 4 ? 0x58 : 0x6c));
+static_assert(offsetof(FBeamEffect, EffectTypeId) == (sizeof(void*) == 4 ? 0x5c : 0x70));
+static_assert(offsetof(FBeamEffect, LinkPrev) == (sizeof(void*) == 4 ? 0x60 : 0x78));
+static_assert(offsetof(FBeamEffect, Arch) == (sizeof(void*) == 4 ? 0x6c : 0x90));
+static_assert(offsetof(FBeamEffect, Flags70) == (sizeof(void*) == 4 ? 0x70 : 0x98));
 
 struct FEffectArch; // vis_effect_arch.h
 struct FSpaceCamera; // space_camera.h
@@ -114,7 +114,7 @@ unsigned char BeamEffectUpdateVisibility(FBeamEffect* This, float Dt, FSpaceCame
 unsigned char BeamEffectTickDraw(FBeamEffect* This, float Dt, FSpaceCamera* Cam);
 
 // FUN_004f7d20 — attach Watchable (+8) + EngineIndex + local transform copy.
-void BeamEffectAttach(FBeamEffect* This, void* WatchableOwner, int EngineIndex,
+void BeamEffectAttach(FBeamEffect* This, void* WatchableOwner, std::intptr_t EngineIndex,
                       FTransform const* LocalXform);
 
 // FUN_004f7a80 / FUN_004f7a90

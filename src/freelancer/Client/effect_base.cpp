@@ -23,6 +23,7 @@
 #include "common_cobject.h"        // CObject::get_velocity (vt+0x54)
 #include "common_csys.h"           // Acquire3DMathEngine (FUN_005b73e0)
 #include "common_misc.h"
+#include "common_iface.h"
 #include "engine/engbase.h"
 
 #include <cstdint>
@@ -35,12 +36,12 @@ namespace
     // FreeList 0, MaxFreeCount -1, CurrentFreeCount 0}, stored by the static initializer
     // LAB_004f6fc0 (Heap ctor inlined there). FUN_004f79a0 / FUN_004f79c0 allocate and free
     // through it, FUN_004f7140 / FUN_004f8030 shrink and free into it.
-    Heap G_EffectHeap(0x84u, -1);
+    Heap G_EffectHeap(sizeof(FBeamEffect), -1);
 
     // DAT_00674cbc — a second {0x84, 0, -1, 0} Heap set up by the static initializer
     // LAB_004f6ff0. Nothing in the exe allocates from it (its only other reference is the Shrink
     // at 0x004f721c); kept because FUN_004f7140 shrinks it.
-    Heap G_EffectHeapSecond(0x84u, -1);
+    Heap G_EffectHeapSecond(sizeof(FBeamEffect), -1);
 }
 
 void EffectSystemShutdown()
@@ -69,7 +70,7 @@ void EffectSystemShutdown()
 void* EffectAlloc(unsigned Size)
 {
     // FUN_004f79a0: size 0x84 → JMP Heap::Malloc(DAT_00674ccc); anything else → JMP malloc.
-    if (Size != 0x84u)
+    if (Size != sizeof(FBeamEffect))
         return malloc(Size);
     return G_EffectHeap.Malloc();
 }
@@ -77,7 +78,7 @@ void* EffectAlloc(unsigned Size)
 void EffectFree(void* Ptr, unsigned Size)
 {
     // FUN_004f79c0: size 0x84 → Heap::Free(DAT_00674ccc, Ptr); anything else → free(Ptr).
-    if (Size != 0x84u)
+    if (Size != sizeof(FBeamEffect))
     {
         free(Ptr);
         return;
@@ -185,15 +186,12 @@ void FEffectBase::SetIntensity(float /*Intensity*/)
     // Former slot +0x0c: an empty RET 4.
 }
 
-void FEffectBase::Attach(void* WatchableOwner, int EngineIndex, FTransform const* LocalXform)
+void FEffectBase::Attach(void* WatchableOwner, std::intptr_t EngineIndex, FTransform const* LocalXform)
 {
     FEffectBase* const This = this;
     // FUN_004f7d20 (thiscall, RET 0xc). No null tests: the transform is copied with
     // REP MOVSD straight from the third argument.
-    Watchable const* WatchablePtr = nullptr;
-    if (WatchableOwner != nullptr)
-        WatchablePtr =
-            reinterpret_cast<Watchable const*>(static_cast<unsigned char*>(WatchableOwner) + 8);
+    auto const* WatchablePtr = static_cast<Watchable const*>(static_cast<IObjRW const*>(WatchableOwner));
     if (WatchablePtr != This->Watcher.target())
         This->Watcher.set(WatchablePtr);
     This->EngineIndex = EngineIndex;
@@ -202,7 +200,7 @@ void FEffectBase::Attach(void* WatchableOwner, int EngineIndex, FTransform const
     std::memset(This->Pad4C, 0, sizeof(This->Pad4C));
 }
 
-void EffectAttach(FEffectBase* This, void* WatchableOwner, int EngineIndex,
+void EffectAttach(FEffectBase* This, void* WatchableOwner, std::intptr_t EngineIndex,
                   FTransform const* LocalXform)
 {
     This->Attach(WatchableOwner, EngineIndex, LocalXform);
@@ -210,13 +208,7 @@ void EffectAttach(FEffectBase* This, void* WatchableOwner, int EngineIndex,
 
 void* EffectWatchedObject(FEffectBase const* This)
 {
-    // `MOV EAX,[this+0x44] / TEST / ADD EAX,-8 / TEST`: both an empty watcher and one holding
-    // exactly 8 read as "no object".
-    unsigned char const* const Held =
-        reinterpret_cast<unsigned char const*>(This->Watcher.target());
-    if (Held == nullptr)
-        return nullptr;
-    return const_cast<unsigned char*>(Held - 8);
+    return const_cast<IObjRW*>(static_cast<IObjRW const*>(This->Watcher.target()));
 }
 
 namespace

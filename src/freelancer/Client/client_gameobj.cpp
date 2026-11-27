@@ -816,7 +816,7 @@ void FClientGameobj::SpawnSurfaceHitEffect(unsigned SourceId, FEffectArch* Effec
             // local point, attached to this gameobj (FUN_004f7d20).
             FTransform AttachXform;
             BuildHitEffectTransform(&AttachXform, Object, LocalNormal, LocalPos);
-            ParticleEffectAttach(Effect, this, static_cast<int>(get_index()), &AttachXform);
+            ParticleEffectAttach(Effect, this, get_index(), &AttachXform);
         }
     }
 

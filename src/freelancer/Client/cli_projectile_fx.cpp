@@ -593,7 +593,7 @@ void CliBeamActivateEffects(FClientBeamGameobj* This, Vector const* LookDir,
             if (EffectArch->VisBeam != nullptr && EffectArch->VisBeam->Nickname[0] != '\0')
             {
                 // 0x0053f4e8..0x0053f506: FUN_004f79a0(0x84) + FUN_004f9540(0) into +0xd0.
-                void* const Mem = EffectAlloc(0x84u);
+                void* const Mem = EffectAlloc(sizeof(FBeamEffect));
                 FBeamEffect* Beam = nullptr;
                 if (Mem != nullptr)
                 {
@@ -610,7 +610,7 @@ void CliBeamActivateEffects(FClientBeamGameobj* This, Vector const* LookDir,
             }
 
             // 0x0053f52d..0x0053f532: get_index.
-            int const EngineIndex = static_cast<int>(This->get_index());
+            auto const EngineIndex = This->get_index();
             FBeamEffect* const LiveBeam = static_cast<FBeamEffect*>(This->Companion[2]);
             // 0x0053f535..0x0053f54e: the beam (FUN_004f7d20) on this gameobj.
             if (LiveBeam != nullptr)
@@ -1171,7 +1171,7 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
     // 0x0052d1d7..0x0052d1e8: CELauncher::GetBarrelInfo(0) (IAT 005c68b0, not tested); no
     // engine part -> done.
     CELauncher::Barrel const* const Barrel = Launch->GetBarrelInfo(0);
-    if (Barrel->EngineIndex == -1)
+    if (Barrel == nullptr)
         return;
 
     // 0x0052d1ee..0x0052d216: FUN_0040f080 (not tested), then EffectAlloc(0x84) + FUN_004f8060(0)

@@ -139,7 +139,7 @@ void BeamEffectDestroy(FBeamEffect* This, int FreeMemory)
 }
 
 
-void BeamEffectAttach(FBeamEffect* This, void* WatchableOwner, int EngineIndex,
+void BeamEffectAttach(FBeamEffect* This, void* WatchableOwner, std::intptr_t EngineIndex,
                       FTransform const* LocalXform)
 {
     This->Attach(WatchableOwner, EngineIndex, LocalXform);
@@ -384,9 +384,7 @@ unsigned char FBeamEffect::BuildGeometry(FSpaceCamera* Cam)
     // eight, both non-null) and an engine instance (+0x40 != -1), the instance transform
     // (IEngine slot 0xa0) times the local one (math engine slot 0x1c, DAT_00674f50);
     // otherwise the local transform at +0x10. Retail copies either into a stack local.
-    Watchable const* const Watched = This->Watcher.target();
-    if (Watched != nullptr && reinterpret_cast<uintptr_t>(Watched) - 8u != 0u &&
-        This->EngineIndex != -1)
+    if (EffectWatchedObject(This) != nullptr && This->EngineIndex != -1)
     {
         float* const InstanceRaw = DALib::Engine->GetInstanceTransform(
             reinterpret_cast<void*>(static_cast<intptr_t>(This->EngineIndex)));
