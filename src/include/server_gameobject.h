@@ -54,6 +54,7 @@
 //     ported below; Solar keeps EqObj's.
 // ===========================================================================
 
+#include <cstddef>
 #include <list>
 #include <vector>
 
@@ -76,8 +77,8 @@ class ServerEquip;  // Server.dll's per-equipment listener (EqObj+0x70 list); de
 // ---------------------------------------------------------------------------
 // Argument records of the GameObject/EqObj extension slots. Retail passes each
 // of these by pointer; the layouts are read off the base bodies that consume
-// them and the call sites that build them (cited per field). Server-internal:
-// none of them crosses a DLL boundary.
+// them and the call sites that build them (cited per field). These are native
+// objects. Equipment drop notifications are shared with Content.
 // ---------------------------------------------------------------------------
 
 // +0x194 set_invincible's command, 0x0c bytes -- the node value of the
@@ -157,7 +158,8 @@ struct FCollisionEvent
     Vector Field_0x18;                       // +0x18  negated for side B
     Vector Field_0x24;                       // +0x24  negated for side B
 };
-static_assert(sizeof(FCollisionEvent) == 0x30, "FCollisionEvent 0x30");
+static_assert(sizeof(FCollisionEvent) == (sizeof(void*) == 4 ? 0x30 : 0x38));
+static_assert(offsetof(FCollisionEvent, Other) == sizeof(void*));
 
 // One loot object to create, 0x6c bytes -- the element of the std::vector that
 // EqObj::build_loot (+0x244, .text:06cebe80) / build_equip_loot (+0x248,
@@ -182,7 +184,9 @@ struct FLootRecord
     unsigned char bMission;                          // +0x69  EquipDesc+0x18 / CEquip vt+0x14
     unsigned char Pad6a[2];
 };
-static_assert(sizeof(FLootRecord) == 0x6c, "FLootRecord is the 0x6c-byte loot element");
+static_assert(sizeof(FLootRecord) == (sizeof(void*) == 4 ? 0x6c : 0x80));
+static_assert(offsetof(FLootRecord, Arch) == sizeof(void*));
+static_assert(offsetof(FLootRecord, ContentsArch) == (sizeof(void*) == 4 ? 0x0c : 0x18));
 
 // Controller message 0x39 (FUN_06d43650, the port's Server_ControllerDispatch
 // broadcast): "this object was destroyed". Built on the stack by EqObj::destroy
@@ -234,7 +238,8 @@ struct FEquipLootEvent
     DamageCause Cause;                       // +0x0c
     EquipDesc Desc;                          // +0x10
 };
-static_assert(sizeof(FEquipLootEvent) == 0x30, "FEquipLootEvent is 0x30 bytes");
+static_assert(sizeof(FEquipLootEvent) == (sizeof(void*) == 4 ? 0x30 : 0x38));
+static_assert(offsetof(FEquipLootEvent, Desc) == 0x10);
 
 // Controller message 0x38 (FUN_06d43650), raised the first time a death fuse is
 // lit: by EqObj::light_fuse (.text:06cec62c..06cec66a) and EqObj::destroy
@@ -1779,7 +1784,7 @@ struct FInTransitObject
     PhySys::CreateParms Parms;   // +0x00  the physics state leave_system handed back
     GameObject* Obj;             // +0x34
 };
-static_assert(offsetof(FInTransitObject, Obj) == 0x34, "FInTransitObject: Obj at +0x34");
+static_assert(offsetof(FInTransitObject, Obj) == (sizeof(void*) == 4 ? 0x34 : 0x38));
 extern std::list<FInTransitObject> GInTransitObjects;
 
 // FUN_06d00380 (cdecl): the first entry holding Obj is taken out -- its Parms

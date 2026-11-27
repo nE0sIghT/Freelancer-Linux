@@ -13,7 +13,8 @@
 #include "game_random.h"
 
 #include "BaseDB.h"
-#include "BaseSupport.h"         // FMissionOfferAcceptMsg, RefreshMissionVendorOffers
+#include "BaseSupport.h"         // RefreshMissionVendorOffers
+#include "common_server_controller.h" // FMissionOfferAcceptMsg
 #include "ContentInternal.h"     // OpenContentDataIni
 #include "ContentPlayerState.h"
 #include "FactionProps.h"        // GetFactionHostileGroups (TU48 FUN_06f50e10)
@@ -797,11 +798,8 @@ bool FBarOffer::Accept(FContentPlayerState* State, FBarCharacter* Character)
                 "content.dll", Data->Type.Data, Data->Mission, pub::Controller::ABOVE_NORMAL);
             State->JoinMissionAsGroup(Controller, State->GetBaseRecord()->BaseId,
                                       &Character->Nickname, false, 0);     // FUN_06f488b0
-            FMissionOfferAcceptMsg Msg;
-            Msg.OfferId = Controller;
-            Msg.Kind = 0;
-            Msg.bAccepted = true;
-            Msg.PlayerId = State->PlayerId;
+            const pub::Controller::FMissionOfferAcceptMsg Msg{
+                Controller, 0, true, State->PlayerId};
             pub::Controller::_SendMessage(Controller, pub::Controller::EMessage::MissionResponse, &Msg);
         }
         return true;

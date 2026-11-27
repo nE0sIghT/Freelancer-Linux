@@ -1682,8 +1682,8 @@ bool CndMsnResponse::Matches(pub::Controller::EMessage /*EventId*/, void const* 
 {
     if (EventParms == nullptr)
         return false;
-    unsigned char const bAccepted = static_cast<unsigned char const*>(EventParms)[8];
-    if (bAccepted != 0)
+    auto const* Message = static_cast<pub::Controller::FMissionOfferAcceptMsg const*>(EventParms);
+    if (Message->bAccepted != 0)
         return Response == 0;
     return Response == 1;
 }

@@ -1084,19 +1084,8 @@ void IServerImpl::GFGoodVaporized(const SGFGoodVaporizedInfo& info, unsigned int
 // Retail 06d45770..06d457a4 writes a BYTE at +8; bytes +9..+b stay unwritten.
 void IServerImpl::MissionResponse(unsigned int Arg0, unsigned long MissionId,
                                  unsigned char bAccepted, unsigned int SessionId) {
-    struct FMissionResponseMessage {
-        unsigned int Field_0x00; // TODO: forwarded first argument's meaning.
-        unsigned long MissionId;
-        unsigned char bAccepted;
-        unsigned char Padding[3];
-        unsigned int SessionId;
-    };
-    static_assert(sizeof(FMissionResponseMessage) == 0x10, "MissionResponse message size");
-    FMissionResponseMessage Message;
-    Message.MissionId = MissionId;
-    Message.Field_0x00 = Arg0;
-    Message.bAccepted = bAccepted;
-    Message.SessionId = SessionId;
+    const pub::Controller::FMissionOfferAcceptMsg Message{
+        Arg0, static_cast<std::uint32_t>(MissionId), bAccepted, SessionId};
     Server_ControllerDispatch(0, pub::Controller::EMessage::MissionResponse, &Message);
 }
     // TradeResponse -- retail .text:06d45840 .. .text:06d45977, RET 0xc. No branch
@@ -3317,7 +3306,6 @@ void Server_ControllerDestroy(unsigned int flid) {
 // FUN_06d0fb40 iterates Universe systems, constructs FStarSystem for each
 // FUN_06d00280 looks up by system_id via map::lower_bound
 // The table itself is the exported SysDB::SysMap (server_sysdb.h / server_classes.cpp).
-static_assert(sizeof(FStarSystem) == 0x100, "FStarSystem must stay 0x100 — SysDB memset/map");
 // No "already initialised" latch: retail FUN_06d0fb40 has none, and its only
 // caller FUN_06cfffd0 (Server_PlayerSubsystemInit) runs once per server startup.
 

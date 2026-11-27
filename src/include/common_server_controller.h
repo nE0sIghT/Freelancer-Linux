@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include "server_exports.h"
 
@@ -123,6 +124,18 @@ enum class EMessage : int
 struct CreateParms { virtual ~CreateParms() = default; };
 struct FStoryCreateParms final : CreateParms { unsigned int PlayerId; };
 struct TimerExpired { unsigned int Param1; unsigned int Param2; };
+
+// MissionResponse, message 0x2c. Both Server and Content can dispatch it.
+struct FMissionOfferAcceptMsg
+{
+    std::uint32_t OfferId;
+    std::uint32_t Kind; // 0 direct to a mission, 1 bar character, 2 vendor offer
+    std::uint8_t bAccepted;
+    std::uint32_t PlayerId;
+};
+static_assert(sizeof(FMissionOfferAcceptMsg) == 0x10);
+static_assert(offsetof(FMissionOfferAcceptMsg, bAccepted) == 0x08);
+static_assert(offsetof(FMissionOfferAcceptMsg, PlayerId) == 0x0c);
 
 SERVER_API unsigned int __cdecl Create(const char* DllPath, const char* InstanceName, const CreateParms* Parms, PRIORITY Priority);
 SERVER_API void __cdecl Destroy(unsigned int Flid);

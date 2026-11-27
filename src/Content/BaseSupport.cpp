@@ -404,7 +404,7 @@ namespace
         case pub::Controller::EMessage::MissionResponse:
         {
             // 06eb5087-06eb5360: a mission offer was answered.
-            FMissionOfferAcceptMsg const* Msg = static_cast<FMissionOfferAcceptMsg const*>(Parms);
+            auto const* Msg = static_cast<pub::Controller::FMissionOfferAcceptMsg const*>(Parms);
             if (!Msg->bAccepted)
                 break;
             FContentPlayerState* State = FindContentPlayerState(Msg->PlayerId);
@@ -439,7 +439,7 @@ namespace
                             ID_String NoVnpc;
                             NoVnpc.clear();
                             State->JoinMissionAsGroup(Controller, 0, &NoVnpc, false, 0);
-                            FMissionOfferAcceptMsg Forward = *Msg;
+                            pub::Controller::FMissionOfferAcceptMsg Forward = *Msg;
                             pub::Controller::_SendMessage(Controller, pub::Controller::EMessage::MissionResponse, &Forward);
                         }
                     }

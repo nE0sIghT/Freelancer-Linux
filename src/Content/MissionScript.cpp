@@ -1167,10 +1167,13 @@ void FMissionScript::HandleMissionMessage(EMessage MessageId, void const* Messag
             OnLocationExit(MessageParms);
         break;
     case EMessage::MissionResponse:
+    {
         // 06eb919a-06eb91b9.
-        if (Parms[3] == PlayerId && Parms[0] == ControllerId)
+        auto const* Response = static_cast<pub::Controller::FMissionOfferAcceptMsg const*>(MessageParms);
+        if (Response->PlayerId == PlayerId && Response->OfferId == ControllerId)
             OnOfferResponse(MessageParms);
         break;
+    }
     case EMessage::PopUpDialog:
         // 06eb91be-06eb923f: the answer to the reputation pop-up.
         if (Parms[0] == PlayerId)
@@ -1448,8 +1451,8 @@ void FMissionScript::OnLocationExit(void const* MessageParms)
 void FMissionScript::OnOfferResponse(void const* MessageParms)
 {
     EMessage EventId = EMessage::MissionResponse;
-    unsigned char const* ParmsBytes = static_cast<unsigned char const*>(MessageParms);
-    if (ParmsBytes[8] == 0 || FindContentPlayerState(PlayerId) == nullptr)
+    auto const* Response = static_cast<pub::Controller::FMissionOfferAcceptMsg const*>(MessageParms);
+    if (Response->bAccepted == 0 || FindContentPlayerState(PlayerId) == nullptr)
     {
         // 06eba1bb-06eba1cb.
         DispatchMissionTriggerEvent(this, &EventId, MessageParms);
