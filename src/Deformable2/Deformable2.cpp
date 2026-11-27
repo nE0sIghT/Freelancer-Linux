@@ -214,6 +214,9 @@ static void DestroyVertexRemapList(FVertexRemapList* List)
     List->CapacityEnd = nullptr;
 }
 
+// The count precedes the bone lists without shifting their native alignment.
+static_assert(sizeof(size_t) % alignof(FBoneVertexList) == 0);
+
 // FUN_065f8b90 listing 17402–17511 (reached through FUN_065f8b70, vtable slot 6): restore the
 // mesh vtable, free counted FaceGroups/BoneVerts, unconditional delete of stream buffers, 9ba0
 // remap walk, FaceFlags, then the base vtable (~FDeformMesh).
@@ -221,9 +224,7 @@ FMeshArchetype::~FMeshArchetype()
 {
     if (FaceGroups != nullptr)
     {
-        int* Header = (int*)FaceGroups - 1;
-        int Count = *Header;
-        int Index = Count - 1;
+        int Index = FaceGroupCount - 1;
         while (Index >= 0)
         {
             FFaceGroup* Group = &FaceGroups[Index];
@@ -231,30 +232,27 @@ FMeshArchetype::~FMeshArchetype()
             ReleaseFaceGroupMaterialSlot(&Group->Material);
             Index -= 1;
         }
-        delete[] (unsigned char*)Header;
+        delete[] FaceGroups;
         FaceGroups = nullptr;
         FaceGroupCount = 0;
     }
 
     delete[] (unsigned char*)PointIndices;
-    delete[] (unsigned char*)Vertices;
-    delete[] (unsigned char*)SkinPairs;
-    delete[] (unsigned char*)SkinTable;
+    delete[] Vertices;
+    delete[] SkinPairs;
+    delete[] SkinTable;
     delete[] (unsigned char*)UvIndices;
     delete[] (unsigned char*)UvData;
-    delete[] (unsigned char*)UvDeform;
+    delete[] UvDeform;
 
     if (BoneVerts != nullptr)
     {
-        int* Header = (int*)BoneVerts - 1;
-        int Count = *Header;
-        int Index = Count - 1;
-        while (Index >= 0)
-        {
-            DestroyBoneVertexList(&BoneVerts[Index]);
-            Index -= 1;
-        }
-        delete[] (unsigned char*)Header;
+        auto* const Block = reinterpret_cast<unsigned char*>(BoneVerts) - sizeof(size_t);
+        size_t Count;
+        std::memcpy(&Count, Block, sizeof(Count));
+        while (Count > 0)
+            DestroyBoneVertexList(&BoneVerts[--Count]);
+        delete[] Block;
         BoneVerts = nullptr;
     }
 
@@ -416,19 +414,15 @@ static void BoneListPush(FBoneVertexList* List, unsigned short VertexIndex)
 // FUN_065f89e0 tail, 065f8a27..8ac2: a counted array of Holder+8 (the bound bone count)
 static void BuildBoneVertexLists(FMeshArchetype* Arch, FLodHolder* Holder, IFileSystem* Fs)
 {
-    const int BoneCount = Holder->BindCursor;
+    const size_t BoneCount = Holder->BindCursor;
     const unsigned char AllocatorByte = (unsigned char)((uintptr_t)Fs);
-    unsigned char* Block = new unsigned char[(size_t)BoneCount * sizeof(FBoneVertexList) + sizeof(int)];
-    *(int*)Block = BoneCount;
-    FBoneVertexList* Lists = (FBoneVertexList*)(Block + sizeof(int));
-    int ListIndex = 0;
-    while (ListIndex < BoneCount)
+    auto* const Block = new unsigned char[sizeof(BoneCount) + BoneCount * sizeof(FBoneVertexList)];
+    std::memcpy(Block, &BoneCount, sizeof(BoneCount));
+    auto* const Lists = reinterpret_cast<FBoneVertexList*>(Block + sizeof(BoneCount));
+    for (size_t Index = 0; Index < BoneCount; ++Index)
     {
-        Lists[ListIndex].Pad00 = AllocatorByte;
-        Lists[ListIndex].Start = nullptr;
-        Lists[ListIndex].Finish = nullptr;
-        Lists[ListIndex].CapacityEnd = nullptr;
-        ListIndex += 1;
+        new (&Lists[Index]) FBoneVertexList{};
+        Lists[Index].Pad00 = AllocatorByte;
     }
     Arch->BoneVerts = Lists;
 
@@ -1000,7 +994,7 @@ unsigned char FMeshArchetype::Draw(ICamera* Camera, FDeformPart* Part)
     while (GroupIndex < FaceGroupCount)
     {
         FFaceGroup* const Group = &FaceGroups[GroupIndex];
-        if (UvDeformCount != 0 && (long)Group->UvBoneIndex >= 0)
+        if (Group->UvBoneIndex >= 0 && Group->UvBoneIndex < UvDeformCount)
         {
             FUvDeformRecord* const Record = &UvDeform[Group->UvBoneIndex];
             Binding.Record = Record;
@@ -1008,6 +1002,7 @@ unsigned char FMeshArchetype::Draw(ICamera* Camera, FDeformPart* Part)
             Group->UvBinding = &Binding;
         }
         DrawFaceGroup(Group, &Context, (int)Start);
+        Group->UvBinding = nullptr;
         Start += Group->IndexCount;
         GroupIndex += 1;
     }
@@ -1105,19 +1100,17 @@ static void ConstructFaceGroup(FFaceGroup* Group)
     Group->IndexMax = 0;
     Group->Indices = nullptr;
     Group->IndexCount = 0;
-    Group->UvBoneIndex = 0xFFFFFFFF;
+    Group->UvBoneIndex = -1;
 }
 
 // FUN_065f7d70: tristrip shorts → triangle list. Not skin.
 static void ExpandTristrip(const unsigned short* Strip, int StripCount, unsigned short* Out,
                            int* OutCount)
 {
-    // FUN_065f7d70 (cdecl), 065f7d70..7dfb: *OutCount = 0; Limit = Count - 2 tested unsigned
-    // (JBE: only 0 skips -- a Count below 2 wraps, as in retail); no pointer tests.
     *OutCount = 0;
-    const unsigned int Limit = (unsigned int)(StripCount - 2);
-    if (Limit == 0)
+    if (StripCount < 3)
         return;
+    const auto Limit = static_cast<unsigned int>(StripCount - 2);
     unsigned int Walk = 0;
     const unsigned short* Cursor = Strip + 2;
     do
@@ -1142,7 +1135,7 @@ static void ExpandTristrip(const unsigned short* Strip, int StripCount, unsigned
         }
         Walk += 1;
         Cursor += 1;
-    } while (Walk < (unsigned int)(StripCount - 2));
+    } while (Walk < Limit);
 }
 
 // FUN_065f7e00: min/max + rebase. Index table wiring, not skin.
@@ -1150,6 +1143,8 @@ static void RebaseFaceIndices(FFaceGroup* Group)
 {
     unsigned short* Indices = Group->Indices;
     const unsigned long Count = Group->IndexCount;
+    if (Count == 0)
+        return;
     const unsigned short Last = Indices[Count - 1];
     const unsigned short First = Indices[0];
     Group->IndexMin = (First < Last) ? First : Last;
@@ -1293,16 +1288,14 @@ static bool LoadFaceGroups(FMeshArchetype* Arch, IFileSystem* Fs)
             Count = Value;
         Fs->CloseFile((unsigned long)CountHandle);
     }
-    int* Block = (int*)new unsigned char[(size_t)Count * sizeof(FFaceGroup) + 4];
-    *Block = Count;
-    FFaceGroup* Groups = (FFaceGroup*)(Block + 1);
-    int GroupIndex = 0;
-    while (GroupIndex < Count)
+    if (Count <= 0)
     {
-        ConstructFaceGroup(&Groups[GroupIndex]);
-        GroupIndex += 1;
+        Fs->OpenNode(G_ParentNode);
+        return true;
     }
-    Arch->FaceGroups = Groups;
+    Arch->FaceGroups = new FFaceGroup[Count];
+    for (int Index = 0; Index < Count; ++Index)
+        ConstructFaceGroup(&Arch->FaceGroups[Index]);
 
     WIN32_FIND_DATAA FindData;
     const int Finder = FsFindFirst(Fs, "Group*", &FindData);
@@ -1368,10 +1361,16 @@ static bool LoadFaceGroups(FMeshArchetype* Arch, IFileSystem* Fs)
                         if (IndexNode.Size != 0)
                         {
                             const int StripCount = (int)(IndexNode.Size >> 1);
-                            Group->Indices = (unsigned short*)new unsigned char[(size_t)(StripCount * 6 - 12)];
-                            ExpandTristrip((const unsigned short*)IndexNode.View,
-                                           StripCount, Group->Indices,
-                                           (int*)(&Group->IndexCount));
+                            if (IndexNode.View != nullptr && StripCount >= 3)
+                            {
+                                const size_t MaxIndices = static_cast<size_t>(StripCount - 2) * 3;
+                                Group->Indices = reinterpret_cast<unsigned short*>(
+                                    new unsigned char[MaxIndices * sizeof(unsigned short)]);
+                                int IndexCount = 0;
+                                ExpandTristrip(static_cast<const unsigned short*>(IndexNode.View),
+                                               StripCount, Group->Indices, &IndexCount);
+                                Group->IndexCount = IndexCount;
+                            }
                         }
                         else
                         {
@@ -1419,6 +1418,17 @@ static bool LoadFaceGroups(FMeshArchetype* Arch, IFileSystem* Fs)
     return true;
 }
 
+// DFM stores both integer and IEEE float values as four-byte words.
+template <typename T>
+static T ReadDfmValue(const void* Stream, size_t Index)
+{
+    static_assert(sizeof(T) == 4);
+    T Value;
+    std::memcpy(&Value, static_cast<const unsigned char*>(Stream) + Index * sizeof(T),
+                sizeof(T));
+    return Value;
+}
+
 // FUN_065f7e80 (thiscall on the mesh, RET 4: Fs), 065f7e80..835b, 0x7c-byte frame.
 static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
 {
@@ -1452,7 +1462,7 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
     PointNode.Size = 0;
     PointNode.View = nullptr;
     OpenMappedFileNode(&PointNode, "Points");
-    const unsigned long* PointView = (const unsigned long*)PointNode.View;
+    const auto* PointView = static_cast<const unsigned char*>(PointNode.View);
 
     FMappedFileNode NormalNode;
     HoldFileSystem(&NormalNode.Fs, Fs);
@@ -1460,22 +1470,17 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
     NormalNode.Size = 0;
     NormalNode.View = nullptr;
     OpenMappedFileNode(&NormalNode, "Vertex_normals");
-    const unsigned long* NormalView = (const unsigned long*)NormalNode.View;
+    const auto* NormalView = static_cast<const unsigned char*>(NormalNode.View);
 
-    const unsigned int VertexCount = (unsigned int)(PointNode.Size / 12);
-    Arch->VertexCount = (int)VertexCount;
-    unsigned long* Vertices =
-        (unsigned long*)new unsigned char[(size_t)VertexCount * 0x18];
-    Arch->Vertices = Vertices;
-    for (unsigned int Index = 0; Index < (unsigned int)Arch->VertexCount; ++Index)
+    constexpr size_t VectorBytes = 3 * sizeof(float);
+    const size_t VertexCount = PointNode.Size / VectorBytes;
+    Arch->VertexCount = static_cast<int>(VertexCount);
+    Arch->Vertices = new float[VertexCount * 6];
+    for (size_t Index = 0; Index < VertexCount; ++Index)
     {
-        unsigned long* Out = Vertices + Index * 6;
-        Out[0] = PointView[Index * 3 + 0];
-        Out[1] = PointView[Index * 3 + 1];
-        Out[2] = PointView[Index * 3 + 2];
-        Out[3] = NormalView[Index * 3 + 0];
-        Out[4] = NormalView[Index * 3 + 1];
-        Out[5] = NormalView[Index * 3 + 2];
+        float* const Out = Arch->Vertices + Index * 6;
+        std::memcpy(Out, PointView + Index * VectorBytes, VectorBytes);
+        std::memcpy(Out + 3, NormalView + Index * VectorBytes, VectorBytes);
     }
     CloseMappedFileNode(&NormalNode);
     DropFileSystem(&NormalNode.Fs);
@@ -1521,34 +1526,29 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
     FMappedFileNode CountNode;
     InitMappedFileNode(&CountNode, Fs);
     MapFileNode(&CountNode, "Point_bone_count", 0xFFFFFFFF);
-    const unsigned long* BoneCounts = (const unsigned long*)CountNode.View;
 
     FMappedFileNode IdNode;
     InitMappedFileNode(&IdNode, Fs);
     MapFileNode(&IdNode, "Bone_id_chain", 0xFFFFFFFF);
-    const unsigned long* BoneIds = (const unsigned long*)IdNode.View;
 
     FMappedFileNode WeightNode;
     InitMappedFileNode(&WeightNode, Fs);
     MapFileNode(&WeightNode, "Bone_weight_chain", 0xFFFFFFFF);
-    const unsigned long* Weights = (const unsigned long*)WeightNode.View;
 
-    const unsigned int PairCount = (unsigned int)(IdNode.Size >> 2);
-    Arch->SkinPairs = (FSkinPair*)new unsigned char[(size_t)PairCount * 8];
-    for (unsigned int Index = 0; Index < PairCount; ++Index)
+    const size_t PairCount = IdNode.Size / sizeof(std::uint32_t);
+    Arch->SkinPairs = new FSkinPair[PairCount];
+    for (size_t Index = 0; Index < PairCount; ++Index)
     {
-        unsigned long* Pair = (unsigned long*)(&Arch->SkinPairs[Index]);
-        Pair[0] = BoneIds[Index];
-        Pair[1] = Weights[Index];
+        Arch->SkinPairs[Index] = {ReadDfmValue<std::int32_t>(IdNode.View, Index),
+                                  ReadDfmValue<float>(WeightNode.View, Index)};
     }
 
     FSkinPair* Cursor = Arch->SkinPairs;
-    Arch->SkinTable = (FSkinVertex*)new unsigned char[(size_t)(unsigned int)Arch->VertexCount * 8];
-    for (unsigned int Index = 0; Index < (unsigned int)Arch->VertexCount; ++Index)
+    Arch->SkinTable = new FSkinVertex[VertexCount];
+    for (size_t Index = 0; Index < VertexCount; ++Index)
     {
-        const unsigned long Influence = BoneCounts[Index];
-        Arch->SkinTable[Index].BoneCount = (int)Influence;
-        Arch->SkinTable[Index].Pairs = Cursor;
+        const auto Influence = ReadDfmValue<std::int32_t>(CountNode.View, Index);
+        Arch->SkinTable[Index] = {Influence, Cursor};
         Cursor += Influence;
     }
 
@@ -1624,26 +1624,23 @@ static bool LoadUvDeformTables(FMeshArchetype* Arch, IFileSystem* Fs)
     InitMappedFileNode(&MaxDvNode, Fs);
     MapFileNode(&MaxDvNode, "Max_dv", 0xFFFFFFFF);
 
-    const unsigned long* const Columns[9] = {
-        (const unsigned long*)BoneIdNode.View,
-        (const unsigned long*)VertexCountNode.View,
-        (const unsigned long*)PlaneNode.View,
-        (const unsigned long*)XToUNode.View,
-        (const unsigned long*)YToVNode.View,
-        (const unsigned long*)MinDuNode.View,
-        (const unsigned long*)MaxDuNode.View,
-        (const unsigned long*)MinDvNode.View,
-        (const unsigned long*)MaxDvNode.View,
-    };
-    Arch->UvDeformCount = (int)(BoneIdNode.Size >> 2);
-    if (Arch->UvDeformCount != 0)
+    Arch->UvDeformCount = static_cast<int>(BoneIdNode.Size / sizeof(std::uint32_t));
+    if (Arch->UvDeformCount > 0)
     {
-        Arch->UvDeform = (FUvDeformRecord*)new unsigned char[(size_t)(unsigned int)Arch->UvDeformCount * 0x24];
-        for (unsigned int Index = 0; Index < (unsigned int)Arch->UvDeformCount; ++Index)
+        Arch->UvDeform = new FUvDeformRecord[Arch->UvDeformCount];
+        for (int Index = 0; Index < Arch->UvDeformCount; ++Index)
         {
-            unsigned long* Row = (unsigned long*)(&Arch->UvDeform[Index]);
-            for (int Column = 0; Column < 9; ++Column)
-                Row[Column] = Columns[Column][Index];
+            Arch->UvDeform[Index] = {
+                ReadDfmValue<std::int32_t>(BoneIdNode.View, Index),
+                ReadDfmValue<std::int32_t>(VertexCountNode.View, Index),
+                ReadDfmValue<float>(PlaneNode.View, Index),
+                ReadDfmValue<float>(XToUNode.View, Index),
+                ReadDfmValue<float>(YToVNode.View, Index),
+                ReadDfmValue<float>(MinDuNode.View, Index),
+                ReadDfmValue<float>(MaxDuNode.View, Index),
+                ReadDfmValue<float>(MinDvNode.View, Index),
+                ReadDfmValue<float>(MaxDvNode.View, Index),
+            };
         }
     }
 
@@ -2056,10 +2053,10 @@ float* DACOM_API FBoneRuntime::GetMatrix(void* /*InInstance*/)
 // the second and third arguments; the instance is not read.
 GENRESULT DACOM_API FBoneRuntime::GetExtra(void* /*InInstance*/, float* OutExtra, float* OutVec)
 {
-    *(unsigned long*)OutExtra = 0;
-    ((unsigned long*)OutVec)[0] = 0;
-    ((unsigned long*)OutVec)[1] = 0;
-    ((unsigned long*)OutVec)[2] = 0;
+    *OutExtra = 0.0f;
+    OutVec[0] = 0.0f;
+    OutVec[1] = 0.0f;
+    OutVec[2] = 0.0f;
     return GR_OK; // EAX = OutVec (065f1768); nobody reads it
 }
 

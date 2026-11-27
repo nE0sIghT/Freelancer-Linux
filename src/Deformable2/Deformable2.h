@@ -48,7 +48,7 @@ struct FFaceGroup
     unsigned long IndexMax;
     unsigned short* Indices;
     unsigned long IndexCount;
-    unsigned long UvBoneIndex; // +0x20 FUN_065f7590: -1 none; 0 = EyeMaterial
+    long UvBoneIndex; // +0x20 FUN_065f7590: -1 none; 0 = EyeMaterial
 };
 
 static_assert(sizeof(FFaceGroup) == (sizeof(void*) == 4 ? 0x24 : 0x48), "face group must be 0x24");
@@ -165,16 +165,16 @@ struct FMeshArchetype : FDeformMesh
     int PointIndexCount;        // +0x10
     FRpVertexIndex* PointIndices;         // +0x14
     int FaceGroupCount;         // +0x18
-    FFaceGroup* FaceGroups;     // +0x1C counted body
+    FFaceGroup* FaceGroups;     // +0x1C face group slots
     // +0x20: read only by slot 1 (LAB_065f8b60, added to +0x10). No MOV/LEA/arith write to
     // [reg+0x20] of the mesh anywhere in deformable2.dll (the 065f7e80 loader does not store
     // the pair count), so it stays 0 from the calloc of FUN_065f26f0.
     unsigned long Field_0x20;   // +0x20 TODO: meaning (never written)
     int VertexCount;            // +0x24 Points bytes / 0xC
-    void* Vertices;             // +0x28 count * 0x18
+    float* Vertices;             // +0x28 count * 0x18
     FSkinPair* SkinPairs;       // +0x2C flattened id/weight
-    FSkinVertex* SkinTable;     // +0x30 vertexCount * 8
-    FBoneVertexList* BoneVerts; // +0x34 counted 0x10, indexed by bone id
+    FSkinVertex* SkinTable;     // +0x30 one record per vertex
+    FBoneVertexList* BoneVerts; // +0x34 indexed by bone id
     unsigned char* FaceFlags;            // +0x38 byte[VertexCount]
     int FaceFlagCount;          // +0x3C = VertexCount
     // Per-draw skinning and UV transform counters.
