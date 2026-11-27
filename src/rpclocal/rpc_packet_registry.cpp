@@ -1707,35 +1707,14 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_SETGUIDEDTARGET) == sizeof(FRpcDwor
 // FLPACKET_SERVER_SENDCOMM -- id 0x2004f, registered at 06d9c27b.
 // Factory FUN_06d9ea70: operator new(0x78) + ctor FUN_06d9eab0. Vtable .rdata:06db52dc =
 // { 06d9eaf0, 06dad000, 06dad320, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_SERVER_SENDCOMM : public FPacketBase {
+using FRpcServerSendCommPacket = FRpcValuePacket<FPayloadServerSendComm,
+    RpcEncodeServerSendComm, RpcDecodeServerSendComm>;
+
+class FPacket_FLPACKET_SERVER_SENDCOMM : public FRpcServerSendCommPacket {
 public:
-    FPacket_FLPACKET_SERVER_SENDCOMM() : FPacketBase(0x2004fu) {
-        RpcPacketStoreField(this, 0x2cu, 4, 0u);   // 06d9eac5
-        RpcPacketStoreField(this, 0x30u, 4, 0u);   // 06d9eac8
-        RpcPacketStoreField(this, 0x34u, 4, 0u);   // 06d9eacb
-        RpcPacketStoreField(this, 0x38u, 4, 0u);   // 06d9eace
-        RpcPacketStoreField(this, 0x5cu, 4, 0u);   // 06d9ead1
-        RpcPacketStoreField(this, 0x64u, 4, 0u);   // 06d9eae1
-        RpcPacketStoreField(this, 0x74u, 1, 0x00000001u);   // 06d9eae4
-    }
-    // FUN_06d9eb10
-    ~FPacket_FLPACKET_SERVER_SENDCOMM() override {
-        if (RpcPacketField<void*>(this, 0x64u) != nullptr) {   // 06d9eb13..06d9eb21
-            ::operator delete(RpcPacketField<void*>(this, 0x64u));
-        }
-        RpcPacketField<void*>(this, 0x64u) = nullptr;           // 06d9eb29, unconditional
-    }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06dad000
-        return RpcEncodeServerSendComm(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06dad320
-        return RpcDecodeServerSendComm(*this, Buffer, Size, OutLength);
-    }
-    unsigned char Body[0x58];   // +0x20
+    FPacket_FLPACKET_SERVER_SENDCOMM() : FRpcServerSendCommPacket(0x2004fu) {}
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_SENDCOMM) == 0x78u, "FLPACKET_SERVER_SENDCOMM is operator new(0x78)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_SENDCOMM) == sizeof(FRpcServerSendCommPacket));
 
 // FLPACKET_SERVER_USE_ITEM -- id 0x20051, registered at 06d9c291.
 // Factory FUN_06d9eb40: operator new(0x28) + ctor FUN_06d9eb80. Vtable .rdata:06db52ec =

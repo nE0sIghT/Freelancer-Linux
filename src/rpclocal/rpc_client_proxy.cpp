@@ -39,9 +39,6 @@
 
 #include <cstdint>
 #include <cstring>
-#if defined(_WIN32)
-#include <intrin.h>     // _ReturnAddress, the SENDCOMM frame image
-#endif
 
 // ---------------------------------------------------------------------------
 // IClient's special members. src/include/rpc_iclient.h declares them out of line
@@ -737,7 +734,7 @@ public:
                             unsigned int VoiceId, Costume CommCostume, unsigned int CommType,
                             const unsigned int* TextIds, int TextCount, unsigned int Mood,
                             float Duration, bool bReceiverIsOwnShip) override {
-        FRpcArg Args[24];
+        FRpcArg Args[23];
         Args[0] = ClientId;
         Args[1] = SenderId;
         Args[2] = ReceiverId;
@@ -754,12 +751,7 @@ public:
         Args[21] = RpcArgFloatBits(Duration);
         // The sender keeps one byte of this slot (06d890db); a bool argument is 0 or 1.
         Args[22] = bReceiverIsOwnShip ? 1u : 0u;
-#if defined(__linux__)
-        Args[23] = reinterpret_cast<FRpcArg>(__builtin_return_address(0));
-#else
-        Args[23] = reinterpret_cast<FRpcArg>(_ReturnAddress());
-#endif
-        SendPacket(2, 0x4f, Args, 24);
+        SendPacket(2, 0x4f, Args, 23);
     }
 
     // +0x114  0x06d89100  ch2 op 0x56  FLPACKET_SERVER_SENDNNMESSAGE

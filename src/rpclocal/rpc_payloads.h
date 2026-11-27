@@ -1461,22 +1461,17 @@ static_assert(sizeof(FRpcIdArrayBlock) == 0x34,
 //     1 (06d9eab7 "MOV EDX,0x1" / 06d9eae4 "MOV byte ptr [EAX+0x74],DL"). "The receiver
 //     does not read it" was true of one of the three readers.
 struct FPayloadServerSendComm {
-    unsigned int Field_0x00;        // +0x00 <- A1
-    unsigned int Field_0x04;        // +0x04 <- A2
-    unsigned int Field_0x08;        // +0x08 <- A3
-    FRpcIdArrayBlock Body;          // +0x0c .. +0x3f <- A4..A16
-    unsigned int Field_0x40;        // +0x40 <- A17
-    unsigned int* Buffer;           // +0x44    operator new(A19 << 2), copied from A18
-    unsigned char BufferCount;      // +0x48 <- LOW BYTE of A19
-    unsigned char Pad_0x49[3];      // +0x49
-    unsigned int Field_0x4c;        // +0x4c <- A20
-    // The float travels as its four raw bytes. Retail moves it with FLD/FSTP on both
-    // sides and the IClient slot takes it as a stack dword, so bits are the whole story.
-    unsigned int Field_0x50Bits;    // +0x50 <- A21
-    unsigned char Field_0x54;       // +0x54 <- LOW BYTE of A22; never read back
-    unsigned char Pad_0x55[3];      // +0x55
+    unsigned int Field_0x00 = 0;
+    unsigned int Field_0x04 = 0;
+    unsigned int Field_0x08 = 0;
+    FRpcIdArrayBlock Body{};
+    unsigned int Field_0x40 = 0;
+    std::vector<unsigned int> Buffer;
+    unsigned char BufferCount = 0;   // A byte on the wire; delivered as a signed count
+    unsigned int Field_0x4c = 0;
+    unsigned int Field_0x50Bits = 0;
+    unsigned char Field_0x54 = 1;    // Enables the costume fields in the wire codec
 };
-static_assert(sizeof(FPayloadServerSendComm) == 0x58, "SENDCOMM payload 0x58");
 
 // The channel-2 codecs live in src/rpclocal/rpc_payload_ch2.cpp.
 // Three more channel-2 payloads -- 0x03 CHARACTERINFO, 0x04 CREATESHIP and 0x42

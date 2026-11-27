@@ -2430,73 +2430,41 @@ static bool DeliverObjectCargoUpdate(const FPacketBase* Packet, IClient* Client,
 // Sender 0x06d88fc0 (IClient+0x110, RET 0x5c == 23 args), receiver caseD_4f at
 // 0x06d8306c. Layout and the per-field accessor list are on FPayloadServerSendComm.
 // ===========================================================================
-// The dword the sender's Ids loop reads for index I -- `MOV ESI,[ESP + ECX*4 + 0x24]` at
-// 06d89047. With ESP0 the address of the return address on entry, the frame is:
-// 06d88fc0 SUB ESP,0x38 / 06d88fc3 PUSH EBP / 06d89004..06d89006 three PUSHes put ESP at
-// ESP0-0x48, and 06d89007..06d89014 copied thirteen dwords A4..A16 from ESP0+0x14 into
-// ESP0-0x34..ESP0-0x04. The load address is ESP0-0x24+4*I, so
-//   I 0..8   ESP0-0x24..ESP0-0x04  the scratch copy, A8..A16
-//   I 9      ESP0+0x00             the return address into the caller
-//   I 10..32 ESP0+0x04..ESP0+0x5c  the arguments themselves again, A0..A22
-//   I >= 33  ESP0+0x60 onward      the CALLER's frame -- not determinable from here.
-// Args carries the 23 arguments plus the return address at [23] (the proxy's SendServerSendComm puts
-// it there with _ReturnAddress()). For I >= 33 the port reads Args[23] and then past the
-// array, i.e. its own stack, where retail reads Server.dll's: garbage in both, and by then both have
-// already written past the 0x78-byte packet (Ids[15] is payload+0x58, the block's end).
-static unsigned int RpcSendCommFrameDword(const FRpcArg* Args, int Index) {
-    if (Index <= 8) {
-        return Args[8 + Index];
-    }
-    if (Index == 9) {
-        return Args[23];
-    }
-    return Args[Index - 10];
-}
-
 static bool MarshalSendComm(FPacketBase* Packet, const FRpcArg* Args,
                             unsigned int ArgCount) {
-    // Retail stores straight into the constructed packet (06d88fe7..06d890db), so the
-    // port does too -- the Ids loop below can run past the array into the fields after
-    // it, and the old-buffer test at 06d89071 reads whatever that left.
-    FPayloadServerSendComm* Wire =
-        reinterpret_cast<FPayloadServerSendComm*>(Packet->Payload());
-    Wire->Field_0x00 = Args[1];                              // 06d88fe7
-    Wire->Field_0x04 = Args[2];                              // 06d88ff2
-    Wire->Field_0x08 = Args[3];                              // 06d88ffd
-
-    Wire->Body.Field_0x00 = Args[4];                         // 06d89021
-    Wire->Body.Field_0x04 = Args[5];                         // 06d89027
-    Wire->Body.Field_0x08 = Args[6];                         // 06d8902e
-    Wire->Body.Field_0x0c = Args[7];                         // 06d89038
-    Wire->Body.Count = (int)Args[16];                        // 06d8903f
-    // 06d89007..06d89014 copies A4..A16 into a 13-dword scratch block; 06d89047..06d89056
-    // then stores scratch[4 + i] -- A8 onwards -- into Ids[i] while i < Count, the bound
-    // RE-READ from payload+0x3c every pass (06d8904d) and compared SIGNED (06d89056 JL).
-    // No clamp to the eight-entry array: Ids[8] is Count itself (it receives A16 again),
-    // Ids[9..14] are the fields stored below, and past that retail writes beyond the
-    // payload. For i > 8 retail reads past its scratch block into the rest of its frame;
-    // RpcSendCommFrameDword gives the same dword (see there).
-    unsigned int* const IdSlots = Wire->Body.Ids;
-    for (int i = 0; i < Wire->Body.Count; ++i) {
-        IdSlots[i] = RpcSendCommFrameDword(Args, i);
+    if (ArgCount < 23) {
+        return false;
     }
 
-    Wire->Field_0x40 = Args[17];                             // 06d89063
-    // 06d8906f..06d8907b: the old pointer at payload+0x44 is tested and freed.
-    if (Wire->Buffer != nullptr) {
-        ::operator delete(Wire->Buffer);                     // 06d89076
+    auto* Wire = Ch2Payload<FPayloadServerSendComm>(Packet);
+    if (Args[16] > std::size(Wire->Body.Ids)) {
+        return false;
     }
-    // 06d8907e..06d890b2: bare operator new(A19 << 2) whatever A19's sign (06d8908d),
-    // then A19 dwords copied out of A18, untested, while A19 > 0 (06d89099 JLE).
-    const int BufferCount = (int)Args[19];
-    Wire->Buffer = static_cast<unsigned int*>(
-        ::operator new((unsigned int)BufferCount << 2, std::nothrow));      // 06d89092
-    // 06d8909b `MOV byte ptr [EDI+0x68],BL` -- the count is truncated to a byte here and
-    // sign-extended back by MOVSX at 06d84200. Both halves are reproduced verbatim.
-    Wire->BufferCount = (unsigned char)((unsigned int)BufferCount & 0xffu);
-    const unsigned int* Source = reinterpret_cast<const unsigned int*>(Args[18]);
-    for (int i = 0; i < BufferCount; ++i) {
-        Wire->Buffer[i] = Source[i];                         // 06d890ac
+    const auto BufferCount = static_cast<unsigned char>(Args[19]);
+    const int TextCount = static_cast<signed char>(BufferCount);
+    const auto* TextIds = reinterpret_cast<const unsigned int*>(Args[18]);
+    if (TextCount > 0 && TextIds == nullptr) {
+        return false;
+    }
+
+    Wire->Field_0x00 = static_cast<unsigned int>(Args[1]);
+    Wire->Field_0x04 = static_cast<unsigned int>(Args[2]);
+    Wire->Field_0x08 = static_cast<unsigned int>(Args[3]);
+    Wire->Body = {};
+    Wire->Body.Field_0x00 = static_cast<unsigned int>(Args[4]);
+    Wire->Body.Field_0x04 = static_cast<unsigned int>(Args[5]);
+    Wire->Body.Field_0x08 = static_cast<unsigned int>(Args[6]);
+    Wire->Body.Field_0x0c = static_cast<unsigned int>(Args[7]);
+    Wire->Body.Count = static_cast<int>(Args[16]);
+    for (int Index = 0; Index < Wire->Body.Count; ++Index) {
+        Wire->Body.Ids[Index] = static_cast<unsigned int>(Args[8 + Index]);
+    }
+
+    Wire->Field_0x40 = static_cast<unsigned int>(Args[17]);
+    Wire->BufferCount = BufferCount;
+    Wire->Buffer.clear();
+    if (TextCount > 0) {
+        Wire->Buffer.assign(TextIds, TextIds + TextCount);
     }
 
     Wire->Field_0x4c = Args[20];                             // 06d890c6
@@ -2506,7 +2474,7 @@ static bool MarshalSendComm(FPacketBase* Packet, const FRpcArg* Args,
 }
 
 static bool DeliverSendComm(const FPacketBase* Packet, IClient* Client, IChatClient*) {
-    const FPayloadServerSendComm Wire = RpcPayloadRead<FPayloadServerSendComm>(Packet, 0);
+    const auto& Wire = *reinterpret_cast<const FPayloadServerSendComm*>(Packet->Payload());
     // 06d84200 `MOVSX EAX,byte ptr [ECX+0x68]` -- SIGNED, so 0x80..0xff arrive negative.
     const int BufferCount = (int)(signed char)Wire.BufferCount;
     // The thirteen Body dwords are the by-value Costume, in its own order: PartIds[4],
@@ -2526,7 +2494,7 @@ static bool DeliverSendComm(const FPacketBase* Packet, IClient* Client, IChatCli
                                Wire.Field_0x00, Wire.Field_0x04, Wire.Field_0x08,
                                CommCostume,
                                Wire.Field_0x40,
-                               Wire.Buffer,
+                               Wire.Buffer.data(),
                                BufferCount,
                                Wire.Field_0x4c,
                                Duration,

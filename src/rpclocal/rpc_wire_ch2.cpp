@@ -58,6 +58,8 @@
 #include "rpc_payloads.h"
 #include "portable_utf16.h"
 
+#include <iterator>
+
 // COMMON.DLL entry points retail imports by name, IAT slots read off the call bytes:
 //   06d92a0c `ff d3` with EBX loaded at 06d929f7 `8b1d 0831db06` -> [06db3108]
 //                                            Archetype::LargeIDToSmallID
@@ -779,11 +781,8 @@ unsigned int RpcDecodeServerMiscObjUpdate(FPacketBase& Packet, const unsigned ch
 //     `MOVSX ECX/EAX,byte ptr [EDI+0x68]`, and again at 06dad54c before the
 //     allocation). Same direction, two different extensions, one packet.
 //
-//  2. The decoder OWNS the buffer. 06dad539..06dad549 frees whatever pointer is already
-//     at payload+0x44 (FUN_06db1dc2 is free), then 06dad54c `MOVSX EAX,byte ptr
-//     [EDI+0x68]` / 06dad550 `SHL EAX,0x2` / 06dad554 `operator new` allocates
-//     BufferCount * 4 and stores it back. ~FPacket_FLPACKET_SERVER_SENDCOMM (rpc_packet_registry.cpp) is
-//     already the matching teardown, so no new ownership rule is introduced here.
+//  2. The packet owns a native array of text ids. Only positive signed counts
+//     carry entries on the wire.
 //
 //  3. payload+0x50 is the only field in the module quantised in TWO stages: 06dad26a
 //     `FLD float ptr [EDI+0x70]`, 06dad26d `FMUL float 0.1f`, 06dad278 `FMUL double
@@ -806,11 +805,6 @@ static void RpcSendCommMoveFloatBits(void* Dest, const void* Source) {
     }
 }
 
-// The inline array is eight entries wide -- (0x3c - 0x1c) / 4 -- and retail bounds both
-// Ids loops by the count alone, RE-READ from payload+0x3c on every pass (06dad1a1 /
-// 06dad4c9) and compared SIGNED (06dad1b4 / 06dad4d4 JL). A count above eight walks off
-// the end of Ids -- Ids[8] IS the count -- and the port does the same.
-
 unsigned int RpcEncodeServerSendComm(FPacketBase& Packet, unsigned char** BufferHolder,
                                      unsigned int Capacity, unsigned int* OutLength) {
     const FPayloadServerSendComm* Wire =
@@ -824,6 +818,9 @@ unsigned int RpcEncodeServerSendComm(FPacketBase& Packet, unsigned char** Buffer
     Stream.PutDword(Wire->Field_0x08);                         // 06dad0bd
     Stream.PutByte(Wire->Field_0x54);                          // 06dad0e5
     if (Wire->Field_0x54 != 0) {                               // 06dad0ea / 06dad0ef JZ
+        if (static_cast<unsigned int>(Wire->Body.Count) > std::size(Wire->Body.Ids)) {
+            return Packet.MarshalError = FRpcMarshalStream::kEncodeOverflow;
+        }
         Stream.PutDword(Wire->Body.Field_0x00);                // 06dad115
         Stream.PutDword(Wire->Body.Field_0x04);                // 06dad13f
         // 06dad144 takes the LOW BYTE of the dword count; 06dad16d re-reads the whole
@@ -840,9 +837,11 @@ unsigned int RpcEncodeServerSendComm(FPacketBase& Packet, unsigned char** Buffer
     // and 06dad23c `MOVSX ECX,byte ptr [EDI+0x68]` for the loop bound: a SIGNED byte.
     const int SignedBufferCount = (int)(signed char)Wire->BufferCount;
     if (SignedBufferCount > 0) {
-        // 06dad22c dereferences payload+0x44 with no null test.
+        if (static_cast<size_t>(SignedBufferCount) > Wire->Buffer.size()) {
+            return Packet.MarshalError = FRpcMarshalStream::kEncodeOverflow;
+        }
         for (int Index = 0; Index < SignedBufferCount && !Stream.Failed(); ++Index) {
-            Stream.PutDword(Wire->Buffer[Index]);              // 06dad235
+            Stream.PutDword(Wire->Buffer[Index]);
         }
     }
     // 06dad24a `MOV CX,word ptr [EDI+0x6c]` -- the dword's low half only.
@@ -894,6 +893,9 @@ unsigned int RpcDecodeServerSendComm(FPacketBase& Packet, const unsigned char* B
         Wire->Body.Field_0x0c = 0;
         if (!Stream.GetByte(Small8)) { return Stream.GetError(); }
         // 06dad490 `XOR EAX,EAX` / 06dad492 `MOV AL,CL` -- zero-extended into the dword.
+        if (Small8 > std::size(Wire->Body.Ids)) {
+            return Packet.MarshalError = FRpcMarshalStream::kDecodeOverrun;
+        }
         Wire->Body.Count = (int)(unsigned int)Small8;          // 06dad498
         unsigned int* const IdSlots = Wire->Body.Ids;
         for (int Index = 0; Index < Wire->Body.Count; ++Index) {
@@ -914,23 +916,11 @@ unsigned int RpcDecodeServerSendComm(FPacketBase& Packet, const unsigned char* B
     if (!Stream.GetByte(Small8)) { return Stream.GetError(); }
     Wire->BufferCount = Small8;                                // 06dad53e
 
-    // 06dad539 tests the OLD pointer against zero and frees it before allocating the new
-    // one, so a packet decoded twice does not leak.
-    if (Wire->Buffer != nullptr) {
-        ::operator delete(Wire->Buffer);                       // 06dad544
-        Wire->Buffer = nullptr;
-    }
-    const int SignedBufferCount = (int)(signed char)Wire->BufferCount;   // 06dad54c MOVSX
-    // 06dad550 `SHL EAX,0x2` then a bare operator new (06dad554), with no sign test: a
-    // wire byte of 0x80..0xff reaches operator new as a negative count shifted left, and
-    // a zero count allocates zero bytes. The loop alone is gated (06dad564 JLE).
-    Wire->Buffer = static_cast<unsigned int*>(
-        ::operator new((unsigned int)SignedBufferCount << 2, std::nothrow));  // 06dad559
-    if (SignedBufferCount > 0) {
-        for (int Index = 0; Index < SignedBufferCount; ++Index) {
-            if (!Stream.GetDword(Scratch)) { return Stream.GetError(); }
-            Wire->Buffer[Index] = Scratch;                     // 06dad591
-        }
+    const int SignedBufferCount = static_cast<signed char>(Wire->BufferCount);
+    Wire->Buffer.clear();
+    for (int Index = 0; Index < SignedBufferCount; ++Index) {
+        if (!Stream.GetDword(Scratch)) { return Stream.GetError(); }
+        Wire->Buffer.push_back(Scratch);
     }
     if (!Stream.GetWord(Small16)) { return Stream.GetError(); }
     // 06dad5cd `MOVZX ECX,CX` -- the word widens into the whole dword.
