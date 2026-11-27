@@ -1,0 +1,95 @@
+--- a/src/wsi/sdl3/wsi_platform_sdl3.h
++++ b/src/wsi/sdl3/wsi_platform_sdl3.h
+@@ -15,6 +15,8 @@
+       typedef ret (SDLCALL *pfn_##name) params; \
+       pfn_##name name;
+     #include "wsi_platform_sdl3_funcs.h"
++
++    bool applyFullscreenMode(SDL_DisplayID display, SDL_Window* window, const WsiMode* mode);
+ 
+     static void convertMode(const SDL_DisplayMode& mode, WsiMode* pMode) {
+       pMode->width          = uint32_t(mode.w);
+--- a/src/wsi/sdl3/wsi_platform_sdl3_funcs.h
++++ b/src/wsi/sdl3/wsi_platform_sdl3_funcs.h
+@@ -13,6 +13,7 @@
+ SDL_PROC(bool, SDL_SetWindowPosition, (SDL_Window*, int, int))
+ SDL_PROC(bool, SDL_SetWindowFullscreen, (SDL_Window*, bool))
+ SDL_PROC(bool, SDL_SetWindowFullscreenMode, (SDL_Window*, const SDL_DisplayMode*))
++SDL_PROC(bool, SDL_SyncWindow, (SDL_Window*))
+ SDL_PROC(char const* const*, SDL_Vulkan_GetInstanceExtensions, (Uint32*))
+ SDL_PROC(bool, SDL_Vulkan_CreateSurface, (SDL_Window*, VkInstance, const VkAllocationCallbacks*, VkSurfaceKHR*))
+ SDL_PROC(bool, SDL_Vulkan_LoadLibrary, (const char*))
+--- a/src/wsi/sdl3/wsi_window_sdl3.cpp
++++ b/src/wsi/sdl3/wsi_window_sdl3.cpp
+@@ -69,6 +69,16 @@
+     if (!displayId)
+       return false;
+ 
++    SDL_Window* window = fromHwnd(hWindow);
++    if (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) {
++      if (!applyFullscreenMode(displayId, window, &pMode))
++        return false;
++      if (!SDL_SyncWindow(window)) {
++        Logger::err(str::format("SDL3 WSI: setWindowMode: SDL_SyncWindow: ", SDL_GetError()));
++        return false;
++      }
++    }
++
+     pState->sdl3.fullscreenMode = pMode;
+     return true;
+   }
+@@ -97,25 +107,38 @@
+       Logger::warn(str::format("SDL3 WSI: enterFullscreenMode: SDL_SetWindowPosition: ", SDL_GetError()));
+     }
+ 
+-    SDL_DisplayMode closestMode = { };
+-
+-    if (ModeSwitch) {
+-      const auto& mode = pState->sdl3.fullscreenMode;
+-
+-      if (!SDL_GetClosestFullscreenDisplayMode(displayId, mode.width, mode.height,
+-          float(mode.refreshRate.numerator) / float(mode.refreshRate.denominator), true, &closestMode)) {
+-        Logger::err(str::format("SDL3 WSI: enterFullscreenMode: SDL_GetClosestFullscreenDisplayMode: ", SDL_GetError()));
+-        return false;
+-      }
+-    }
+-
+-    if (!SDL_SetWindowFullscreenMode(window, ModeSwitch ? &closestMode : nullptr)) {
+-      Logger::err(str::format("SDL3 WSI: enterFullscreenMode: SDL_SetWindowFullscreenMode: ", SDL_GetError()));
+-      return false;
+-    }
++    if (!applyFullscreenMode(displayId, window, ModeSwitch ? &pState->sdl3.fullscreenMode : nullptr))
++      return false;
+ 
+     if (!SDL_SetWindowFullscreen(window, true)) {
+       Logger::err(str::format("SDL3 WSI: enterFullscreenMode: SDL_SetWindowFullscreen: ", SDL_GetError()));
++      return false;
++    }
++
++    if (!SDL_SyncWindow(window)) {
++      Logger::err(str::format("SDL3 WSI: enterFullscreenMode: SDL_SyncWindow: ", SDL_GetError()));
++      return false;
++    }
++
++    return true;
++  }
++
++
++  bool Sdl3WsiDriver::applyFullscreenMode(
++          SDL_DisplayID  display,
++          SDL_Window*    window,
++    const WsiMode*       mode) {
++    SDL_DisplayMode closestMode = { };
++
++    if (mode && !SDL_GetClosestFullscreenDisplayMode(display, mode->width, mode->height,
++        float(mode->refreshRate.numerator) / float(mode->refreshRate.denominator),
++        true, &closestMode)) {
++      Logger::err(str::format("SDL3 WSI: SDL_GetClosestFullscreenDisplayMode: ", SDL_GetError()));
++      return false;
++    }
++
++    if (!SDL_SetWindowFullscreenMode(window, mode ? &closestMode : nullptr)) {
++      Logger::err(str::format("SDL3 WSI: SDL_SetWindowFullscreenMode: ", SDL_GetError()));
+       return false;
+     }
+ 

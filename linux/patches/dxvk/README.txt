@@ -7,6 +7,8 @@ The original source and these alterations retain the accompanying zlib license.
 - native-shared-runtime.patch: use the host C++/GCC shared runtime for native
   modules, preserving Windows linkage. This avoids duplicate exception pools
   retained by statically bundled libstdc++ when unloading native libraries.
+- sdl3-live-fullscreen-mode.patch: apply a new display mode to the existing
+  SDL3 fullscreen window and synchronize it before resetting the back buffer.
 
 Reference: https://github.com/doitsujin/dxvk/commit/9e57fa0b2c5b495ba1c890017d659935e5f1df65
 Original constructor: Jeff <alpyne.dreams@gmail.com>, commit

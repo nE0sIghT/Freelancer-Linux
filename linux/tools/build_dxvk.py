@@ -108,7 +108,8 @@ def main():
 
     patches = Path(__file__).resolve().parents[1] / "patches" / "dxvk"
     manifest["patches"] = []
-    for name in ("d3d9-factory-reference.patch", "native-shared-runtime.patch"):
+    for name in ("d3d9-factory-reference.patch", "native-shared-runtime.patch",
+                 "sdl3-live-fullscreen-mode.patch"):
         patch = patches / name
         manifest["patches"].append({"name": name, "sha256": hashlib.sha256(
             patch.read_bytes()).hexdigest()})
