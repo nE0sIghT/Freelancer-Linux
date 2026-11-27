@@ -33,6 +33,14 @@ struct XGoTradelane;
 // The TLR joint spin and the HpRightLane / HpLeftLane tube effects of the ring itself live in
 // client_equip_fx.cpp (FCliTradeLaneEquipFx, FUN_00516af0 .. FUN_00516ea0).
 
+struct FTlShipListNode
+{
+    FTlShipListNode* Next;
+    FTlShipListNode* Prev;
+    unsigned ShipId;
+};
+static_assert(sizeof(FTlShipListNode) == 3 * sizeof(void*));
+
 // FUN_00515200 node -- sizeof 0x40.
 struct FTradeLaneRingRuntime
 {
@@ -43,7 +51,7 @@ struct FTradeLaneRingRuntime
     // (FUN_0042a7e0, node {Next, Prev, Id}), +0x10 the size.
     unsigned char Side;              // +0x08
     unsigned char Pad09[3];
-    void* ShipListSentinel;          // +0x0c
+    FTlShipListNode* ShipListSentinel;          // +0x0c
     int ShipListCount;               // +0x10
     BaseWatcher RingWatcher;         // +0x14  the ring gameobj's Watchable (gameobj + 8)
     unsigned char SideKey;           // +0x1c  lane side; the live list is keyed on (gameobj, side)
@@ -58,27 +66,15 @@ struct FTradeLaneRingRuntime
     float GlowParam;                 // +0x2c  the fade rate (per second)
     // +0x30 -- an effect companion {arch, sound, particle, light} (FUN_005154a0): the ring's
     // tl_ring_active effect.
-    void* EffectSlot0;               // +0x30
-    void* EffectSlot1;               // +0x34
-    void* EffectSlot2;               // +0x38
-    void* EffectSlot3;               // +0x3c
+    void* EffectSlots[4];
 };
-static_assert(sizeof(FTradeLaneRingRuntime) == 0x40, "TradeLaneRingRuntime 0x40");
-static_assert(offsetof(FTradeLaneRingRuntime, ShipListSentinel) == 0x0c, "ship list @+0x0c");
-static_assert(offsetof(FTradeLaneRingRuntime, RingWatcher) == 0x14, "watcher @+0x14");
-static_assert(offsetof(FTradeLaneRingRuntime, SideKey) == 0x1c, "side key @+0x1c");
-static_assert(offsetof(FTradeLaneRingRuntime, bActive) == 0x1d, "active @+0x1d");
-static_assert(offsetof(FTradeLaneRingRuntime, GlowScale) == 0x28, "glow scale @+0x28");
-static_assert(offsetof(FTradeLaneRingRuntime, EffectSlot0) == 0x30, "slots @+0x30");
-
-enum : unsigned
-{
-    kTlShipRingRuntime = 0x160, // FTradeLaneRingRuntime*
-    kTlShipFxBinder164 = 0x164, // the ship's lane effect companion
-    kTlShipFxBinder174 = 0x174, // the player's tunnel effect companion
-    kTlShipFlags184 = 0x184,
-    kTlShipFlags185 = 0x185,
-};
+static_assert(sizeof(FTradeLaneRingRuntime) == (sizeof(void*) == 4 ? 0x40 : 0x70));
+static_assert(offsetof(FTradeLaneRingRuntime, ShipListSentinel) == (sizeof(void*) == 4 ? 0x0c : 0x18));
+static_assert(offsetof(FTradeLaneRingRuntime, RingWatcher) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(FTradeLaneRingRuntime, SideKey) == (sizeof(void*) == 4 ? 0x1c : 0x38));
+static_assert(offsetof(FTradeLaneRingRuntime, bActive) == (sizeof(void*) == 4 ? 0x1d : 0x39));
+static_assert(offsetof(FTradeLaneRingRuntime, GlowScale) == (sizeof(void*) == 4 ? 0x28 : 0x44));
+static_assert(offsetof(FTradeLaneRingRuntime, EffectSlots) == (sizeof(void*) == 4 ? 0x30 : 0x50));
 
 // Ship +0x184 (byte): bit 0 the entrance ring's side key (FUN_00515890), bit 1 the ring side the
 // ship was on (get_ring_side), 0x20 travel effect started (FUN_00514750), 0x40 the player's tunnel

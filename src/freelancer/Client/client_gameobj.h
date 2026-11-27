@@ -24,6 +24,7 @@
 struct FCliEquipFirePacket; // cli_projectile_fx.h
 struct FEffectArch;         // vis_effect_arch.h
 struct FParticleEffect;
+struct FTradeLaneRingRuntime;
 struct FStarSphere;         // star_sphere.h (Solar +0xe4)
 struct ISoundSource;
 namespace Archetype { struct ISound; }
@@ -789,10 +790,10 @@ public:
     unsigned char Pad15d[3];
     // +0x160 .. +0x183 -- one 0x24-byte member whose destructor is FUN_00544710 (inlined in the
     // Ship dtor at 0x00544613..0x0054468c): a dword, then two 0x10 effect companions. They are
-    // the tradelane ring FX binders tradelane_fx.cpp reaches by offset (+0x164 / +0x174). The
+    // the ship and tunnel effect companions at +0x164 and +0x174. The
     // earlier "0xdc-byte object at +0x17c" was the dtor's ESI-relative +0x17c misread: the Ship
     // dtor runs with ESI = this + 0xc, so that object is +0x188.
-    unsigned Field_0x160;              // +0x160
+    FTradeLaneRingRuntime* TradeLaneRing; // +0x160
     void* Field_0x164[4];              // +0x164 companion (arch, sound, particle, light)
     void* Field_0x174[4];              // +0x174 companion
     unsigned Field_0x184;              // +0x184 (tradelane_fx.cpp reads bytes +0x184/+0x185)
@@ -813,10 +814,10 @@ static_assert(offsetof(FClientShipGameobj, Field_0x108) == 0x108, "Ship mesh hol
 static_assert(offsetof(FClientShipGameobj, Field_0x118) == 0x118, "Ship transform +0x118");
 static_assert(offsetof(FClientShipGameobj, Field_0x148) == 0x148, "Ship +0x148");
 static_assert(offsetof(FClientShipGameobj, Field_0x158) == 0x158, "Ship +0x158");
-static_assert(offsetof(FClientShipGameobj, Field_0x160) == 0x160, "Ship +0x160");
-static_assert(offsetof(FClientShipGameobj, Field_0x164) == 0x164, "Ship companion +0x164");
-static_assert(offsetof(FClientShipGameobj, Field_0x174) == 0x174, "Ship companion +0x174");
-static_assert(offsetof(FClientShipGameobj, Field_0x184) == 0x184, "Ship +0x184");
+static_assert(offsetof(FClientShipGameobj, TradeLaneRing) == (sizeof(void*) == 4 ? 0x160 : 0x230));
+static_assert(offsetof(FClientShipGameobj, Field_0x164) == (sizeof(void*) == 4 ? 0x164 : 0x238));
+static_assert(offsetof(FClientShipGameobj, Field_0x174) == (sizeof(void*) == 4 ? 0x174 : 0x258));
+static_assert(offsetof(FClientShipGameobj, Field_0x184) == (sizeof(void*) == 4 ? 0x184 : 0x278));
 static_assert(offsetof(FClientShipGameobj, Field_0x188) == 0x188, "Ship +0x188");
 static_assert(offsetof(FClientShipGameobj, Field_0x18c) == 0x18c, "Ship +0x18c");
 static_assert(sizeof(FClientShipGameobj) == 0x190, "Ship sizeof 0x190 (operator_new(400))");

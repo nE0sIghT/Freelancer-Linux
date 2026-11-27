@@ -2254,7 +2254,7 @@ FClientShipGameobj::FClientShipGameobj()
     Field_0x154 = 0;
     Field_0x15c = 0;
     // 0x0054345c..0x00543492: +0x160 .. +0x184 zeroed, one dword at a time.
-    Field_0x160 = 0;
+    TradeLaneRing = nullptr;
     int CompanionSlot = 0;
     for (CompanionSlot = 0; CompanionSlot < 4; ++CompanionSlot)
         Field_0x164[CompanionSlot] = nullptr;

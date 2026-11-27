@@ -102,20 +102,6 @@ namespace
                                                Offset);
     }
 
-    // FUN_0042a7e0 list node -- {Next, Prev, ship id}, 0xc bytes.
-    struct FTlShipListNode
-    {
-        FTlShipListNode* Next;
-        FTlShipListNode* Prev;
-        unsigned ShipId;
-    };
-    static_assert(sizeof(FTlShipListNode) == 0xc, "ship list node 0xc");
-
-    FTlShipListNode* TlShipListHead(FTradeLaneRingRuntime* Ring)
-    {
-        return static_cast<FTlShipListNode*>(Ring->ShipListSentinel);
-    }
-
     // FUN_0042a7e0 (thiscall on the list, RET 8): operator_new(0xc), Next / Prev as given, a null
     // one pointing back at the node itself.
     FTlShipListNode* TlNewShipListNode(FTlShipListNode* Next, FTlShipListNode* Prev)
@@ -129,7 +115,7 @@ namespace
     // push_back, inline at 0x00514517..0x0051455b and 0x00515b11..0x00515b4b.
     void TlShipListPushBack(FTradeLaneRingRuntime* Ring, unsigned ShipId)
     {
-        FTlShipListNode* const Head = TlShipListHead(Ring);
+        FTlShipListNode* const Head = Ring->ShipListSentinel;
         FTlShipListNode* const Node = TlNewShipListNode(Head, Head->Prev);
         Head->Prev = Node;
         Node->Prev->Next = Node;
@@ -150,7 +136,7 @@ namespace
     // 0x00515e3f, 0x005160a7, 0x005162d2): the node holding ShipId, or null.
     FTlShipListNode* TlShipListFind(FTradeLaneRingRuntime* Ring, unsigned ShipId)
     {
-        FTlShipListNode* const Head = TlShipListHead(Ring);
+        FTlShipListNode* const Head = Ring->ShipListSentinel;
         for (FTlShipListNode* Node = Head->Next; Node != Head; Node = Node->Next)
         {
             if (Node->ShipId == ShipId)
@@ -197,14 +183,11 @@ namespace
         --List->Count;
     }
 
-    // The watched ring gameobj: RingWatcher's Watchable minus 8, or null.
+    // The ring gameobj recovered from its watched Watchable base.
     FClientGameobj* TlWatchedGameobj(FTradeLaneRingRuntime const* Ring)
     {
-        Watchable const* const Watched = Ring->RingWatcher.target();
-        if (Watched == nullptr)
-            return nullptr;
-        return reinterpret_cast<FClientGameobj*>(
-            reinterpret_cast<unsigned char*>(const_cast<Watchable*>(Watched)) - 8);
+        auto* const Watched = const_cast<Watchable*>(Ring->RingWatcher.target());
+        return static_cast<FClientGameobj*>(ObjRwFromWatchable(Watched));
     }
 
     // The CSolar narrowing every function here inlines: null gameobj, null object or a class
@@ -235,29 +218,32 @@ namespace
 
     FTradeLaneRingRuntime*& TlShipRingPtr(FClientGameobj* Ship)
     {
-        return *reinterpret_cast<FTradeLaneRingRuntime**>(
-            reinterpret_cast<unsigned char*>(Ship) + kTlShipRingRuntime);
+        return static_cast<FClientShipGameobj*>(Ship)->TradeLaneRing;
     }
 
     unsigned char& TlShipFlags184(FClientGameobj* Ship)
     {
-        return *(reinterpret_cast<unsigned char*>(Ship) + kTlShipFlags184);
+        return reinterpret_cast<unsigned char*>(&static_cast<FClientShipGameobj*>(Ship)->Field_0x184)[0];
     }
 
     unsigned char& TlShipFlags185(FClientGameobj* Ship)
     {
-        return *(reinterpret_cast<unsigned char*>(Ship) + kTlShipFlags185);
+        return reinterpret_cast<unsigned char*>(&static_cast<FClientShipGameobj*>(Ship)->Field_0x184)[1];
     }
 
-    // The +0x184 dword store (0x00513b23, 0x005138b8, ...).
     void TlShipClearFlags(FClientGameobj* Ship)
     {
-        *reinterpret_cast<unsigned*>(reinterpret_cast<unsigned char*>(Ship) + kTlShipFlags184) = 0;
+        static_cast<FClientShipGameobj*>(Ship)->Field_0x184 = 0;
     }
 
-    void* TlShipCompanion(FClientGameobj* Ship, unsigned Offset)
+    void** TlShipTravelCompanion(FClientGameobj* Ship)
     {
-        return reinterpret_cast<unsigned char*>(Ship) + Offset;
+        return static_cast<FClientShipGameobj*>(Ship)->Field_0x164;
+    }
+
+    void** TlTunnelCompanion(FClientGameobj* Ship)
+    {
+        return static_cast<FClientShipGameobj*>(Ship)->Field_0x174;
     }
 
     // FUN_0054baf0 -- the player's gameobj (the watchable at DAT_00679744 minus eight) or null.
@@ -468,7 +454,7 @@ namespace
     // is one, gets its own vtable slot +0x0c with the glow -- a tail JMP.
     void TlNotifyGlowScale(FTradeLaneRingRuntime* Ring, float Glow)
     {
-        FEffectBase* const Effect = (FEffectBase*)Ring->EffectSlot2;
+        FEffectBase* const Effect = (FEffectBase*)Ring->EffectSlots[2];
         if (Effect == nullptr)
             return;
         typedef void(__thiscall * FSetScaleSlot)(void*, float);
@@ -497,10 +483,10 @@ namespace
     {
         if (Ship == TlPlayerGameobj())
         {
-            TlCompanionStopAndClear(TlShipCompanion(Ship, kTlShipFxBinder174));
+            TlCompanionStopAndClear(TlTunnelCompanion(Ship));
             TlShipFlags184(Ship) = static_cast<unsigned char>(TlShipFlags184(Ship) & 0xbfu);
         }
-        void* const Lane = TlShipCompanion(Ship, kTlShipFxBinder164);
+        void* const Lane = TlShipTravelCompanion(Ship);
         if (CreateEffectCompanionAlive(Lane) != 0)
             CliEffectListRemove(&Ship->EffectList, Lane);
         TlShipClearFlags(Ship);
@@ -558,7 +544,7 @@ namespace
             Xform.Translation.Y = Pos.y;
             Xform.Translation.Z = Pos.z;
             TlCreateEffectFromId(&G_CliEffectFactoryTunnel, TlCompanionId(Companion, kTlPlayerTravel),
-                                 Ship, -1, &Xform, TlShipCompanion(Ship, kTlShipFxBinder174));
+                                 Ship, -1, &Xform, TlTunnelCompanion(Ship));
             return;
         }
         FTransform Xform;
@@ -566,7 +552,7 @@ namespace
         long const Index = Ship->get_index();
         TlCreateEffectFromId(&G_CliEffectFactoryC60, TlCompanionId(Companion, kTlShipTravel), Ship,
                              Index, &Xform,
-                             TlShipCompanion(Ship, kTlShipFxBinder164));
+                             TlShipTravelCompanion(Ship));
     }
 
     // FUN_00514960 (thiscall on the node, RET 4) -- the splash ahead of the next ring, once
@@ -629,10 +615,10 @@ namespace
                         NnArrivalTextShowNamed(NameIds);
                 }
             }
-            TlCompanionStopAndClear(TlShipCompanion(Ship, kTlShipFxBinder174));
+            TlCompanionStopAndClear(TlTunnelCompanion(Ship));
             TlShipFlags184(Ship) = static_cast<unsigned char>(TlShipFlags184(Ship) & 0xbfu);
         }
-        void* const Lane = TlShipCompanion(Ship, kTlShipFxBinder164);
+        void* const Lane = TlShipTravelCompanion(Ship);
         if (CreateEffectCompanionAlive(Lane) != 0)
             CliEffectListRemove(&Ship->EffectList, Lane);
         if (bPlayer && !TlCompanionId(Companion, kTlPlayerExit)->IsEmpty())
@@ -665,9 +651,9 @@ namespace
         if (bPlayer)
         {
             TlShipFlags184(Ship) = static_cast<unsigned char>(TlShipFlags184(Ship) & 0xbfu);
-            TlCompanionStopAndClear(TlShipCompanion(Ship, kTlShipFxBinder174));
+            TlCompanionStopAndClear(TlTunnelCompanion(Ship));
         }
-        void* const Lane = TlShipCompanion(Ship, kTlShipFxBinder164);
+        void* const Lane = TlShipTravelCompanion(Ship);
         if (CreateEffectCompanionAlive(Lane) != 0)
             CliEffectListRemove(&Ship->EffectList, Lane);
         FClientSolarGameobj const* const ShipRingGo =
@@ -748,7 +734,7 @@ namespace
     {
         FClientGameobj* Nearest = nullptr;
         float NearestDist = 1.0e7f; // 0x4b189680
-        FTlShipListNode* const Head = TlShipListHead(Ring);
+        FTlShipListNode* const Head = Ring->ShipListSentinel;
         FTlShipListNode* Node = Head->Next;
         while (Node != Head)
         {
@@ -871,7 +857,7 @@ namespace
         if (Nearest != nullptr)
         {
             ProbeShip = reinterpret_cast<FVector const*>(&Nearest->get_position());
-            if (CreateEffectCompanionAlive(&Ring->EffectSlot0) == 0 && Ring->bActive != 0)
+            if (CreateEffectCompanionAlive(Ring->EffectSlots) == 0 && Ring->bActive != 0)
             {
                 Archetype::ICliObj* const Companion = TlTradeLaneCompanion(TlWatchedGameobj(Ring));
                 FVector Hp;
@@ -881,7 +867,7 @@ namespace
                 FClientGameobj* const Owner = TlWatchedGameobj(Ring);
                 long const Index = TlWatchedGameobj(Ring)->get_index();
                 TlCreateEffectFromId(&G_CliEffectFactoryC60, TlCompanionId(Companion, kTlRingActive),
-                                     Owner, Index, &Xform, &Ring->EffectSlot0);
+                                     Owner, Index, &Xform, Ring->EffectSlots);
             }
         }
 
@@ -909,7 +895,7 @@ namespace
     {
         if (Ring->ShipListCount != 0)
         {
-            FTlShipListNode* const Head = TlShipListHead(Ring);
+            FTlShipListNode* const Head = Ring->ShipListSentinel;
             FTlShipListNode* Node = Head->Next;
             while (Node != Head)
             {
@@ -920,7 +906,7 @@ namespace
                 Node = Head->Next;
             }
         }
-        TlCompanionStopAndClear(&Ring->EffectSlot0);
+        TlCompanionStopAndClear(Ring->EffectSlots);
     }
 
     // FUN_00515730 (thiscall on the node) -- the node's destructor: the FUN_005137c0 ship pass
@@ -930,7 +916,7 @@ namespace
     {
         if (Ring->ShipListCount != 0)
         {
-            FTlShipListNode* const Head = TlShipListHead(Ring);
+            FTlShipListNode* const Head = Ring->ShipListSentinel;
             FTlShipListNode* Node = Head->Next;
             while (Node != Head)
             {
@@ -941,10 +927,10 @@ namespace
                 Node = Head->Next;
             }
         }
-        TlCompanionStopAndClear(&Ring->EffectSlot0);
-        CliEffectCompanionClear(&Ring->EffectSlot0); // the member's own release (0x005157f1)
+        TlCompanionStopAndClear(Ring->EffectSlots);
+        CliEffectCompanionClear(Ring->EffectSlots); // the member's own release (0x005157f1)
         Ring->RingWatcher.set(nullptr);              // 0x00515824: set_pointer(0) when watching
-        FTlShipListNode* const Head = TlShipListHead(Ring);
+        FTlShipListNode* const Head = Ring->ShipListSentinel;
         FTlShipListNode* Node = Head->Next;
         while (Node != Head)
         {
@@ -1088,7 +1074,7 @@ FTradeLaneRingRuntime* TradeLaneRingFindOrCreate(FClientGameobj* RingGameobj,
         Ring->RingWatcher.set(nullptr);
         Ring->bActive = 1;
         TlGlowCtor(Ring);
-        CliEffectCompanionInit(&Ring->EffectSlot0, nullptr, nullptr, nullptr, nullptr);
+        CliEffectCompanionInit(Ring->EffectSlots, nullptr, nullptr, nullptr, nullptr);
     }
     else
     {
@@ -1098,10 +1084,7 @@ FTradeLaneRingRuntime* TradeLaneRingFindOrCreate(FClientGameobj* RingGameobj,
     }
 
     Ring->bActive = 1;
-    Watchable const* WatchTarget = nullptr;
-    if (RingGameobj != nullptr)
-        WatchTarget = reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char*>(RingGameobj) + 8);
-    Ring->RingWatcher.set(WatchTarget);
+    Ring->RingWatcher.set(static_cast<Watchable const*>(RingGameobj));
     Ring->SideKey = Side;
 
     Archetype::ICliObj* const Companion = TlTradeLaneCompanion(TlWatchedGameobj(Ring));
@@ -1241,8 +1224,8 @@ void TradeLaneDetachTick(float Dt)
                     TlShipListErase(Ring, Node);
                 }
             }
-            TlCompanionStopAndClear(TlShipCompanion(Player, kTlShipFxBinder164));
-            TlCompanionStopAndClear(TlShipCompanion(Player, kTlShipFxBinder174));
+            TlCompanionStopAndClear(TlShipTravelCompanion(Player));
+            TlCompanionStopAndClear(TlTunnelCompanion(Player));
         }
     }
 
@@ -1284,7 +1267,7 @@ void TradeLaneShutdown()
         TlRingListInsert(&G_TlFreeRings, Node, nullptr);
         if (Node->ShipListCount != 0)
         {
-            FTlShipListNode* const Head = TlShipListHead(Node);
+            FTlShipListNode* const Head = Node->ShipListSentinel;
             FTlShipListNode* Entry = Head->Next;
             while (Entry != Head)
             {
@@ -1295,7 +1278,7 @@ void TradeLaneShutdown()
                 Entry = Head->Next;
             }
         }
-        TlCompanionStopAndClear(&Node->EffectSlot0);
+        TlCompanionStopAndClear(Node->EffectSlots);
     }
 
     FTradeLaneRingRuntime* FreeAfter = nullptr;
@@ -1442,8 +1425,8 @@ unsigned char TradeLaneSolarLaneSwitch(FClientGameobj* SolarGo, unsigned char bS
         Ring->bActive = bNoShips;
         if (bNoShips != 0)
             continue;
-        if (CreateEffectCompanionAlive(&Ring->EffectSlot0) != 0)
-            TlCompanionStopAndClear(&Ring->EffectSlot0);
+        if (CreateEffectCompanionAlive(Ring->EffectSlots) != 0)
+            TlCompanionStopAndClear(Ring->EffectSlots);
     }
     return bNoShips;
 }
