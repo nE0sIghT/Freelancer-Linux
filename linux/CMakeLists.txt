@@ -319,7 +319,7 @@ if(FL_BUILD_LINUX_CORE)
     endif()
     install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
       DESTINATION licenses/project COMPONENT appimage EXCLUDE_FROM_ALL)
-    foreach(dependency dr_libs pe-bliss2 native-linux)
+    foreach(dependency dr_libs pe-bliss2 native-linux flsharp)
       install(FILES "${PROJECT_SOURCE_DIR}/third_party/${dependency}/LICENSE"
         DESTINATION "licenses/${dependency}" COMPONENT appimage EXCLUDE_FROM_ALL)
     endforeach()

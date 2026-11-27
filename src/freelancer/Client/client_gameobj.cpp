@@ -2886,11 +2886,18 @@ IObjRW* FClientShipGameobj::PickNextTarget(int ConnectionId)
         bool bListed = false;
         if (!Ship->is_enemy(Other))
             continue;
+        // FLSharp closest-enemy fix: reputation can be hostile even for a
+        // multiplayer group member. Keep this exclusion local to selection;
+        // do not change the shared AI/reputation predicate.
+        CObject const* const OtherObj = Other->cobject();
+        if (Other->is_player() && Ship->GroupId != 0 && OtherObj != nullptr &&
+            (static_cast<unsigned>(OtherObj->ObjectClass) & 0x503u) == 0x503u &&
+            static_cast<CShip const*>(OtherObj)->GroupId == Ship->GroupId)
+            continue;
         if (Other->is_dying())
             continue;
         // 0x00544aab..0x00544aef: a CSimple ((class & 3) == 3) counts only with TypeBits &
         // 0x7f0000 or when its gameobj (FUN_005416c0(get_id, 0)) is watch-listed (+0xa8).
-        CObject const* const OtherObj = Other->cobject();
         if (OtherObj != nullptr && (static_cast<unsigned>(OtherObj->ObjectClass) & 3u) == 3u)
         {
             FClientGameobj* const OtherGo = ClientObjDb_FindObject(Other->get_id(), 0);

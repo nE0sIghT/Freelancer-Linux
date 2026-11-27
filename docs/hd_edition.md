@@ -254,3 +254,21 @@ Next deliverable: identify the supported neural-rendering SDK package, then
 choose a process architecture before writing an SDK-loading prototype. A menu
 checkbox, DLL replacement, or Vulkan presentation alone would not implement
 these engine inputs. Preserve native rendering as the fallback.
+
+### Native fix inventory: first FLSharp candidates
+
+Upstream logic is mapped onto ordinary native functions; Windows hooks and
+retail addresses are references, not a runtime dependency.
+
+| Behavior | Pinned FLSharp change | Native landing/status |
+|---|---|---|
+| Closest Enemy skips hostile player group members | `fa0894c229e20e1b1901bada32d1c76163e3e6d1` | Adapted in `FClientShipGameobj::PickNextTarget`; Common hostility unchanged. i686 object compiled; multiplayer scenario awaits player verification. |
+| Formation list hotkey uses live behavior state | `78f5b1f2490e31600b810f00cb0e8209460a823d` | `HudTarget::HandleKey` case `0x59` opens the formation list directly; reconcile with native followers/leader handling before changing. |
+| Third-person switch/tradelane stutter | `607fb19004774d5afa5d632d5ecda8c1e2c01577` | `ThirdPersonCameraAttach` / `ThirdPersonCameraSolve`; pending adaptation. |
+| Third-person camera motion depends on FPS | `03056fdc711b88102c3ddf43fde40d55c9457333` | Solver currently caps angular growth/interpolation per frame. Pending time scaling; initialization must retain its separate reset path. |
+| Long pilot names | `d662526c610222bbc5641482eac64424f0a25204` | Native `GetShipPilotName` already copies to dynamic `FHudWideText`; trace underlying reputation name generation before declaring the retail 24-character defect present. |
+
+Source repository: https://github.com/BC46/FLSharp . Adapted code retains the
+MIT notice in `third_party/flsharp/LICENSE`. This is a first batch, not the full
+JFLP/flplusplus/FLSharp inventory. Binary-only JFLP features require individual
+behavior specifications; no plugin DLLs are executed or shipped.
