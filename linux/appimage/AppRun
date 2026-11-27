@@ -18,6 +18,17 @@ if [ -f "$payload/fontconfig/fonts.conf" ] && [ -z "${FONTCONFIG_FILE-}" ]; then
     export FONTCONFIG_PATH="$payload/fontconfig"
     export FONTCONFIG_FILE="$payload/fontconfig/fonts.conf"
 fi
+# Pair the bundled xkbcommon with its matching system Compose definitions.
+# Explicit user Compose/locale overrides retain their normal precedence.
+if [ -d "$payload/xlocale" ] && [ -z "${XLOCALEDIR-}" ]; then
+    export XLOCALEDIR="$payload/xlocale"
+fi
+if [ -d "$payload/gtk-3.0" ]; then
+    export GTK_PATH="$payload/gtk-3.0${GTK_PATH:+:$GTK_PATH}"
+fi
+if [ -d "$payload/gio-modules" ]; then
+    export GIO_EXTRA_MODULES="$payload/gio-modules${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}"
+fi
 if [ -n "${LD_LIBRARY_PATH-}" ]; then
     export LD_LIBRARY_PATH="$bin:$LD_LIBRARY_PATH"
 else

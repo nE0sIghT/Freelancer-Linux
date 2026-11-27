@@ -70,6 +70,17 @@ def manifest(args):
         libraries[name] = str(libdecor / "lib/libdecor/plugins-1" / name)
     notices["libdecor/LICENSE"] = str(libdecor / "share/licenses/libdecor/LICENSE")
 
+    # GTK and GIO find these via runtime module discovery, not ELF NEEDED.
+    for name, package, relative in (
+        ("libcanberra-gtk-module.so", "libcanberra-gtk3-module",
+         "gtk-3.0/modules/libcanberra-gtk-module.so"),
+        ("libdconfsettings.so", "dconf-gsettings-backend",
+         "gio/modules/libdconfsettings.so"),
+    ):
+        libraries[name] = str(root / "usr/lib" / triplet / relative)
+        notices[f"{package}/copyright"] = str(root / "usr/share/doc" / package / "copyright")
+    notices["libx11-data/copyright"] = str(root / "usr/share/doc/libx11-data/copyright")
+
     host = read_host_allowlist(args.host_allowlist)
     pending = list(libraries.values())
     while pending:
@@ -97,10 +108,16 @@ def manifest(args):
     fonts = root / "etc/fonts"
     fontconfig = {"fonts.conf": str(fonts / "fonts.conf")}
     fontconfig.update({f"conf.d/{path.name}": str(path) for path in (fonts / "conf.d").glob("*.conf")})
-    for path in (*libraries.values(), *notices.values(), *fontconfig.values()):
+    locale_root = root / "usr/share/X11/locale"
+    xlocale = {path.relative_to(locale_root).as_posix(): str(path)
+               for path in sorted(locale_root.rglob("*")) if path.is_file()}
+    if not xlocale or "compose.dir" not in xlocale:
+        raise ValueError(f"missing X locale data: {locale_root}")
+    for path in (*libraries.values(), *notices.values(), *fontconfig.values(), *xlocale.values()):
         if not Path(path).is_file():
             raise ValueError(f"missing release dependency input: {path}")
-    return {"libraries": libraries, "licenses": notices, "fontconfig": fontconfig}
+    return {"libraries": libraries, "licenses": notices, "fontconfig": fontconfig,
+            "xlocale": xlocale}
 
 
 def main():

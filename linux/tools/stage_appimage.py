@@ -25,18 +25,19 @@ def copy_inputs(manifest_path, stage):
     manifest_path = manifest_path.resolve(strict=True)
     manifest = json.loads(manifest_path.read_text())
     if (not isinstance(manifest, dict) or not {"libraries", "licenses"} <= set(manifest)
-            or set(manifest) - {"libraries", "licenses", "fontconfig"}):
-        raise ValueError(f"{manifest_path}: expected libraries and licenses mappings with optional fontconfig")
+            or set(manifest) - {"libraries", "licenses", "fontconfig", "xlocale"}):
+        raise ValueError(f"{manifest_path}: expected libraries and licenses mappings with optional fontconfig/xlocale")
     libraries = manifest["libraries"]
     licenses = manifest["licenses"]
     fontconfig = manifest.get("fontconfig", {})
-    if not all(isinstance(group, dict) for group in (libraries, licenses, fontconfig)):
+    xlocale = manifest.get("xlocale", {})
+    if not all(isinstance(group, dict) for group in (libraries, licenses, fontconfig, xlocale)):
         raise ValueError(f"{manifest_path}: expected dependency mappings")
     if libraries and not licenses:
         raise ValueError(f"{manifest_path}: libraries require license notices")
 
     for group, directory in ((libraries, "bin"), (licenses, "licenses"),
-                             (fontconfig, "fontconfig")):
+                             (fontconfig, "fontconfig"), (xlocale, "xlocale")):
         for name, relative in group.items():
             target = Path(name)
             if (target.is_absolute() or not target.parts or ".." in target.parts
@@ -108,6 +109,16 @@ def stage_appimage(args):
                 plugins = stage / "libdecor-plugins"
                 plugins.mkdir(exist_ok=True)
                 (plugins / name).symlink_to(Path("..") / "bin" / name)
+
+        for name, relative_dir in (
+            ("libcanberra-gtk-module.so", "gtk-3.0/modules"),
+            ("libdconfsettings.so", "gio-modules"),
+        ):
+            if (stage / "bin" / name).is_file():
+                directory = stage / relative_dir
+                directory.mkdir(parents=True, exist_ok=True)
+                target = Path("../.." if relative_dir.startswith("gtk-") else "..") / "bin" / name
+                (directory / name).symlink_to(target)
 
         provenance = {
             "source_sha": args.source_sha,

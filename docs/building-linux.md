@@ -157,7 +157,11 @@ prefixes. Use the matching architecture for each prefix and pass the source
 tree prepared by `build_dxvk.py` for the DXVK notices. The container provides
 GTK 3 development libraries for both architectures. The manifest follows the
 ELF dependencies of the built libraries and includes the Bookworm Fontconfig
-configuration.
+configuration. Runtime-discovered GTK canberra and GIO dconf modules are
+included explicitly, together with their dependencies. Matching Bookworm X
+locale/Compose data accompanies xkbcommon. AppRun sets module lookup paths and
+uses the bundled X locale directory unless `XLOCALEDIR` is already set; custom
+`XCOMPOSEFILE` and user Compose files keep their normal precedence.
 
 ```sh
 bash linux/appimage/build-libdecor.sh "$arch" "$build_dir/libdecor"
