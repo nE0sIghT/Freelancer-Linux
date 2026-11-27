@@ -75,6 +75,32 @@ int main(int argc, char** argv)
     };
     checkListPacket(2, 0x35, missionObjectives, sizeof(missionObjectives));
 
+    const unsigned char playerListEntry[] = {
+        0x52, 2, 1, 0, 0, 0, 0x78, 0x56, 0x34, 0x12, 1, 5,
+        'A', 0, 0x16, 4, 0x3d, 0xd8, 0x80, 0xde, 0, 0
+    };
+    const unsigned char playerListClear[] = {0x52, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    const unsigned char playerListDrop[] = {0x52, 2, 2, 0, 0, 0, 0x78, 0x56, 0x34, 0x12, 0, 0};
+    checkListPacket(2, 0x52, playerListEntry, sizeof(playerListEntry));
+    checkListPacket(2, 0x52, playerListClear, sizeof(playerListClear));
+    checkListPacket(2, 0x52, playerListDrop, sizeof(playerListDrop));
+
+    FPacketBase* player = nullptr;
+    require(serializer.Allocate(2, 0x52, &player) == 0 && player, "create player list packet");
+    const auto* playerCodec = RpcFindPayloadCodec(2, 0x52);
+    wchar_t playerName[] = L"A\u0416\U0001f680";
+    const FRpcArg playerArgs[] = {1, reinterpret_cast<FRpcArg>(playerName), 0x12345678, 1};
+    require(playerCodec && playerCodec->Marshal(player, playerArgs, 4), "marshal player list entry");
+    playerName[0] = L'B';
+    unsigned char playerStorage[64]{};
+    auto* playerOutput = playerStorage;
+    unsigned playerBytes = 0;
+    require(player->Encode(&playerOutput, sizeof(playerStorage), &playerBytes) == 0 &&
+            playerBytes == sizeof(playerListEntry) &&
+            std::memcmp(playerStorage, playerListEntry, playerBytes) == 0,
+            "player list owns the UTF-16 name and encodes it exactly");
+    player->Release();
+
     FPacketBase* save = nullptr;
     FPacketBase* incomingSave = nullptr;
     require(serializer.Allocate(3, 0x1e, &save) == 0 && save, "create save-game packet");

@@ -1777,33 +1777,14 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_SCANNOTIFY) == sizeof(FRpcDwordPair
 // FLPACKET_SERVER_PLAYERLIST -- id 0x20052, registered at 06d9c2bd.
 // Factory FUN_06d9ec20: operator new(0x30) + ctor FUN_06d9ec60. Vtable .rdata:06db4038 =
 // { 06d99930, 06d99990, 06d99b60, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_SERVER_PLAYERLIST : public FPacketBase {
+using FRpcServerPlayerListPacket = FRpcValuePacket<FPayloadServerPlayerList,
+    RpcEncodeServerPlayerList, RpcDecodeServerPlayerList>;
+
+class FPacket_FLPACKET_SERVER_PLAYERLIST : public FRpcServerPlayerListPacket {
 public:
-    FPacket_FLPACKET_SERVER_PLAYERLIST() : FPacketBase(0x20052u) {
-        RpcPacketStoreField(this, 0x20u, 4, 0x00000003u);   // 06d9ec81
-        RpcPacketStoreField(this, 0x24u, 4, 0u);   // 06d9ec88
-        RpcPacketStoreField(this, 0x28u, 4, 0u);   // 06d9ec8b
-        RpcPacketStoreField(this, 0x2cu, 1, 0u);   // 06d9ec8e
-    }
-    // FUN_06d99900
-    ~FPacket_FLPACKET_SERVER_PLAYERLIST() override {
-        RpcPacketField<unsigned int>(this, 0x28u) = 0;          // 06d9990e, before the test
-        if (RpcPacketField<void*>(this, 0x24u) != nullptr) {   // 06d99903..06d99915
-            ::free(RpcPacketField<void*>(this, 0x24u));          // 06d99918 MSVCRT free, not delete
-            RpcPacketField<void*>(this, 0x24u) = nullptr;        // 06d99921
-        }
-    }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06d99990
-        return RpcEncodeServerPlayerList(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06d99b60
-        return RpcDecodeServerPlayerList(*this, Buffer, Size, OutLength);
-    }
-    unsigned char Body[0x10];   // +0x20
+    FPacket_FLPACKET_SERVER_PLAYERLIST() : FRpcServerPlayerListPacket(0x20052u) {}
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_PLAYERLIST) == 0x30u, "FLPACKET_SERVER_PLAYERLIST is operator new(0x30)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_PLAYERLIST) == sizeof(FRpcServerPlayerListPacket));
 
 // FLPACKET_SERVER_REMOTEOBJECTCARGOUPDATE -- id 0x2003d, registered at 06d9c2d3.
 // Factory FUN_06d9eca0: operator new(0x2c) + ctor FUN_06d9ece0. Vtable .rdata:06db3c70 =

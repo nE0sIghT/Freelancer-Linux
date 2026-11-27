@@ -1277,50 +1277,37 @@ static bool DeliverSetMusic(const FPacketBase* Packet, IClient* Client, IChatCli
 // packet+0x28. The receiver (.text:0x06d83102) reads the kind back and calls one slot.
 // ===========================================================================
 
-// FUN_06d99950's copy half: `TEST EAX,EAX ; JZ` on the source (06d99976), then
-// MSVCRT _wcsdup (06d9997b), the result stored untested (06d99984). Retail's own pairing
-// is _wcsdup / free, so the copy comes from the same allocator the packet's destructor
-// hands back to.
-static wchar_t* RpcCh2DupWide(const wchar_t* Text) {
-    if (Text == nullptr) {
-        return nullptr;
-    }
-    return ::_wcsdup(Text);
-}
-
 // Args[0] is the kind literal the sender slot writes; Args[1..] are that slot's own
 // arguments minus the session id, which retail never serializes.
-static bool MarshalPlayerList(FPacketBase* Packet, const FRpcArg* Args, unsigned int ArgCount) {
-    FPayloadServerPlayerList Wire;
-    Wire.Kind = Args[0];
-    Wire.Name = nullptr;
-    Wire.Field_0x08 = 0;
-    Wire.Field_0x0c = 0;
-    Wire.Pad_0x0d[0] = 0;
-    Wire.Pad_0x0d[1] = 0;
-    Wire.Pad_0x0d[2] = 0;
+static bool MarshalPlayerList(FPacketBase* Packet, const FRpcArg* Args, unsigned int) {
+    auto& Wire = *Ch2Payload<FPayloadServerPlayerList>(Packet);
+    Wire = {};
+    Wire.Kind = static_cast<unsigned int>(Args[0]);
 
     if (Wire.Kind == kPlayerListKindEntry) {
-        Wire.Name = RpcCh2DupWide(reinterpret_cast<const wchar_t*>(Args[1]));
-        Wire.Field_0x08 = Args[2];
-        Wire.Field_0x0c = (unsigned char)(Args[3] & 0xffu);
+        const auto* Name = reinterpret_cast<const wchar_t*>(Args[1]);
+        if (Name != nullptr) {
+            Wire.Name = PortableUtf16::Encode(Name);
+            Wire.Name.push_back(u'\0');
+        }
+        Wire.Field_0x08 = static_cast<unsigned int>(Args[2]);
+        Wire.Field_0x0c = static_cast<unsigned char>(Args[3]);
     } else if (Wire.Kind == kPlayerListKindDrop) {
-        // Retail pushes the zero left in EAX by the allocation's success test as the
-        // string, so kind 2 never carries a name; its one argument is the value.
-        Wire.Field_0x08 = Args[1];
+        Wire.Field_0x08 = static_cast<unsigned int>(Args[1]);
     }
 
-    return RpcPayloadWrite(Packet, 0, Wire);
+    return true;
 }
 
 static bool DeliverPlayerList(const FPacketBase* Packet, IClient* Client, IChatClient*) {
-    const FPayloadServerPlayerList Wire = RpcPayloadRead<FPayloadServerPlayerList>(Packet, 0);
+    const auto& Wire = *reinterpret_cast<const FPayloadServerPlayerList*>(Packet->Payload());
     if (Wire.Kind == kPlayerListKindClear) {
         Client->SendServerPlayerListClear(1u);
         return true;
     }
     if (Wire.Kind == kPlayerListKindEntry) {
-        Client->SendServerPlayerListAdd(1u, Wire.Name, Wire.Field_0x08, Wire.Field_0x0c != 0);
+        const auto Name = PortableUtf16::Decode(Wire.Name);
+        Client->SendServerPlayerListAdd(1u, Name.c_str(), Wire.Field_0x08, Wire.Field_0x0c != 0);
         return true;
     }
     if (Wire.Kind == kPlayerListKindDrop) {

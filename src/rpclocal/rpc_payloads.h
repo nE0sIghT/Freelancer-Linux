@@ -748,13 +748,11 @@ static_assert(sizeof(FPayloadServerSetMusic) == 0x18, "SET_MUSIC payload 0x18");
 // which is why only kind 1 ever carries a string, and why the receiver only reads
 // payload+0x04 on kind 1.
 struct FPayloadServerPlayerList {
-    unsigned int Kind;          // +0x00  0, 1 or 2; the ctor's 3 means "nothing to send"
-    wchar_t* Name;              // +0x04  malloc'd copy, freed by the packet
-    unsigned int Field_0x08;    // +0x08
-    unsigned char Field_0x0c;   // +0x0c  delivered as bool: SETNZ against zero
-    unsigned char Pad_0x0d[3];
+    unsigned int Kind = 3;          // 0, 1 or 2; the ctor's 3 means "nothing to send"
+    std::u16string Name;            // Includes the terminator when a name is present
+    unsigned int Field_0x08 = 0;
+    unsigned char Field_0x0c = 0;   // Delivered as bool
 };
-static_assert(sizeof(FPayloadServerPlayerList) == 0x10, "PLAYERLIST payload 0x10");
 
 // The kind values (kPlayerListKind*) are public, in rpc_iclient_args.h, because
 // RemoteClient / RemoteServer encode and decode the same discriminator.

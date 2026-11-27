@@ -46,6 +46,7 @@
 
 #include "rpc_containers.h"
 #include "rpc_payloads.h"
+#include "portable_utf16.h"
 
 #include <new>
 #include <cstring>
@@ -716,22 +717,8 @@ unsigned int RpcDecodeServerSetDirective(FPacketBase& Packet, const unsigned cha
 // ===========================================================================
 // ch2 0x52 FLPACKET_SERVER_PLAYERLIST -- LAB_06d99990 (205) / LAB_06d99b60 (170).
 //
-// { dword Kind, dword Field_0x08, byte Field_0x0c, byte N, 2*N bytes } where
-//
-//     N = (Name == nullptr) ? 0 : (unsigned char)(wcslen(Name) + 1)
-//
-// and the `+ 1` is applied to AL ALONE -- 06d99a78 `INC AL`, after 06d99a6f's wcslen has
-// already been truncated to a byte. So the terminator IS included in the count, and a
-// name of 255 wide characters wraps to N == 0 and travels as no name at all.
-//
-// The decoder uses MSVCRT malloc, not operator new -- 06d99c4c
-// `CALL dword ptr [->MSVCRT.DLL::malloc]` -- and its argument is 2*N (06d99c45
-// `SHL EDI,0x1`). ~FPacket_FLPACKET_SERVER_PLAYERLIST (rpc_packet_registry.cpp) frees this field with
-// ::free, so the pairing is kept.
-//
-// When N is zero the decoder jumps 06d99c40 straight past the allocation and leaves
-// Name exactly as it found it.
-// ===========================================================================
+// { dword Kind, dword Field_0x08, byte Field_0x0c, byte N, 2*N bytes }.
+// N counts UTF-16 units including the terminator, modulo 256.
 unsigned int RpcEncodeServerPlayerList(FPacketBase& Packet, unsigned char** BufferHolder,
                                        unsigned int Capacity, unsigned int* OutLength) {
     const FPayloadServerPlayerList* Wire =
@@ -744,20 +731,13 @@ unsigned int RpcEncodeServerPlayerList(FPacketBase& Packet, unsigned char** Buff
     if (!Stream.PutByte(Wire->Field_0x0c)) {                              // 06d99a5f
         return Stream.GetError();
     }
-    unsigned char Count = 0;                                              // 06d99a7c XOR AL,AL
-    if (Wire->Name != nullptr) {                                          // 06d99a6c
-        unsigned int Length = 0;                                          // 06d99a6f wcslen
-        while (Wire->Name[Length] != 0) {
-            ++Length;
-        }
-        Count = (unsigned char)(((unsigned char)(Length & 0xffu)) + 1u);  // 06d99a78 INC AL
-    }
-    if (!Stream.PutByte(Count)) {                                         // 06d99a9f
+    const auto Count = static_cast<unsigned char>(Wire->Name.size());
+    if (!Stream.PutByte(Count)) {
         return Stream.GetError();
     }
-    if (Count != 0) {                                                     // 06d99aa6
-        // 06d99ab0 `SHL EAX,0x1` -- the reservation and the copy are both 2*Count.
-        if (!Stream.PutBytes(Wire->Name, (unsigned int)Count * 2u)) {      // 06d99add
+    if (Count != 0) {
+        const auto Bytes = PortableUtf16::Bytes(std::u16string_view(Wire->Name).substr(0, Count));
+        if (!Stream.PutBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()))) {
             return Stream.GetError();
         }
     }
@@ -782,14 +762,11 @@ unsigned int RpcDecodeServerPlayerList(FPacketBase& Packet, const unsigned char*
     if (!Stream.GetByte(Count)) {                                         // 06d99c39
         return Stream.GetError();
     }
-    if (Count != 0) {                                                     // 06d99c40
-        const unsigned int Bytes = (unsigned int)Count * 2u;              // 06d99c45 SHL
-        // 06d99c4c malloc, stored at once (06d99c52) and never tested.
-        Wire->Name = static_cast<wchar_t*>(::malloc(Bytes));              // 06d99c4c
-        if (!Stream.GetBytes(Wire->Name, Bytes)) {                        // 06d99c87
-            return Stream.GetError();
-        }
+    std::string Bytes(static_cast<unsigned int>(Count) * 2u, '\0');
+    if (!Stream.GetBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()))) {
+        return Stream.GetError();
     }
+    Wire->Name = PortableUtf16::ReadLE(Bytes.data(), Count);
     *OutLength = Stream.Length();
     RpcRecordDecodedPacket(Packet.PacketId, Stream.Length());             // 06d99cc9
     return 0;
