@@ -733,8 +733,8 @@ public:
 // CEEngine keeps its own byte at +0x34 == this base's +0x14 (.text:06295cb7, copy .text:06295ad8).
 // The OwnerShip dword at +0x14 belongs to CSteering/CNudgeEngine/CStrafeEngine, whose ctors
 // (.text:062bb5ed, 062ad22d, 062bb92d) zero it themselves.
-static_assert(sizeof(CPhysControllerEquip) == 0x14, "CPhysControllerEquip sizeof 0x14");
-static_assert(offsetof(CPhysControllerEquip, bControllerEnabled) == 0x10, "CPhysControllerEquip+0x10");
+static_assert(sizeof(CPhysControllerEquip) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(offsetof(CPhysControllerEquip, bControllerEnabled) == (sizeof(void*) == 4 ? 0x10 : 0x1c));
 
 // Listing CEEngine operator_new(0x58). Type 0x20000.
 // Two bases, as retail's two exported tables say: ??_7CEEngine@@6BCInternalEquip@@@ (.rdata
@@ -845,7 +845,7 @@ public:
     unsigned char bCruiseActive;      // +0x54  CShip::is_cruise_active (+0x55..+0x57 padding)
 };
 
-static_assert(offsetof(CEEngine, Nozzles) == 0x34, "CEEngine+0x34 nozzle vector");
+static_assert(offsetof(CEEngine, Nozzles) == (sizeof(void*) == 4 ? 0x34 : 0x58));
 
 // Listing CanFire returns. Fire itself is CanFire + zero +0x50 unless result==2.
 enum FireResult
@@ -872,10 +872,10 @@ struct ProjLaunchInfo
     unsigned short LockSubId;         // +0x40  CEGun+0x258 (+0x42: alignment)
 };
 
-static_assert(sizeof(ProjLaunchInfo) == 0x44, "ProjLaunchInfo sizeof 0x44");
-static_assert(offsetof(ProjLaunchInfo, Velocity) == 0x30, "ProjLaunchInfo+0x30 vel");
-static_assert(offsetof(ProjLaunchInfo, LockTarget) == 0x3c, "ProjLaunchInfo+0x3c lock");
-static_assert(offsetof(ProjLaunchInfo, LockSubId) == 0x40, "ProjLaunchInfo+0x40 sub");
+static_assert(sizeof(ProjLaunchInfo) == (sizeof(void*) == 4 ? 0x44 : 0x50));
+static_assert(offsetof(ProjLaunchInfo, Velocity) == 0x30);
+static_assert(offsetof(ProjLaunchInfo, LockTarget) == (sizeof(void*) == 4 ? 0x3c : 0x40));
+static_assert(offsetof(ProjLaunchInfo, LockSubId) == (sizeof(void*) == 4 ? 0x40 : 0x48));
 
 // Listing CELauncher 0x1F4. CAttachedEquip 0x4c + projectile +0x4c / refire +0x50 / barrels +0x54.
 class COMMON_API CELauncher : public CAttachedEquip
@@ -1361,7 +1361,7 @@ public:
                                        // (.text:0629d2c0); +0x61..+0x63: alignment
 };
 
-static_assert(sizeof(CEThruster) == 0x64, "CEThruster sizeof 0x64");
+static_assert(sizeof(CEThruster) == (sizeof(void*) == 4 ? 0x64 : 0xa0));
 
 // CETractor::VerifyTarget (Common.dll.c 65894-65967) return codes. Free enum (mangled
 // W4TractorFailureCode@@, not nested under CETractor or TractorArm), body empty in the
@@ -2183,10 +2183,10 @@ public:
     Vector AxisThrottle;     // +0x1c
 };
 
-static_assert(offsetof(CSteering, OwnerShip) == 0x14, "CSteering+0x14");
-static_assert(sizeof(CSteering) == 0x28, "CSteering sizeof 0x28");
-static_assert(offsetof(CSteering, bActive) == 0x18, "CSteering+0x18");
-static_assert(offsetof(CSteering, AxisThrottle) == 0x1c, "CSteering+0x1c");
+static_assert(offsetof(CSteering, OwnerShip) == (sizeof(void*) == 4 ? 0x14 : 0x20));
+static_assert(sizeof(CSteering) == (sizeof(void*) == 4 ? 0x28 : 0x38));
+static_assert(offsetof(CSteering, bActive) == (sizeof(void*) == 4 ? 0x18 : 0x28));
+static_assert(offsetof(CSteering, AxisThrottle) == (sizeof(void*) == 4 ? 0x1c : 0x2c));
 
 // CNudgeEngine — lightweight controller that applies a nudge vector to a ship (0x5b7e0)
 class COMMON_API CNudgeEngine : public CPhysControllerEquip
@@ -2222,11 +2222,11 @@ public:
     Vector CurrentNudge;     // +0x1c
 };
 
-static_assert(offsetof(CNudgeEngine, OwnerShip) == 0x14, "CNudgeEngine+0x14");
+static_assert(offsetof(CNudgeEngine, OwnerShip) == (sizeof(void*) == 4 ? 0x14 : 0x20));
 
-static_assert(sizeof(CNudgeEngine) == 0x28, "CNudgeEngine sizeof 0x28");
-static_assert(offsetof(CNudgeEngine, bActive) == 0x18, "CNudgeEngine+0x18");
-static_assert(offsetof(CNudgeEngine, CurrentNudge) == 0x1c, "CNudgeEngine+0x1c");
+static_assert(sizeof(CNudgeEngine) == (sizeof(void*) == 4 ? 0x28 : 0x38));
+static_assert(offsetof(CNudgeEngine, bActive) == (sizeof(void*) == 4 ? 0x18 : 0x28));
+static_assert(offsetof(CNudgeEngine, CurrentNudge) == (sizeof(void*) == 4 ? 0x1c : 0x2c));
 
 // CStrafeEngine — strafe thruster controller (0x5b920)
 class COMMON_API CStrafeEngine : public CPhysControllerEquip
@@ -2256,10 +2256,10 @@ public:
     StrafeDir CurrentStrafe; // +0x18
 };
 
-static_assert(offsetof(CStrafeEngine, OwnerShip) == 0x14, "CStrafeEngine+0x14");
+static_assert(offsetof(CStrafeEngine, OwnerShip) == (sizeof(void*) == 4 ? 0x14 : 0x20));
 
-static_assert(sizeof(CStrafeEngine) == 0x1c, "CStrafeEngine sizeof 0x1c");
-static_assert(offsetof(CStrafeEngine, CurrentStrafe) == 0x18, "CStrafeEngine+0x18");
+static_assert(sizeof(CStrafeEngine) == (sizeof(void*) == 4 ? 0x1c : 0x30));
+static_assert(offsetof(CStrafeEngine, CurrentStrafe) == (sizeof(void*) == 4 ? 0x18 : 0x28));
 
 
 // CETradeLaneEquip — tradelane jump equipment attached internally to ships.
