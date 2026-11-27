@@ -42,6 +42,13 @@ The installer defaults to `${XDG_DATA_HOME:-$HOME/.local/share}/freelancer/game`
 
 The installation contains `DATA/`, the generated `RESOURCES/*.flres`, the disc's `EXE/newplayer.fl` and the converted `EULA.txt`. Character creation in multiplayer also requires the disc's `EXE/mpnewcharacter.fl`. Game data stays outside the source tree and package. Linux reads data and resource packs at runtime.
 
+Add `--hd-movies` to a new `--install-data` installation to download the
+English intro and two logos from [Freelancer: HD Edition v0.7.1](https://github.com/FLHDE/freelancer-hd-edition/releases/tag/0.7.1).
+The installer downloads about 180 MB from the pinned HD Edition commit
+`45145d95bf1c675772373e510e1d535eedfdee37` and verifies the three files before
+moving the installation into place. Both languages use the HD logos. Russian
+installations keep the localized intro from the disc.
+
 If you already have a copy of the installation and only need to extract the resources, install Unshield and keep `data1.hdr` and `data2.cab` alongside `data1.cab`:
 
 ```sh

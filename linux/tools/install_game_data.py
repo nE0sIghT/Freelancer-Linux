@@ -4,12 +4,14 @@
 import argparse
 import ctypes as c
 import ctypes.util
+import hashlib
 import os
 from pathlib import Path, PurePosixPath
 import shutil
 import stat
 import subprocess
 import tempfile
+from urllib.request import urlopen
 
 from generate_eula_text import convert
 from prepare_game_resources import MODULES
@@ -22,6 +24,20 @@ NON_DATA = {".exe", ".dll", ".ax", ".ocx", ".sys", ".drv", ".com", ".scr",
 ROOT_FILES = {"eula.rtf"}
 GAME_FONTS = {"agencyb.ttf", "agencyr.ttf", "arialuni.ttf", "arialnew.ttf"}
 EXE_FILES = {"newplayer.fl", "mpnewcharacter.fl", *(f"{name}.dll" for name in MODULES)}
+
+# Freelancer: HD Edition v0.7.1. Sizes and Git blob IDs are from DATA/MOVIES.
+HD_MOVIE_SOURCE = (
+    "https://raw.githubusercontent.com/FLHDE/freelancer-hd-edition/"
+    "45145d95bf1c675772373e510e1d535eedfdee37/DATA/MOVIES/"
+)
+HD_MOVIES = (
+    ("mgs_logo_final.wmv", "MGS_Logo_Final.wmv", 24069540,
+     "e5577fc02a7279006c922e6e1f48463f078a2bdd", True),
+    ("da_logo_final.wmv", "DA_Logo_Final.wmv", 52005576,
+     "378379c4f2d07615cac1239f02910099502c0c64", True),
+    ("fl_intro_en_hd.wmv", "FL_Intro.wmv", 103798818,
+     "04a4654f105816001b2e4d119be6242c8b294214", False),
+)
 
 
 def api(library, prefix, functions):
@@ -198,6 +214,31 @@ def default_installation():
     return data / "freelancer/game"
 
 
+def install_hd_movies(game, work):
+    print("Downloading Freelancer: HD Edition v0.7.1 movies", flush=True)
+    russian = game / "languages" / "ru"
+    for source, target, size, blob_id, localized in HD_MOVIES:
+        movie = work / source
+        digest = hashlib.sha1(f"blob {size}\0".encode("ascii"), usedforsecurity=False)
+        remaining = size
+        with urlopen(HD_MOVIE_SOURCE + source, timeout=30) as response, movie.open("xb") as output:
+            while chunk := response.read(min(remaining + 1, 1024 * 1024)):
+                remaining -= len(chunk)
+                if remaining < 0:
+                    break
+                digest.update(chunk)
+                output.write(chunk)
+        if remaining != 0 or digest.hexdigest() != blob_id:
+            raise RuntimeError(f"Freelancer: HD Edition movie failed verification: {source}")
+        relative = Path("DATA", "MOVIES", target)
+        english_movie = variant_path(game, relative)
+        movie.replace(english_movie)
+        if localized and russian.is_dir():
+            russian_movie = variant_path(russian, relative)
+            russian_movie.unlink(missing_ok=True)
+            os.link(english_movie, russian_movie)
+
+
 def choose_source():
     mode = subprocess.run(["zenity", "--list", "--title=Freelancer game data",
                            "--text=Insert the original disc or select an ISO image.",
@@ -223,6 +264,8 @@ def main():
     parser.add_argument("source", type=Path, nargs="?")
     parser.add_argument("--destination", type=Path, default=default_installation())
     parser.add_argument("--importer", type=Path, required=True)
+    parser.add_argument("--hd-movies", action="store_true",
+                        help="download the optional Freelancer: HD Edition logos and English intro")
     args = parser.parse_args()
     try:
         source = args.source if args.source is not None else choose_source()
@@ -250,6 +293,8 @@ def main():
                 import_resources(importer, russian_work, variant)
                 (game / "languages").mkdir()
                 variant.rename(game / "languages" / "ru")
+            if args.hd_movies:
+                install_hd_movies(game, work)
             game.rename(destination)
         print(f"Freelancer data installed in {destination / 'DATA'}")
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:

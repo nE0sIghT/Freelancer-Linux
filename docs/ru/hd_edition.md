@@ -86,6 +86,11 @@ MPRep, gls_workaround.
   экрана сдвигом камеры (`widescreen.h`, `hud_widescreen.*`). Это самостоятельный механизм порта,
   заменяющий jflp-пересчёт и HudShift; он не повторяет их побайтно. Описан в [re/freelancer.md](re/freelancer.md),
   отклонения — в [re/deviations.md](re/deviations.md).
+- Флаг установщика `--hd-movies` загружает английское интро и два логотипа из
+  [Freelancer: HD Edition v0.7.1](https://github.com/FLHDE/freelancer-hd-edition/releases/tag/0.7.1).
+  Файлы находятся в `DATA/MOVIES` коммита `45145d95bf1c675772373e510e1d535eedfdee37`.
+  Установщик проверяет размеры и Git blob ID. Логотипы заменяются в обеих
+  локализациях. Русская версия использует основное интро с диска.
 - Остальное (`hd_edition.h`, `FL_HD_*`, свойство `FreelancerEdition`, каталог `binhd\`, `FHdConfig`,
   распознавание плагинов в dacom) **не реализовано**.
 
