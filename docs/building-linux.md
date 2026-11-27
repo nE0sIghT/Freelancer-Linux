@@ -73,6 +73,19 @@ ctest --preset linux-core --output-on-failure
 
 For an ASan/UBSan build, use the `linux-core-asan` configure, build and test presets. To check the renderer specifically, run `ctest --preset linux-core -R 'native-(dxvk-device|rp8-frame)' --output-on-failure`. For the original Windows tool, see [MemoryDiagnostics](memory_diagnostics.md).
 
+To check real single-player startup without a display, build the opt-in
+`native-headless-sp-probe` target with `BUILD_TESTING=ON`.
+
+```sh
+cmake --build --preset linux-core --target native-headless-sp-probe
+timeout 30s build/linux-core/tests/native-headless-sp-probe \
+  build/linux-core/bin /path/to/game/DATA build/linux-core/bin/freelancer.ini
+```
+
+The probe prints the loaded systems and bases and checks connect, login and
+shutdown through the native local server. It creates a temporary profile so
+the test account stays separate from your saves.
+
 Native builds keep debug symbols and frame pointers by default, including Release (`FL_NATIVE_DEBUG_INFO=ON`). When preparing diagnostic artifacts, check the DWARF sections with `readelf -S` and the build ID with `readelf -n`.
 
 ## FFmpeg for release bundles
