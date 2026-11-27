@@ -17,6 +17,12 @@
 
 struct Image;
 
+#if defined(__linux__)
+void PumpLoadingWindowEvents();
+#else
+inline void PumpLoadingWindowEvents() {}
+#endif
+
 // 0x384 bytes (operator new(0x384) in FUN_00578d50): a WinControl with a "LoadingProgressText"
 // TextControl and the FRONT_loadingbar.cmp StaticControl whose material animation the phase
 // drives.

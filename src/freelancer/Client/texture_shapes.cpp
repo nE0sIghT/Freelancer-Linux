@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "texture_shapes.h"
+#include "loading_screen.h"
 
 #include "fl_fx_mesh.h"      // FLFxMeshFactoryCreate (FUN_004f67e0), DAT_00674cdc
 
@@ -731,6 +732,7 @@ int WarmUpEffectShapes()
     for (std::vector<char const*>::iterator It = G_EffectShapeFiles.begin();
          It != G_EffectShapeFiles.end(); ++It)
     {
+        PumpLoadingWindowEvents();
         Result = G_EffectShapeDB.Load(*It, nullptr);
     }
 

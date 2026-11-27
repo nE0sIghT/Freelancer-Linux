@@ -853,6 +853,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     Timing::init();
     if (!StartupRenderPipeline())
         ShowEngineFatalError(0xd7);
+    PumpLoadingWindowEvents();
 #ifdef FREELANCER_RP9
     // Port-only: QueryInterface the Direct3D 9 extensions (RP9.dll) and read
     // DATA_EXTRA/VOLUMETRIC/volumetric.ini. With RP8 (DirectX8) the QI fails and nothing changes.
@@ -927,6 +928,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     ApplyDisplayCmdlineOverrides(&Mode, CommandLine);
     if (!SelectInitialRenderMode(g_client.window, &Mode, Mode.fullscreen))
         ShowEngineFatalError(0xc9);
+    PumpLoadingWindowEvents();
 
 #if defined(__linux__)
     // An incomplete DATA install has no defaults to apply or persist.
@@ -972,7 +974,9 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     // gets the same picture as its Image, and runs once.
     LoadingScreenRegister();              // FUN_00579180
     LoadingScreenSetImage(SplashPath);    // FUN_00579220
+    PumpLoadingWindowEvents();
     LoadingScreenStart();                 // FUN_00579290
+    PumpLoadingWindowEvents();
 
     // 0x005b1a16..0x005b1ab9: a stack Image (vptr 0x005e2718, +0x14 = 0) shows the picture for
     // two frames, then drops its BigImage. The object itself lives to the end of the function
@@ -982,6 +986,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     Win3DSetPipelineClearColor(0.0f, 0.0f, 0.0f, 1.0f); // FUN_004214d0
     if (Splash.Load(SplashPath))                        // FUN_00565430
     {
+        PumpLoadingWindowEvents();
         if (BeginClientRenderFrame()) // FUN_00424f30
         {
             ClearWin3DBuffers(0x4100); // FUN_004215e0
@@ -989,6 +994,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
             EndClientRenderScene();    // FUN_00425080
             PresentClientRenderFrame(); // FUN_00425140
         }
+        PumpLoadingWindowEvents();
         if (BeginClientRenderFrame())
         {
             ClearWin3DBuffers(0x4100);
@@ -1061,7 +1067,9 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     // (the location maps), FUN_004354e0 (the gf\CharacterInfo.cpp script database), JMP
     // FUN_004355e0 (the "preload =" scripts), then GF +0x04 = +0x05 = 0.
     GetGameflowState()->PreInit();
+    PumpLoadingWindowEvents();
     GetMissionBriefingState()->PreInit(); // 0x005b1f53..0x005b1f5c: FUN_0043d560 slot 8 -> LAB_0043d170
+    PumpLoadingWindowEvents();
 
     EnsureClientIMEFocus();                                   // FUN_00564060
     InitializeRichText(static_cast<int>(G_RenderSurfaceHeight)); // 0x005b1f6a, DAT_00610854

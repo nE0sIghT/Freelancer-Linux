@@ -160,16 +160,20 @@ LoadingScreen::~LoadingScreen()
         delete Screen;
 }
 
+#if defined(__linux__)
+void PumpLoadingWindowEvents()
+{
+    // SDL services the compositor here. The normal message loop dispatches
+    // queued input once the loading step has finished.
+    if (SDL_IsMainThread() && SDL_WasInit(SDL_INIT_VIDEO))
+        SDL_PumpEvents();
+}
+#endif
+
 void LoadingScreen::Refresh()
 {
     // FUN_00578e90.
-#if defined(__linux__)
-    // Loading callbacks also run between frames and while the loading screen
-    // is disabled. Service the compositor without dispatching game messages
-    // into partially loaded state.
-    if (SDL_IsMainThread() && SDL_WasInit(SDL_INIT_VIDEO))
-        SDL_PumpEvents();
-#endif
+    PumpLoadingWindowEvents();
     if (bDisabled != 0)
         return;
 

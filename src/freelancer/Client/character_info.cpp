@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "character_info.h"
+#include "loading_screen.h"
 
 #include "DALib.h"              // DALib::Anim
 #include "common_id.h"          // CreateID
@@ -161,6 +162,7 @@ void FCharacterInfoDb::Load(CostumeDescriptions const* Descs)
     for (std::list<std::string>::const_iterator FileIt = Descs->AnimationNames.begin();
          FileIt != Descs->AnimationNames.end(); ++FileIt)
     {
+        PumpLoadingWindowEvents();
         char const* const FileName = FileIt->c_str();
 
         // 0x00435160..0x004351ba: a file already in ScriptFiles (inline strcmp) is skipped.
@@ -319,6 +321,7 @@ void PreloadCharacterScripts()
     for (std::list<std::string>::const_iterator It = Descs->PreloadNames.begin();
          It != Descs->PreloadNames.end(); ++It)
     {
+        PumpLoadingWindowEvents();
         G_CharacterInfoDb.AcquireScript(CreateID(It->c_str()));
     }
 }

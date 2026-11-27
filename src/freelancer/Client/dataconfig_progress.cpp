@@ -8,6 +8,7 @@
 
 #include "client_debris.h" // LoadDebrisArchFile (FUN_00530d20)
 #include "common_ini.h"
+#include "loading_screen.h"
 #include "common_misc.h" // GetFileSysPath
 #include "dacom.h"
 #include "DALib.h"
@@ -200,6 +201,7 @@ bool LoadClientIniData(char const* IniPath)
                 {
                     do
                     {
+                        PumpLoadingWindowEvents();
                         LoadClientDataValue(Reader);
                     } while (Reader.read_value());
                 }
@@ -216,6 +218,7 @@ bool LoadClientIniData(char const* IniPath)
                     {
                         if (Reader.is_value("DLL"))
                         {
+                            PumpLoadingWindowEvents();
 #if defined(_WIN32)
                             HMODULE const Module = LoadLibraryA(Reader.get_value_string());
 #else
