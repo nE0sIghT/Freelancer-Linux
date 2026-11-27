@@ -2960,11 +2960,7 @@ GENRESULT __thiscall FMaterialImpl::Setup()
         bool bVerified = true;
         if (Name != nullptr)
         {
-            struct FTexLibQuery
-            {
-                const char* Name;
-                unsigned long Crc;
-            } Query = {Name, DACOM_CRC::GetCRC32(Name)};
+            const FTextureCrcQuery Query = {Name, DACOM_CRC::GetCRC32(Name)};
             if (Library->FindTextureByCrc(&Query, &ResolvedRecord) >= 0)
             {
                 int FrameCount;
@@ -3751,11 +3747,7 @@ void FMaterialImpl::BindEnvMap(void* Context)
             EnvMapTexNameCrc_ = NameCrc;
             if (NameCrc != 0)
             {
-                struct FTextureNameQuery
-                {
-                    const char* Name;
-                    unsigned long Crc;
-                } Query = {Name, DACOM_CRC::GetCRC32(Name)};
+                const FTextureCrcQuery Query = {Name, DACOM_CRC::GetCRC32(Name)};
                 TextureLibrary_->FindTextureByCrc(&Query,
                     (void**)(&ShadowHandle_));
             }
@@ -3814,8 +3806,7 @@ GENRESULT FMaterialImpl::BindShadow(void* Context)
         bShadowTextureInitialized_ = true;
         if (ShadowTextureRecord_ == nullptr)
         {
-            struct FTextureQuery { const char* Name; unsigned long Crc; };
-            FTextureQuery Query = {"efxshadow", DACOM_CRC::GetCRC32("efxshadow")};
+            const FTextureCrcQuery Query = {"efxshadow", DACOM_CRC::GetCRC32("efxshadow")};
             if (ShadowTextureLibrary_->FindTextureByCrc(&Query, &ShadowTextureRecord_) < 0)
                 FDUMP(0x100002, "%s(%d) : WARNING:General:%s",
                     "E:\\FL\\Scratch\\Source\\FLMaterials\\shadows_inl.h", 0x24,

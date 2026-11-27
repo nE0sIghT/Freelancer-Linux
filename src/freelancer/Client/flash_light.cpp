@@ -33,13 +33,6 @@ void* G_FlashlightShineTexture = nullptr;
 
 namespace
 {
-    // The {name, CRC32} query TextureLib slot +0x30 reads (Query+4 = CRC).
-    struct FFlareTextureQuery
-    {
-        char const* Name;  // +0
-        unsigned long Crc; // +4
-    };
-
     // DAT_006799c8 -- set by FUN_00558580 when a set holds more than 0x20 lights.
     bool G_FlashlightBatchOverflow = false;
 
@@ -510,7 +503,7 @@ void LoadFlashlightTextures()
     // TextureLib slot 12 (+0x30), and the group released straight away with slot 7 (+0x1c).
     int const Group = MiscUtilLoadTextureLibrary("fx\\efx.txm");
 
-    FFlareTextureQuery Query;
+    FTextureCrcQuery Query;
     // Raw retail bytes at 0x005db6f8 are "bulb\0"; Ghidra's DAT_ label shows only 'b'.
     Query.Name = "bulb";
     Query.Crc = DACOM_CRC::GetCRC32("bulb");

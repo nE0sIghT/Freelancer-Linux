@@ -2748,11 +2748,6 @@ GENRESULT __thiscall FMaterial::ApplyInitialRenderStates(void* Arg)
 GENRESULT __thiscall FMaterial::Setup()
 {
     // LAB_06eb2090..21f3: the actual slot24 owner of texture verification.
-    struct FTextureQuery
-    {
-        const char* Name;
-        unsigned long Crc;
-    };
     void* Record; // Retail output scratch is not pre-cleared before Slot12.
     for (unsigned long Index = 0; Index < TexCount; ++Index)
     {
@@ -2765,7 +2760,7 @@ GENRESULT __thiscall FMaterial::Setup()
         bool bSuppressNotice = true;
         if (Block->Name != nullptr)
         {
-            FTextureQuery Query;
+            FTextureCrcQuery Query;
             Query.Name = Block->Name;
             Query.Crc = DACOM_CRC::GetCRC32(Block->Name);
             if (Library->FindTextureByCrc(&Query, &Record) >= 0)

@@ -53,6 +53,9 @@ From cheap to expensive; do not jump straight to the last steps.
 - `IChannel` slots 3, 4 and 16 share `FAnimBindOut`. Its sink, context and
   instance fields carry native pointers. Channel and mixer share the same
   descriptor type, with the original slot order and argument count.
+- `ITextureLibrary2::FindTextureByCrc` takes an `FTextureCrcQuery` from
+  `render/shading.h`. The CRC follows the native name pointer. A successful
+  lookup retains the texture record when the caller supplies an output slot.
 - ReadFile uses the two DOS/UTF prefix sizes and the complete MEM size
   declared in `readfile.h`. These are native descriptor byte counts. The
   on-disk UTF records use 32-bit words on both architectures.

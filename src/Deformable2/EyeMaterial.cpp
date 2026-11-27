@@ -1105,9 +1105,7 @@ GENRESULT __thiscall FEyeMaterialImpl::Setup()
         Row->bSingleFrame = 1;
         if (Row->Name != nullptr)
         {
-            FEngineName Query;
-            Query.Text = Row->Name;
-            Query.Crc = DACOM_CRC::GetCRC32(Row->Name);
+            const FTextureCrcQuery Query{Row->Name, DACOM_CRC::GetCRC32(Row->Name)};
             void* Texture;
             if (Library->FindTextureByCrc(&Query, &Texture) < 0)
             {

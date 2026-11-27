@@ -73,11 +73,11 @@ struct FTexShape : FTextureRef
     float OffsetV; // +0x2c
 };
 
-static_assert(sizeof(FTextureRef) == 0x08, "retail texture reference is 8 bytes");
-static_assert(offsetof(FTexShape, U0) == 0x08, "shape U0 at +0x08");
-static_assert(offsetof(FTexShape, PixelW) == 0x18, "shape pixel width at +0x18");
-static_assert(offsetof(FTexShape, ScaleU) == 0x20, "shape scale at +0x20");
-static_assert(sizeof(FTexShape) == 0x30, "retail shape record is 0x30 bytes");
+static_assert(sizeof(FTextureRef) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(FTexShape, U0) == (sizeof(void*) == 4 ? 0x08 : 0x0c));
+static_assert(offsetof(FTexShape, PixelW) == (sizeof(void*) == 4 ? 0x18 : 0x1c));
+static_assert(offsetof(FTexShape, ScaleU) == (sizeof(void*) == 4 ? 0x20 : 0x24));
+static_assert(sizeof(FTexShape) == (sizeof(void*) == 4 ? 0x30 : 0x38));
 
 // FUN_004255c0 -- release the current record, then look Name up through Slot12 with its CRC32;
 // FDUMP an error when it is not defined. Returns whether a record is now held.
@@ -172,10 +172,9 @@ private:
     FShapeMap::value_type* LastFound;
 };
 
-// Owners whose layout is still a raw byte image keep the DB in the bytes retail gives it
-// (nebula +0x04, TexturePanels +0x04, asteroid field +0xe0; retail's ShapeDB is 0x18 bytes) and
-// construct / destroy it in place, where retail's own constructor and destructor do.
-int const kShapeDbStorageBytes = 0x18;
+// The asteroid record constructs its shape database in a reserved slot.
+constexpr std::size_t kShapeDbStorageBytes = 0x18;
+static_assert(sizeof(FShapeDB) <= kShapeDbStorageBytes);
 FShapeDB* ShapeDBConstructAt(void* Storage);
 void ShapeDBDestructAt(void* Storage);
 FShapeDB* ShapeDBAt(void* Storage);

@@ -469,9 +469,7 @@ namespace AlchemyImpl
             return;
         if (TexCrc == 0)
             return;
-        FFxTextureKey Key;
-        Key.Crc = TexCrc;
-        Key.Name = kTexInfoKeyName;
+        const FTextureCrcQuery Key{kTexInfoKeyName, TexCrc};
         void* Record = nullptr;
         if (TexInfoLibrary()->FindTextureByCrc(&Key, &Record) < 0)
         {

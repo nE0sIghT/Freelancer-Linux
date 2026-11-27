@@ -577,11 +577,7 @@ void ChatTextInputDisplay::Draw()
             std::string Path = G_ChatImageRoot;
             Path.append("chat.txm");
             Background.LibraryHandle = MiscUtilLoadTextureLibrary(Path.c_str());
-            struct FTextureQuery
-            {
-                char const* Name;
-                unsigned long Crc;
-            } Query;
+            FTextureCrcQuery Query;
             Query.Name = Background.Name.c_str();
             Query.Crc = DACOM_CRC::GetCRC32(Query.Name);
             if (DALib::TextureLib->FindTextureByCrc(&Query, &Background.TextureId) == 0)

@@ -45,13 +45,6 @@ namespace
     float const kHalf = 0.5f;     // DAT_005c75e0 (and the 0x3f000000 stored at 004258f3)
     float const kUvInset = 0.01f; // DAT_005c99c8
 
-    // The {name, CRC32} query TextureLib slot +0x30 (Slot12) reads.
-    struct FTexCrcQuery
-    {
-        char const* Name;  // +0
-        unsigned long Crc; // +4
-    };
-
     // The `[Data] effect_shapes =` queue, a VC6 vector<CacheString> at DAT_00674f14..20.
     // CacheString is one pointer; FUN_004f7230 overwrites it with the StringAlloc result, so the
     // element is exactly that pointer.
@@ -101,7 +94,7 @@ bool TextureRefLoad(FTextureRef* Ref, char const* Name)
         Ref->Texture = nullptr;
     }
 
-    FTexCrcQuery Query;
+    FTextureCrcQuery Query;
     Query.Name = Name;
     Query.Crc = DACOM_CRC::GetCRC32(Name);
     if (DALib::TextureLib->FindTextureByCrc(&Query, &Ref->Texture) != GR_OK)
@@ -426,7 +419,7 @@ int FShapeDB::Load(char const* Path, IFileSystem* BaseDir)
                             Name.Length = CopyBoundedString(Name.Data, 0x104, Value);
 
                         void* Texture = nullptr;
-                        FTexCrcQuery Query;
+                        FTextureCrcQuery Query;
                         Query.Name = Name.Data;
                         Query.Crc = DACOM_CRC::GetCRC32(Name.Data);
                         if (Library->FindTextureByCrc(&Query, &Texture) != GR_OK)
@@ -494,7 +487,7 @@ int FShapeDB::Load(char const* Path, IFileSystem* BaseDir)
 
                         char const* const Value = Reader.get_value_string(0);
                         void* Texture = nullptr;
-                        FTexCrcQuery Query;
+                        FTextureCrcQuery Query;
                         Query.Name = Value;
                         Query.Crc = DACOM_CRC::GetCRC32(Value);
                         if (Library->FindTextureByCrc(&Query, &Texture) != GR_OK)
@@ -698,9 +691,6 @@ int FShapeDB::Load(char const* Path, IFileSystem* BaseDir)
 }
 
 // ---------------------------------------------------------------- in-place storage
-
-static_assert(sizeof(FShapeDB) <= kShapeDbStorageBytes,
-              "FShapeDB must fit the 0x18 bytes retail's owners reserve for it");
 
 FShapeDB* ShapeDBConstructAt(void* Storage)
 {

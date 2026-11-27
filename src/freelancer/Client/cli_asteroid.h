@@ -104,7 +104,6 @@ static_assert(offsetof(FAsteroidBillboardBlock, AmbientIntensity) == 0x70, "bill
 // texcoord 0 +0x1c (8), texcoord 1 +0x24 (8) -- FVF 0x252 (XYZ | NORMAL | DIFFUSE | TEX2).
 static_assert(sizeof(FRpVertexSrcDesc) == 0x70, "MeshDesc 0x70 at +0x30");
 
-#pragma pack(push, 1)
 struct FCliAsteroid
 {
     unsigned char Flag00;                              // +0x00
@@ -137,7 +136,7 @@ struct FCliAsteroid
     FNebulaEffect* LightingNebula;
     float FloatD8;
     Exclusion::AsteroidExclusionZoneMgr* ExclusionMgr; // +0xDC
-    unsigned char ShapeDbE0[0x18];                     // +0xE0  the field's ShapeDB (FShapeDB in place)
+    alignas(FShapeDB) unsigned char ShapeDbE0[kShapeDbStorageBytes]; // +0xE0 on i686
     unsigned char FlagF8;                              // +0xF8  [Band]
     unsigned char PadF9[3];
     unsigned char BandBlob[0x84];                      // +0xFC  FUN_0054c580 / Band
@@ -163,10 +162,12 @@ struct FCliAsteroid
     unsigned char Flag234;
     unsigned char Pad235[3];
 };
-#pragma pack(pop)
+
 
 static_assert(sizeof(FCliAsteroid) == 0x238, "FCliAsteroid must match retail operator_new(0x238)");
-static_assert(offsetof(FCliAsteroid, CmnField) == 0x04, "CmnField +0x04");
+static_assert(offsetof(FCliAsteroid, CmnField) == sizeof(void*));
+static_assert(alignof(FCliAsteroid) >= alignof(FShapeDB));
+static_assert(offsetof(FCliAsteroid, ShapeDbE0) % alignof(FShapeDB) == 0);
 static_assert(offsetof(FCliAsteroid, Zone) == 0x1C, "Zone +0x1C");
 static_assert(offsetof(FCliAsteroid, CubeSize) == 0x20, "CubeSize +0x20");
 static_assert(offsetof(FCliAsteroid, FillDistAt24) == 0x24, "FillDistAt24 +0x24");

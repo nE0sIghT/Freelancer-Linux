@@ -150,6 +150,13 @@ static const char kIidImaData[] = "IMAData";
 static const char kIidImaInstance[] = "IMAInstance";
 
 
+struct FTextureCrcQuery
+{
+    const char* Name;
+    unsigned long Crc;
+};
+static_assert(offsetof(FTextureCrcQuery, Crc) == sizeof(const char*));
+
 // Texture groups, records, frames and playback state share one library object.
 struct ITextureLibrary2 : IDAComponent
 {
@@ -170,8 +177,8 @@ struct ITextureLibrary2 : IDAComponent
     virtual GENRESULT DACOM_API GetGroupName(int Id, char* Buf, unsigned long Size) = 0;
     // 11 +0x2C LAB_06ec2760: find-or-create by name, returns via slot-12 style handle (§15.1).
     virtual GENRESULT DACOM_API FindOrCreateByName(const char* Name, void** OutTex) = 0;
-    // 12 +0x30 LAB_06ec2810 RET 0xC: Query+4 = CRC, *OutTex = texture object (node+0x10).
-    virtual GENRESULT DACOM_API FindTextureByCrc(void* Query, void** OutTex) = 0;
+    // 12 +0x30: resolve the query CRC and retain the record when OutTex is supplied.
+    virtual GENRESULT DACOM_API FindTextureByCrc(const FTextureCrcQuery* Query, void** OutTex) = 0;
     // 13 +0x34 LAB_06ec3050: AddRef SourceRecord, hand back an id for slots 29–43.
     virtual GENRESULT DACOM_API CreatePlaybackGroup(void* SourceRecord, int* OutId) = 0;
     // 14 +0x38 LAB_06ec2870: DecRef a texture RECORD pointer (FUN_06ec0bd0(record, flag=1)).
