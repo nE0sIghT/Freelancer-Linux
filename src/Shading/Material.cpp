@@ -1511,15 +1511,13 @@ GENRESULT FMaterial::ApplyVerifyMatAnim()
     const GENRESULT QueryResult = Pipeline->QueryInterface(Iids::MatAnimLibrary, (void**)&AnimationLibrary);
     if (QueryResult >= 0)
     {
-        unsigned long Query[2];
-        Query[0] = (unsigned long)InstanceName;
-        Query[1] = DACOM_CRC::GetCRC32(InstanceName);
+        FMaterialAnimationQuery Query{InstanceName, DACOM_CRC::GetCRC32(InstanceName)};
         if (MatAnim != nullptr)
         {
             MatAnim->Release();
             MatAnim = nullptr;
         }
-        AnimationLibrary->CreateAnimationInstance(-1, Query, &MatAnim);
+        AnimationLibrary->CreateAnimationInstance(-1, &Query, &MatAnim);
     }
     Setup();
     Bind(nullptr);

@@ -469,6 +469,12 @@ struct IMaterialBatcher2 : IDAComponent
     virtual GENRESULT DACOM_API GetRecordTagContext(void* Arg) = 0;
 };
 
+struct FMaterialAnimationQuery
+{
+    const char* Name;
+    unsigned long Crc;
+};
+
 struct IMatAnimLibrary : IDAComponent
 {
     // Load the MaterialAnim directories into an opaque group.
@@ -476,7 +482,7 @@ struct IMatAnimLibrary : IDAComponent
     // +0x10 LAB_06ec70c0 RET 4: null/-1 no-op; first erase current data CRCs
     // from the library map, then release all group references and the group.
     virtual GENRESULT DACOM_API UnloadAnimationGroup(void* Arg) = 0;
-    // +0x14 LAB_06ec7190 RET 0xC: Query+4 CRC -> IMAInstance; Unused ignored.
+    // +0x14 LAB_06ec7190 RET 0xC: FMaterialAnimationQuery CRC -> IMAInstance.
     virtual GENRESULT DACOM_API CreateAnimationInstance(int Unused, void* Query, IImaInstance** OutInstance) = 0;
     // +0x18 LAB_06ec7430 RET 8: Filter==-1 ticks every linked instance.
     virtual GENRESULT DACOM_API TickAnimationInstances(int Filter, float Dt) = 0;

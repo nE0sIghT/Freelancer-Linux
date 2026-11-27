@@ -2285,8 +2285,7 @@ GENRESULT DACOM_API FMaterialImpl::ApplyVerify(void* Context, void* Extra)
         } AnimLib;
         if (Pipeline_->QueryInterface(Iids::MatAnimLibrary, (void**)&AnimLib.Object) >= 0)
         {
-            struct FAnimationNameQuery { const char* Name; unsigned long Crc; };
-            FAnimationNameQuery Query = {InstanceName_, DACOM_CRC::GetCRC32(InstanceName_)};
+            FMaterialAnimationQuery Query{InstanceName_, DACOM_CRC::GetCRC32(InstanceName_)};
             if (MatAnim_ != nullptr)
             {
                 MatAnim_->Release();
@@ -2384,16 +2383,13 @@ GENRESULT DACOM_API FMaterialImpl::ResolveTextures(float Delta)
                 // CRC}, the (dead) release of +0x68, then the library's slot 5(-1, &rec, +0x68).
                 if (MatAnim_ == nullptr)
                 {
-                    const char* Name = InstanceName_;
-                    unsigned long CrcStruct[2];
-                    CrcStruct[0] = (unsigned long)(Name);
-                    CrcStruct[1] = DACOM_CRC::GetCRC32(Name);
+                    FMaterialAnimationQuery Query{InstanceName_, DACOM_CRC::GetCRC32(InstanceName_)};
                     if (MatAnim_ != nullptr)
                     {
                         MatAnim_->Release();
                         MatAnim_ = nullptr;
                     }
-                    ((IMatAnimLibrary*)(AnimLib.Object))->CreateAnimationInstance(-1, CrcStruct, &MatAnim_);
+                    static_cast<IMatAnimLibrary*>(AnimLib.Object)->CreateAnimationInstance(-1, &Query, &MatAnim_);
                 }
             }
             else if (MatAnim_ != nullptr)
