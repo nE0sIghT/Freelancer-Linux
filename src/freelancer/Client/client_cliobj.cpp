@@ -4437,6 +4437,28 @@ namespace Archetype
         return Companion != nullptr ? &static_cast<FCliTradeLane const*>(Companion)->Settings : nullptr;
     }
 
+    bool CliShipCameraParams(ICliObj const* Companion, FShipCameraParams* Params)
+    {
+        // Read-back of the camera block the ship ini handler (0x0040763f..0x00407816, see
+        // FCliShip::ReadUnknown) stores in the companion; retail reads it back raw inside the
+        // third-person camera attach (0x00518b75). The factory builds a ship-archetype
+        // companion as FCliShip, so this reaches the derived type exactly the way
+        // CliTradeLaneSettings does — typed members, no byte arithmetic. Field order follows
+        // ship_camera_params.h (retail i686 companion +0x68..+0x84).
+        if (Companion == nullptr || Params == nullptr)
+            return false;
+        FCliShip const* Ship = static_cast<FCliShip const*>(Companion);
+        Params->Offset[0] = Ship->CameraOffsetX;
+        Params->Offset[1] = Ship->CameraOffsetY;
+        Params->AngularAcceleration = Ship->CamAngularAccel;
+        Params->AngularSlerpMultiplier = Ship->CamAngularSlerp;
+        Params->HorizontalTurnAngle = Ship->TurnAngle78;
+        Params->VerticalTurnUpAngle = Ship->TurnAngle7C;
+        Params->VerticalTurnDownAngle = Ship->TurnAngle80;
+        Params->TurnLookAheadSlerpAmount = Ship->CamTurnLookAhead;
+        return true;
+    }
+
     void CliTradeLaneAddEffectRef(ICliObj* Companion)
     {
         // FUN_0040c690, called at 0x00516cb0 on Equip->arch->Root+0x04 with no null test; the

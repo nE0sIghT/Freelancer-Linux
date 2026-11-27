@@ -15,10 +15,11 @@
 #include "space_camera_third.h"
 #include "space_scene_obj_draw.h"
 
+#include "client_cliobj.h"           // Archetype::CliShipCameraParams
 #include "client_gameobj.h"          // FClientShipGameobj::Field_0x158
 #include "hud_command_dispatch.h"    // HudRegisterCommandHandler (FUN_005760d0)
 #include "hud_target.h"              // HudIsMousePickBlocked (FUN_0045a740)
-#include "ship_camera_params.h"      // FShipCameraParams (ship companion +0x68)
+#include "ship_camera_params.h"      // FShipCameraParams
 #include "space_camera_first.h"      // G_FirstPersonMathEngine (DAT_00675220)
 #include "win3d.h"                   // Win3DTransformByMatrix (FUN_00423b90)
 
@@ -340,28 +341,20 @@ void ThirdPersonCameraAttach(FThirdPersonCamera* Cam, void* Object)
 
     if (!GameCameraHasNoTarget(Cam))
     {
-        // 0x00518b30..0x00518bc3: with a client ship, the camera block of its archetype's
-        // companion (CObject::get_archetype, Root + 0x04, the block at + 0x68) -- retail reads
-        // it at fixed offsets; FShipCameraParams records them.
-        CEqObj* const Ship = WatchedShip(Cam);
-        if (Ship != nullptr)
+        // 0x00518b30..0x00518bc3: copy camera settings from the watched ship's companion.
+        CShip* const Ship = WatchedShip(Cam);
+        FShipCameraParams Params;
+        if (Ship != nullptr && Archetype::CliShipCameraParams(Ship->get_archetype()->Companion, &Params))
         {
-            const unsigned char* const Companion = reinterpret_cast<const unsigned char*>(
-                Ship->get_archetype()->Companion);
-            if (Companion != nullptr)
-            {
-                const FShipCameraParams* const Params =
-                    reinterpret_cast<const FShipCameraParams*>(Companion + 0x68);
-                Cam->AngularSlerpMultiplier = Params->AngularSlerpMultiplier;      // +0x74
-                Cam->AngularAcceleration = Params->AngularAcceleration;            // +0x70
-                Cam->HorizontalTurnAngle = Params->HorizontalTurnAngle;            // +0x78
-                Cam->VerticalTurnUpAngle = Params->VerticalTurnUpAngle;            // +0x7c
-                Cam->VerticalTurnDownAngle = Params->VerticalTurnDownAngle;        // +0x80
-                Cam->TurnLookAheadSlerpAmount = Params->TurnLookAheadSlerpAmount;  // +0x84
-                Cam->Field140 = 0.0f;
-                Cam->OffsetX = Params->Offset[0];                                  // +0x68
-                Cam->OffsetY = Params->Offset[1];                                  // +0x6c
-            }
+            Cam->AngularSlerpMultiplier = Params.AngularSlerpMultiplier;
+            Cam->AngularAcceleration = Params.AngularAcceleration;
+            Cam->HorizontalTurnAngle = Params.HorizontalTurnAngle;
+            Cam->VerticalTurnUpAngle = Params.VerticalTurnUpAngle;
+            Cam->VerticalTurnDownAngle = Params.VerticalTurnDownAngle;
+            Cam->TurnLookAheadSlerpAmount = Params.TurnLookAheadSlerpAmount;
+            Cam->Field140 = 0.0f;
+            Cam->OffsetX = Params.Offset[0];
+            Cam->OffsetY = Params.Offset[1];
         }
 
         // 0x00518bc9..0x00518c41: two copies of the object's orientation (slot 0xc), and the

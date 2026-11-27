@@ -25,6 +25,7 @@
 struct IFileSystem;
 struct FEffectArch; // vis_effect_arch.h
 struct EquipDescVector; // common_goods.h
+struct FShipCameraParams; // ship_camera_params.h (ship companion camera block)
 
 namespace Archetype
 {
@@ -150,6 +151,14 @@ namespace Archetype
 
     static_assert(sizeof(FCliTradeLaneSettings) == 0x5c);
     FCliTradeLaneSettings const* CliTradeLaneSettings(ICliObj const* Companion);
+
+    // Reads a ship companion's (CliShip) eight camera fields into Params, in the order
+    // ship_camera_params.h documents them (retail companion +0x68..+0x84 on i686). The
+    // factory (FCliObjFactory::Create) builds a ship-archetype companion as FCliShip, so
+    // the cast reaches the derived type exactly as CliTradeLaneSettings does — no byte
+    // arithmetic. Returns false and leaves Params untouched for a null companion (or a
+    // null Params); true when all eight fields were copied.
+    bool CliShipCameraParams(ICliObj const* Companion, FShipCameraParams* Params);
 
     // FUN_0040c690 -- a TradeLane companion's (CliEQTradeLane) effect reference: the first one
     // resolves its five player-or-ship EffectArch pointers and AddRefs them. Caller: the
