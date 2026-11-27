@@ -2,6 +2,7 @@
 """Stage an installed Freelancer client and explicitly selected release libraries."""
 
 import argparse
+from contextlib import ExitStack
 import hashlib
 import json
 from pathlib import Path
@@ -10,7 +11,9 @@ import shutil
 import subprocess
 import tempfile
 
-from check_appimage_elf import audit_elf_stage, glibc_version, read_host_allowlist
+from check_appimage_elf import (
+    audit_elf_stage, elf_architecture, glibc_version, read_host_allowlist, readelf,
+)
 
 
 def sha256(path):
@@ -48,6 +51,30 @@ def copy_inputs(manifest_path, stage):
                 subprocess.run(["patchelf", "--set-rpath", "$ORIGIN", str(dest)], check=True)
 
 
+def split_debug_symbols(bin_dir, debug_dir):
+    files = {}
+    for binary in sorted(bin_dir.iterdir()):
+        if binary.is_symlink() or elf_architecture(binary) is None:
+            continue
+        sections = readelf(binary, "--section-headers")
+        if not re.search(r"\s\.(?:z)?debug_info\s", sections):
+            continue
+        match = re.search(r"Build ID: ([0-9a-f]{4,})\b", readelf(binary, "--notes"))
+        if match is None:
+            raise ValueError(f"{binary.name}: debug information requires an ELF build ID")
+        build_id = match[1]
+        relative = Path(".build-id") / build_id[:2] / (build_id[2:] + ".debug")
+        symbols = debug_dir / relative
+        if symbols.exists():
+            raise ValueError(f"{binary.name}: duplicate build ID {build_id}")
+        symbols.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["objcopy", "--only-keep-debug", str(binary), str(symbols)], check=True)
+        subprocess.run(["objcopy", "--strip-debug", str(binary)], check=True)
+        files[binary.name] = {"build_id": build_id, "file": relative.as_posix(),
+                              "sha256": sha256(symbols)}
+    return files
+
+
 def stage_appimage(args):
     project_install = args.project_install.resolve(strict=True)
     output = args.output.absolute()
@@ -56,15 +83,23 @@ def stage_appimage(args):
     if output.resolve().is_relative_to(project_install):
         raise ValueError("stage must be outside the project install")
     output.parent.mkdir(parents=True, exist_ok=True)
+    debug_output = args.debug_output.resolve() if args.debug_output else None
+    if debug_output:
+        if debug_output.exists() or args.debug_output.is_symlink():
+            raise FileExistsError(f"debug output already exists: {debug_output}")
+        if (debug_output.is_relative_to(output.resolve()) or output.resolve().is_relative_to(debug_output)
+                or debug_output.is_relative_to(project_install)):
+            raise ValueError("debug output must be separate from the stage and project install")
+        debug_output.parent.mkdir(parents=True, exist_ok=True)
     architecture = "x86_64" if args.architecture == "amd64" else args.architecture
     host_allowed = read_host_allowlist(args.host_allowlist)
-    with tempfile.TemporaryDirectory(prefix=".freelancer-stage-", dir=output.parent) as temporary:
-        stage = Path(temporary) / "payload"
+    with ExitStack() as stack:
+        stage = Path(stack.enter_context(tempfile.TemporaryDirectory(
+            prefix=".freelancer-stage-", dir=output.parent))) / "payload"
         shutil.copytree(project_install, stage, symlinks=True)
         for manifest in args.dependencies:
             copy_inputs(manifest, stage)
 
-        audit_elf_stage(stage, architecture, host_allowed, args.max_glibc_version)
         provenance = {
             "source_sha": args.source_sha,
             "architecture": args.architecture,
@@ -72,13 +107,30 @@ def stage_appimage(args):
             "host_libraries": sorted(host_allowed),
             "dependency_manifests": [sha256(manifest) for manifest in args.dependencies],
         }
+        if debug_output:
+            debug_stage = Path(stack.enter_context(tempfile.TemporaryDirectory(
+                prefix=".freelancer-debug-", dir=debug_output.parent))) / "symbols"
+            debug_stage.mkdir()
+            symbols = split_debug_symbols(stage / "bin", debug_stage)
+            (debug_stage / "SYMBOLS.json").write_text(
+                json.dumps({"source_sha": args.source_sha, "files": symbols}, indent=2) + "\n")
+            provenance["debug_symbols"] = symbols
+        audit_elf_stage(stage, architecture, host_allowed, args.max_glibc_version)
         (stage / "PROVENANCE.json").write_text(json.dumps(provenance, indent=2) + "\n")
+        checksum_path = stage / "CHECKSUMS.json"
         checksums = {}
         for path in sorted(stage.rglob("*")):
-            if path.is_file():
+            if path != checksum_path and path.is_file():
                 checksums[path.relative_to(stage).as_posix()] = sha256(path)
-        (stage / "CHECKSUMS.json").write_text(json.dumps({"files": checksums}, indent=2) + "\n")
-        stage.rename(output)
+        checksum_path.write_text(json.dumps({"files": checksums}, indent=2) + "\n")
+        if debug_output:
+            debug_stage.rename(debug_output)
+        try:
+            stage.rename(output)
+        except OSError:
+            if debug_output:
+                debug_output.rename(debug_stage)
+            raise
     print(output)
 
 
@@ -86,6 +138,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-install", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--debug-output", type=Path, help="Separate GDB build-ID directory")
     parser.add_argument("--architecture", choices=("i686", "amd64"), required=True)
     parser.add_argument("--source-sha", required=True, help="Full Git SHA of the installed build")
     parser.add_argument("--dependencies", action="append", type=Path, default=[],

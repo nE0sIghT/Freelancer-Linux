@@ -106,6 +106,9 @@ Select the architecture with `--architecture` and record the full source
 commit with `--source-sha`. The stager checks the ELF dependencies, then
 writes the stage with its provenance and file hashes. Adding shared libraries
 requires `patchelf` to set their `$ORIGIN` RUNPATH.
+Use `--debug-output` to move DWARF into a separate build-ID directory using
+GNU `objcopy`. Keep that directory for the corresponding AppImage. Point
+GDB's `debug-file-directory` setting at it when debugging a release build.
 
 `linux/tools/build_appimage.py` takes a prepared stage whose ELF executables
 and libraries are in `bin/` with `$ORIGIN` RUNPATHs. Pass the build's glibc
