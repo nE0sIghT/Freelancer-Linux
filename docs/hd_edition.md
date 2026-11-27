@@ -263,7 +263,7 @@ retail addresses are references, not a runtime dependency.
 |---|---|---|
 | Closest Enemy skips hostile player group members | `fa0894c229e20e1b1901bada32d1c76163e3e6d1` | Adapted in `FClientShipGameobj::PickNextTarget`; Common hostility unchanged. i686 object compiled; multiplayer scenario awaits player verification. |
 | Formation list hotkey uses live behavior state | `78f5b1f2490e31600b810f00cb0e8209460a823d` | `HudTarget::OnEvent` case `0x59` opens the formation list directly; reconcile with native followers/leader handling before changing. |
-| Third-person switch/tradelane stutter | `607fb19004774d5afa5d632d5ecda8c1e2c01577` | `ThirdPersonCameraAttach` / `ThirdPersonCameraSolve`; pending adaptation. |
+| Third-person switch/tradelane stutter | `607fb19004774d5afa5d632d5ecda8c1e2c01577` | Adapted: reset solve receives one-frame displacement; observed lane movement supplies direction. Native cinematic guard, target watcher, low-FPS guard; i686 build checked, in-game switch/tradelane acceptance pending. |
 | Third-person camera motion depends on FPS | `03056fdc711b88102c3ddf43fde40d55c9457333` | Adapted: solver scales angular growth/interpolation limits by `60 * dt`; camera configuration and reset path preserved. i686 compilation checked; visual behavior awaits player verification. |
 | Long pilot names | `d662526c610222bbc5641482eac64424f0a25204` | Vibe stores a 23-character display name. Information/comms/cargo-demand windows now use the full caption builder with short-name fallback; i686 build checked, visual acceptance pending. |
 

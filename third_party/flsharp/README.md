@@ -18,3 +18,9 @@ Pilot names in information, comms and cargo-demand windows use the full native
 caption builder, falling back to the short display name and clearing the shared
 caption scratch buffers afterwards. Adapted from
 `d662526c610222bbc5641482eac64424f0a25204` (BC46); target-panel fallback is kept.
+
+Third-person camera switching compensates one frame of ship displacement, with
+trade-lane direction from observed movement and lane speed. Adapted from
+`607fb19004774d5afa5d632d5ecda8c1e2c01577` (BC46). The native port uses an explicit
+reset-solve argument, lifetime-aware target watcher and the existing cinematic
+letterbox guard, without patching camera vtables or layouts.

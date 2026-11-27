@@ -176,4 +176,23 @@ float* CockpitMulMatrix(float* Out9, const float* A9, const float* B9);
 // FUN_00518f20 (thiscall RET 0xc): the chase-camera solver. Out12 = {3x3, position}; false (Out12
 // untouched) when the watcher does not hold a client ship. bReset seeds the speed tracker, the
 // level axis and the orientation history from the ship.
-bool ThirdPersonCameraSolve(FThirdPersonCamera* Cam, float* Out12, float DeltaSeconds, bool bReset);
+//
+// InitCorrection (FLSharp camera_switch_fix, port-only) is a ship-local offset added to the
+// look-ahead velocity term of the offset chain, only for the frame of a reset solve; null leaves
+// the retail arithmetic untouched. The only caller with a reset is ThirdPersonCameraAttach; it
+// passes the correction for exactly this call, so there is no flag that outlives the solve.
+bool ThirdPersonCameraSolve(FThirdPersonCamera* Cam, float* Out12, float DeltaSeconds, bool bReset,
+                            const float* InitCorrection = nullptr);
+
+// FLSharp camera_switch_fix port (FLSharp src/camera.cpp @ 607fb19004774d5afa5d632d5ecda8c1e2c01577).
+// The fix compensates the one-frame displacement the third-person reset solve has no history of;
+// that history must be sampled while ANY camera is active -- the exact native consumer is the
+// space tick's active-camera dispatch (space_state.cpp, retail 0x0054b092..0x0054b09f), which is
+// the very call site FLSharp replaced with CurrentCamera::MainUpdate_Hook.
+//
+// ThirdPersonCameraNoteWatchFrame is called there, once per frame, with that camera's watch
+// target (IObjRW*, may be null -- a null or a different object restarts the sample streak).
+void ThirdPersonCameraNoteWatchFrame(IObjRW* Watched);
+
+// Drops the observed movement streak; the watcher also expires when the target dies.
+void ThirdPersonCameraResetSwitchHistory();

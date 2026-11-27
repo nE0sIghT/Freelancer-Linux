@@ -30,9 +30,12 @@
 #include "common_iface.h"            // GetBehaviorManager, IBehaviorManager
 #include "common_ini.h"
 #include "dacom.h"
+#include "space_letterbox.h"       // IsLetterboxVisible (FUN_0041a3e0)
+#include "globals.h"                 // GetClientFrameTimeRaw (FUN_0042d6a0)
 #include "x86math.h"
 
 #include <math.h>
+#include <cmath>
 #include <string.h>
 
 namespace
@@ -198,6 +201,131 @@ namespace
     {
         return CameraShipOf(WatchedObject(Cam));
     }
+
+    // ---- FLSharp camera_switch_fix (src/camera.cpp @ 607fb19004774d5afa5d632d5ecda8c1e2c01577) ----
+    // previousTgtPos/currentTgtPos. FLSharp's MainUpdate hook samples these on every active
+    // camera update (its patch site, 0x54B09C, is this port's space_state.cpp dispatch); the
+    // port samples at the same place through ThirdPersonCameraNoteWatchFrame. The state lives
+    // here in the one camera's translation unit and is keyed to the watched object, and there
+    // is no shared arming flag: the correction is computed at attach and handed to the very
+    // solve call that consumes it (see ThirdPersonCameraSolve's InitCorrection argument).
+    struct FSwitchFixSamples
+    {
+        FObjRWWatcher Watched; // expires with the target; never retain a stale object address
+        float   Prev[3];   // position at the next-to-last note
+        float   Curr[3];   // position at the last note
+        bool    bPair;     // true once Prev and Curr are two consecutive notes
+    };
+    FSwitchFixSamples g_SwitchFix;
+
+    // FLSharp's UpdateInit_Hook reduced to its product: the first-frame offset, in the target's
+    // local frame. Answers false -- retail arithmetic unchanged -- when the streak does not
+    // describe a normal view or when FLSharp's low-frame-rate guard fires.
+    bool ThirdPersonCameraTakeInitCorrection(FThirdPersonCamera* Cam, float* OutLocal3)
+    {
+        IObjRW* const Target = WatchedObject(Cam);
+        if (Target == nullptr || IsLetterboxVisible())
+            return false;
+
+        // FLSharp reads the frame time through GetDeltaTime; here that is
+        // GetClientFrameTimeRaw, and it is 0.0 while paused. FLSharp applies the correction
+        // when dt <= 0.125f (below roughly 8 FPS the per-frame estimate makes the stutter
+        // worse, its comment); the same test rejects a NaN.
+        const float Dt = static_cast<float>(GetClientFrameTimeRaw());
+        if (!(Dt > 0.0f && Dt <= 0.125f))
+            return false;
+
+        Vector Velocity = Target->get_velocity();
+        CShip* const Ship = CameraShipOf(Target);
+        if (Ship != nullptr && Ship->is_using_tradelane())
+        {
+            // "When taking a trade lane, the actual speed is not respected in the velocity
+            // value. Therefore, calculate the speed using the current and previous position."
+            // -- FLSharp: direction from the observed movement, magnitude get_tradelane_speed,
+            // falling back to the velocity direction when the ship has not visibly moved yet.
+            const float TlrSpeed = Ship->get_tradelane_speed();
+            const Vector& Position = Target->get_position();
+            const bool SameTarget = Target == g_SwitchFix.Watched.get() && g_SwitchFix.bPair;
+            float Movement[3] = {SameTarget ? Position.x - g_SwitchFix.Prev[0] : 0.0f,
+                                 SameTarget ? Position.y - g_SwitchFix.Prev[1] : 0.0f,
+                                 SameTarget ? Position.z - g_SwitchFix.Prev[2] : 0.0f};
+            float Direction[3];
+            if (Vec3Length(Movement) > 0.0001f)
+            {
+                Direction[0] = Movement[0];
+                Direction[1] = Movement[1];
+                Direction[2] = Movement[2];
+            }
+            else
+            {
+                Direction[0] = Velocity.x;
+                Direction[1] = Velocity.y;
+                Direction[2] = Velocity.z;
+            }
+            const double Length = Vec3Length(Direction);
+            if (!(Length > 0.0) || !std::isfinite(Length) || !std::isfinite(TlrSpeed))
+                return false;
+            const double Scale = static_cast<double>(TlrSpeed) / Length;
+            Velocity.x = static_cast<float>(Direction[0] * Scale);
+            Velocity.y = static_cast<float>(Direction[1] * Scale);
+            Velocity.z = static_cast<float>(Direction[2] * Scale);
+        }
+
+        // relVelocity = Transpose(orient) * velocity -- the same world-to-local call the solver
+        // makes (I3DMathEngine::TransposeTransform) -- and FLSharp's offsetCorrection =
+        // dt * relVelocity, the vector it adds to the velocity offset.
+        if (!std::isfinite(Velocity.x) || !std::isfinite(Velocity.y) || !std::isfinite(Velocity.z))
+            return false;
+        FVector World;
+        World.X = Velocity.x;
+        World.Y = Velocity.y;
+        World.Z = Velocity.z;
+        const float* const Orient = &Target->get_transform().Rotation.E[0][0];
+        FVector Local;
+        CockpitMathEngine()->TransposeTransform(Local, AsMatrix(Orient), World);
+        OutLocal3[0] = Local.X * Dt;
+        OutLocal3[1] = Local.Y * Dt;
+        OutLocal3[2] = Local.Z * Dt;
+        return std::isfinite(OutLocal3[0]) && std::isfinite(OutLocal3[1]) && std::isfinite(OutLocal3[2]);
+    }
+}
+
+// FLSharp's MainUpdate_Hook: one per-frame sample of the active camera's watch target, taken at
+// the space tick's camera dispatch. A null target or a new target restarts the streak: the
+// lane-direction estimate then falls back to the target's reported velocity.
+void ThirdPersonCameraNoteWatchFrame(IObjRW* Target)
+{
+    if (IsLetterboxVisible()) {
+        ThirdPersonCameraResetSwitchHistory();
+        return;
+    }
+    if (Target == nullptr || Target != g_SwitchFix.Watched.get())
+    {
+        g_SwitchFix.Watched.watch(Target);
+        g_SwitchFix.bPair = false;
+        if (Target != nullptr)
+        {
+            const Vector& Pos = Target->get_position();
+            g_SwitchFix.Curr[0] = Pos.x;
+            g_SwitchFix.Curr[1] = Pos.y;
+            g_SwitchFix.Curr[2] = Pos.z;
+        }
+        return;
+    }
+    g_SwitchFix.Prev[0] = g_SwitchFix.Curr[0];
+    g_SwitchFix.Prev[1] = g_SwitchFix.Curr[1];
+    g_SwitchFix.Prev[2] = g_SwitchFix.Curr[2];
+    const Vector& Pos = Target->get_position();
+    g_SwitchFix.Curr[0] = Pos.x;
+    g_SwitchFix.Curr[1] = Pos.y;
+    g_SwitchFix.Curr[2] = Pos.z;
+    g_SwitchFix.bPair = true;
+}
+
+void ThirdPersonCameraResetSwitchHistory()
+{
+    g_SwitchFix.Watched.watch(nullptr);
+    g_SwitchFix.bPair = false;
 }
 
 float* CockpitMulMatrix(float* Out9, const float* A9, const float* B9)
@@ -418,9 +546,15 @@ void ThirdPersonCameraAttach(FThirdPersonCamera* Cam, void* Object)
 
     // 0x00518d54..0x00518dfd: a reset solve (dt 0) from an identity view, whatever it answers;
     // the view to the world transform, its translation to +0x130, view dirty, initialised.
+    // FLSharp camera_switch_fix: the reset solve is the frame that used to stutter; hand it the
+    // local-frame first-frame offset computed from the watch-target history, if one applies.
     float View[12];
     MakeIdentityView(View);
-    ThirdPersonCameraSolve(Cam, View, 0.0f, true);
+    float InitCorrection[3] = {0.0f, 0.0f, 0.0f};
+    ThirdPersonCameraSolve(Cam, View, 0.0f, true,
+                           ThirdPersonCameraTakeInitCorrection(Cam, InitCorrection)
+                               ? InitCorrection
+                               : nullptr);
     FSpaceCamera* const Space = SpaceCameraOf((FHudCamera*)Cam);
     memcpy(Space->World, View, 9 * sizeof(float));
     Space->WorldPos[0] = View[9];
@@ -442,7 +576,7 @@ void ThirdPersonCameraUpdate(FThirdPersonCamera* Cam, float DeltaSeconds)
     // 0x00518eb3: skipped for the frame right after an attach.
     if (Cam->bInitialised == 0)
     {
-        if (ThirdPersonCameraSolve(Cam, View, DeltaSeconds, false))
+        if (ThirdPersonCameraSolve(Cam, View, DeltaSeconds, false, nullptr))
         {
             // 0x00518ec6..0x00518ed7: twelve dwords to +0x04, then view dirty.
             FSpaceCamera* const Space = SpaceCameraOf((FHudCamera*)Cam);
@@ -465,7 +599,8 @@ void ThirdPersonCameraUpdate(FThirdPersonCamera* Cam, float DeltaSeconds)
     Cam->bInitialised = 0;
 }
 
-bool ThirdPersonCameraSolve(FThirdPersonCamera* Cam, float* Out12, float DeltaSeconds, bool bReset)
+bool ThirdPersonCameraSolve(FThirdPersonCamera* Cam, float* Out12, float DeltaSeconds, bool bReset,
+                            const float* InitCorrection)
 {
     // FUN_00518f20 (thiscall RET 0xc). 0x00518f29..0x00518f7e: no client ship -> false.
     if (WatchedShip(Cam) == nullptr)
@@ -589,6 +724,19 @@ bool ThirdPersonCameraSolve(FThirdPersonCamera* Cam, float* Out12, float DeltaSe
     V24[0] = 0.0f;
     V24[1] = 0.0f;
     V24[2] = LookAhead;
+    // FLSharp camera_switch_fix: its hook at 0x00519300 replaced the FUN_00423b30(Va8, Vdc, V24)
+    // call -- the second sum of this chain -- with a routine that adds its dt * velocity offset
+    // to the third argument, the look-ahead term V24, before the sum is stored (the two other
+    // FUN_00423b30 calls pass the persistent hardpoint vector and the camera-offset fields, which
+    // a reference-mutating fix must not corrupt, and V24 is the only velocity-derived addend).
+    // InitCorrection is non-null only on the reset solve called from the attach; every normal
+    // frame pass is the plain retail arithmetic.
+    if (InitCorrection != nullptr)
+    {
+        V24[0] += InitCorrection[0];
+        V24[1] += InitCorrection[1];
+        V24[2] += InitCorrection[2];
+    }
     float Vdc[3];
     Vec3AddStored(Vdc, &Cam->Field140, &Cam->Field14C);
     float Va8[3];

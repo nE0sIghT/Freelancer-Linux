@@ -48,6 +48,7 @@
 #include "sound_config.h"
 #include "space_camera.h"
 #include "space_camera_game.h"
+#include "space_camera_third.h"     // FLSharp camera-switch history feed (ThirdPersonCameraNoteWatchFrame)
 #include "space_letterbox.h"        // IsLetterboxVisible / SetLetterboxTarget (FUN_0041a3e0 / 0041a0f0)
 #include "space_scene_obj_draw.h"   // LightGridRebuild (FUN_00537c30), SpaceDrawQueueRelease (FUN_0051fbc0)
 #include "star_sphere.h"
@@ -1083,7 +1084,13 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
         UpdateSpaceDocking(State);
 
         // 0x0054b092..0x0054b09f: the active camera's slot 0x6c (Dt), re-read and tested.
+        // FLSharp camera_switch_fix: sample the watch target's position here, at the one place
+        // that updates a camera every frame regardless of which one it is -- FLSharp's patch site
+        // 0x54B09C is exactly this call, replaced by CurrentCamera::MainUpdate_Hook. The third-
+        // person attach needs the previous frame's motion, and its own update does not run while
+        // another camera owns the view.
         FSpaceCamera* const Cam = GetActiveSpaceCamera();
+        ThirdPersonCameraNoteWatchFrame(Cam != nullptr ? GameCameraGetTarget((FGameCamera*)Cam) : nullptr);
         if (Cam != nullptr)
             ((FGameCamera*)Cam)->Update(DeltaSeconds);
 
