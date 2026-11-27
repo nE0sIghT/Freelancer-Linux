@@ -1652,12 +1652,21 @@ bool HudTarget::OnEvent(unsigned MsgId)
         return false;
 
     case 0x21:
+        // FLSharp sub_target_fix: do not write target captions into the contact list.
+        if (NextButton == nullptr ||
+            (NextButton->Flags & (kWin3DActive | kWin3DVisible)) !=
+                (kWin3DActive | kWin3DVisible))
+            return true;
         SelectNextSubTarget();
         Slot15();
         SubtargetName->SetProperty(0x50, 1, 0x14);
         return true;
 
     case 0x22:
+        if (PreviousButton == nullptr ||
+            (PreviousButton->Flags & (kWin3DActive | kWin3DVisible)) !=
+                (kWin3DActive | kWin3DVisible))
+            return true;
         SelectPreviousSubTarget();
         Slot15();
         SubtargetName->SetProperty(0x50, 1, 0x14);

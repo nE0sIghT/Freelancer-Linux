@@ -340,3 +340,11 @@ empty ship name. This prevents null dereferences while browsing; it does not
 restore missing mod content or guarantee that such a save can be played.
 Linux i686 Release client objects and Server compiled successfully. User game
 acceptance remains pending; ordinary save loading was previously confirmed.
+
+### Hidden target-view hotkeys
+
+Next/previous sub-target commands are consumed without changing selection or
+captions when their target-view button is hidden or inactive. This follows
+FLSharp's sub_target_fix and keeps target/sub-target captions out of the
+contact-list view. An open target view keeps its normal cycling behavior.
+Client objects compile on Linux i686 Release; in-game HUD acceptance is pending.

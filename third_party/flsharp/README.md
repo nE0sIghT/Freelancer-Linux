@@ -45,3 +45,7 @@ Missing ship archetypes in saves no longer dereference null during server
 save-directory scanning or client save-detail selection. Adapted from
 `src/save_crash.cpp` at `f58ed01823ab9bee9edf5ffe8ded54cf11780007` (BC46).
 Valid archetypes keep the existing group-list fills and display-name path.
+
+Sub-target next/previous hotkeys require the corresponding target-view button
+to be active and visible before refreshing target captions. Adapted from
+`src/sub_target.cpp` at `607fb19004774d5afa5d632d5ecda8c1e2c01577` (BC46).
