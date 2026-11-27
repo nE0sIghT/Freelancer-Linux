@@ -1758,11 +1758,11 @@ static_assert(sizeof(FPayloadClientReqModifyItem) == (sizeof(void*) == 4 ? 0x18 
 // calls IServer+0xe8 (slot 58) with (packet+0x20, *(packet+0x220), Session) -- it never
 // reads the count, but the sender writes it, so it is part of the layout.
 struct FPayloadClientSaveGame {
-    unsigned char CharId[0x200];      // +0x000  a CHARACTER_ID
-    wchar_t* Description;             // +0x200  packet-owned wide string copy
-    unsigned int DescriptionCount;    // +0x204  in wide characters, including the NUL
+    CHARACTER_ID CharacterId;
+    // Empty storage represents an absent description. A supplied string includes
+    // its terminating UTF-16 unit, even when the text itself is empty.
+    std::u16string Description;
 };
-static_assert(sizeof(FPayloadClientSaveGame) == 0x208, "SAVEGAME payload 0x208");
 
 // ch3 0x20 FLPACKET_CLIENT_MINEASTEROID, size 0x3c -> payload 0x1c.
 // Sender IServerImpl::MineAsteroid 0x06d8dcf0 flattens the Vector inline; receiver

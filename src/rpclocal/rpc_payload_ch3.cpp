@@ -48,9 +48,7 @@
 // docs/re/deviations.md).
 
 #include "rpc_payloads.h"
-#if defined(__linux__)
 #include "portable_utf16.h"
-#endif
 #include "rpc_containers.h"
 #include "common_server.h"
 // EquipDesc and its setters, imported by retail rpclocal at .rdata:06db3004 and
@@ -94,19 +92,10 @@ static void* RpcCh3CopyBlock(const void* Source, unsigned int InSize) {
     return Block;
 }
 
-// strlen / wcslen spelled out, the way retail's SCASB.REPNE loop (06d8d283) and MSVCRT
-// wcslen (06d8db41) compute them -- neither tests the pointer.
+// The NUL search used by the narrow argument writers.
 static unsigned int RpcCh3StringLength(const char* Text) {
     unsigned int Length = 0;
     while (Text[Length] != '\0') {
-        ++Length;
-    }
-    return Length;
-}
-
-static unsigned int RpcCh3WideLength(const wchar_t* Text) {
-    unsigned int Length = 0;
-    while (Text[Length] != 0) {
         ++Length;
     }
     return Length;
@@ -575,26 +564,23 @@ static bool DeliverReqRemoveItem(const FPacketBase* Packet, IServer* Server, uns
 // IServer slot 58 (+0xe8). The packet owns the description copy.
 // ===========================================================================
 static bool MarshalSaveGame(FPacketBase* Packet, const FRpcArg* Args, unsigned int ArgCount) {
-    // 06d8db36: CHARACTER_ID::operator= into packet+0x20, no size test in front.
-    MarshalCharacterId(Packet, Args, ArgCount);
-    // 06d8db41 wcslen (no pointer test) / 06d8db4e INC EAX / 06d8db51 FUN_06d9aab0.
-    const wchar_t* Description = reinterpret_cast<const wchar_t*>(Args[1]);
-    const unsigned int Count = RpcCh3WideLength(Description) + 1u;
-    // FUN_06d9aab0(description, wcslen + 1) (06d8db51): its own guard, then the copy
-    // (06d9aacf) and the count store (06d9aaef).
-    wchar_t* Block = nullptr;
-    unsigned int StoredCount = 0u;
-    if (Count != 0 && Description != nullptr) {
-        Block = static_cast<wchar_t*>(RpcCh3CopyBlock(Description, Count * 2u));
-        StoredCount = Count;
+    auto* Wire = reinterpret_cast<FPayloadClientSaveGame*>(Packet->Payload());
+    Wire->CharacterId = *reinterpret_cast<const CHARACTER_ID*>(Args[0]);
+    const auto* Description = reinterpret_cast<const wchar_t*>(Args[1]);
+    if (Description == nullptr) {
+        Wire->Description.clear();
+    } else {
+        Wire->Description = PortableUtf16::Encode(Description);
+        Wire->Description.push_back(u'\0');
     }
-    RpcPayloadWrite(Packet, 0x200, Block);
-    return RpcPayloadWrite(Packet, 0x204, StoredCount);
+    return true;
 }
 
 static bool DeliverSaveGame(const FPacketBase* Packet, IServer* Server, unsigned int SessionId) {
-    const wchar_t* Description = RpcPayloadRead<wchar_t*>(Packet, 0x200);
-    Server->SaveGame(*reinterpret_cast<const CHARACTER_ID*>(Packet->Payload()), Description, SessionId);
+    const auto* Wire = reinterpret_cast<const FPayloadClientSaveGame*>(Packet->Payload());
+    const auto Description = PortableUtf16::Decode(Wire->Description);
+    Server->SaveGame(Wire->CharacterId, Wire->Description.empty() ? nullptr : Description.c_str(),
+                     SessionId);
     return true;
 }
 

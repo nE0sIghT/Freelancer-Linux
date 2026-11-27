@@ -39,6 +39,41 @@ int main(int argc, char** argv)
     require(RpcRegisterChannel2Types(&serializer) == 0, "server packet registry");
     require(RpcRegisterChannel3Types(&serializer) == 0, "actual packet registry");
 
+    FPacketBase* save = nullptr;
+    FPacketBase* incomingSave = nullptr;
+    require(serializer.Allocate(3, 0x1e, &save) == 0 && save, "create save-game packet");
+    require(serializer.Allocate(3, 0x1e, &incomingSave) == 0 && incomingSave, "create incoming save-game packet");
+    CHARACTER_ID saveId;
+    std::strcpy(saveId.Buffer, "example");
+    const wchar_t saveDescription[] = L"A\u0416\U0001f680";
+    FRpcArg saveArgs[] = {reinterpret_cast<FRpcArg>(&saveId), reinterpret_cast<FRpcArg>(saveDescription)};
+    const auto* saveCodec = RpcFindServerCodec(3, 0x1e);
+    const auto* savePayload = reinterpret_cast<const FPayloadClientSaveGame*>(save->Payload());
+    require(saveCodec && saveCodec->Marshal(save, saveArgs, 2), "marshal save-game arguments");
+    require(std::strcmp(savePayload->CharacterId.Buffer, "example") == 0 &&
+            PortableUtf16::Decode(savePayload->Description).c_str() == std::wstring_view(saveDescription),
+            "save-game packet copies the local ID and the full description");
+    unsigned char saveBytes[32]{};
+    auto* saveOutput = saveBytes;
+    unsigned saveLength = 0;
+    const unsigned char expectedSave[] = {0x1e, 3, 5, 0, 0, 0, 'A', 0, 0x16, 4, 0x3d, 0xd8, 0x80, 0xde, 0, 0};
+    require(save->Encode(&saveOutput, sizeof(saveBytes), &saveLength) == 0 &&
+            saveLength == sizeof(expectedSave) && std::memcmp(saveBytes, expectedSave, saveLength) == 0,
+            "save-game wire length counts UTF-16 units including NUL");
+    require(incomingSave->Decode(saveBytes + 2, saveLength - 2, &saveLength) == 0 &&
+            saveLength == sizeof(expectedSave) - 2, "decode save-game description");
+    const auto* incomingPayload = reinterpret_cast<const FPayloadClientSaveGame*>(incomingSave->Payload());
+    require(incomingPayload->CharacterId.Buffer[0] == 0 && incomingPayload->Description == savePayload->Description,
+            "the wire format sends the description alone");
+    saveArgs[1] = reinterpret_cast<FRpcArg>(L"");
+    require(saveCodec->Marshal(save, saveArgs, 2) && savePayload->Description.size() == 1 &&
+            savePayload->Description.front() == u'\0', "empty description retains its terminator");
+    saveArgs[1] = 0;
+    require(saveCodec->Marshal(save, saveArgs, 2) && savePayload->Description.empty(),
+            "absent description has zero code units");
+    incomingSave->Release();
+    save->Release();
+
     FPacketBase* script = nullptr;
     require(serializer.Allocate(2, 0x32, &script) == 0 && script, "create space script packet");
     const auto* scriptPayload = reinterpret_cast<const FPayloadServerRequestSpaceScript*>(script->Payload());

@@ -60,16 +60,12 @@
 #include "rpc_payloads.h"
 
 #include <new>
-#if defined(__linux__)
 #include "portable_utf16.h"
-#endif
 #include <cstring>
 #include <cwchar>
+#include <limits>
 
-// wcslen / wcscpy spelled out the way the rest of this port spells them (see
-// RpcCh3WideLength in rpc_payload_ch3.cpp): retail reaches MSVCRT for them, and the
-// loops below compute the same thing without dragging the _CRT_SECURE_NO_WARNINGS
-// switch into the project.
+// NUL search used by the original character creation codec.
 static unsigned int RpcWideLength(const wchar_t* Text) {
     unsigned int Length = 0;
     if (Text == nullptr) {
@@ -373,14 +369,19 @@ unsigned int RpcEncodeClientSaveGame(FPacketBase& Packet, unsigned char** Buffer
 
     FRpcMarshalStream Stream(Packet, *BufferHolder, Capacity);
     Stream.PutHeaderUnchecked(RpcPacketHeaderWord(Packet.PacketId));      // 06d9a831
-    if (!Stream.PutDword(Wire->DescriptionCount)) {                       // 06d9a875
+    const auto Count = Wire->Description.size();
+    if (Count > std::numeric_limits<unsigned int>::max() / 2u) {
+        return FRpcMarshalStream::kEncodeOverflow;
+    }
+    if (!Stream.PutDword(static_cast<unsigned int>(Count))) {
         return Stream.GetError();
     }
-    if (Wire->DescriptionCount != 0) {                                    // 06d9a88a
-        if (!Stream.PutBytes(Wire->Description,
-                             Wire->DescriptionCount * 2u)) {              // 06d9a8d3
-            return Stream.GetError();
-        }
+    if (Count > (Capacity - Stream.Length()) / 2u) {
+        return FRpcMarshalStream::kEncodeOverflow;
+    }
+    const auto Bytes = PortableUtf16::Bytes(Wire->Description);
+    if (!Stream.PutBytes(Bytes.data(), static_cast<unsigned int>(Bytes.size()))) {
+        return Stream.GetError();
     }
     *OutLength = Stream.Length();
     RpcRecordEncodedPacket(Packet.PacketId, Stream.Length());             // 06d9a914
@@ -396,17 +397,19 @@ unsigned int RpcDecodeClientSaveGame(FPacketBase& Packet, const unsigned char* B
     if (Stream.Failed()) {
         return Stream.GetError();
     }
-    if (!Stream.GetDword(Wire->DescriptionCount)) {                       // 06d9a9c1
+    unsigned int Count = 0;
+    if (!Stream.GetDword(Count)) {
         return Stream.GetError();
     }
-    if (Wire->DescriptionCount != 0) {                                    // 06d9a9c7
-        Wire->Description = static_cast<wchar_t*>(
-            ::operator new(Wire->DescriptionCount * 2u, std::nothrow));   // 06d9a9cd, bare
-        if (!Stream.GetBytes(Wire->Description,
-                             Wire->DescriptionCount * 2u)) {              // 06d9aa1f
-            return Stream.GetError();
-        }
+    if (Count > (Size - Stream.Length()) / 2u) {
+        return FRpcMarshalStream::kDecodeOverrun;
     }
+    const unsigned int ByteCount = Count * 2u;
+    std::string Bytes(ByteCount, '\0');
+    if (!Stream.GetBytes(Bytes.data(), ByteCount)) {
+        return Stream.GetError();
+    }
+    Wire->Description = PortableUtf16::ReadLE(Bytes.data(), Count);
     *OutLength = Stream.Length();
     RpcRecordDecodedPacket(Packet.PacketId, Stream.Length());             // 06d9aa61
     return 0;

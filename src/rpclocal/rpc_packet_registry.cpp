@@ -121,7 +121,7 @@ static_assert(sizeof(FRpcEquipListPacket) == 0x24u, "equipment-list packets are 
 static_assert(sizeof(FRpcCreateObjectPacket) == 0x20u,
               "the create-object header is the payload's first member, at +0x20");
 
-// The codec sees a fixed-width payload at the start of this native packet body.
+// The native packet body starts with the payload object the codec expects.
 template<typename TPayload, auto EncodePayload, auto DecodePayload>
 class FRpcValuePacket : public FPacketBase {
 protected:
@@ -2529,28 +2529,14 @@ static_assert(sizeof(FPacket_FLPACKET_CLIENT_GFSELECTOBJECT) == sizeof(FRpcDword
 // FLPACKET_CLIENT_SAVEGAME -- id 0x3001e, registered at 06d9f4a9.
 // Factory FUN_06da0000: operator new(0x228) + ctor FUN_06da0a60. Vtable .rdata:06db40a8 =
 // { 06d9ac90, 06d9a800, 06d9a950, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_CLIENT_SAVEGAME : public FPacketBase {
+using FRpcSaveGameBodyPacket = FRpcValuePacket<FPayloadClientSaveGame,
+    RpcEncodeClientSaveGame, RpcDecodeClientSaveGame>;
+
+class FPacket_FLPACKET_CLIENT_SAVEGAME : public FRpcSaveGameBodyPacket {
 public:
-    FPacket_FLPACKET_CLIENT_SAVEGAME() : FPacketBase(0x3001eu) {
-        RpcPacketStoreField(this, 0x20u, 1, 0u);   // 06da0a74
-    }
-    // FUN_06d9a7d0
-    ~FPacket_FLPACKET_CLIENT_SAVEGAME() override {
-        if (RpcPacketField<void*>(this, 0x220u) != nullptr) {   // 06d9a7d3..06d9a7e4
-            ::operator delete(RpcPacketField<void*>(this, 0x220u));
-        }
-    }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06d9a800
-        return RpcEncodeClientSaveGame(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06d9a950
-        return RpcDecodeClientSaveGame(*this, Buffer, Size, OutLength);
-    }
-    unsigned char Body[0x208];   // +0x20
+    FPacket_FLPACKET_CLIENT_SAVEGAME() : FRpcSaveGameBodyPacket(0x3001eu) {}
 };
-static_assert(sizeof(FPacket_FLPACKET_CLIENT_SAVEGAME) == 0x228u, "FLPACKET_CLIENT_SAVEGAME is operator new(0x228)");
+static_assert(sizeof(FPacket_FLPACKET_CLIENT_SAVEGAME) == sizeof(FRpcSaveGameBodyPacket));
 
 // FLPACKET_CLIENT_MINEASTEROID -- id 0x30020, registered at 06d9f4bf.
 // Factory FUN_06d9fd40: operator new(0x3c) + ctor FUN_06da0850. Vtable .rdata:06db5b84 =
