@@ -215,7 +215,9 @@ gls_workaround.
 
 FLSharp 0.9.2 (fixes for the dealer crash and the server filter, waypoint names, group relations,
 cursor, camera, light limit, etc.) and the new flplusplus keys (`touchpad_support`,
-`confine_cursor`, `vsync`, `max_fps`, `direct_ips`). Installer options not applied in the
+`confine_cursor`, `direct_ips`). VSync and an FPS limit are now exposed by the
+native launcher using DXVK presentation options, without importing plugin code.
+Installer options not applied in the
 installation (LevelRequirements, AdvWideHUD, SkippableCutscenes, TopDownTargetView,
 Windowed/Borderless, DoNotPauseOnAltTab) are candidates for runtime settings.
 

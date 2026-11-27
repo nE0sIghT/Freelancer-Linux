@@ -206,8 +206,15 @@ untouched string slots, non-text resources and all localized resource packs.
 No Windows resource compiler or resource DLL is installed. Deselecting the pack
 restores original files. The RDL is checked with the native parser; in-game text
 layout and appearance remain player acceptance.
-The anti-aliasing, anisotropic-filtering and log-level selectors persist their
-selections; warnings are the default verbosity.
+The anti-aliasing, anisotropic-filtering, VSync, FPS-limit and log-level
+selectors persist their selections; warnings are the default verbosity.
+VSync defaults to the game request; FPS 0 leaves the limiter disabled. The
+launcher uses the bundled DXVK presentation controls. Explicit `DXVK_CONFIG`,
+`DXVK_CONFIG_FILE`, or a `dxvk.conf` in the working directory takes priority and
+disables these two launcher controls. `FREELANCER_VSYNC` (-1/0/1) and
+`FREELANCER_MAX_FPS` (0..1000) override saved launcher values when DXVK is not
+configured separately. Compositor/driver presentation behavior is still subject
+to the desktop environment.
 
 Postprocessing offers Off, built-in CAS, and an adapted HD shader preset.
 The native i686 vkBasalt layer is bundled with its licenses. HD shader sources

@@ -16,7 +16,7 @@
 
 namespace {
 struct Launcher {
-    GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *anisotropy{}, *logging{}, *postprocessing{}, *status{};
+    GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *anisotropy{}, *logging{}, *postprocessing{}, *vsync{}, *frameLimit{}, *status{};
     GKeyFile* config = g_key_file_new();
     GSubprocess* installer = nullptr;
     GtkWidget *progress{}, *playButton{}, *installButton{}, *packsButton{};
@@ -309,6 +309,27 @@ std::filesystem::path shader_root() {
     return std::filesystem::absolute(std::filesystem::path(g_get_user_data_dir()) /
         "freelancer/graphics/hd-45145d95");
 }
+bool external_dxvk_config() {
+    return std::getenv("DXVK_CONFIG") || std::getenv("DXVK_CONFIG_FILE") ||
+        std::filesystem::is_regular_file("dxvk.conf");
+}
+int frame_limit(const char* value) {
+    if (!value || !*value) return 0;
+    char* end = nullptr;
+    const auto number = std::strtol(value, &end, 10);
+    return end && !*end && number >= 0 && number <= 1000 ? static_cast<int>(number) : 0;
+}
+void configure_presentation(Launcher& app) {
+    if (external_dxvk_config()) return;
+    const char* requestedSync = std::getenv("FREELANCER_VSYNC");
+    const std::string sync = requestedSync ? requestedSync : app.get("vsync", "-1");
+    const char* requestedLimit = std::getenv("FREELANCER_MAX_FPS");
+    const int limit = frame_limit(requestedLimit ? requestedLimit : app.get("max_fps", "0").c_str());
+    std::string configuration;
+    if (sync == "0" || sync == "1") configuration = "d3d9.presentInterval = " + sync + ";";
+    if (limit > 0) configuration += "dxvk.maxFrameRate = " + std::to_string(limit) + ";";
+    if (!configuration.empty()) setenv("DXVK_CONFIG", configuration.c_str(), 1);
+}
 bool configure_postprocessing(Launcher& app) {
     const auto choice = app.get("postprocessing", "off");
     if (choice == "off") return true;
@@ -367,6 +388,9 @@ void start(GtkButton*, gpointer opaque) {
     app.set("anisotropy", anisotropy ? anisotropy : "0");
     const gchar* logLevel = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.logging));
     app.set("log_level", logLevel ? logLevel : "warn");
+    const gchar* sync = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.vsync));
+    app.set("vsync", sync ? sync : "-1");
+    app.set("max_fps", std::to_string(gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(app.frameLimit))));
     if (app.postprocessing) {
         const gchar* post = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.postprocessing));
         app.set("postprocessing", post ? post : "off");
@@ -440,6 +464,7 @@ int play_saved(Launcher& app) {
         setenv("FREELANCER_MSAA", app.get("multisample", "0").c_str(), 1);
     if (!std::getenv("FREELANCER_ANISOTROPY"))
         setenv("FREELANCER_ANISOTROPY", saved_anisotropy(app).c_str(), 1);
+    configure_presentation(app);
     if (!configure_postprocessing(app)) return 1;
     g_key_file_free(app.config);
     return execute(app);
@@ -575,6 +600,28 @@ int main(int argc, char** argv) {
         explicitLogLevel ? "Overridden by FREELANCER_LOG_LEVEL in the environment." :
         "Engine log verbosity (FREELANCER_LOG_LEVEL).");
     row(box, "Logging", app.logging);
+    const bool externalPresentation = external_dxvk_config();
+    const char* explicitSync = std::getenv("FREELANCER_VSYNC");
+    app.vsync = gtk_combo_box_text_new();
+    gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.vsync), "-1", "Game default");
+    gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.vsync), "0", "Off");
+    gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.vsync), "1", "On");
+    if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.vsync),
+            explicitSync ? explicitSync : app.get("vsync", "-1").c_str()))
+        gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.vsync), "-1");
+    gtk_widget_set_sensitive(app.vsync, !externalPresentation && !explicitSync);
+    gtk_widget_set_tooltip_text(app.vsync, externalPresentation ?
+        "Controlled by your DXVK configuration." : "Vertical synchronization; Game default keeps the game's request.");
+    row(box, "VSync", app.vsync);
+    const char* explicitLimit = std::getenv("FREELANCER_MAX_FPS");
+    app.frameLimit = gtk_spin_button_new_with_range(0, 1000, 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(app.frameLimit),
+        frame_limit(explicitLimit ? explicitLimit : app.get("max_fps", "0").c_str()));
+    gtk_widget_set_sensitive(app.frameLimit, !externalPresentation && !explicitLimit);
+    gtk_widget_set_tooltip_text(app.frameLimit, externalPresentation ?
+        "Controlled by your DXVK configuration." : "Maximum frames per second; 0 disables the launcher limit.");
+    row(box, "FPS limit (0 = off)", app.frameLimit);
+
     const auto layerManifest = std::filesystem::path(app.executable).parent_path().parent_path() /
         "vulkan/explicit_layer.d/vkBasalt.json";
     if (std::filesystem::is_regular_file(layerManifest)) {
