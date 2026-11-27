@@ -185,8 +185,8 @@ public:
     // to the shared FUN_062d2090(this, P1, P2, P3) (see class comment); if
     // it returns false (retail's P1/P3-null check), returns false here too
     // with no further side effect. Otherwise calls IdleWatcher's own vtable
-    // slot 0 with args drawn from the now-populated OwnerContextPtr14/
-    // NavHelperPtr24 fields plus the raw incoming Param2 -- FULLPORT-DEFERRED
+    // slot 0 with args drawn from the now-populated OwnerContext/
+    // NavHelper fields plus the raw incoming Param2 -- FULLPORT-DEFERRED
     // (IdleWatcher's real class isn't identified, so this vcall cannot be
     // made safely; see .cpp for the exact retail arg order this pass traced).
     bool SetContext(void* Param1, void* Param2, void* Param3);
@@ -208,7 +208,7 @@ public:
     // real class isn't identified) then tail-calls the shared
     // FUN_062d20f0(this) with `this` UNCHANGED (the full IdleBehavior*, not
     // the sub-object) -- decomp-tracker item 1534. That function's own body
-    // reads BehaviorMgrPtr20 (+0x20), dereferences ITS +0xc field, and
+    // reads BehaviorMgrPtr (+0x20), dereferences ITS +0xc field, and
     // (if non-null) zeroes THAT target's +0x64 field, then clears Flag29
     // (+0x29). Item 1534 is marked `simplified` globally against a
     // DIFFERENT confirmed usage (CExternalEquip::HardpointName's StringCache
@@ -237,9 +237,9 @@ public:
     // (FUN_062cd600), 18 instructions. Confirmed 1:1 against both raw disasm
     // and Common.dll.c 103415-103425 (decomp-tracker item 1414, previously
     // tracked under an "unidentified mode class" placeholder name before
-    // this pass's RTTI identification). If OwnerContextPtr14 (+0x14) is
+    // this pass's RTTI identification). If OwnerContext (+0x14) is
     // null, sets UpdateResult10=3 (idle/no-target) and returns. Otherwise
-    // calls IdleWatcher's own vtable slot 1 with DeltaTime1c as its sole
+    // calls IdleWatcher's own vtable slot 1 with DeltaTime as its sole
     // argument (return value discarded, matching FormationBehavior's
     // EvaluateWatcher-shape precedent in common_behavior.h) and sets
     // UpdateResult10=1.
@@ -274,71 +274,11 @@ public:
     bool Slot10(void*) override { return RequestFlag(); }            // 10 LAB_062cd630
 
 public:
-    // ------------------------------------------------------------------
-    // Confirmed fields, in ascending absolute-offset order (own data starts
-    // right after the inherited vfptr @ +0x00 -- IdleBehavior derives
-    // directly from Behavior, no BaseFollowerBehavior fields in between, see
-    // class comment above for the RTTI proof). Everything else is Opaque
-    // padding. Struct is sized only to the smallest confirmed lower bound
-    // (0x2c + 0x14 = 0x40) -- NOT asserted via sizeof() the way
-    // FormationBehavior/DockBehavior are, since IdleWatcher's own true size
-    // is not independently confirmed (see class comment).
-    // ------------------------------------------------------------------
-    int TypeId;  // +0x04. The type id retail's shared base ctor FUN_062d2020 parks here, taken
-                 // from this class's own ctor argument -- see Behavior::GetTypeId() (common_behavior.h)
-                 // for the twenty-one-factory evidence.
-    unsigned CachedHandle08;  // retyped 2026-09-16: this is IObjInspect::get_id()'s result,
-                              // an object id, not a handle. Retail slot 8 is `?get_id@IObjInspectImpl@@UBE?BIXZ`.      // +0x08. Set by SetContext() from
-                               // `Param1->vtbl[0x20](Param1)` (via the shared
-                               // FUN_062d2090) -- same role/offset as
-                               // DockBehaviorFields::CachedHandle08.
-    int ModeSelector0xc;       // +0x0c. Written by ResetTickState() (=1) and
-                               // SetModeFromFlags() (1 or 3) -- same
-                               // role/offset as DockBehaviorFields::ModeSelector0xc.
-    int UpdateResult10;        // +0x10. Update()'s own tri-state result
-                               // (1=active/3=idle) and ResetTickState()'s
-                               // own write (=1) -- same role/offset as
-                               // DockBehaviorFields::UpdateResult10.
-    void* OwnerContextPtr14;   // +0x14. Set by SetContext() (Param1); null-checked by
+
                                // Update(). Same role/offset as
                                // BaseFollowerBehavior::OwnerContext /
-                               // DockBehaviorFields::ThreatSourcePtr14.
-    unsigned char Opaque18[0x1c - 0x18];
-    float DeltaTime1c;         // +0x1c. Zeroed by ResetTickState(); passed to
-                               // IdleWatcher's Evaluate(dt) call in Update().
-                               // Same role/offset as
-                               // BaseFollowerBehavior::DeltaTime.
-    // +0x20. Set by SetContext() (Param2); read (and its own +0xc field dereferenced) by the
-    // shared FUN_062d20f0 Disengage() tail-calls. Same role/offset as
-    // BaseFollowerBehavior::BehaviorMgrPtr / DockBehaviorFields::Field20.
-    //
-    // LEFT `void*` DELIBERATELY. SEARCHED AND NOT FOUND, 2026-09-17
-    // (claude:common-behavior-fields) -- a recorded negative result, not an unexamined field.
-    // The lead is real (TrailBehavior's own +0x20 is PROVEN `IBehaviorManager*` at
-    // .text:062cb094-062cb097, `MOV ECX,[EBP+0x20]` into
-    // `CALL IBehaviorManager::get_camera_level_status`; FaceBehavior, GotoBehavior,
-    // GuideBehavior and DelayBehavior were typed this same pass from their own such sites),
-    // but the shared writer FUN_062d2090 has fourteen SetContext() callers and so cannot carry
-    // a type across. Every instruction of IdleBehavior's own methods (.text:062cd530 ctor,
-    // 062cd590 SetContext, 062cd5d0 ResetTickState, 062cd5e0 Disengage, 062cd600 Update,
-    // 062cd630 RequestFlag -- .text:062cd530..062cd640) was scanned for `[reg + 0x20]` in any
-    // form. There is not a single one. Note also that Disengage()'s own FUN_062d20f0 address is
-    // ICF-shared with DelayBehavior's slot 4, which proves nothing about the receiver.
-    // WHAT WOULD CLOSE IT: a site that loads +0x20 into ECX ahead of a call, or walks it to a
-    // confirmed IBehaviorManager offset (+0x08 Sys, +0xc0 CurrentBehaviorIndex, +0xc4,
-    // +0x110 ContentCbPtr, +0x118/+0x11c, +0x164 TurnSensitivity, +0x174 dispatch table).
-    void* BehaviorMgrPtr20;
-    SystemManager* NavHelperPtr24; // +0x24. Set by SetContext() (Param3). Same
-                               // role/offset as BaseFollowerBehavior::NavHelper /
-                               // DockBehaviorFields::Field24.
-    unsigned char Flags28;     // +0x28. Bit 0x1 cleared by ResetTickState();
-                               // bit 0x2 set by RequestFlag(). Same role/offset
-                               // as BaseFollowerBehavior::Flags28 /
-                               // DockBehaviorFields::Flags28.
-    unsigned char Flag29;      // +0x29. Read by SetModeFromFlags(); cleared by
-                               // Disengage()'s FUN_062d20f0 tail-call. Same
-                               // role/offset as DockBehaviorFields::Flag29.
-    unsigned char Pad2a[0x2c - 0x2a]; // +0x2a, alignment only (identical shape to
+                               // DockBehaviorFields::OwnerContext.
+
                                // DockBehaviorFields::Pad2a).
 
     IdleIdea Watcher2c;        // +0x2c. IDENTIFIED 2026-10-08: an IdleIdea (common_idea.h;
@@ -354,15 +294,15 @@ public:
                                // sizeof(IdleBehavior) as a result.
 };
 
-static_assert(offsetof(IdleBehavior, CachedHandle08) == 0x08, "IdleBehavior::CachedHandle08 offset");
-static_assert(offsetof(IdleBehavior, ModeSelector0xc) == 0x0c, "IdleBehavior::ModeSelector0xc offset");
-static_assert(offsetof(IdleBehavior, UpdateResult10) == 0x10, "IdleBehavior::UpdateResult10 offset");
-static_assert(offsetof(IdleBehavior, OwnerContextPtr14) == 0x14, "IdleBehavior::OwnerContextPtr14 offset");
-static_assert(offsetof(IdleBehavior, DeltaTime1c) == 0x1c, "IdleBehavior::DeltaTime1c offset");
-static_assert(offsetof(IdleBehavior, BehaviorMgrPtr20) == 0x20, "IdleBehavior::BehaviorMgrPtr20 offset");
-static_assert(offsetof(IdleBehavior, NavHelperPtr24) == 0x24, "IdleBehavior::NavHelperPtr24 offset");
-static_assert(offsetof(IdleBehavior, Flags28) == 0x28, "IdleBehavior::Flags28 offset");
-static_assert(offsetof(IdleBehavior, Flag29) == 0x29, "IdleBehavior::Flag29 offset");
+static_assert(offsetof(IdleBehavior, CachedHandle08) == (sizeof(void*) == 4 ? 0x08 : 0x0c), "IdleBehavior::CachedHandle08 offset");
+static_assert(offsetof(IdleBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "IdleBehavior::ModeSelector0xc offset");
+static_assert(offsetof(IdleBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "IdleBehavior::UpdateResult10 offset");
+static_assert(offsetof(IdleBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "IdleBehavior::OwnerContext offset");
+static_assert(offsetof(IdleBehavior, DeltaTime) == (sizeof(void*) == 4 ? 0x1c : 0x28), "IdleBehavior::DeltaTime offset");
+static_assert(offsetof(IdleBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "IdleBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(IdleBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "IdleBehavior::NavHelper offset");
+static_assert(offsetof(IdleBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "IdleBehavior::Flags28 offset");
+static_assert(offsetof(IdleBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "IdleBehavior::Flag29 offset");
 static_assert(offsetof(IdleBehavior, Watcher2c) == 0x2c, "IdleBehavior::Watcher2c offset");
 
 // Retail object size, read off the factory body that allocates this class (`PUSH 0x40`

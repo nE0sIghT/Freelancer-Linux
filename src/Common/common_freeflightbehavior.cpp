@@ -47,15 +47,15 @@ void FreeFlightBehavior::Slot3()
     // 062c6f2b-062c6f3b: `PUSH 0x3` is SetCruiseLock's second argument; the CALL in between is
     // the ICF fold named EquipDesc::get_temporary (`MOV AL,[ECX+0x18]; RET`) on NavHelper+0x18,
     // i.e. ThrustManager::bAutoAvoidance. EAX's upper bytes are 0 (FUN_062d88b0 left EAX = 2).
-    SystemManager* const Sys = NavHelperPtr24;
+    SystemManager* const Sys = NavHelper;
     SetCruiseLock(Sys->Thrust.bAutoAvoidance, 3);                   // 062c6f3b FUN_062d21d0
     Field2f4 = 1;                                                   // 062c6f40
     Flag2ea = 1;                                                    // 062c6f4a
     Field2d8 = 0.0f;                                                // 062c6f51
     Field2dc = 0.0f;                                                // 062c6f57
     Field2e0 = 0.0f;                                                // 062c6f5d
-    ObjInspectOf(OwnerContextPtr14)->get_throttle(Field2e4);        // 062c6f6f +0x4c
-    ObjInspectOf(OwnerContextPtr14)->is_cruise_active(reinterpret_cast<bool&>(Flag2e8)); // +0x60
+    ObjInspectOf(OwnerContext)->get_throttle(Field2e4);        // 062c6f6f +0x4c
+    ObjInspectOf(OwnerContext)->is_cruise_active(reinterpret_cast<bool&>(Flag2e8)); // +0x60
     // 062c6f81-062c6f9f: FCOMP 0.0f with TEST AH,0x5 + JP -> >= 0 or unordered keeps the
     // throttle and clears Flag2ec; strictly negative -> 1.0f and Flag2ec = 1.
     if (Field2e4 < 0.0f)

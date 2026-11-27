@@ -37,7 +37,6 @@
 
 // FUN_062fd620 forwards its own type-id argument to FUN_062d2020 at .text:062fd644.
 GotoBehaviorFields::GotoBehaviorFields(int InTypeId)
-    : TypeId(InTypeId)
 {
     ConstructBase(InTypeId);   // FUN_062d2020 -- Behavior's own field initialisation
 }
@@ -943,10 +942,10 @@ bool GotoBehavior::SetContext(void* Owner, void* Manager, void* Sys)
     if (bBound)
     {
         Flag367 = 1;                                                // 062fd8c3
-        SubObjectA.SetContext(OwnerContextPtr14, NavHelperPtr24, Manager);   // 062fd8ca
+        SubObjectA.SetContext(OwnerContext, NavHelper, Manager);   // 062fd8ca
         SubObjectA.SetEnabled(Flag367);                             // 062fd8d7 (raw byte)
-        SubObjectB.SetContext(OwnerContextPtr14, NavHelperPtr24, Manager);   // 062fd8f1
-        SubObjectC.SetContext(OwnerContextPtr14, NavHelperPtr24, Manager);   // 062fd908
+        SubObjectB.SetContext(OwnerContext, NavHelper, Manager);   // 062fd8f1
+        SubObjectC.SetContext(OwnerContext, NavHelper, Manager);   // 062fd908
     }
     return bBound;
 }
@@ -959,7 +958,7 @@ void GotoBehavior::Slot3()
     // 062fd933-062fd93c: OwnerContext->is_cruise_active(Flag368) (+0x60). Retail does not
     // clear Flag368 first (the old port did).
     int const CruiseResult =
-        ObjInspectOf(OwnerContextPtr14)->is_cruise_active(reinterpret_cast<bool&>(Flag368));
+        ObjInspectOf(OwnerContext)->is_cruise_active(reinterpret_cast<bool&>(Flag368));
     // 062fd93f-062fd953: mode 2 only when the flag came back set AND the call returned 0.
     SubObjectA.SetMode((Flag368 != 0 && CruiseResult == 0) ? 2 : 0);    // FUN_062d5980
     Flag365 = 1;                                                    // 062fd95f
@@ -971,7 +970,7 @@ void GotoBehavior::Slot3()
     SetCruiseLock(1, 3);                                            // 062fd992 FUN_062d21d0
     // 062fd997-062fd9b9: SystemManager::ExternalIface (+0x14fc+0x84) is_player() -> this
     // object's own slot 14 (vtable +0x38) with true.
-    SystemManager* const Sys = static_cast<SystemManager*>(NavHelperPtr24);
+    SystemManager* const Sys = static_cast<SystemManager*>(NavHelper);
     if (Sys->SelfTarget.Iface->is_player())
         set_cruise(true);
 }
@@ -982,12 +981,12 @@ void GotoBehavior::Slot4()
     SubObjectB.Commit();                                            // 062fd9cf vtbl+0x10
     // 062fd9d2-062fd9fd: ExternalIface->is_player() and goto kind 0 -> MoveIdea::SetField44(2)
     // (FUN_062d88b0).
-    SystemManager* const Sys = static_cast<SystemManager*>(NavHelperPtr24);
+    SystemManager* const Sys = static_cast<SystemManager*>(NavHelper);
     if (Sys->SelfTarget.Iface->is_player() && Field2f4 == 0)
         SubObjectA.SetField44(2);
     SubObjectA.Commit();                                            // 062fda08 vtbl+0x10
     // 062fda0b-062fda13: FUN_062e9030(NavHelper + 0x18, 0). The old port dropped this call.
-    ((SystemManager*)NavHelperPtr24)->Thrust.SetStrafeDir(StrafeNone);
+    ((SystemManager*)NavHelper)->Thrust.SetStrafeDir(StrafeNone);
     Behavior::Slot4();                                              // 062fda1b JMP FUN_062d20f0
 }
 
@@ -1010,7 +1009,7 @@ int GotoBehavior::Slot5(float Value)
 EvaluateResult GotoBehavior::evaluate(unsigned int Context)
 {
     (void)Context;
-    IObjInspect const* const Owner = ObjInspectOf(OwnerContextPtr14);
+    IObjInspect const* const Owner = ObjInspectOf(OwnerContext);
     IObjRW* Target = nullptr;                                       // 062fda6d
     Owner->get_target(Target);                                      // 062fda78 +0x74
     if (Target == nullptr)
@@ -1125,14 +1124,14 @@ int GotoBehavior::Update()
     }
 
     // 062fdba0-062fdbad -> LAB_062fe646: no owner, or not engaged, finishes with 3.
-    if (OwnerContextPtr14 == nullptr || (Flags28 & 0x2) == 0)
+    if (OwnerContext == nullptr || (Flags28 & 0x2) == 0)
     {
         UpdateResult10 = 3;
         return 3;
     }
 
-    IObjInspect const* const Owner = ObjInspectOf(OwnerContextPtr14);
-    SystemManager* const Sys = static_cast<SystemManager*>(NavHelperPtr24);
+    IObjInspect const* const Owner = ObjInspectOf(OwnerContext);
+    SystemManager* const Sys = static_cast<SystemManager*>(NavHelper);
     FAiTarget* const Elem = &Sys->SelfTarget;
 
     // 062fdbb3-062fdbc8: Owner->is_cruise_active (slot +0x60) into E+0x13, which nothing reads.
@@ -1214,7 +1213,7 @@ int GotoBehavior::Update()
                 Flag368 = 0;
                 Slot4();
                 Flags28 = static_cast<unsigned char>(Flags28 & 0xfd);
-                BehaviorMgrPtr20->SetDirectiveResult(2, 0);
+                BehaviorMgrPtr->SetDirectiveResult(2, 0);
                 UpdateResult10 = 2;
                 return 2;
             }
@@ -1239,18 +1238,18 @@ int GotoBehavior::Update()
             Flags28 = static_cast<unsigned char>(Flags28 | 0x1);
             Slot4();
             Flags28 = static_cast<unsigned char>(Flags28 & 0xfd);
-            BehaviorMgrPtr20->SetDirectiveResult(2, 2);
+            BehaviorMgrPtr->SetDirectiveResult(2, 2);
 
             // 062fde7e-062fdea5: for the player, IObjAffect slot +0x6c (3, 0) on the owner.
             if (Elem->Iface->is_player())
-                ObjAffectOf(OwnerContextPtr14)->slot_6c(3, 0);
+                ObjAffectOf(OwnerContext)->slot_6c(3, 0);
 
             // LAB_062fdea8.
             Flags28 = static_cast<unsigned char>(Flags28 | 0x1);
             Flag368 = 0;
             Slot4();
             Flags28 = static_cast<unsigned char>(Flags28 & 0xfd);
-            BehaviorMgrPtr20->SetDirectiveResult(2, 2);
+            BehaviorMgrPtr->SetDirectiveResult(2, 2);
             UpdateResult10 = Result;
             return Result;
         }
@@ -1264,12 +1263,12 @@ int GotoBehavior::Update()
             Vector const Velocity = GotoWatchedObject(Watcher310)->get_velocity();
             if (LengthSquaredXyz(Velocity) > 25.0)
             {
-                ObjAffectOf(OwnerContextPtr14)->slot_6c(2, 0);
+                ObjAffectOf(OwnerContext)->slot_6c(2, 0);
                 Flags28 = static_cast<unsigned char>(Flags28 | 0x1);
                 Flag368 = 0;
                 Slot4();
                 Flags28 = static_cast<unsigned char>(Flags28 & 0xfd);
-                BehaviorMgrPtr20->SetDirectiveResult(2, 2);
+                BehaviorMgrPtr->SetDirectiveResult(2, 2);
                 // 062fdf80-062fdf8c: `MOV [ESI+0x10],EBP; MOV EAX,EBP` -- 3.
                 UpdateResult10 = Result;
                 return Result;
@@ -1298,7 +1297,7 @@ int GotoBehavior::Update()
                 Flag368 = 0;
                 Slot4();
                 Flags28 = static_cast<unsigned char>(Flags28 & 0xfd);
-                BehaviorMgrPtr20->SetDirectiveResult(2, 0);
+                BehaviorMgrPtr->SetDirectiveResult(2, 0);
                 UpdateResult10 = 2;
                 return 2;
             }
@@ -1313,8 +1312,8 @@ int GotoBehavior::Update()
 
     // LAB_062fe0d3: FUN_062c2af0 / FUN_062c2d90 on the proximity watcher at +0x370.
     unsigned char* const ProxWatcher = reinterpret_cast<unsigned char*>(&Watcher370);
-    ProxWatcherRecomputeZoneFlags(ProxWatcher, NavHelperPtr24, Field2f8);
-    ProxWatcherNotifyZoneChange(ProxWatcher, NavHelperPtr24, BehaviorMgrPtr20, Field2f8);
+    ProxWatcherRecomputeZoneFlags(ProxWatcher, NavHelper, Field2f8);
+    ProxWatcherNotifyZoneChange(ProxWatcher, NavHelper, BehaviorMgrPtr, Field2f8);
 
     if (Field2f4 == 2)
     {
@@ -1329,13 +1328,13 @@ int GotoBehavior::Update()
             // float`); when Owner's get_speed(Throttle, engine) (FUN_062e5af0) is strictly
             // greater (`TEST AH,0x41; JNZ`), FUN_062da4e0 with that cap.
             Clearance = static_cast<float>(
-                ProxWatcherComputeSpeedCap(ProxWatcher, OwnerContextPtr14, NavHelperPtr24, 1, Field360));
+                ProxWatcherComputeSpeedCap(ProxWatcher, OwnerContext, NavHelper, 1, Field360));
             if (Behavior_InvokeManagerSlotD8(Owner, Throttle, ThrustEquipEngine) > Clearance)
                 SubObjectC.SetThrottleScale(Clearance);
         }
 
         // LAB_062fe19c: SplineMoveIdea::Update (slot 1) with the tick delta.
-        int const SplineResult = SubObjectC.Update(DeltaTime1c);
+        int const SplineResult = SubObjectC.Update(DeltaTime);
         if (SplineResult == 0)
         {
             // LAB_062fe544.
@@ -1388,8 +1387,8 @@ int GotoBehavior::Update()
         {
             bCruise = Flag364;
         }
-        if (bCruise != 0 && BehaviorMgrPtr20->Pathfind != nullptr)
-            bCruise = BehaviorMgrPtr20->Pathfind->IsCruiseUnobstructed() ? 1 : 0;
+        if (bCruise != 0 && BehaviorMgrPtr->Pathfind != nullptr)
+            bCruise = BehaviorMgrPtr->Pathfind->IsCruiseUnobstructed() ? 1 : 0;
         if (Flag36a != 0)
             bCruise = 1;
         if (Flag36b != 0)
@@ -1463,7 +1462,7 @@ int GotoBehavior::Update()
         if (GotoWatchedObject(Watcher370) != nullptr)
         {
             Clearance = static_cast<float>(ProxWatcherComputeSpeedCap(
-                ProxWatcher, OwnerContextPtr14, NavHelperPtr24, Flag368 != 0 ? 4 : 1, Field360));
+                ProxWatcher, OwnerContext, NavHelper, Flag368 != 0 ? 4 : 1, Field360));
             ThrustEquipType const QueryType =
                 (Flag368 != 0 && bTargetCruise != 0) ? ThrustEquipCruise : ThrustEquipEngine;
             if (Behavior_InvokeManagerSlotD8(Owner, Throttle, QueryType) > Clearance)
@@ -1471,7 +1470,7 @@ int GotoBehavior::Update()
         }
 
         // LAB_062fe4b0: FaceIdea::Update (slot 1) with the tick delta, kept in EBX.
-        int const FaceResult = SubObjectB.Update(DeltaTime1c);
+        int const FaceResult = SubObjectB.Update(DeltaTime);
 
         // 062fe4bd-062fe53d: for the player, Flag2ec engages the cruise gate with -1.0f
         // (FUN_062e89a0) and Flag2e9 clear drops the registration flag (FUN_062e91d0) -- both
@@ -1496,7 +1495,7 @@ int GotoBehavior::Update()
         {
             // LAB_062fe51d.
             SubObjectA.SetScale40(Throttle);
-            Index = static_cast<unsigned int>(SubObjectA.Update(DeltaTime1c));
+            Index = static_cast<unsigned int>(SubObjectA.Update(DeltaTime));
         }
 
         // 062fe534-062fe53d: `CMP EDI,3; JA LAB_062fe5ea` (Result still 3), then the
@@ -1544,9 +1543,9 @@ int GotoBehavior::Update()
     Slot4();
     Flags28 = static_cast<unsigned char>(Flags28 & 0xfd);
     if (Result == 2)
-        BehaviorMgrPtr20->SetDirectiveResult(2, 0);
+        BehaviorMgrPtr->SetDirectiveResult(2, 0);
     else
-        BehaviorMgrPtr20->SetDirectiveResult(2, 2);
+        BehaviorMgrPtr->SetDirectiveResult(2, 2);
     UpdateResult10 = Result;
     return Result;
 }
@@ -1568,7 +1567,7 @@ bool GotoBehavior::Slot10(void* DirectiveOp)
     // 062fe682-062fe68f: REP MOVSD of 0x1c dwords, the whole op (vptr included) -> GotoOp.
     std::memcpy(static_cast<void*>(&GotoOp), DirectiveOp, sizeof(GotoOp));
     pub::AI::DirectiveGotoOp const& Op = *static_cast<pub::AI::DirectiveGotoOp const*>(DirectiveOp);
-    SystemManagerTimerTable const* const ObjDb = &static_cast<SystemManager*>(NavHelperPtr24)->Timers;
+    SystemManagerTimerTable const* const ObjDb = &static_cast<SystemManager*>(NavHelper)->Timers;
     Field2f4 = Op.Field_0C;                                         // 062fe699
 
     switch (Op.Field_0C)
@@ -1617,7 +1616,7 @@ bool GotoBehavior::Slot10(void* DirectiveOp)
     // (FUN_062e5b70, slot 0xd4) of that speed; less-or-equal -> 1.0f. (The old port had the
     // two arms swapped and never made the call.)
     if (!(static_cast<double>(Op.Field_54) <= 1.0e-5))
-        Field360 = Behavior_InvokeManagerSlotD4(ObjInspectOf(OwnerContextPtr14), Op.Field_54,
+        Field360 = Behavior_InvokeManagerSlotD4(ObjInspectOf(OwnerContext), Op.Field_54,
                                                 IObject::ThrustEquipEngine);   // PUSH 0x1
     else
         Field360 = 1.0f;                                            // 062fe83e
@@ -1643,7 +1642,7 @@ bool GotoBehavior::Slot10(void* DirectiveOp)
         ProxFar = Op.Field_64;
         ProxRatio = *reinterpret_cast<float const*>(&Op.Field_68);
     }
-    ProxWatcherInit(reinterpret_cast<unsigned char*>(&Watcher370), NavHelperPtr24, ProxTarget,
+    ProxWatcherInit(reinterpret_cast<unsigned char*>(&Watcher370), NavHelper, ProxTarget,
                     ProxNear, ProxFar, ProxRatio);                  // 062fe91b FUN_062c29f0
 
     Flags28 = static_cast<unsigned char>(Flags28 | 0x2);            // 062fe925
@@ -1705,7 +1704,7 @@ void GotoBehavior::set_direction(Vector const& Dir)
     Field2dc = -Dir.x;                                              // 062fe9d1-062fe9de
     // 062fe9e4-062fea16: factor kept on the FPU; FCOM double 0.0 with TEST AH,0x41 + JNZ ->
     // only a strictly positive factor scales; FDIVR gives 1/factor, each product FSTP dword.
-    double const Factor = BehaviorMgrPtr20->get_turn_sensitivity_factor();
+    double const Factor = BehaviorMgrPtr->get_turn_sensitivity_factor();
     if (Factor > 0.0)
     {
         double const InvFactor = 1.0 / Factor;
@@ -1739,7 +1738,7 @@ void GotoBehavior::set_cruise(bool bOn)
         Field2e4 = Field360;                                        // 062feb3a
     // 062feb40-062feb48: ThrustManager::engage_cruise(NavHelper + 0x18, false). The old port
     // dropped this call as "ThrustManager not ported"; it is (common_systemmanager.h).
-    static_cast<SystemManager*>(NavHelperPtr24)->Thrust.engage_cruise(false);
+    static_cast<SystemManager*>(NavHelper)->Thrust.engage_cruise(false);
     Flag2e8 = 0;                                                    // 062feb4d
     Flag2e9 = 1;                                                    // 062feb53
 }

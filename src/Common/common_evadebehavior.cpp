@@ -59,18 +59,6 @@ namespace
 // ----------------------------------------------------------------------------
 EvadeBehavior::EvadeBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , OwnerContext(nullptr)
-    , Opaque18{}
-    , DeltaTime(0.0f)
-    , BehaviorMgrPtr(nullptr)
-    , NavHelper(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , Mode2c(0)                  // 062c7836
     , Dodge()                    // 062c77c1 FUN_062d77d0
     , BreakAway()                // 062c77d1 FUN_062d8970

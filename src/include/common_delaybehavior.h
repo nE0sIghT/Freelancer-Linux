@@ -95,10 +95,10 @@ public:
     // (LAB_062d0a70), 31 instructions. Calls the shared Behavior-family
     // context initializer FUN_062d2090(this, P1, P2, P3) (see
     // common_cruisebehavior.cpp's SetContext for the fully-traced shared
-    // body: null-checks P1/P3, writes CachedHandle08/OwnerContextPtr14/
-    // NavHelperPtr24/BehaviorMgrPtr20). If it fails, returns false
+    // body: null-checks P1/P3, writes CachedHandle08/OwnerContext/
+    // NavHelper/BehaviorMgrPtr). If it fails, returns false
     // immediately. Otherwise calls Watcher2c's own vtable slot 0 with args
-    // (OwnerContextPtr14, NavHelperPtr24, Param2) -- the EXACT SAME call
+    // (OwnerContext, NavHelper, Param2) -- the EXACT SAME call
     // shape IdleBehavior::SetContext() documents (FULLPORT-DEFERRED, the
     // Watcher sub-object's real class isn't identified) -- then zeroes
     // Field40 and Field44 (the delay-timer pair, see field comments below).
@@ -119,9 +119,9 @@ public:
     // FULLPORT-DEFERRED -- Watcher2c's class really is unidentified).
     // 2026-09-17 (claude:common-behavior-fields): the shared FUN_062d20f0(this)
     // tail is now ported IN FULL, not reduced to its Flag29 clear. Retail
-    // (Common.dll.txt 210752-210761) reads BehaviorMgrPtr20->+0x0c and, when
+    // (Common.dll.txt 210752-210761) reads BehaviorMgrPtr->+0x0c and, when
     // non-null, zeroes THAT object's +0x64 before clearing Flag29. The old
-    // "BehaviorMgrPtr20's pointee class isn't identified" excuse is dead: it is
+    // "BehaviorMgrPtr's pointee class isn't identified" excuse is dead: it is
     // an IBehaviorManager (see the field), and +0x0c is that class's own
     // Pathfind (PathfindManager*) pointer -- the NAMED symbol
     // `IBehaviorManager::update_current_behavior_cruise` loads it at
@@ -138,15 +138,15 @@ public:
     // Own vtable slot 7 (offset 0x1c). Common.dll.txt 208050-208081
     // (FUN_062d0ae0), 30 instructions, fully self-contained except one
     // deferred Watcher call.
-    //   if (OwnerContextPtr14 == nullptr) { UpdateResult10 = 3; return 3; }
-    //   Watcher2c.vtbl[1](DeltaTime1c);   // Evaluate-shaped, FULLPORT-DEFERRED
-    //   Field44 += DeltaTime1c;
+    //   if (OwnerContext == nullptr) { UpdateResult10 = 3; return 3; }
+    //   Watcher2c.vtbl[1](DeltaTime);   // Evaluate-shaped, FULLPORT-DEFERRED
+    //   Field44 += DeltaTime;
     //   // FCOMP Field44 (post-add) against Field40; the notify branch below
     //   // is taken when Field44 is STRICTLY GREATER than Field40 (raw
     //   // FNSTSW/TEST AH,0x41 polarity, re-verified this pass)
     //   if (Field44 > Field40) {
     //       Field44 = <float bit-pattern 0xccbebc20>;  // fixed sentinel/reset value
-    //       NotifyBehaviorDone(BehaviorMgrPtr20, 0x14, 0); // FUN_062d29a0, FULLPORT-DEFERRED,
+    //       NotifyBehaviorDone(BehaviorMgrPtr, 0x14, 0); // FUN_062d29a0, FULLPORT-DEFERRED,
     //                                                       // same shared helper LaunchBehavior::
     //                                                       // Disengage() documents (common_launchbehavior.h)
     //   }
@@ -183,57 +183,6 @@ public:
     bool Slot10(void* DirectiveOp) override { return ApplyDirective(DirectiveOp); } // 10
 
 public:
-    // ------------------------------------------------------------------
-    // Confirmed fields, ascending absolute-offset order. Same shared
-    // context-prefix shape as IdleBehavior (own data starts right after the
-    // inherited vfptr @ +0x00 -- DelayBehavior derives directly from
-    // Behavior, single inheritance, confirmed via RTTI above), plus one
-    // embedded Watcher sub-object and two DelayBehavior-specific float
-    // fields past it. Struct sized only to the smallest confirmed lower
-    // bound (0x2c + 0x14 + 0x08 = 0x48) -- NOT asserted via sizeof() since
-    // Watcher2c's own true size is not independently confirmed (see
-    // IdleBehavior's identical caveat).
-    // ------------------------------------------------------------------
-    int TypeId;  // +0x04. The type id retail's shared base ctor FUN_062d2020 parks here, taken
-                 // from this class's own ctor argument -- see Behavior::GetTypeId() (common_behavior.h)
-                 // for the twenty-one-factory evidence.
-    unsigned CachedHandle08;  // retyped 2026-09-16: this is IObjInspect::get_id()'s result,
-                              // an object id, not a handle. Retail slot 8 is `?get_id@IObjInspectImpl@@UBE?BIXZ`.      // +0x08. Set by SetContext() from `Param1->vtbl[0x20](Param1)`
-                               // (via the shared FUN_062d2090) -- same role/offset as
-                               // IdleBehavior::CachedHandle08.
-    int ModeSelector0xc;       // +0x0c. Written by ResetTickState() (=1) and
-                               // SetModeFromFlags() (1 or 3).
-    int UpdateResult10;        // +0x10. Update()'s own tri-state result (1=active/3=idle)
-                               // and ResetTickState()'s own write (=1).
-    void* OwnerContextPtr14;   // +0x14. Set by SetContext() (Param1); null-checked by Update().
-    unsigned char Opaque18[0x1c - 0x18];
-    float DeltaTime1c;         // +0x1c. Passed to Watcher2c's Evaluate(dt) call and
-                               // accumulated into Field44 by Update().
-    // +0x20. Set by SetContext() (Param2); read by Disengage()'s shared FUN_062d20f0 tail-call
-    // and by Update()'s NotifyBehaviorDone() call.
-    // TYPED 2026-09-17 (claude:common-behavior-fields) from DelayBehavior's OWN call site, not
-    // by carrying a sibling's proof across: Update() at .text:062d0b14 does
-    // `MOV ECX,dword ptr [ESI + 0x20]` (ESI is `this`, set at .text:062d0ae1) and four
-    // instructions later `CALL FUN_062d29a0` -- the field goes straight into ECX as a
-    // __thiscall receiver. FUN_062d29a0's whole body writes +0x118 and +0x11c, which is
-    // exactly the pair IBehaviorManager writes on its OWN `this` inside its per-tick behavior
-    // switch (.text:062d2ea9 `MOV dword ptr [ESI+0x118],0x2` / .text:062d2eb3
-    // `MOV dword ptr [ESI+0x11c],EAX`, in a function whose ESI is proved IBehaviorManager by
-    // its reads of +0xc0, +0xc4 and the +0x174 dispatch table -- all three named by exported
-    // IBehaviorManager symbols). FUN_062d29a0 also sits inside the contiguous run of named
-    // IBehaviorManager methods (between `set_state_graph` @062d28b0 and `get_scan_response`
-    // @062d2b00), so the surviving /OPT:ICF copy is the IBehaviorManager one.
-    // Cross-checked: GuideBehavior reaches the SAME FUN_062d29a0 off its own +0x20 and ALSO
-    // reaches FUN_062d2a70 off it, whose prologue reads +0x08 and +0xc0 the way the named
-    // symbols `get_scan_response` / `update_current_behavior_throttle` do.
-    // The shared writer FUN_062d2090 was deliberately NOT used as evidence (fourteen callers).
-    IBehaviorManager* BehaviorMgrPtr20;
-    SystemManager* NavHelperPtr24; // +0x24. Set by SetContext() (Param3).
-    unsigned char Flags28;     // +0x28. Bit 0x1 cleared by ResetTickState(); bit 0x2 set by
-                               // ApplyDirective(). Not otherwise read by anything this pass ported.
-    unsigned char Flag29;      // +0x29. Read by SetModeFromFlags(); cleared by Disengage()'s
-                               // shared FUN_062d20f0 effect.
-    unsigned char Pad2a[0x2c - 0x2a];
 
     IdleIdea Watcher2c;        // +0x2c. IdleIdea (common_idea.h; ctor FUN_062d9b10 at
                                // .text:062d0a42), identified 2026-10-08, 0x14 bytes.
@@ -241,20 +190,20 @@ public:
                                // ApplyDirective(); compared (FCOMP) against Field44 in Update().
     float Field44;             // +0x44. Zeroed by SetContext()/ResetTickState(); ALSO set to
                                // Param->Field_0c by ApplyDirective() (see ApplyDirective()'s
-                               // own comment); accumulated (+= DeltaTime1c) by Update(), and
+                               // own comment); accumulated (+= DeltaTime) by Update(), and
                                // reset to a fixed sentinel bit-pattern (0xccbebc20) once it
                                // exceeds Field40.
 };
 
-static_assert(offsetof(DelayBehavior, CachedHandle08) == 0x08, "DelayBehavior::CachedHandle08 offset");
-static_assert(offsetof(DelayBehavior, ModeSelector0xc) == 0x0c, "DelayBehavior::ModeSelector0xc offset");
-static_assert(offsetof(DelayBehavior, UpdateResult10) == 0x10, "DelayBehavior::UpdateResult10 offset");
-static_assert(offsetof(DelayBehavior, OwnerContextPtr14) == 0x14, "DelayBehavior::OwnerContextPtr14 offset");
-static_assert(offsetof(DelayBehavior, DeltaTime1c) == 0x1c, "DelayBehavior::DeltaTime1c offset");
-static_assert(offsetof(DelayBehavior, BehaviorMgrPtr20) == 0x20, "DelayBehavior::BehaviorMgrPtr20 offset");
-static_assert(offsetof(DelayBehavior, NavHelperPtr24) == 0x24, "DelayBehavior::NavHelperPtr24 offset");
-static_assert(offsetof(DelayBehavior, Flags28) == 0x28, "DelayBehavior::Flags28 offset");
-static_assert(offsetof(DelayBehavior, Flag29) == 0x29, "DelayBehavior::Flag29 offset");
+static_assert(offsetof(DelayBehavior, CachedHandle08) == (sizeof(void*) == 4 ? 0x08 : 0x0c), "DelayBehavior::CachedHandle08 offset");
+static_assert(offsetof(DelayBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "DelayBehavior::ModeSelector0xc offset");
+static_assert(offsetof(DelayBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "DelayBehavior::UpdateResult10 offset");
+static_assert(offsetof(DelayBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "DelayBehavior::OwnerContext offset");
+static_assert(offsetof(DelayBehavior, DeltaTime) == (sizeof(void*) == 4 ? 0x1c : 0x28), "DelayBehavior::DeltaTime offset");
+static_assert(offsetof(DelayBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "DelayBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(DelayBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "DelayBehavior::NavHelper offset");
+static_assert(offsetof(DelayBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "DelayBehavior::Flags28 offset");
+static_assert(offsetof(DelayBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "DelayBehavior::Flag29 offset");
 static_assert(offsetof(DelayBehavior, Watcher2c) == 0x2c, "DelayBehavior::Watcher2c offset");
 static_assert(offsetof(DelayBehavior, Field40) == 0x40, "DelayBehavior::Field40 offset");
 static_assert(offsetof(DelayBehavior, Field44) == 0x44, "DelayBehavior::Field44 offset");

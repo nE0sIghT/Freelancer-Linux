@@ -17,18 +17,6 @@
 // Slot3 in retail; the port zeroes it (Slot3 runs before Slot7 reads it).
 DrasticEvadeBehavior::DrasticEvadeBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , OwnerContextPtr14(nullptr)
-    , Opaque18{}
-    , DeltaTime1c(0.0f)
-    , BehaviorMgrPtr20(nullptr)
-    , NavHelperPtr24(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , StateTimer2c(0.0f)
     , DurationThreshold30(4.0f)
     , TargetOffset{}
@@ -86,9 +74,9 @@ int DrasticEvadeBehavior::Slot7()
         // LAB_062c8864: `FLD [+0x1c]; FADD [+0x2c]; FST [+0x2c]; FCOMP [+0x30]`,
         // `TEST AH,0x5; JP` -- not taken only for C0 alone, i.e. timer < duration.
         // The compare uses the unrounded sum still in ST0 (FST, not FSTP).
-        double const Timer = static_cast<double>(DeltaTime1c) + static_cast<double>(StateTimer2c);
+        double const Timer = static_cast<double>(DeltaTime) + static_cast<double>(StateTimer2c);
         StateTimer2c = static_cast<float>(Timer);
-        IObjAffect* const Affect = static_cast<IObjRW*>(OwnerContextPtr14);   // [+0x14]+4
+        IObjAffect* const Affect = static_cast<IObjRW*>(OwnerContext);   // [+0x14]+4
         if (Timer < static_cast<double>(DurationThreshold30))
         {
             Vector const Nudge = { TargetOffset.x, TargetOffset.y, 0.0f };
@@ -106,9 +94,9 @@ int DrasticEvadeBehavior::Slot7()
     {
         // LAB_062c881e: same accumulate/compare; FUN_062e89a0 on [+0x24]+0x18 with Mode 0
         // pushed first, then -1.0f (0xbf800000) while running or 0 when expired.
-        double const Timer = static_cast<double>(DeltaTime1c) + static_cast<double>(StateTimer2c);
+        double const Timer = static_cast<double>(DeltaTime) + static_cast<double>(StateTimer2c);
         StateTimer2c = static_cast<float>(Timer);
-        ThrustManager* const Thrust = &NavHelperPtr24->Thrust;
+        ThrustManager* const Thrust = &NavHelper->Thrust;
         if (Timer < (double)DurationThreshold30)
         {
             Thrust->SetThrottle(-1.0f, 0);

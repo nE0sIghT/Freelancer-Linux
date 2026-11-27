@@ -76,20 +76,6 @@ public:
     // MoveIdea and FaceIdea, and every path ends with StrafeMode48 = Mode.
     void SelectStrafePoint(int Mode, IObjInspect const* Target);
 
-    // ---- Behavior's own +0x04..+0x29 block, still declared per class ----
-    int TypeId;                  // +0x04
-    unsigned CachedHandle08;     // +0x08
-    int ModeSelector0xc;         // +0x0c, Slot5's result.
-    int UpdateResult10;          // +0x10, Slot7's result.
-    void* OwnerContext;          // +0x14, the owner IObjRW* (binder).
-    unsigned char Opaque18[0x1c - 0x18];
-    float DeltaTime;             // +0x1c
-    void* BehaviorMgrPtr;        // +0x20, the IBehaviorManager (binder).
-    SystemManager* NavHelper;    // +0x24, the SystemManager (binder).
-    unsigned char Flags28;       // +0x28
-    unsigned char Flag29;        // +0x29
-    unsigned char Pad2a[0x2c - 0x2a];
-
     // ---- StrafeBehavior's own fields ----
     float TriggerRange2c;        // +0x2c. Slot3: angular distance * (1 + the 0.1-step
                                  // loop counter); Slot7 mode 0 re-picks the strafe point
@@ -113,16 +99,16 @@ public:
     AfterburnerIdea SubObjectC;  // +0x1a8, ctor FUN_062da500
 };
 
-static_assert(offsetof(StrafeBehavior, TypeId) == 0x04, "StrafeBehavior::TypeId offset");
-static_assert(offsetof(StrafeBehavior, CachedHandle08) == 0x08, "StrafeBehavior::CachedHandle08 offset");
-static_assert(offsetof(StrafeBehavior, ModeSelector0xc) == 0x0c, "StrafeBehavior::ModeSelector0xc offset");
-static_assert(offsetof(StrafeBehavior, UpdateResult10) == 0x10, "StrafeBehavior::UpdateResult10 offset");
-static_assert(offsetof(StrafeBehavior, OwnerContext) == 0x14, "StrafeBehavior::OwnerContext offset");
-static_assert(offsetof(StrafeBehavior, DeltaTime) == 0x1c, "StrafeBehavior::DeltaTime offset");
-static_assert(offsetof(StrafeBehavior, BehaviorMgrPtr) == 0x20, "StrafeBehavior::BehaviorMgrPtr offset");
-static_assert(offsetof(StrafeBehavior, NavHelper) == 0x24, "StrafeBehavior::NavHelper offset");
-static_assert(offsetof(StrafeBehavior, Flags28) == 0x28, "StrafeBehavior::Flags28 offset");
-static_assert(offsetof(StrafeBehavior, Flag29) == 0x29, "StrafeBehavior::Flag29 offset");
+static_assert(offsetof(StrafeBehavior, TypeId) == (sizeof(void*) == 4 ? 0x04 : 0x08), "StrafeBehavior::TypeId offset");
+static_assert(offsetof(StrafeBehavior, CachedHandle08) == (sizeof(void*) == 4 ? 0x08 : 0x0c), "StrafeBehavior::CachedHandle08 offset");
+static_assert(offsetof(StrafeBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "StrafeBehavior::ModeSelector0xc offset");
+static_assert(offsetof(StrafeBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "StrafeBehavior::UpdateResult10 offset");
+static_assert(offsetof(StrafeBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "StrafeBehavior::OwnerContext offset");
+static_assert(offsetof(StrafeBehavior, DeltaTime) == (sizeof(void*) == 4 ? 0x1c : 0x28), "StrafeBehavior::DeltaTime offset");
+static_assert(offsetof(StrafeBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "StrafeBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(StrafeBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "StrafeBehavior::NavHelper offset");
+static_assert(offsetof(StrafeBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "StrafeBehavior::Flags28 offset");
+static_assert(offsetof(StrafeBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "StrafeBehavior::Flag29 offset");
 static_assert(offsetof(StrafeBehavior, TriggerRange2c) == 0x2c, "StrafeBehavior::TriggerRange2c offset");
 static_assert(offsetof(StrafeBehavior, StrafeDistance34) == 0x34, "StrafeBehavior::StrafeDistance34 offset");
 static_assert(offsetof(StrafeBehavior, StrafeDir38) == 0x38, "StrafeBehavior::StrafeDir38 offset");

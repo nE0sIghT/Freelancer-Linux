@@ -119,7 +119,7 @@ public:
     //
     // Structure, in retail order:
     //   1. 062cf5f0-062cf62e  Guards. No WatcherA -> clear Flags28 bit 0x2 and return
-    //      UpdateResult10 = 3. No OwnerContextPtr14 (or, re-tested, no WatcherA) -> return 3
+    //      UpdateResult10 = 3. No OwnerContext (or, re-tested, no WatcherA) -> return 3
     //      WITHOUT touching Flags28. Retail re-reads +0x2c twice more; nothing in between can
     //      change it, so the port evaluates it once.
     //   2. 062cf630-062cf6bd  Refresh the guide destination Field48 from GotoOp.Field_0C
@@ -129,14 +129,14 @@ public:
     //        1 -> a straight copy of GotoOp.Destination (raw +0x78 == GotoOp+0x10).
     //        anything else -> Field48 is left at whatever the last tick put there.
     //   3. 062cf6c0-062cf729  Field54 = GotoOp.Field_50 (raw +0xb8); then three steering
-    //      queries on the NavHelperPtr24+0x14fc element: Clearance (to WatcherA),
+    //      queries on the NavHelper+0x14fc element: Clearance (to WatcherA),
     //      RadialClearance (to Field48) and Dist (WatcherA position to Field48).
     //   4. 062cf74e-062cf7ef  Two independent "is the escorted object actually mine" tests,
     //      either of which clears Flag120: (a) WatcherA's get_behavior_id() == 10 and its
     //      get_formation_leader() has the same object id as the NavHelper element's own +0x84
     //      ship -- this one also latches bLeaderIsSelf; (b) WatcherA's id appears in the
     //      +0x1364 sub-object's formation-followers list (FUN_062ec520).
-    //   5. 062cf7f1-062cf8b2  Field108 accumulates DeltaTime1c until it passes Field104
+    //   5. 062cf7f1-062cf8b2  Field108 accumulates DeltaTime until it passes Field104
     //      (ctor default 10.0f). On overflow it samples: Field58 = previous Field10c - Dist
     //      (distance closed since the last sample, positive == closing), Field5c =
     //      acos(clamped dot of the escorted ship's negated forward axis with the normalized
@@ -160,7 +160,7 @@ public:
     //      CachedPtr60 is parked; Flag120 clear -> the reverse. A transition disengages the
     //      outgoing one (slot 4), pushes this class's matching directive struct into the
     //      incoming one (slot 10) and engages it (slot 3); no transition just writes
-    //      DeltaTime1c into the active one's own +0x1c and ticks it (slot 7).
+    //      DeltaTime into the active one's own +0x1c and ticks it (slot 7).
     //   8. 062cfbc7-062cfc66  Termination test: if the radial clearance to Field48 exceeds
     //      Field54, or the intercept clearance to WatcherA exceeds GotoOp.Field_60 (raw
     //      +0xc8), the directive is still running -> UpdateResult10 = 1. Otherwise clear
@@ -207,7 +207,6 @@ private:
     // Behavior_ReleaseDirectiveTarget in common_behavior.h, shared with the two
     // DockBehavior sites that had the same body under a different guessed name.
 
-
     // FUN_062d2a70, decomp-tracker item 1551, Common.dll.txt 211770-211808 (28 insns),
     // `__thiscall bool(IBehaviorManager*, uint, uint, int, float, Vector const*)`, RET 0x14 --
     // the lead-event sibling of IBehaviorManager::NotifyFollowEvent (062d29c0) and
@@ -228,57 +227,6 @@ private:
     void FireGuideEvent(IObjRW* Watched, FAiTarget* NavElem, int EventCode, float Clearance);
 
 public:
-    // ------------------------------------------------------------------
-    // Confirmed fields, ascending absolute-offset order. Same shared context-prefix shape as
-    // every other sibling (own data starts right after the inherited vfptr @ +0x00), plus two
-    // real embedded pub::AI::Directive*Op sub-objects and a handful of GuideBehavior-own
-    // fields the ctor touches directly. Not sizeof()-asserted.
-    //
-    // 2026-09-17 (claude:common-guide): the padding runs this list used to carry at +0x18,
-    // +0x39 and +0x48 are now typed out, because Update() reads and writes every one of the
-    // fields inside them. The old note "+0x48/+0x54/+0x74/+0x78/+0x120 ... not individually
-    // typed" no longer applies: +0x74 and +0x78 were never GuideBehavior fields at all (they
-    // are GotoOp.Field_0C and GotoOp.Destination, reached through the embed), and the rest
-    // are named below.
-    // ------------------------------------------------------------------
-    int TypeId;  // +0x04. The type id retail's shared base ctor FUN_062d2020 parks here, taken
-                 // from this class's own ctor argument -- see Behavior::GetTypeId() (common_behavior.h)
-                 // for the twenty-one-factory evidence.
-    unsigned CachedHandle08;  // retyped 2026-09-16: this is IObjInspect::get_id()'s result,
-                              // an object id, not a handle. Retail slot 8 is `?get_id@IObjInspectImpl@@UBE?BIXZ`.      // +0x08. Set by SetContext() via the shared FUN_062d2090 effect.
-    int ModeSelector0xc;       // +0x0c. Written by the GAP'd Engage() (=1) and SetModeFromFlags() (0/2/3).
-    int UpdateResult10;        // +0x10. The GAP'd Update()'s own tri-state result.
-    void* OwnerContextPtr14;   // +0x14. Set by SetContext() (Param1).
-    unsigned char Opaque18[0x1c - 0x18];
-    float DeltaTime1c;         // +0x1c. Zeroed by the shared FUN_062d20d0 reset effect inside the
-                                // GAP'd Engage(). Update() accumulates it into Field108 and copies
-                                // it into whichever of CachedPtr60/64 is driving, at that object's
-                                // OWN +0x1c -- the same per-tick delta slot BaseFollowerBehavior
-                                // already names DeltaTime at +0x1c (common_behavior.h), which is
-                                // what makes the float typing here evidence rather than a guess.
-    // +0x20. Set by SetContext() (Param2). TYPED 2026-09-17 (claude:common-behavior-fields)
-    // from GuideBehavior's OWN call sites, not by carrying TrailBehavior's proof across:
-    //   * .text:062cf9ae/062cfa04/062cfb1a/062cfb9d -- `MOV ECX,dword ptr [ESI + 0x20]`
-    //     immediately followed by `CALL FUN_062d2a70`, i.e. the field goes straight into ECX as
-    //     a __thiscall receiver. FUN_062d2a70's own body opens `MOV EAX,[ECX+0x8];
-    //     MOV EDX,[EAX+0x1434]` and then `CMP dword ptr [ECX+0xc0],0xe` -- +0x08 is the field
-    //     the NAMED retail symbol `IBehaviorManager::get_scan_response` dereferences the same
-    //     way (`MOV ECX,[ECX+0x8]; ADD ECX,0x142c`), and +0xc0 is the field the NAMED symbols
-    //     `update_current_behavior_throttle` / `reset_current_behavior_direction` /
-    //     `update_current_behavior_cruise` all read as the current-behavior index. Two
-    //     independent confirmed IBehaviorManager offsets in one eight-instruction prologue.
-    //   * .text:062cf56a/062cf64b/062cfc35 -- same `MOV ECX,[ESI+0x20]` shape into
-    //     `CALL FUN_062d29a0`, which writes +0x118/+0x11c: exactly the pair the big
-    //     IBehaviorManager tick function writes on its OWN `this` at .text:062d2ea9-062d2eb3.
-    //   * .text:062cf3fc -- `MOV EAX,[ESI+0x20]; MOV ECX,[EAX+0x17c]; MOV EDX,[EAX+0x1b8]`,
-    //     entries 2 and 18 of IBehaviorManager::BehaviorDispatchTable (+0x174, common_iface.h).
-    // The shared writer FUN_062d2090 was deliberately NOT used as evidence (fourteen callers,
-    // so Param2's type has to come from each class's own dereferences, as here).
-    IBehaviorManager* BehaviorMgrPtr20;
-    SystemManager* NavHelperPtr24; // +0x24. Set by SetContext() (Param3).
-    unsigned char Flags28;     // +0x28. Tested by SetModeFromFlags().
-    unsigned char Flag29;      // +0x29. Tested by SetModeFromFlags().
-    unsigned char Pad2a[0x2c - 0x2a];
 
     BaseWatcher WatcherA;       // +0x2c (8 bytes, ends +0x34). Zeroed by ctor; cleared by dtor;
                                  // read by SetModeFromFlags()/ReleaseWatcherAIfIdMatches()/GetRawBlockA().
@@ -313,7 +261,7 @@ public:
                                    // the clamped dot between the escorted ship's negated forward axis
                                    // and the normalized delta to Field48 -- an angle in radians,
                                    // compared against AngleThreshold11c.
-    // +0x60/+0x64. Set by the GAP'd Engage() from BehaviorMgrPtr20's own +0x17c/+0x1b8.
+    // +0x60/+0x64. Set by the GAP'd Engage() from BehaviorMgrPtr's own +0x17c/+0x1b8.
     // IDENTIFIED 2026-09-17 (claude:common-guide), previously "vtable-having, real class not
     // identified": IBehaviorManager's own +0x174 is BehaviorDispatchTable[21] (common_iface.h),
     // so +0x17c is entry 2 (Goto) and +0x1b8 is entry 17 (Follow; (0x1b8 - 0x174) / 4 == 17,
@@ -358,15 +306,15 @@ public:
                                           // Seeded from Flag38 by the GAP'd Engage().
 };
 
-static_assert(offsetof(GuideBehavior, CachedHandle08) == 0x08, "GuideBehavior::CachedHandle08 offset");
-static_assert(offsetof(GuideBehavior, ModeSelector0xc) == 0x0c, "GuideBehavior::ModeSelector0xc offset");
-static_assert(offsetof(GuideBehavior, UpdateResult10) == 0x10, "GuideBehavior::UpdateResult10 offset");
-static_assert(offsetof(GuideBehavior, OwnerContextPtr14) == 0x14, "GuideBehavior::OwnerContextPtr14 offset");
-static_assert(offsetof(GuideBehavior, DeltaTime1c) == 0x1c, "GuideBehavior::DeltaTime1c offset");
-static_assert(offsetof(GuideBehavior, BehaviorMgrPtr20) == 0x20, "GuideBehavior::BehaviorMgrPtr20 offset");
-static_assert(offsetof(GuideBehavior, NavHelperPtr24) == 0x24, "GuideBehavior::NavHelperPtr24 offset");
-static_assert(offsetof(GuideBehavior, Flags28) == 0x28, "GuideBehavior::Flags28 offset");
-static_assert(offsetof(GuideBehavior, Flag29) == 0x29, "GuideBehavior::Flag29 offset");
+static_assert(offsetof(GuideBehavior, CachedHandle08) == (sizeof(void*) == 4 ? 0x08 : 0x0c), "GuideBehavior::CachedHandle08 offset");
+static_assert(offsetof(GuideBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "GuideBehavior::ModeSelector0xc offset");
+static_assert(offsetof(GuideBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "GuideBehavior::UpdateResult10 offset");
+static_assert(offsetof(GuideBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "GuideBehavior::OwnerContext offset");
+static_assert(offsetof(GuideBehavior, DeltaTime) == (sizeof(void*) == 4 ? 0x1c : 0x28), "GuideBehavior::DeltaTime offset");
+static_assert(offsetof(GuideBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "GuideBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(GuideBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "GuideBehavior::NavHelper offset");
+static_assert(offsetof(GuideBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "GuideBehavior::Flags28 offset");
+static_assert(offsetof(GuideBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "GuideBehavior::Flag29 offset");
 static_assert(offsetof(GuideBehavior, WatcherA) == 0x2c, "GuideBehavior::WatcherA offset");
 static_assert(offsetof(GuideBehavior, Field34) == 0x34, "GuideBehavior::Field34 offset");
 static_assert(offsetof(GuideBehavior, Flag38) == 0x38, "GuideBehavior::Flag38 offset");
@@ -399,4 +347,3 @@ static_assert(offsetof(GuideBehavior, Flag120) == 0x120, "GuideBehavior::Flag120
 // fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
 // cannot fail on an incomplete model, so it is safe to assert even where the port is short.
 static_assert(sizeof(GuideBehavior) == 0x124, "GuideBehavior size == retail operator_new(0x124)");
-

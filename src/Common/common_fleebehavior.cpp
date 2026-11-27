@@ -56,17 +56,6 @@ float FleeHostileRatioThreshold(int Level)
 // three delegate pointers before anything reads them); the port zeroes them.
 FleeBehavior::FleeBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , OwnerContextPtr14(nullptr)
-    , Opaque18{}
-    , BehaviorMgrPtr20(nullptr)
-    , NavHelperPtr24(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , Field2c(0)
     , Pad2d{}
     , Field30(4)
@@ -101,9 +90,9 @@ bool FleeBehavior::SetContext(void* Owner, void* Manager, void* Sys)
 // MOV [EAX+0x40],EDX; ... MOV ECX,[ECX+0x19c]; MOV [EAX+0x44],ECX`.
 void FleeBehavior::RefreshDelegates()
 {
-    Field3c = BehaviorMgrPtr20->BehaviorDispatchTable[2];    // +0x17c
-    Field40 = BehaviorMgrPtr20->BehaviorDispatchTable[7];    // +0x190
-    Field44 = BehaviorMgrPtr20->BehaviorDispatchTable[10];   // +0x19c
+    Field3c = BehaviorMgrPtr->BehaviorDispatchTable[2];    // +0x17c
+    Field40 = BehaviorMgrPtr->BehaviorDispatchTable[7];    // +0x190
+    Field44 = BehaviorMgrPtr->BehaviorDispatchTable[10];   // +0x19c
 }
 
 // ============================================================================
@@ -112,7 +101,7 @@ void FleeBehavior::RefreshDelegates()
 int FleeBehavior::Slot5(float Unused)
 {
     (void)Unused;
-    SystemManager* const Sys = NavHelperPtr24;
+    SystemManager* const Sys = NavHelper;
     pub::AI::Personality::JobStruct const& Job = Sys->PersonalityData.JobParams;
 
     // 062c70ba-062c70fc. EBP = 2 is the "do not flee" answer, also parked at [ESP+0x1c].
@@ -226,7 +215,7 @@ int FleeBehavior::Slot5(float Unused)
 // ============================================================================
 int FleeBehavior::Perform()
 {
-    SystemManager* const Sys = NavHelperPtr24;
+    SystemManager* const Sys = NavHelper;
 
     if (Field2c == 0)                                                        // 062c72ca
     {
@@ -240,7 +229,7 @@ int FleeBehavior::Perform()
         uint DestinationId = 0;
         float Radius = 500.0f;
         uint const OwnerId = Sys->SelfTarget.Iface->get_id();    // 062c72f7
-        if (!BehaviorMgrPtr20->RequestFleeDestination(
+        if (!BehaviorMgrPtr->RequestFleeDestination(
                 OwnerId, static_cast<pub::AI::ContentCallback::FleeReason>(Field30),
                 Type, Destination, DestinationId, Radius))
         {
@@ -266,7 +255,7 @@ int FleeBehavior::Perform()
             pub::AI::DirectiveDockOp Op;
             Op.DockObjectId = DestinationId;
             Field48 = 0;
-            IDirectiveInfo const* const Current = BehaviorMgrPtr20->get_current_directive();
+            IDirectiveInfo const* const Current = BehaviorMgrPtr->get_current_directive();
             if (Current != nullptr &&
                 *reinterpret_cast<int const*>(reinterpret_cast<char const*>(Current) + 0x8) == 7)
             {
@@ -292,7 +281,7 @@ int FleeBehavior::Perform()
             }
             Op.Field_50 = Radius;
             Field48 = 0;
-            IDirectiveInfo const* const Current = BehaviorMgrPtr20->get_current_directive();
+            IDirectiveInfo const* const Current = BehaviorMgrPtr->get_current_directive();
             if (Current != nullptr &&
                 *reinterpret_cast<int const*>(reinterpret_cast<char const*>(Current) + 0x8) == 2)
             {
@@ -352,7 +341,7 @@ int FleeBehavior::Perform()
 
     // LAB_062c7548.
     Field2c = 0;
-    BehaviorMgrPtr20->SetDirectiveResult(4, 0);                              // FUN_062d29a0
+    BehaviorMgrPtr->SetDirectiveResult(4, 0);                              // FUN_062d29a0
     UpdateResult10 = 2;
     return 2;
 }
@@ -382,7 +371,7 @@ void FleeBehavior::Slot3()
     }
     // 062c75bc-062c75e2: NavHelper+0x14fc+0x84 (ExternalIface) get_id, then the
     // "deactivate() running uninitialized" sprintf into a stack buffer that is never read.
-    SystemManager* const Sys = NavHelperPtr24;
+    SystemManager* const Sys = NavHelper;
     char Buffer[0x100];
     std::sprintf(Buffer, GDeactivateUninitialized, Sys->SelfTarget.Iface->get_id());
 }
@@ -404,7 +393,7 @@ void FleeBehavior::Slot4()
         if (Field3c == nullptr)
             return;
         Field3c->Slot4();
-        IDirectiveInfo const* const Current = BehaviorMgrPtr20->get_current_directive();
+        IDirectiveInfo const* const Current = BehaviorMgrPtr->get_current_directive();
         if (Current != nullptr &&
             *reinterpret_cast<int const*>(reinterpret_cast<char const*>(Current) + 0x8) == 2 &&
             Field48 != 0)
@@ -420,7 +409,7 @@ void FleeBehavior::Slot4()
             return;
         Field40->Slot4();
         Behavior_ReleaseDirectiveTarget(Field40);                            // 062c7698 FUN_062d21c0
-        IDirectiveInfo const* const Current = BehaviorMgrPtr20->get_current_directive();
+        IDirectiveInfo const* const Current = BehaviorMgrPtr->get_current_directive();
         if (Current != nullptr &&
             *reinterpret_cast<int const*>(reinterpret_cast<char const*>(Current) + 0x8) == 7 &&
             Field48 != 0)
@@ -430,7 +419,7 @@ void FleeBehavior::Slot4()
         return;
     }
     // 062c7659-062c767e: ExternalIface (Sys+0x1580) get_id, sprintf into a never-read buffer.
-    SystemManager* const Sys = NavHelperPtr24;
+    SystemManager* const Sys = NavHelper;
     char Buffer[0x100];
     std::sprintf(Buffer, GDeactivateUninitialized, Sys->SelfTarget.Iface->get_id());
 }

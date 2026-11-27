@@ -37,19 +37,7 @@ using CmnBehavior::FollowerPlayerShipOrNull;
 // is zeroed, then +0x281/+0x280/+0x285/+0x28c/+0x278/+0x282/+0x27c/+0x284/+0x283 = 0 and the
 // vptr. Retail leaves +0x288, +0x290..+0x29b and +0x29c unwritten; the port zeroes them.
 BaseFollowerBehavior::BaseFollowerBehavior(int InTypeId)
-    : TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(2)
-    , UpdateResult(1)
-    , OwnerContext(nullptr)
-    , Opaque18{}
-    , DeltaTime(0.0f)
-    , BehaviorMgrPtr(nullptr)
-    , NavHelper(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
-    , LeadWatcher()
+    : LeadWatcher()
     , MatchThrottle()
     , Face()
     , Move()
@@ -167,13 +155,13 @@ int BaseFollowerBehavior::Slot7()
     IObjRW* const Owner = static_cast<IObjRW*>(OwnerContext);
     if (Owner == nullptr)
     {
-        UpdateResult = 3;   // LAB_062cb715
+        UpdateResult10 = 3;   // LAB_062cb715
         return 3;
     }
 
     if (Flag285 != 0)
     {
-        UpdateResult = 0;   // .text:062cb728-062cb741
+        UpdateResult10 = 0;   // .text:062cb728-062cb741
         return 0;
     }
 
@@ -197,7 +185,7 @@ int BaseFollowerBehavior::Slot7()
             const_cast<Watchable*>(LeadWatcher.target()));
         if (Node == nullptr)
         {
-            UpdateResult = 3;
+            UpdateResult10 = 3;
             return 3;
         }
 
@@ -220,7 +208,7 @@ int BaseFollowerBehavior::Slot7()
                     *reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(LeaderShip) + 0x1b4);
                 if (OwnerGroup == 0 || LeaderGroup == 0 || OwnerGroup != LeaderGroup)
                 {
-                    UpdateResult = 3;
+                    UpdateResult10 = 3;
                     return 3;
                 }
             }
@@ -231,18 +219,18 @@ int BaseFollowerBehavior::Slot7()
         unsigned int TypeBits = 0;
         if (Node->get_type(TypeBits) != 0)
         {
-            UpdateResult = 3;
+            UpdateResult10 = 3;
             return 3;
         }
         if ((TypeBits & 0x7f0000u) == 0 || (TypeBits & 0x200000u) != 0)
         {
-            UpdateResult = 3;
+            UpdateResult10 = 3;
             return 3;
         }
         int const BehaviorId = Node->get_behavior_id();   // slot 82, +0x148
         if (BehaviorId == 0x11 || BehaviorId == 8)
         {
-            UpdateResult = 3;
+            UpdateResult10 = 3;
             return 3;
         }
 
@@ -266,7 +254,7 @@ int BaseFollowerBehavior::Slot7()
                 unsigned int const OwnerId = Owner->get_id();
                 if (Leader->get_id() == OwnerId)
                 {
-                    UpdateResult = 3;
+                    UpdateResult10 = 3;
                     return 3;
                 }
             }
@@ -285,7 +273,7 @@ int BaseFollowerBehavior::Slot7()
             // .text:062cb8f5-062cb90a: both Ideas' slot 4 (Commit).
             MatchThrottle.Commit();
             Face.Commit();
-            UpdateResult = 1;
+            UpdateResult10 = 1;
             return 1;
         }
     }
@@ -296,7 +284,7 @@ int BaseFollowerBehavior::Slot7()
         const_cast<Watchable*>(LeadWatcher.target()));
     if (Watched == nullptr)
     {
-        UpdateResult = 2;   // LAB_062cbcd0
+        UpdateResult10 = 2;   // LAB_062cbcd0
         return 2;
     }
 
@@ -347,7 +335,7 @@ int BaseFollowerBehavior::Slot7()
                 int const ChildResult = GotoDelegate->Slot7();
                 if (ChildResult == 1 || ChildResult == 0)
                 {
-                    UpdateResult = ChildResult;   // LAB_062cbcd5
+                    UpdateResult10 = ChildResult;   // LAB_062cbcd5
                     return ChildResult;
                 }
             }
@@ -368,7 +356,7 @@ int BaseFollowerBehavior::Slot7()
         int const ChildResult = DockDelegate->Slot7();
         if (ChildResult == 1 || ChildResult == 0)
         {
-            UpdateResult = ChildResult;
+            UpdateResult10 = ChildResult;
             return ChildResult;
         }
         Flag282 = 0;
@@ -385,7 +373,7 @@ int BaseFollowerBehavior::Slot7()
     {
         if (Order.Field08 != 0 || Flag280 == 0)
         {
-            UpdateResult = 0;   // LAB_062cbb23
+            UpdateResult10 = 0;   // LAB_062cbb23
             return 0;
         }
         Flag280 = 0;
@@ -453,11 +441,11 @@ int BaseFollowerBehavior::Slot7()
                                      Order.Field09 != 0, Order.Field0C);
             if (Committed != 0)
             {
-                UpdateResult = 1;   // LAB_062cbc54
+                UpdateResult10 = 1;   // LAB_062cbc54
                 return 1;
             }
             Flag281 = 1;
-            UpdateResult = 0;
+            UpdateResult10 = 0;
             return 0;
         }
 
@@ -475,7 +463,7 @@ int BaseFollowerBehavior::Slot7()
             DockDelegate->Slot3();
         }
         Flag282 = 1;
-        UpdateResult = 1;
+        UpdateResult10 = 1;
         return 1;
     }
 
@@ -486,7 +474,7 @@ int BaseFollowerBehavior::Slot7()
         {
             Rec->SetValueB0(0);
             Flag285 = 1;
-            UpdateResult = 0;   // LAB_062cbb23
+            UpdateResult10 = 0;   // LAB_062cbb23
             return 0;
         }
     }
@@ -513,7 +501,7 @@ int BaseFollowerBehavior::Slot7()
     {
         Slot27();   // LAB_062cbcb9, CALL [EAX+0x6c]
     }
-    UpdateResult = 1;
+    UpdateResult10 = 1;
     return 1;
 }
 

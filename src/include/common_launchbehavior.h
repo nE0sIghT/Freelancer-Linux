@@ -86,7 +86,7 @@ public:
     //   7  (0x1c) LAB_062cd950        GAP:AI-LAUNCH-STATE-MACHINE -- 457 instructions. [2026-09-11]
     //                                 The FULL control-flow skeleton (every guard check, the
     //                                 CachedResultPtr170 refresh-detect, the Field188-vs-Field18c
-    //                                 gate, the DeltaTime1c accumulation, and the real 6-way
+    //                                 gate, the DeltaTime accumulation, and the real 6-way
     //                                 ModeState164 dispatch with every mode transition/return value)
     //                                 is now hand-traced and ported for real below -- see Update()'s
     //                                 own .cpp comment. UPDATED [2026-09-11, d312:common-port]: 6 of
@@ -156,12 +156,12 @@ public:
     // common_dockbehavior.cpp's DockBehavior::SetContext for the fully-traced
     // shared body); if it returns false, returns false immediately (no other
     // side effect). Otherwise:
-    //   - calls SubObjectA's own vtbl slot 0 with args (ThreatSourcePtr14,
-    //     NavHelperPtr24, <this function's own raw Param2>) -- WIRED FOR REAL
+    //   - calls SubObjectA's own vtbl slot 0 with args (OwnerContext,
+    //     NavHelper, <this function's own raw Param2>) -- WIRED FOR REAL
     //     2026-09-11 (d285:common-port), now that SubObjectA is identified as
     //     MoveIdea (see field declaration below). Argument order re-verified
     //     directly from Common.dll.txt 202985-202994 byte-for-byte (push
-    //     order: ThreatSourcePtr14 pushed last = 1st param, matching
+    //     order: OwnerContext pushed last = 1st param, matching
     //     SetContext(InObject, InHandle, InContext)); Param2 is captured into
     //     a register BEFORE the FUN_062d2090 call above and never reloaded
     //     from a field afterward, same pattern as DockBehavior's own
@@ -170,7 +170,7 @@ public:
     //     (a plain free-function call, not a vtable call through SubObjectA);
     //   - calls SubObjectB's own vtbl slot 0 with the same arg shape -- WIRED
     //     FOR REAL, same evidence (Common.dll.txt 202998-203005);
-    //   - reads NavHelperPtr24's nested +0x14fc/+0x84 sub-object (the SAME
+    //   - reads NavHelper's nested +0x14fc/+0x84 sub-object (the SAME
     //     "NavHelper nested sub-object" access pattern already documented on
     //     DockBehavior) and calls ITS OWN vtbl+0xbc "is threatening"-shaped
     //     bool getter -- FULLPORT-DEFERRED (nested sub-object's class isn't
@@ -189,10 +189,10 @@ public:
     // Own vtable slot 3 (offset 0x0c). Common.dll.txt 203040-203079
     // (FUN_062cd830), 30 instructions. Tail-calls the shared FUN_062d20d0
     // reset-tick-state effect first (`ModeSelector0xc=1; UpdateResult10=1;
-    // Flags28&=~1; DeltaTime1c=0`), caches the current system id
+    // Flags28&=~1; DeltaTime=0`), caches the current system id
     // (FetchSystemId) into CachedSystemId170, caches GetObjectTypeOrZero
     // (FUN_062e6200) of the watched target (Watcher168 target - 8, or null)
-    // into TargetType174, calls FUN_062e9a60(NavHelperPtr24+0x12c, 0), then
+    // into TargetType174, calls FUN_062e9a60(NavHelper+0x12c, 0), then
     // sets ModeState164=1, Flags17c=0, Field184=0.0f, Field188=0.0f, and
     // calls `SetCruiseLock(0, 3)`-equivalent via FUN_062d21d0
     // (FULLPORT-DEFERRED, same shared name/role as FormationBehavior/
@@ -204,16 +204,16 @@ public:
     // own vtbl slot 4 (offset 0x10, "release"-shaped -- WIRED FOR REAL
     // 2026-09-11 d285:common-port as MoveIdea::Commit()/FaceIdea::Commit(),
     // in that order, re-verified from Common.dll.txt 203085-203092), tail-calls the shared
-    // FUN_062d20f0(this) effect (BehaviorMgrPtr20->+0xc deref-and-clear,
+    // FUN_062d20f0(this) effect (BehaviorMgrPtr->+0xc deref-and-clear,
     // FULLPORT-DEFERRED per common_idlebehavior.cpp's own precedent for this
     // exact helper, plus the unconditional Flag29 clear it performs), calls
-    // a `ResumeUserInput(true)`-equivalent via FUN_062e9a60(NavHelperPtr24+
+    // a `ResumeUserInput(true)`-equivalent via FUN_062e9a60(NavHelper+
     // 0x12c, 1) (FULLPORT-DEFERRED), calls `SetCruiseLock(1, 3)`-equivalent
     // via FUN_062d21d0 (FULLPORT-DEFERRED), sets Flags28 bit 0x2 clear / bit
     // 0x1 set, and calls `NotifyBehaviorDone`-equivalent via
-    // FUN_062d29a0(BehaviorMgrPtr20, 8, 0) (FULLPORT-DEFERRED, same
+    // FUN_062d29a0(BehaviorMgrPtr, 8, 0) (FULLPORT-DEFERRED, same
     // FUN_062d29a0-shaped helper role DockBehavior documents, but here
-    // confirmed called with `this` = BehaviorMgrPtr20 rather than the raw
+    // confirmed called with `this` = BehaviorMgrPtr rather than the raw
     // ints DockBehavior's own precedent comment describes -- a genuinely
     // different call site of a same-named retail function).
     void Disengage();
@@ -230,7 +230,7 @@ public:
 
     // Own vtable slot 10 (offset 0x28). Common.dll.txt 203650-203700
     // (FUN_062cdf30), 1 parameter (a caller-owned directive-shaped struct
-    // pointer), 46 instructions. Calls `FUN_062e74a0(NavHelperPtr24+0x34,
+    // pointer), 46 instructions. Calls `FUN_062e74a0(NavHelper+0x34,
     // Param+0xc)` (FULLPORT-DEFERRED, not-yet-ported helper -- looks like a
     // hardpoint/launch-point lookup by the calling shape) and adjusts its
     // result by the same "-8 node adjustor" idiom; if that differs from the
@@ -320,7 +320,7 @@ private:
     //     PORTED -- see the .cpp for the instruction-level disproof.
     //   * EnsureNestedNavPositionCached -- same phantom sub-object. The block is
     //     FUN_062e6d40's (item 1794) own cache refresh, inlined. PORTED.
-    // NavHelperPtr24 is a SystemManager* throughout; that is what dissolved the
+    // NavHelper is a SystemManager* throughout; that is what dissolved the
     // last three at once.
     //
     // StartLaunchSequence (item 1425) and ComputeLaunchApproachTransform are both ported
@@ -347,7 +347,7 @@ private:
     //     .text:062cda42-062cda5f, last push first, giving
     //     (Index = DirectiveField178, Type = null, XformA = ESP+0x38, XformB = ESP+0x94,
     //     XformC = ESP+0x60, Distance = null). Six-for-six.
-    //   * "ThreatSourcePtr14 vtbl+0xc0 hpmount lookup" -- slot +0x0C0 is IObjInspect
+    //   * "OwnerContext vtbl+0xc0 hpmount lookup" -- slot +0x0C0 is IObjInspect
     //     slot 48, `get_hardpoint(char const* Name, Vector* Pos, Matrix* Orient)`, and
     //     the pushed string at .text:062cdb0d IS "hpmount" (s_hpmount_0639e5b8).
     //   * "NavHelper nested +0x14fc/+0x84 ... unidentified singleton" -- the
@@ -445,10 +445,10 @@ private:
     // BaseIdea, whose slot 1/slot 4 are exactly `Update(float)->int` /
     // `Commit()` -- taking `BaseIdea*` here lets the same helper serve either
     // sub-object with real virtual dispatch (no per-class duplication needed).
-    int TickSubObject(BaseIdea* SubObject, float DeltaTime); // "advance by DeltaTime1c"
+    int TickSubObject(BaseIdea* SubObject, float DeltaTime); // "advance by DeltaTime"
     void ReleaseSubObject(BaseIdea* SubObject); // same "release"-shaped call as Disengage() above.
-    void EnsureNestedNavPositionCached();      // NavHelperPtr24+0x14fc's own +0x84 pointee vtbl+0x2c,
-                                                // gated by NavHelperPtr24+0x14fc+0x7e (case 5's own
+    void EnsureNestedNavPositionCached();      // NavHelper+0x14fc's own +0x84 pointee vtbl+0x2c,
+                                                // gated by NavHelper+0x14fc+0x7e (case 5's own
                                                 // occurrence of the same pattern ComputeLaunchApproachTransform()
                                                 // uses internally for case 2/3). Still FULLPORT-DEFERRED --
                                                 // same unidentified "NavHelper nested sub-object" class
@@ -463,44 +463,19 @@ private:
     // site (the item's own genuine blocker is about a DIFFERENT owning class
     // at the other 4 XREFs, not this one).
     void SetHardpointCone(float Angle);
-    // FUN_062e89a0(NavHelperPtr24+0x18, Value, 0) -- case 5, gated by Flag230:
+    // FUN_062e89a0(NavHelper+0x18, Value, 0) -- case 5, gated by Flag230:
     // ThrustManager::SetThrottle(Value, 0) on SystemManager::Thrust.
     void AdjustNavHelperThrottle(float Value);
 
-
 public:
-    // ------------------------------------------------------------------
-    // Confirmed fields, ascending absolute-offset order. Everything else is
-    // Opaque padding. Update()'s own large state machine (slot 7, control
-    // flow ported for real, several sub-object payload calls still
-    // FULLPORT-DEFERRED -- see the vtable-slot-table comment above) touches
-    // every field up through +0x232 (Flag231); this struct is therefore NOT
-    // sizeof()-asserted the way DockBehavior is -- only offsets this pass's
-    // ported methods actually touch are asserted.
-    // ------------------------------------------------------------------
-    int TypeId;  // +0x04. The type id retail's shared base ctor FUN_062d2020 parks here, taken
-                 // from this class's own ctor argument -- see Behavior::GetTypeId() (common_behavior.h)
-                 // for the twenty-one-factory evidence.
-    unsigned CachedHandle08;  // retyped 2026-09-16: this is IObjInspect::get_id()'s result,
-                              // an object id, not a handle. Retail slot 8 is `?get_id@IObjInspectImpl@@UBE?BIXZ`.       // +0x08. Set by SetContext() via the shared FUN_062d2090 effect.
-    int ModeSelector0xc;        // +0x0c. Written by Engage() (=1) and SetModeFromFlags() (0/2/3).
-    int UpdateResult10;         // +0x10. Update()'s own tri-state result (documented, not ported).
-    void* ThreatSourcePtr14;    // +0x14. Set by SetContext() (Param1).
-    IObjDB* Field18;            // +0x18. The manager's object database, stored by Behavior's
+
                                  // own vtable slot 2 (Behavior::Slot2, 0629afd0 `MOV [ECX+0x18],
                                  // EAX`) from ConnectBehaviorManagerObjectDb (FUN_062d2830).
-                                 // Engage()/Update() read Field18->GetZoneDb()->GetId().
-    float DeltaTime1c;           // +0x1c. Per-tick delta time; read (never written) by Update()'s
+                                 // Engage()/Update() read ObjectDb->GetZoneDb()->GetId().
                                   // own state machine (Field184/Field188 accumulation, and passed
-                                  // as the "advance by DeltaTime1c" argument to SubObjectA/B's own
+                                  // as the "advance by DeltaTime" argument to SubObjectA/B's own
                                   // vtbl slot 1 calls). Same offset/role LootBehavior's own
                                   // Update() reads too (common_lootbehavior.h).
-    void* BehaviorMgrPtr20;     // +0x20. Set by SetContext() (Param2); read by Disengage().
-    SystemManager* NavHelperPtr24; // +0x24. Set by SetContext() (Param3).
-    unsigned char Flags28;      // +0x28. Bit 0x2 tested by SetModeFromFlags()/ApplyDirective();
-                                 // bit 0x1 set, bit 0x2 cleared by Disengage().
-    unsigned char Flag29;       // +0x29. Read by SetModeFromFlags().
-    unsigned char Pad2a[0x2c - 0x2a];
 
     // +0x2c. IDENTIFIED 2026-09-11 (d285:common-port): real, already-ported
     // MoveIdea (common_idea.h) -- ctor FUN_062d4e60 (same ctor function as
@@ -522,7 +497,7 @@ public:
     BaseWatcher Watcher168;     // +0x168 (8 bytes, ends +0x170). Zeroed by ctor (both dwords in
                                  // one instruction pair, matching DockBehavior::Watcher324's own
                                  // ctor pattern); dtor clears it via BaseWatcher::set_pointer(nullptr).
-    unsigned CachedSystemId170; // +0x170. Engage(): Field18->GetZoneDb()->GetId() (the current
+    unsigned CachedSystemId170; // +0x170. Engage(): ObjectDb->GetZoneDb()->GetId() (the current
                                  // system's id); Update() aborts with 2 when it changes.
     unsigned TargetType174;     // +0x174. Engage(): FUN_062e6200 == GetObjectTypeOrZero on the
                                  // watched launch target (target - 8).
@@ -533,10 +508,10 @@ public:
                                  // Common.dll.txt 202888). Mode-1 dwell threshold: Update()'s case 1
                                  // leaves mode 1 once Field184 > Field180.
     float Field184;             // +0x184. Mode-1 dwell accumulator. Cleared by Engage() (NOT by the
-                                 // ctor -- FUN_062cd640 never touches +0x184). `Field184 += DeltaTime1c`
+                                 // ctor -- FUN_062cd640 never touches +0x184). `Field184 += DeltaTime`
                                  // every mode-1 tick.
     float Field188;             // +0x188. Whole-launch elapsed-time accumulator. Cleared by ctor
-                                 // (202883) AND by Engage(). `Field188 += DeltaTime1c` every tick,
+                                 // (202883) AND by Engage(). `Field188 += DeltaTime` every tick,
                                  // and Update() aborts with result 3 once Field188 > Field18c.
     float Field18c;             // +0x18c. Launch timeout. Set by SetContext() to 15.0f or 60.0f
                                  // (never left alone -- see SetContext()'s own comment). NOT
@@ -575,15 +550,15 @@ public:
     unsigned char Flag231;       // +0x231. Zeroed by ctor.
 };
 
-static_assert(offsetof(LaunchBehavior, CachedHandle08) == 0x08, "LaunchBehavior::CachedHandle08 offset");
-static_assert(offsetof(LaunchBehavior, ModeSelector0xc) == 0x0c, "LaunchBehavior::ModeSelector0xc offset");
-static_assert(offsetof(LaunchBehavior, UpdateResult10) == 0x10, "LaunchBehavior::UpdateResult10 offset");
-static_assert(offsetof(LaunchBehavior, ThreatSourcePtr14) == 0x14, "LaunchBehavior::ThreatSourcePtr14 offset");
-static_assert(offsetof(LaunchBehavior, Field18) == 0x18, "LaunchBehavior::Field18 offset");
-static_assert(offsetof(LaunchBehavior, BehaviorMgrPtr20) == 0x20, "LaunchBehavior::BehaviorMgrPtr20 offset");
-static_assert(offsetof(LaunchBehavior, NavHelperPtr24) == 0x24, "LaunchBehavior::NavHelperPtr24 offset");
-static_assert(offsetof(LaunchBehavior, Flags28) == 0x28, "LaunchBehavior::Flags28 offset");
-static_assert(offsetof(LaunchBehavior, Flag29) == 0x29, "LaunchBehavior::Flag29 offset");
+static_assert(offsetof(LaunchBehavior, CachedHandle08) == (sizeof(void*) == 4 ? 0x08 : 0x0c), "LaunchBehavior::CachedHandle08 offset");
+static_assert(offsetof(LaunchBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "LaunchBehavior::ModeSelector0xc offset");
+static_assert(offsetof(LaunchBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "LaunchBehavior::UpdateResult10 offset");
+static_assert(offsetof(LaunchBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "LaunchBehavior::OwnerContext offset");
+static_assert(offsetof(LaunchBehavior, ObjectDb) == offsetof(Behavior, ObjectDb), "LaunchBehavior inherits ObjectDb");
+static_assert(offsetof(LaunchBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "LaunchBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(LaunchBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "LaunchBehavior::NavHelper offset");
+static_assert(offsetof(LaunchBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "LaunchBehavior::Flags28 offset");
+static_assert(offsetof(LaunchBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "LaunchBehavior::Flag29 offset");
 static_assert(offsetof(LaunchBehavior, SubObjectA) == 0x2c, "LaunchBehavior::SubObjectA offset");
 static_assert(offsetof(LaunchBehavior, SubObjectB) == 0xa4, "LaunchBehavior::SubObjectB offset");
 static_assert(offsetof(LaunchBehavior, ModeState164) == 0x164, "LaunchBehavior::ModeState164 offset");

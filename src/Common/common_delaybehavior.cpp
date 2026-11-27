@@ -20,18 +20,6 @@
 // finally (implicitly, via C++ construction) installs the vtable.
 DelayBehavior::DelayBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , OwnerContextPtr14(nullptr)
-    , Opaque18{}
-    , DeltaTime1c(0.0f)
-    , BehaviorMgrPtr20(nullptr)
-    , NavHelperPtr24(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , Watcher2c()   // FUN_062d9b10 (IdleIdea's ctor), .text:062d0a42
     , Field40(0.0f)
     , Field44(0.0f)
@@ -59,7 +47,7 @@ bool DelayBehavior::SetContext(void* Param1, void* Param2, void* Param3)
     bool const bOk = BindContext(Param1, Param2, Param3);
     if (bOk)
     {
-        Watcher2c.SetContext(OwnerContextPtr14, NavHelperPtr24, Param2);
+        Watcher2c.SetContext(OwnerContext, NavHelper, Param2);
         Field40 = 0.0f;
         Field44 = 0.0f;
     }
@@ -70,7 +58,7 @@ bool DelayBehavior::SetContext(void* Param1, void* Param2, void* Param3)
 // (FUN_062d0ac0), 6 instructions.
 void DelayBehavior::ResetTickState()
 {
-    Behavior::Slot3();      // 062d0ac3 FUN_062d20d0 (DeltaTime1c = 0 was missing before)
+    Behavior::Slot3();      // 062d0ac3 FUN_062d20d0 (DeltaTime = 0 was missing before)
     Field44 = 0.0f;         // 062d0ac8
 }
 
@@ -96,17 +84,17 @@ int DelayBehavior::SetModeFromFlags()
 // (FUN_062d0ae0), 30 instructions.
 int DelayBehavior::Update()
 {
-    if (OwnerContextPtr14 == nullptr)
+    if (OwnerContext == nullptr)
     {
         UpdateResult10 = 3;
         return UpdateResult10;
     }
 
-    Watcher2c.Update(DeltaTime1c);   // 062d0afe, result discarded
+    Watcher2c.Update(DeltaTime);   // 062d0afe, result discarded
 
-    // 062d0b01-062d0b12: FLD Field44; FADD DeltaTime1c; FST Field44 (rounded); FCOMP Field40
+    // 062d0b01-062d0b12: FLD Field44; FADD DeltaTime; FST Field44 (rounded); FCOMP Field40
     // compares the UNROUNDED sum; TEST AH,0x41 / JNZ skips on less, equal or unordered.
-    double const Sum = static_cast<double>(Field44) + DeltaTime1c;
+    double const Sum = static_cast<double>(Field44) + DeltaTime;
     Field44 = static_cast<float>(Sum);
     if (Sum > Field40)
     {
@@ -119,7 +107,7 @@ int DelayBehavior::Update()
         // 0x14 == 20 is DelayBehavior's own index into IBehaviorManager's 21-entry
         // BehaviorDispatchTable (+0x174, common_iface.h) -- the same "this behavior slot is
         // done" convention GuideBehavior uses with its own index 0xe.
-        BehaviorMgrPtr20->SetDirectiveResult(0x14, 0);   // FUN_062d29a0
+        BehaviorMgrPtr->SetDirectiveResult(0x14, 0);   // FUN_062d29a0
     }
 
     UpdateResult10 = 1;

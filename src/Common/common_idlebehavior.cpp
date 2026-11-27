@@ -22,18 +22,6 @@
 // manual equivalent.
 IdleBehavior::IdleBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , OwnerContextPtr14(nullptr)
-    , Opaque18{}
-    , DeltaTime1c(0.0f)
-    , BehaviorMgrPtr20(nullptr)
-    , NavHelperPtr24(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , Watcher2c()   // FUN_062d9b10 -- IdleIdea's ctor (identified 2026-10-08)
 {
     ConstructBase(InTypeId);   // FUN_062d2020 -- Behavior's own field initialisation
@@ -62,17 +50,17 @@ bool IdleBehavior::SetContext(void* Param1, void* Param2, void* Param3)
     // DockBehavior and the two call sites' field targets, while offset-
     // identical, are genuinely different C++ members):
     //   if (Param1 == nullptr || Param3 == nullptr) return false;
-    //   OwnerContextPtr14 = Param1;
+    //   OwnerContext = Param1;
     //   CachedHandle08 = Param1->vtbl[0x20](Param1);
-    //   NavHelperPtr24 = Param3;
-    //   BehaviorMgrPtr20 = Param2;
+    //   NavHelper = Param3;
+    //   BehaviorMgrPtr = Param2;
     //   return true;
     // 2026-10-08: .text:062cd5a6 FUN_062d2090 -> Behavior::BindContext; on success
     // (062cd5b1-062cd5c0) Watcher2c's slot 0 (BaseIdea::SetContext) with
-    // (OwnerContextPtr14, NavHelperPtr24, Param2); AL = the binder's result.
+    // (OwnerContext, NavHelper, Param2); AL = the binder's result.
     bool const bOk = BindContext(Param1, Param2, Param3);
     if (bOk)
-        Watcher2c.SetContext(OwnerContextPtr14, NavHelperPtr24, Param2);
+        Watcher2c.SetContext(OwnerContext, NavHelper, Param2);
     return bOk;
 }
 
@@ -108,15 +96,15 @@ int IdleBehavior::SetModeFromFlags()
 // Common.dll.c 103415-103425.
 int IdleBehavior::Update()
 {
-    if (OwnerContextPtr14 == nullptr)
+    if (OwnerContext == nullptr)
     {
         UpdateResult10 = 3;
         return UpdateResult10;
     }
 
-    // 062cd614-062cd61e: Watcher2c slot 1 (IdleIdea::Update) with DeltaTime1c; the
+    // 062cd614-062cd61e: Watcher2c slot 1 (IdleIdea::Update) with DeltaTime; the
     // result is discarded.
-    Watcher2c.Update(DeltaTime1c);
+    Watcher2c.Update(DeltaTime);
 
     UpdateResult10 = 1;
     return UpdateResult10;

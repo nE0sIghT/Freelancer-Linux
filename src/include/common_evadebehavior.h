@@ -98,20 +98,6 @@ public:
     // 0..3 over the personality's EvadeDodge Field_04..Field_10.
     int PickDodgeStyle();
 
-    // ---- Behavior's own +0x04..+0x29 block, still declared per class ----
-    int TypeId;                  // +0x04
-    unsigned CachedHandle08;     // +0x08
-    int ModeSelector0xc;         // +0x0c, Slot5's result.
-    int UpdateResult10;          // +0x10, Slot7's result.
-    void* OwnerContext;          // +0x14, the owner IObjRW* (binder).
-    unsigned char Opaque18[0x1c - 0x18];
-    float DeltaTime;             // +0x1c
-    void* BehaviorMgrPtr;        // +0x20, the IBehaviorManager (binder).
-    SystemManager* NavHelper;    // +0x24, the SystemManager (binder).
-    unsigned char Flags28;       // +0x28
-    unsigned char Flag29;        // +0x29
-    unsigned char Pad2a[0x2c - 0x2a];
-
     // ---- EvadeBehavior's own fields ----
     int Mode2c;                  // +0x2c. Slot7's mode 1..4; ctor and Slot3 zero it.
     DodgeIdea Dodge;             // +0x30
@@ -132,15 +118,15 @@ public:
     float ConeCos2bc;            // +0x2bc. Ctor 0x3f34fdf4.
 };
 
-static_assert(offsetof(EvadeBehavior, TypeId) == 0x04, "EvadeBehavior::TypeId offset");
-static_assert(offsetof(EvadeBehavior, ModeSelector0xc) == 0x0c, "EvadeBehavior::ModeSelector0xc offset");
-static_assert(offsetof(EvadeBehavior, UpdateResult10) == 0x10, "EvadeBehavior::UpdateResult10 offset");
-static_assert(offsetof(EvadeBehavior, OwnerContext) == 0x14, "EvadeBehavior::OwnerContext offset");
-static_assert(offsetof(EvadeBehavior, DeltaTime) == 0x1c, "EvadeBehavior::DeltaTime offset");
-static_assert(offsetof(EvadeBehavior, BehaviorMgrPtr) == 0x20, "EvadeBehavior::BehaviorMgrPtr offset");
-static_assert(offsetof(EvadeBehavior, NavHelper) == 0x24, "EvadeBehavior::NavHelper offset");
-static_assert(offsetof(EvadeBehavior, Flags28) == 0x28, "EvadeBehavior::Flags28 offset");
-static_assert(offsetof(EvadeBehavior, Flag29) == 0x29, "EvadeBehavior::Flag29 offset");
+static_assert(offsetof(EvadeBehavior, TypeId) == (sizeof(void*) == 4 ? 0x04 : 0x08), "EvadeBehavior::TypeId offset");
+static_assert(offsetof(EvadeBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "EvadeBehavior::ModeSelector0xc offset");
+static_assert(offsetof(EvadeBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "EvadeBehavior::UpdateResult10 offset");
+static_assert(offsetof(EvadeBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "EvadeBehavior::OwnerContext offset");
+static_assert(offsetof(EvadeBehavior, DeltaTime) == (sizeof(void*) == 4 ? 0x1c : 0x28), "EvadeBehavior::DeltaTime offset");
+static_assert(offsetof(EvadeBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "EvadeBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(EvadeBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "EvadeBehavior::NavHelper offset");
+static_assert(offsetof(EvadeBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "EvadeBehavior::Flags28 offset");
+static_assert(offsetof(EvadeBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "EvadeBehavior::Flag29 offset");
 static_assert(offsetof(EvadeBehavior, Mode2c) == 0x2c, "EvadeBehavior::Mode2c offset");
 static_assert(offsetof(EvadeBehavior, Dodge) == 0x30, "EvadeBehavior::Dodge offset");
 static_assert(offsetof(EvadeBehavior, BreakAway) == 0x110, "EvadeBehavior::BreakAway offset");

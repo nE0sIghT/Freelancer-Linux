@@ -36,18 +36,6 @@
 // Field1bc/Field1c0/Flag1d4/Field1d8).
 FaceBehavior::FaceBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , ThreatSourcePtr14(nullptr)
-    , Opaque18{}
-    , DeltaTime1c(0.0f)
-    , BehaviorMgrPtr20(nullptr)
-    , NavHelperPtr24(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , TargetKind2c(0)
     , Watcher30()
     , OrientMatrix38()
@@ -114,8 +102,8 @@ FaceBehavior::~FaceBehavior()
 bool FaceBehavior::SetContext(void* Param1, void* Param2, void* Param3)
 {
     // .text:062c8ad5: `CALL FUN_062d2090(Param1, Param2, Param3)` -- Behavior::BindContext.
-    // It writes +0x14 (ThreatSourcePtr14), +0x08, +0x24 (NavHelperPtr24) and +0x20
-    // (BehaviorMgrPtr20); on false the function returns the binder's AL.
+    // It writes +0x14 (OwnerContext), +0x08, +0x24 (NavHelper) and +0x20
+    // (BehaviorMgrPtr); on false the function returns the binder's AL.
     if (!BindContext(Param1, Param2, Param3))
         return false;
 
@@ -144,9 +132,9 @@ bool FaceBehavior::SetContext(void* Param1, void* Param2, void* Param3)
     // .text:062c8b0d-062c8b1a:
     //     PUSH 0x3f800000            ; 1.0f, pushed FIRST => LAST argument
     //     PUSH 0x0                   ; 0.0f
-    //     PUSH ECX                   ; ThreatSourcePtr14, pushed LAST => FIRST argument
+    //     PUSH ECX                   ; OwnerContext, pushed LAST => FIRST argument
     //     CALL FUN_062e5b20 / FSTP float ptr [ESI+0x1cc] / ADD ESP,0xc
-    Field1cc = Behavior_InvokeManagerSlotF0(ObjInspectOf(ThreatSourcePtr14), 0.0f, 1.0f);
+    Field1cc = Behavior_InvokeManagerSlotF0(ObjInspectOf(OwnerContext), 0.0f, 1.0f);
 
     return true;
 }
@@ -162,8 +150,8 @@ void FaceBehavior::Slot3()
 
     SetCruiseLock(0, 3);                                            // 062c933c FUN_062d21d0
 
-    // FUN_062e91d0 on NavHelperPtr24 + 0x18 (SystemManager::Thrust), Flag1c4 == 0.
-    NavHelperPtr24->Thrust.SetEngineActive(Flag1c4 == 0);
+    // FUN_062e91d0 on NavHelper + 0x18 (SystemManager::Thrust), Flag1c4 == 0.
+    NavHelper->Thrust.SetEngineActive(Flag1c4 == 0);
 
     Flag1b4 = 0;
     Field1b8 = 0.0f;
@@ -211,13 +199,13 @@ int FaceBehavior::Slot5(float Unused)
 
     // LAB_062c8c61. EBX = 2 is the pending result.
     int Result = 2;
-    SystemManager* const Sys = NavHelperPtr24;
+    SystemManager* const Sys = NavHelper;
     if (!Sys->GunConvergenceStateBytes.FollowerDirectiveGateA())     // 062c8c6a FUN_062ecb20
     {
         // 062c8c77-062c8c93: IBehaviorManager+0xc (PathfindManager); a cached obstacle with
         // its flag set skips the scan. Retail also copies CachedObstacleId into a local that
         // nothing reads.
-        PathfindManager* const Pathfind = BehaviorMgrPtr20->Pathfind;
+        PathfindManager* const Pathfind = BehaviorMgrPtr->Pathfind;
         if (!(Pathfind->CachedObstacleId != 0 && Pathfind->bHasCachedObstacle))
         {
             // 062c8c99-062c8cc1: the closest hostile within EngineKillMaxTargetDistance (Sys+0x16e4).
@@ -267,8 +255,8 @@ EvaluateResult FaceBehavior::evaluate(unsigned int Context)
     // 062c8d8d-062c8db9: the owner's own target (get_target +0x74 into a zeroed local)
     // handed to the ship's TargetManager with SUBOBJ_ID_NONE (zero-extended).
     IObjRW* Target = nullptr;
-    static_cast<IObjRW*>(ThreatSourcePtr14)->get_target(Target);
-    NavHelperPtr24->Targeting.RetargetOwner(Target, SUBOBJ_ID_NONE);
+    static_cast<IObjRW*>(OwnerContext)->get_target(Target);
+    NavHelper->Targeting.RetargetOwner(Target, SUBOBJ_ID_NONE);
     return EvalBlocked;                                             // 062c8dbe, 1
 }
 
@@ -312,7 +300,7 @@ static void EnsurePhysicalCacheFresh(SystemManager* Sys)
 // THE `simplified` NOTE THIS REPLACES WAS STALE ON EVERY SUBSTANTIVE POINT.
 // It claimed the body was unportable because of an unidentified sub-object and
 // six unported helpers. Checked one by one against the current tree:
-//   * "a NavHelperPtr24-nested +0x14fc/+0x84 sub-object whose class is
+//   * "a NavHelper-nested +0x14fc/+0x84 sub-object whose class is
 //     unidentified" -- there is no nested sub-object and no double
 //     indirection. `.text:062c8e0a ADD EAX,0x14fc; MOV EAX,[EAX+0x84]` is ONE
 //     load of +0x1580, and +0x1580 is SystemManager::ExternalIface
@@ -335,7 +323,7 @@ static void EnsurePhysicalCacheFresh(SystemManager* Sys)
 // its call site, and AfterburnerIdea::Update/::Commit are complete ports. So
 // NOTHING in this function is deferred -- every retail call is a real call.
 //
-// WHAT THIS FUNCTION IS. The five floats it reads off NavHelperPtr24 at
+// WHAT THIS FUNCTION IS. The five floats it reads off NavHelper at
 // +0x16d4/+0x16d8/+0x16dc/+0x16e0/+0x16e4 are the five consecutive fields of
 // pub::AI::Personality::EngineKillUseStruct, which sits at
 // Personality+0x150 == SystemManager+0x1584+0x150 == absolute 0x16d4 -- an
@@ -371,7 +359,7 @@ int FaceBehavior::Update()
         return UpdateResult10;
     }
 
-    SystemManager* const Sys = NavHelperPtr24;
+    SystemManager* const Sys = NavHelper;
     pub::AI::Personality::EngineKillUseStruct const& EngineKill =
         Sys->PersonalityData.EngineKillParams;
 
@@ -417,10 +405,10 @@ int FaceBehavior::Update()
                     // OPPOSITE of the second BearingAngleToIface call at
                     // 062c8f8d below: here `PUSH EAX(block)` comes first and
                     // `PUSH [EBP+0x14]` second, so the LAST push -- and hence
-                    // the FIRST argument, Self -- is ThreatSourcePtr14, and the
+                    // the FIRST argument, Self -- is OwnerContext, and the
                     // watched block is Target. This measures how far the threat
                     // source is off the watched object's bearing.
-                    double const Bearing = BearingAngleToIface(ThreatSourcePtr14, WatchedBlock); // unrounded ST0
+                    double const Bearing = BearingAngleToIface(OwnerContext, WatchedBlock); // unrounded ST0
 
                     // `TEST AH,0x41; JNZ`: C0|C3 is set for less-or-equal, so
                     // the JNZ is the else-branch and the FALL-THROUGH taken
@@ -435,12 +423,12 @@ int FaceBehavior::Update()
         {
             // ---- 062c8ea6-062c8f09: keep coasting and keep steering. Returns
             // ---- 0 directly, never reaching the switch.
-            // 062c8ea6-062c8ec5: Field1d8 += DeltaTime1c, then SubObjectC's own
+            // 062c8ea6-062c8ec5: Field1d8 += DeltaTime, then SubObjectC's own
             // vtable slot 1 with the same delta.
-            Field1d8 += DeltaTime1c;
+            Field1d8 += DeltaTime;
             // Slot offset +0x04 is index 1 == BaseIdea::Update(float).
             // AfterburnerIdea's own override is "hold the afterburner on".
-            SubObjectC.Update(DeltaTime1c);
+            SubObjectC.Update(DeltaTime);
 
             // 062c8ec8-062c8efa. The three `MOV dword ptr [ESP+0x18/0x1c/0x20],0`
             // stores land exactly on the buffer whose address was pushed one
@@ -450,7 +438,7 @@ int FaceBehavior::Update()
             Vector ZeroAxis;
             Vec3Assign(&ZeroAxis, 0.0f, 0.0f, 0.0f);
             SubObjectB.SetAxis(ZeroAxis);
-            SubObjectB.Update(DeltaTime1c);
+            SubObjectB.Update(DeltaTime);
 
             UpdateResult10 = 0;
             return 0;
@@ -470,7 +458,7 @@ int FaceBehavior::Update()
             {
                 // LAB_062c8fd1, 062c8fd1-062c8fe4.
                 Result = 0;
-                Field1c8 += DeltaTime1c;
+                Field1c8 += DeltaTime;
             }
             else
             {
@@ -498,11 +486,11 @@ int FaceBehavior::Update()
             // -- unreachable, and not reproduced. What survives is one call.
             //
             // ARGUMENT ORDER IS REVERSED relative to 062c8e8c: here
-            // `PUSH ECX(ThreatSourcePtr14)` comes first and `PUSH EAX(block)`
+            // `PUSH ECX(OwnerContext)` comes first and `PUSH EAX(block)`
             // second, so Self is the WATCHED BLOCK and Target is
-            // ThreatSourcePtr14. Two calls to the same helper, opposite
+            // OwnerContext. Two calls to the same helper, opposite
             // operands, twelve instructions apart.
-            double const Angle = BearingAngleToIface(FreshBlock, ThreatSourcePtr14); // unrounded ST0
+            double const Angle = BearingAngleToIface(FreshBlock, OwnerContext); // unrounded ST0
 
             // 062c8fae-062c8fb9: `TEST AH,0x41; JNZ LAB_062c8fec`. JNZ fires on
             // less-or-equal, so a SMALL angle (inside pi/16) is the "locked on"
@@ -519,7 +507,7 @@ int FaceBehavior::Update()
                 {
                     // Falls into LAB_062c8fd1, the same two stores as above.
                     Result = 0;
-                    Field1c8 += DeltaTime1c;
+                    Field1c8 += DeltaTime;
                 }
             }
             else
@@ -711,7 +699,7 @@ int FaceBehavior::Update()
     Sys->Thrust.SetEngineActive(Flag1c4 == 0);
 
     // 062c92c5-062c92d5: SubObjectB's own vtable slot 1.
-    SubObjectB.Update(DeltaTime1c);
+    SubObjectB.Update(DeltaTime);
 
     // 062c92d8-062c92f8: is_player() a second time. `MOV EAX,[ESP+0x10]` loads
     // the pending Result and the SETZ-free `MOV EAX,1` overrides it only when
@@ -746,7 +734,7 @@ bool FaceBehavior::Slot10(void* Message)
     {
         // 062c8b60-062c8b84: FUN_062e74a0(Sys+0x34, Message+0x10), Watcher30 = T ? T+8 : 0
         // (CMP/JZ dedup); then the watch must be live (`Ptr && Ptr - 8`).
-        IObjRW* const Target = NavHelperPtr24->Timers.FindVerifiedObject(&Op.TargetId);
+        IObjRW* const Target = NavHelper->Timers.FindVerifiedObject(&Op.TargetId);
         Watcher30.set(static_cast<Watchable const*>(Target));
         if (GetWatchedRawBlock() == nullptr)
         {
@@ -811,13 +799,13 @@ void FaceBehavior::set_direction(Vector const& Offset)
     Field1c0 = Offset.z;
 
     // .text:062c9429-062c9464. `MOV ECX,[ESI+0x20]; CALL FUN_062d4b20` ==
-    // BehaviorMgrPtr20->get_turn_sensitivity_factor(). The FCOM against the
+    // BehaviorMgrPtr->get_turn_sensitivity_factor(). The FCOM against the
     // all-zero double at DAT_0639c430 plus `TEST AH,0x41; JNZ` skips the rescale
     // unless the factor is STRICTLY greater than zero (JNZ fires on C0|C3, i.e.
     // less-or-equal); the FDIVR then leaves 1.0f / Factor on the stack.
     // The reciprocal stays on the x87 stack (`FDIVR; FLD ST0; FMUL [1b8]; FSTP; FMUL [1bc];
     // FSTP`), so it is not rounded to float before the two products.
-    float const TurnSensitivity = BehaviorMgrPtr20->get_turn_sensitivity_factor();
+    float const TurnSensitivity = BehaviorMgrPtr->get_turn_sensitivity_factor();
     if (TurnSensitivity > 0.0f)
     {
         double const Rescale = 1.0 / static_cast<double>(TurnSensitivity);

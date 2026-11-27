@@ -75,18 +75,6 @@ namespace
 // ----------------------------------------------------------------------------
 StrafeBehavior::StrafeBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , OwnerContext(nullptr)
-    , Opaque18{}
-    , DeltaTime(0.0f)
-    , BehaviorMgrPtr(nullptr)
-    , NavHelper(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , TriggerRange2c(0.0f)
     , Opaque30{}
     , StrafeDistance34(0.0f)

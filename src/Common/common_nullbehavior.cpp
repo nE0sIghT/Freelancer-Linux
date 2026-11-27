@@ -20,27 +20,15 @@
 // CORRECTED 2026-09-17 (claude:common-factory). The text that stood here called FUN_062d2020 a
 // "documented no-op" and said "nothing observable differs since FUN_062d2020 touches no fields
 // either way". Both halves are wrong: .text:062d2020-062d205a writes ten fields spanning
-// +0x04..+0x29, two of them to nonzero constants. The class had no storage for any of them,
-// which is what the field block added to the header this pass fixes.
+// +0x04..+0x29, two of them to nonzero constants. The class had no storage for any of them
+// before the amd64-behavior-native-storage hoist gave Behavior its canonical block.
 NullBehavior::NullBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(2)
-    , UpdateResult10(1)
-    , OwnerContext(nullptr)
-    , Opaque18{}
-    , DeltaTime(0.0f)
-    , BehaviorMgrPtr(nullptr)
-    , NavHelper(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
 {
     ConstructBase(InTypeId);   // FUN_062d2020 -- Behavior's own field initialisation
     // Every value above is FUN_062d2020's own: +0x0c = 2 (.text:062d2049), +0x10 = 1
-    // (.text:062d2050), everything else zero. See the class's field block for why this
-    // storage had to exist before the factory could safely make one of these.
+    // (.text:062d2050), everything else zero. Behavior's canonical block (common_behavior.h)
+    // is that storage; before the 2026-11-27 hoist there was no room for it on this object.
 }
 
 // Vtable slot 0 is FUN_062c7090, the scalar-deleting-dtor thunk shared

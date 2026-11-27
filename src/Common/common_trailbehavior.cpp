@@ -82,18 +82,6 @@ namespace
 // ----------------------------------------------------------------------------
 TrailBehavior::TrailBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , OwnerContext(nullptr)
-    , Opaque18{}
-    , DeltaTime(0.0f)
-    , BehaviorMgrPtr(nullptr)
-    , NavHelper(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , MatchThrottle()               // 062ca381 FUN_062d5aa0
     , Face()                        // 062ca391 FUN_062d6750
     , Move()                        // 062ca3a1 FUN_062d4e60

@@ -529,27 +529,8 @@ private:
     static double ReadCandidateMetric(SystemManager* NavHelper, Vector const& CandidatePos);
 
 public:
-    // ------------------------------------------------------------------
-    // Confirmed fields, ascending absolute-offset order. Everything else is
-    // Opaque padding. See the class comment above for the +0x08..+0x29
-    // "context + flags" prefix derivation (by analogy with IdleBehavior,
-    // confirmed via RecomputeApproach()'s FUN_062d20d0 tail-call) and the
-    // five Watcher sub-object derivations. Struct sized to the largest
-    // confirmed field (HeadTowardTurnThrottle @ +0x350, ends +0x354).
-    // ------------------------------------------------------------------
-    int TypeId;  // +0x04. The type id retail's shared base ctor FUN_062d2020 parks here, taken
-                 // from this class's own ctor argument -- see Behavior::GetTypeId() (common_behavior.h)
-                 // for the twenty-one-factory evidence.
-    unsigned CachedHandle08;  // retyped 2026-09-16: this is IObjInspect::get_id()'s result,
-                              // an object id, not a handle. Retail slot 8 is `?get_id@IObjInspectImpl@@UBE?BIXZ`.      // +0x08. Same role/offset as IdleBehavior::CachedHandle08 /
-                                // DockBehaviorFields::CachedHandle08 (shared FUN_062d2090 initializer).
-    int ModeSelector0xc;        // +0x0c. FUN_062d20d0 sets =1; EvaluateReadiness() also writes it.
-    int UpdateResult10;         // +0x10. Update()'s own tri-state result (EDI at return); FUN_062d20d0 sets =1.
-    void* OwnerContext;         // +0x14. Set by SetContext() (Param1); null-checked by Update().
-    IObjDB* ObjectDb;           // +0x18, formerly Opaque18. Written only by Behavior::Slot2
-                                // (.text:0629afd0, the manager's IObjDB; see common_behavior.h).
-    float DeltaTime;            // +0x1c. Zeroed by FUN_062d20d0; read constantly by Update().
-    // +0x20. Same role/offset as IdleBehavior::BehaviorMgrPtr20 (shared initializer).
+
+    // +0x20. Same role/offset as IdleBehavior::BehaviorMgrPtr (shared initializer).
     //
     // LEFT `void*` DELIBERATELY. SEARCHED AND NOT FOUND, 2026-09-17
     // (claude:common-behavior-fields) -- a recorded negative result, not an unexamined field.
@@ -573,12 +554,6 @@ public:
     // WHAT WOULD CLOSE IT: a site that loads +0x20 into ECX ahead of a call, or walks it to a
     // confirmed IBehaviorManager offset (+0x08 Sys, +0xc0 CurrentBehaviorIndex, +0xc4,
     // +0x110 ContentCbPtr, +0x118/+0x11c, +0x164 TurnSensitivity, +0x174 dispatch table).
-    void* BehaviorMgrPtr;
-    SystemManager* NavHelper;   // +0x24. Set by SetContext() (Param3). See class comment -- read at
-                                 // many raw offsets throughout Update()/RecomputeApproach().
-    unsigned char Flags28;      // +0x28. Bit 0x1 cleared by FUN_062d20d0.
-    unsigned char Flag29;       // +0x29. Forces EvaluateReadiness() mode=3 when set.
-    unsigned char Pad2a[0x2c - 0x2a];
 
     MoveIdea WatcherA;  // +0x2c.  Same class as DockBehavior/LaunchBehavior/LootBehavior/
                         // FaceBehavior's own SubObjectA -- see the class-comment's
@@ -681,16 +656,16 @@ public:
                                      // (FaceIdea::SetScale94 in AcquireLockEffects()).
 };
 
-static_assert(offsetof(BuzzBehavior, CachedHandle08) == 0x08, "BuzzBehavior::CachedHandle08 offset");
-static_assert(offsetof(BuzzBehavior, ModeSelector0xc) == 0x0c, "BuzzBehavior::ModeSelector0xc offset");
-static_assert(offsetof(BuzzBehavior, UpdateResult10) == 0x10, "BuzzBehavior::UpdateResult10 offset");
-static_assert(offsetof(BuzzBehavior, OwnerContext) == 0x14, "BuzzBehavior::OwnerContext offset");
+static_assert(offsetof(BuzzBehavior, CachedHandle08) == (sizeof(void*) == 4 ? 0x08 : 0x0c), "BuzzBehavior::CachedHandle08 offset");
+static_assert(offsetof(BuzzBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "BuzzBehavior::ModeSelector0xc offset");
+static_assert(offsetof(BuzzBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "BuzzBehavior::UpdateResult10 offset");
+static_assert(offsetof(BuzzBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "BuzzBehavior::OwnerContext offset");
 static_assert(offsetof(BuzzBehavior, ObjectDb) == 0x18, "BuzzBehavior::ObjectDb offset");
-static_assert(offsetof(BuzzBehavior, DeltaTime) == 0x1c, "BuzzBehavior::DeltaTime offset");
-static_assert(offsetof(BuzzBehavior, BehaviorMgrPtr) == 0x20, "BuzzBehavior::BehaviorMgrPtr offset");
-static_assert(offsetof(BuzzBehavior, NavHelper) == 0x24, "BuzzBehavior::NavHelper offset");
-static_assert(offsetof(BuzzBehavior, Flags28) == 0x28, "BuzzBehavior::Flags28 offset");
-static_assert(offsetof(BuzzBehavior, Flag29) == 0x29, "BuzzBehavior::Flag29 offset");
+static_assert(offsetof(BuzzBehavior, DeltaTime) == (sizeof(void*) == 4 ? 0x1c : 0x28), "BuzzBehavior::DeltaTime offset");
+static_assert(offsetof(BuzzBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "BuzzBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(BuzzBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "BuzzBehavior::NavHelper offset");
+static_assert(offsetof(BuzzBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "BuzzBehavior::Flags28 offset");
+static_assert(offsetof(BuzzBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "BuzzBehavior::Flag29 offset");
 static_assert(offsetof(BuzzBehavior, WatcherA) == 0x2c, "BuzzBehavior::WatcherA offset");
 static_assert(offsetof(BuzzBehavior, WatcherB) == 0xa4, "BuzzBehavior::WatcherB offset");
 static_assert(offsetof(BuzzBehavior, WatcherC) == 0x164, "BuzzBehavior::WatcherC offset");

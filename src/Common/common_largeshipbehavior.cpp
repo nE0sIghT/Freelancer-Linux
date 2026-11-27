@@ -24,18 +24,6 @@
 // Field168/Field16c.
 LargeShipBehavior::LargeShipBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , ThreatSourcePtr14(nullptr)
-    , Opaque18{}
-    , DeltaTime1c(0.0f)
-    , BehaviorMgrPtr20(nullptr)
-    , NavHelperPtr24(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , Field2c(1500.0f)
     , SubObjectA()
     , SubObjectB()
@@ -76,7 +64,7 @@ bool LargeShipBehavior::SetContext(void* Owner, void* Manager, void* Sys)
 
     // 062cff5c-062cff6f: MoveIdea slot 0 with (this->+0x14, this->+0x24, Manager arg).
     // Return value discarded.
-    SubObjectA.SetContext(ThreatSourcePtr14, NavHelperPtr24, Manager);
+    SubObjectA.SetContext(OwnerContext, NavHelper, Manager);
 
     // retail: `CALL FUN_062d5a10(&SubObjectA, 1)`. Correctly observed to be a direct CALL and
     // not a vtable dispatch -- but that is exactly what MoveIdea's setter family IS: retail
@@ -87,7 +75,7 @@ bool LargeShipBehavior::SetContext(void* Owner, void* Manager, void* Sys)
 
     // retail: SubObjectB's own vtbl slot 0 (SetContext), SAME arg shape as SubObjectA's own
     // call above (Common.dll.txt 062cff7a-062cff8f).
-    SubObjectB.SetContext(ThreatSourcePtr14, NavHelperPtr24, Manager);
+    SubObjectB.SetContext(OwnerContext, NavHelper, Manager);
 
     return bBound;                                                  // 062cff94 MOV AL,BL
 }
@@ -109,7 +97,7 @@ void LargeShipBehavior::Slot3()
     SetCruiseLock(0, 3);
 
     // retail (.text:062cffc3-062cffe3): `LEA EAX,[ESP+0x8]; PUSH EAX; LEA ECX,[ESP+0x8];
-    // PUSH ECX; ECX = NavHelperPtr24 + 0x12c; CALL FUN_062eb5a0; TEST AL,AL; JZ skip;
+    // PUSH ECX; ECX = NavHelper + 0x12c; CALL FUN_062eb5a0; TEST AL,AL; JZ skip;
     // Field2c = [ESP+0x4]`. FUN_062eb5a0 is item 1846,
     // SystemManagerGunGroupManager::ComputeGunRangeStats(OutAverage, OutMax). Push order re-derived from the raw bytes: EAX (&OutMax, the higher local) is pushed
     // first, ECX (&OutAverage, the lower local) second, so OutAverage is argument 1; the value
@@ -117,7 +105,7 @@ void LargeShipBehavior::Slot3()
     // Real call as of 2026-09-17.
     float OutAverage = 0.0f;
     float OutMax = 0.0f;
-    if (NavHelperPtr24->GunGroups.ComputeGunRangeStats(&OutAverage, &OutMax))
+    if (NavHelper->GunGroups.ComputeGunRangeStats(&OutAverage, &OutMax))
         Field2c = OutAverage;
 }
 
@@ -146,19 +134,19 @@ int LargeShipBehavior::Slot5(float Value)
     (void)Value;   // RET 4, argument unread
     int Mode = 2;
 
-    // retail (.text:062cfff4-062d000a): `ECX = ThreatSourcePtr14; EAX = [ECX]; LEA EDX,[ESP+8];
+    // retail (.text:062cfff4-062d000a): `ECX = OwnerContext; EAX = [ECX]; LEA EDX,[ESP+8];
     // PUSH EDX; CALL [EAX+0x88]; TEST dword ptr [ESP+8], 0x80000`. CLOSED 2026-09-17: vtbl+0x88
     // is IObjInspect::get_type(uint& OutType), slot 34 of the retail-order table rebuilt in
-    // common_iface.h. ThreatSourcePtr14 was never an unidentified class -- SetContext() above
+    // common_iface.h. OwnerContext was never an unidentified class -- SetContext() above
     // already reads get_id() off this very field through ObjInspectOf(). Note the mask is
     // tested against the OUT-PARAMETER; get_type's int return value is discarded by retail.
     unsigned ObjectType = 0;
-    ObjInspectOf(ThreatSourcePtr14)->get_type(ObjectType);
+    ObjInspectOf(OwnerContext)->get_type(ObjectType);
     if ((ObjectType & 0x80000) != 0)
     {
-        // retail (.text:062d0014-062d0024): `ECX = NavHelperPtr24 + 0x142c;
+        // retail (.text:062d0014-062d0024): `ECX = NavHelper + 0x142c;
         // CALL FUN_062ed5a0; TEST EAX,EAX`. CLOSED 2026-09-17 -- see ResolveNavHelperTarget().
-        if (NavHelperPtr24->Targeting.GetTarget() != nullptr)
+        if (NavHelper->Targeting.GetTarget() != nullptr)
             Mode = 1;
     }
 
@@ -205,7 +193,7 @@ int LargeShipBehavior::Slot5(float Value)
 
 // FUN_062d09b0 (FAiTarget::Init: clears the four cache guards +0x7C..+0x7F, stores
 // AttitudeRefIface +0x80 and Iface +0x84; argument order from this file's call site, PUSH
-// Handle, PUSH ThreatSourcePtr14) and FUN_062c47c0 (FAiTarget::RefreshPos: guard +0x7E raised
+// Handle, PUSH OwnerContext) and FUN_062c47c0 (FAiTarget::RefreshPos: guard +0x7E raised
 // BEFORE get_physical_radius) are the FAiTarget members in common_aitarget.cpp.
 
 // The lazily-cached type-flags fetch retail INLINES at six sites in Update()
@@ -264,7 +252,7 @@ static double FastLengthFromSquared(double LengthSq)
 //       earlier the same day as BuildAiTargetList (common_iustategraph.h): it
 //       returns the SystemManager timer table's embedded std::vector<FAiTarget>.
 //   (2) "the block fetches this ship's own position via an unidentified
-//       NavHelperPtr24-nested accessor." It does not -- .text:062d0192-062d01b5
+//       NavHelper-nested accessor." It does not -- .text:062d0192-062d01b5
 //       is `SystemManager::Watcher (+0x08) -> -8 Watchable adjust ->
 //       IObjInspect::get_position()`, the same three-step idiom
 //       common_iustategraph.cpp already uses.
@@ -297,7 +285,7 @@ static double FastLengthFromSquared(double LengthSq)
 int LargeShipBehavior::Update()
 {
     // retail: .text:062d0059-062d0080.
-    IObjRW* const Handle = NavHelperPtr24->Targeting.GetTarget();
+    IObjRW* const Handle = NavHelper->Targeting.GetTarget();
     if (Handle == nullptr)
     {
         UpdateResult10 = 2;
@@ -312,14 +300,14 @@ int LargeShipBehavior::Update()
     // own port makes for this struct. Every field the code below reads is set
     // by FAiTarget::Init or by one of the two lazy refreshes.
     FAiTarget Scratch = {};
-    Scratch.Init(ObjInspectOf(ThreatSourcePtr14), ObjInspectOf(Handle));
+    Scratch.Init(ObjInspectOf(OwnerContext), ObjInspectOf(Handle));
 
     // retail: .text:062d008f-062d00b9. Field16c is a cooldown timer decremented
     // every tick and clamped at zero (compared against DAT_0639c430, confirmed
     // bit-exact 0.0 double). The clamp also raises the local flag the scan
     // block below consumes -- see this function's header comment.
     bool bField16cExpired = false;
-    Field16c -= DeltaTime1c;
+    Field16c -= DeltaTime;
     if (Field16c <= 0.0f)
     {
         Field16c = 0.0f;
@@ -349,13 +337,13 @@ int LargeShipBehavior::Update()
 
     // retail: .text:062d0171-062d018c. Field168 is a SEPARATE cooldown gating
     // the avoidance scan (compared against DAT_06399408, bit-exact 0.0f).
-    Field168 -= DeltaTime1c;
+    Field168 -= DeltaTime;
     if (Field168 < 0.0f)
     {
         // retail: .text:062d0192-062d019e.
         Field168 = 5.0f;  // DAT_0639f54c, bit-exact
 
-        SystemManager* const Sys = NavHelperPtr24;
+        SystemManager* const Sys = NavHelper;
 
         // retail: .text:062d0192-062d01cb. The owning ship's own world position.
         // `raw ? raw - 8 : 0`, get_position (slot 0) with no null test, as retail.
@@ -531,8 +519,8 @@ int LargeShipBehavior::Update()
                                       + static_cast<double>(ToGoal.y) * ToGoal.y;
                 if (FastLengthFromSquared(ToGoalSq) < 100.0)  // DAT_0639fb58, bit-exact
                 {
-                    SubObjectB.Update(DeltaTime1c);
-                    SubObjectA.Update(DeltaTime1c);
+                    SubObjectB.Update(DeltaTime);
+                    SubObjectA.Update(DeltaTime);
                     UpdateResult10 = 1;
                     return 1;
                 }
@@ -680,8 +668,8 @@ int LargeShipBehavior::Update()
     // SubObjectB then SubObjectA through slot 1 == BaseIdea::Update(float);
     // both return values are discarded (EAX is overwritten with the literal 1
     // at .text:062d0994).
-    SubObjectB.Update(DeltaTime1c);
-    SubObjectA.Update(DeltaTime1c);
+    SubObjectB.Update(DeltaTime);
+    SubObjectA.Update(DeltaTime);
 
     UpdateResult10 = 1;
     return 1;

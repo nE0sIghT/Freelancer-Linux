@@ -78,19 +78,7 @@ public:
     // FUN_062ce870 (RET 4, non-virtual): pick the nearest collectable loot into Slot.
     bool AcquireLootTarget(FLootTarget* Slot);
 
-    // ---- Behavior's own +0x04..+0x2b block, still declared per class ----
-    int TypeId;                     // +0x04
-    unsigned CachedHandle08;        // +0x08
-    int ModeSelector0xc;            // +0x0c, Slot5's result.
-    int UpdateResult10;             // +0x10, Slot7's result.
-    void* OwnerContext;             // +0x14, the owner IObjRW* (binder).
-    unsigned char Opaque18[0x1c - 0x18];
-    float DeltaTime;                // +0x1c
-    IBehaviorManager* BehaviorMgrPtr; // +0x20 (binder)
-    SystemManager* NavHelper;       // +0x24 (binder)
-    unsigned char Flags28;          // +0x28
-    unsigned char Flag29;           // +0x29
-    unsigned char Pad2a[0x2c - 0x2a];
+    // block retired by the amd64-behavior-native-storage hoist: +0x04..+0x2b now live on Behavior
 
     // ---- LootBehavior's own fields ----
     MoveIdea Move;                  // +0x2c
@@ -105,15 +93,15 @@ public:
 };
 
 static_assert(sizeof(LootBehavior::FLootTarget) == 0x0c, "LootBehavior::FLootTarget size");
-static_assert(offsetof(LootBehavior, TypeId) == 0x04, "LootBehavior::TypeId offset");
-static_assert(offsetof(LootBehavior, ModeSelector0xc) == 0x0c, "LootBehavior::ModeSelector0xc offset");
-static_assert(offsetof(LootBehavior, UpdateResult10) == 0x10, "LootBehavior::UpdateResult10 offset");
-static_assert(offsetof(LootBehavior, OwnerContext) == 0x14, "LootBehavior::OwnerContext offset");
-static_assert(offsetof(LootBehavior, DeltaTime) == 0x1c, "LootBehavior::DeltaTime offset");
-static_assert(offsetof(LootBehavior, BehaviorMgrPtr) == 0x20, "LootBehavior::BehaviorMgrPtr offset");
-static_assert(offsetof(LootBehavior, NavHelper) == 0x24, "LootBehavior::NavHelper offset");
-static_assert(offsetof(LootBehavior, Flags28) == 0x28, "LootBehavior::Flags28 offset");
-static_assert(offsetof(LootBehavior, Flag29) == 0x29, "LootBehavior::Flag29 offset");
+static_assert(offsetof(LootBehavior, TypeId) == (sizeof(void*) == 4 ? 0x04 : 0x08), "LootBehavior::TypeId offset");
+static_assert(offsetof(LootBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "LootBehavior::ModeSelector0xc offset");
+static_assert(offsetof(LootBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "LootBehavior::UpdateResult10 offset");
+static_assert(offsetof(LootBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "LootBehavior::OwnerContext offset");
+static_assert(offsetof(LootBehavior, DeltaTime) == (sizeof(void*) == 4 ? 0x1c : 0x28), "LootBehavior::DeltaTime offset");
+static_assert(offsetof(LootBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "LootBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(LootBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "LootBehavior::NavHelper offset");
+static_assert(offsetof(LootBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "LootBehavior::Flags28 offset");
+static_assert(offsetof(LootBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "LootBehavior::Flag29 offset");
 static_assert(offsetof(LootBehavior, Move) == 0x2c, "LootBehavior::Move offset");
 static_assert(offsetof(LootBehavior, Face) == 0xa4, "LootBehavior::Face offset");
 static_assert(offsetof(LootBehavior, bHasTractor164) == 0x164, "LootBehavior::bHasTractor164 offset");

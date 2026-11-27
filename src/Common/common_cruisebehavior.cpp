@@ -19,17 +19,7 @@
 // zeroed, no sub-object is constructed. Every field is left to SetContext().
 CruiseBehavior::CruiseBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)   // retail leaves this uninitialized until SetContext(); zeroed
                                  // here for well-defined C++ semantics (documented deviation).
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , OwnerContextPtr14(nullptr)
-    , Opaque18{}
-    , BehaviorMgrPtr20(nullptr)
-    , NavHelperPtr24(nullptr)
-    , Flags28(0)
-    , Flag29(0)
 {
     ConstructBase(InTypeId);   // FUN_062d2020 -- Behavior's own field initialisation
 }
@@ -58,16 +48,16 @@ bool CruiseBehavior::SetContext(void* Param1, void* Param2, void* Param3)
 void CruiseBehavior::Engage()
 {
     Behavior::Slot3();                                               // 062ce383 FUN_062d20d0
-    // 062ce388-062ce390: ThrustManager::engage_cruise(true) on NavHelperPtr24 + 0x18.
-    NavHelperPtr24->Thrust.engage_cruise(true);
+    // 062ce388-062ce390: ThrustManager::engage_cruise(true) on NavHelper + 0x18.
+    NavHelper->Thrust.engage_cruise(true);
 }
 
 // Own vtable slot 4 (offset 0x10). Common.dll.txt 204081-204091
 // (FUN_062ce3a0), 10 instructions, fully self-contained.
 void CruiseBehavior::Disengage()
 {
-    // 062ce3a3-062ce3ab: ThrustManager::engage_cruise(false) on NavHelperPtr24 + 0x18.
-    NavHelperPtr24->Thrust.engage_cruise(false);
+    // 062ce3a3-062ce3ab: ThrustManager::engage_cruise(false) on NavHelper + 0x18.
+    NavHelper->Thrust.engage_cruise(false);
     Behavior::Slot4();                                               // 062ce3b3 JMP FUN_062d20f0
 }
 
@@ -87,7 +77,7 @@ int CruiseBehavior::SetModeFromFlags()
 // Update() anywhere in this family so far.
 int CruiseBehavior::Update()
 {
-    UpdateResult10 = (OwnerContextPtr14 != nullptr) ? 1 : 3;
+    UpdateResult10 = (OwnerContext != nullptr) ? 1 : 3;
     return UpdateResult10;
 }
 

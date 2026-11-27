@@ -267,45 +267,45 @@ Transform const* Behavior_InvokeNodeSlotC(void* Node)
 // (.text:062d335d-062d336a, `FLD [ESI+0xd4]` / `FSTP [EDI+0x1c]` / `CALL [EAX+0x1c]`).
 // ============================================================================
 
+// Direct typed member access since the amd64-behavior-native-storage hoist: the block is
+// Behavior's own storage now, so every routine below that used a raw `this + 0xNN` device
+// (retail's own i686 offsets) reads/writes the canonical member -- width-correct on both.
 float Behavior::GetTickDelta() const
 {
-    return *reinterpret_cast<float const*>(reinterpret_cast<char const*>(this) + 0x1c);
+    return DeltaTime;
 }
 
 void Behavior::SetTickDelta(float Delta)
 {
-    *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x1c) = Delta;
+    DeltaTime = Delta;
 }
 
-// Vtable slot 2 (+0x08), 0x0629afd0: `MOV EAX,[ESP+4]; MOV [ECX+0x18],EAX; RET 4`. Same
-// raw-offset device as SetTickDelta -- +0x18 is declared on each subclass (see common_behavior.h).
+// Vtable slot 2 (+0x08), 0x0629afd0: `MOV EAX,[ESP+4]; MOV [ECX+0x18],EAX; RET 4`.
 void Behavior::Slot2(IObjDB* ObjectDb)
 {
-    *reinterpret_cast<IObjDB**>(reinterpret_cast<char*>(this) + 0x18) = ObjectDb;
+    Behavior::ObjectDb = ObjectDb;
 }
 
 // Vtable slot 23 (+0x5c), LAB_062c2f50: `AND byte ptr [ECX+0x28],0xfd; RET`. Shared by all 21
 // Behavior vtables. Callers: IBehaviorManager::set_current_directive (one entry, then all 21).
 void Behavior::cancel_notify()
 {
-    unsigned char* const Flags28 = reinterpret_cast<unsigned char*>(this) + 0x28;
-    *Flags28 = static_cast<unsigned char>(*Flags28 & 0xfd);
+    Flags28 = static_cast<unsigned char>(Flags28 & 0xfd);
 }
 
-// Same raw-offset device, same reason, for the type id FUN_062d2020 parks at +0x04 -- see the
-// declaration's comment in common_behavior.h for the factory-side evidence. Read-only: the
-// storage is written by whichever derived class declares it, from its own `int TypeId`
-// constructor argument.
+// The type id FUN_062d2020 parks at +0x04 -- see the declaration's comment in
+// common_behavior.h for the factory-side evidence. Read-only here; ConstructBase writes it.
 int Behavior::GetTypeId() const
 {
-    return *reinterpret_cast<int const*>(reinterpret_cast<char const*>(this) + 0x04);
+    return TypeId;
 }
 
-// Same raw-offset device again, for the NavHelper pointer at +0x24 -- see the declaration's
-// comment in common_behavior.h. Read-only; the binder FUN_062d2090 is what writes it.
+// The NavHelper pointer at +0x24 -- see the declaration's comment in common_behavior.h.
+// Read-only; the binder FUN_062d2090 is what writes it. (The member is the typed
+// SystemManager*; returning the same void* as before keeps every existing caller signature.)
 void* Behavior::GetNavHelper() const
 {
-    return *reinterpret_cast<void* const*>(reinterpret_cast<char const*>(this) + 0x24);
+    return NavHelper;
 }
 
 // Vtable slot 3 (+0x0c), FUN_062d20d0 (Common.dll.txt 210738-210750), 6 instructions:
@@ -313,12 +313,10 @@ void* Behavior::GetNavHelper() const
 // MOV dword [ECX+0x1c],0; RET`.
 void Behavior::Slot3()
 {
-    char* const Self = reinterpret_cast<char*>(this);
-    *reinterpret_cast<int*>(Self + 0x0c) = 1;                        // 062d20d5
-    *reinterpret_cast<int*>(Self + 0x10) = 1;                        // 062d20d8
-    unsigned char* const Flags28 = reinterpret_cast<unsigned char*>(Self + 0x28);
-    *Flags28 = static_cast<unsigned char>(*Flags28 & 0xfe);          // 062d20db
-    *reinterpret_cast<float*>(Self + 0x1c) = 0.0f;                   // 062d20df (dword 0)
+    ModeSelector0xc = 1;                                            // 062d20d5
+    UpdateResult10 = 1;                                             // 062d20d8
+    Flags28 = static_cast<unsigned char>(Flags28 & 0xfe);           // 062d20db
+    DeltaTime = 0.0f;                                               // 062d20df (dword 0)
 }
 
 // Vtable slot 4 (+0x10), FUN_062d20f0 (Common.dll.txt 210760-210776), 8 instructions:
@@ -326,29 +324,25 @@ void Behavior::Slot3()
 // pointer itself is not null-tested.
 void Behavior::Slot4()
 {
-    char* const Self = reinterpret_cast<char*>(this);
-    IBehaviorManager* const Manager = *reinterpret_cast<IBehaviorManager* const*>(Self + 0x20);
-    PathfindManager* const Pathfind = Manager->Pathfind;              // 062d20f3
+    PathfindManager* const Pathfind = BehaviorMgrPtr->Pathfind;     // 062d20f3
     if (Pathfind != nullptr)
-        Pathfind->Field_064 = 0;                                     // 062d20fc
-    *reinterpret_cast<unsigned char*>(Self + 0x29) = 0;              // 062d20ff
+        Pathfind->Field_064 = 0;                                    // 062d20fc
+    Flag29 = 0;                                                     // 062d20ff
 }
 
 // FUN_062d2020 (.text:062d2020-062d205a), all 16 instructions, the vptr store aside.
 void Behavior::ConstructBase(int TypeId)
 {
-    char* const Self = reinterpret_cast<char*>(this);
-    *reinterpret_cast<int*>(Self + 0x04) = TypeId;                         // 062d2026
-    *reinterpret_cast<unsigned int*>(Self + 0x08) = 0;                     // 062d202b
-    *reinterpret_cast<void**>(Self + 0x14) = nullptr;                      // 062d202e
-    *reinterpret_cast<void**>(Self + 0x24) = nullptr;                      // 062d2031
-    *reinterpret_cast<void**>(Self + 0x18) = nullptr;                      // 062d2034
-    *reinterpret_cast<unsigned int*>(Self + 0x1c) = 0;                     // 062d2037
-    *reinterpret_cast<unsigned char*>(Self + 0x29) = 0;                    // 062d203a
-    unsigned char* const Flags28 = reinterpret_cast<unsigned char*>(Self + 0x28);
-    *Flags28 = static_cast<unsigned char>(*Flags28 & 0xfc);                // 062d2040
-    *reinterpret_cast<int*>(Self + 0x0c) = 2;                              // 062d2049
-    *reinterpret_cast<int*>(Self + 0x10) = 1;                              // 062d2050
+    Behavior::TypeId = TypeId;                                      // 062d2026
+    CachedHandle08 = 0;                                             // 062d202b
+    OwnerContext = nullptr;                                         // 062d202e
+    NavHelper = nullptr;                                            // 062d2031
+    ObjectDb = nullptr;                                             // 062d2034
+    DeltaTime = 0.0f;                                               // 062d2037
+    Flag29 = 0;                                                     // 062d203a
+    Flags28 = static_cast<unsigned char>(Flags28 & 0xfc);           // 062d2040
+    ModeSelector0xc = 2;                                            // 062d2049
+    UpdateResult10 = 1;                                             // 062d2050
 }
 
 // FUN_062d2090 (Common.dll.txt 210691-210725), all 24 instructions: Owner null or Sys
@@ -358,28 +352,25 @@ bool Behavior::BindContext(void* Owner, void* Manager, void* Sys)
 {
     if (Owner == nullptr || Sys == nullptr)
         return false;
-    char* const Self = reinterpret_cast<char*>(this);
-    *reinterpret_cast<void**>(Self + 0x14) = Owner;                         // 062d20a4
-    unsigned int const Id = ObjInspectOf(Owner)->get_id();                  // 062d20a9
-    *reinterpret_cast<void**>(Self + 0x24) = Sys;                           // 062d20b0
-    *reinterpret_cast<unsigned int*>(Self + 0x08) = Id;                     // 062d20b3
-    *reinterpret_cast<void**>(Self + 0x20) = Manager;                       // 062d20b7
+    OwnerContext = static_cast<IObjRW*>(Owner);                     // 062d20a4
+    unsigned int const Id = ObjInspectOf(Owner)->get_id();          // 062d20a9
+    NavHelper = static_cast<SystemManager*>(Sys);                   // 062d20b0
+    CachedHandle08 = Id;                                            // 062d20b3
+    BehaviorMgrPtr = static_cast<IBehaviorManager*>(Manager);       // 062d20b7
     return true;
 }
 
 // Vtable slot 9 (+0x24): `MOV EAX,[ECX+0x10]; RET`.
 int Behavior::Slot9()
 {
-    return *reinterpret_cast<int const*>(reinterpret_cast<char const*>(this) + 0x10);
+    return UpdateResult10;
 }
 
 // FUN_062d21d0 (Common.dll.txt 210910-210923): tail-jump to FUN_062dd3d0 with
 // this = [[this+0x20]+0xc] and both stack arguments unchanged; no null tests.
 void Behavior::SetCruiseLock(int Value, int Mask)
 {
-    IBehaviorManager* const Manager =
-        *reinterpret_cast<IBehaviorManager* const*>(reinterpret_cast<char const*>(this) + 0x20);
-    Manager->Pathfind->SetCruiseLock(Value, static_cast<unsigned int>(Mask));
+    BehaviorMgrPtr->Pathfind->SetCruiseLock(Value, static_cast<unsigned int>(Mask));
 }
 
 // ----------------------------------------------------------------------------

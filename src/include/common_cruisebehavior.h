@@ -139,10 +139,10 @@ public:
     // (LAB_062cf3e0), a PURE `JMP FUN_062d2090` -- see class comment. Retail
     // effect (matching the already-documented shared helper exactly):
     //   if (Param1 == nullptr || Param3 == nullptr) return false;
-    //   OwnerContextPtr14 = Param1;
+    //   OwnerContext = Param1;
     //   CachedHandle08 = Param1->vtbl[0x20](Param1);
-    //   NavHelperPtr24 = Param3;
-    //   BehaviorMgrPtr20 = Param2;
+    //   NavHelper = Param3;
+    //   BehaviorMgrPtr = Param2;
     //   return true;
     bool SetContext(void* Param1, void* Param2, void* Param3);
 
@@ -150,23 +150,23 @@ public:
     // (FUN_062ce380), 9 instructions. Tail-calls the shared FUN_062d20d0
     // reset helper first (already-documented effect, see
     // common_idlebehavior.h's ResetTickState: `ModeSelector0xc=1;
-    // UpdateResult10=1; Flags28&=~1; DeltaTime1c=0;` -- CruiseBehavior has
-    // no DeltaTime1c field of its own since nothing else in this class
+    // UpdateResult10=1; Flags28&=~1; DeltaTime=0;` -- CruiseBehavior has
+    // no DeltaTime field of its own since nothing else in this class
     // reads/writes +0x1c, so only the three confirmed-relevant effects are
     // reproduced), then calls the real named retail symbol
-    // `ThrustManager::engage_cruise(NavHelperPtr24+0x18, true)`.
+    // `ThrustManager::engage_cruise(NavHelper+0x18, true)`.
     void Engage();
 
     // Own vtable slot 4 (offset 0x10). Common.dll.txt 204081-204091
     // (FUN_062ce3a0), 10 instructions, fully self-contained. Calls
-    // `ThrustManager::engage_cruise(NavHelperPtr24+0x18, false)` then
+    // `ThrustManager::engage_cruise(NavHelper+0x18, false)` then
     // tail-calls the shared FUN_062d20f0(this) (already-documented effect,
     // see common_idlebehavior.h's Disengage(): dereferences
-    // BehaviorMgrPtr20->+0xc and, if non-null, zeroes THAT target's +0x64
+    // BehaviorMgrPtr->+0xc and, if non-null, zeroes THAT target's +0x64
     // field, then clears Flag29). STILL FULLPORT-DEFERRED, but the REASON is
     // narrower than it was: 2026-09-17 (claude:common-behavior-fields) searched
     // every instruction of this class for a +0x20 dereference and found none,
-    // so BehaviorMgrPtr20's own type is still open HERE (see the field comment).
+    // so BehaviorMgrPtr's own type is still open HERE (see the field comment).
     // For the four siblings whose +0x20 was typed this pass -- FaceBehavior,
     // GotoBehavior, GuideBehavior, DelayBehavior -- this exact shared tail is
     // now ported in full, so the moment CruiseBehavior's field is typed this
@@ -182,8 +182,8 @@ public:
     // Own vtable slot 7 (offset 0x1c). Common.dll.txt 204118-204126
     // (LAB_062ce3e0), 8 instructions, fully self-contained -- the simplest
     // Update() anywhere in this family so far: no candidate-search, no
-    // state machine, just an OwnerContextPtr14 presence check.
-    //   UpdateResult10 = (OwnerContextPtr14 != nullptr) ? 1 : 3;
+    // state machine, just an OwnerContext presence check.
+    //   UpdateResult10 = (OwnerContext != nullptr) ? 1 : 3;
     //   return UpdateResult10;
     int Update();
 
@@ -209,73 +209,21 @@ public:
     // ThrustManager is ported (common_systemmanager.h, SystemManager::Thrust at +0x18).
 
 public:
-    // ------------------------------------------------------------------
-    // Confirmed fields, ascending absolute-offset order. CruiseBehavior owns
-    // NO sub-objects (see class comment) -- every field here is part of the
-    // shared Behavior-family "context" prefix already documented identically
-    // on DockBehaviorFields/IdleBehavior at the SAME absolute offsets. Struct
-    // sized only to the smallest confirmed bound (0x2a) -- nothing past
-    // Flag29 is read or written by any traced CruiseBehavior call site.
-    // ------------------------------------------------------------------
-    int TypeId;  // +0x04. The type id retail's shared base ctor FUN_062d2020 parks here, taken
-                 // from this class's own ctor argument -- see Behavior::GetTypeId() (common_behavior.h)
-                 // for the twenty-one-factory evidence.
-    unsigned CachedHandle08;  // retyped 2026-09-16: this is IObjInspect::get_id()'s result,
-                              // an object id, not a handle. Retail slot 8 is `?get_id@IObjInspectImpl@@UBE?BIXZ`.      // +0x08. Set by SetContext() (== FUN_062d2090) from
-                               // `Param1->vtbl[0x20](Param1)`. Same role/offset as
-                               // DockBehaviorFields::CachedHandle08 / IdleBehavior::CachedHandle08.
-    int ModeSelector0xc;       // +0x0c. Written by Engage() (=1, via the shared
-                               // FUN_062d20d0 effect) and SetModeFromFlags() (1 or 3).
-    int UpdateResult10;        // +0x10. Update()'s own tri-state result (1=active/3=idle)
-                               // and Engage()'s own write (=1, via FUN_062d20d0).
-    void* OwnerContextPtr14;   // +0x14. Set by SetContext() (Param1); null-checked by Update().
-    unsigned char Opaque18[0x20 - 0x18];
-    // +0x20. Set by SetContext() (Param2); read by Disengage()'s shared FUN_062d20f0 tail-call.
-    //
-    // LEFT `void*` DELIBERATELY. SEARCHED AND NOT FOUND, 2026-09-17
-    // (claude:common-behavior-fields) -- this is a recorded negative result, not an
-    // unexamined field.
-    //
-    // The lead is real: the same +0x20 on TrailBehavior IS proven to be an `IBehaviorManager*`
-    // (.text:062cb094 `MOV ECX,dword ptr [EBP + 0x20]` immediately followed by
-    // `CALL IBehaviorManager::get_camera_level_status`, a mangled retail symbol), and
-    // FaceBehavior / GotoBehavior / GuideBehavior / DelayBehavior were all typed this same pass
-    // from their own equivalent sites. The shared writer FUN_062d2090 still does NOT carry it
-    // across: fourteen separate SetContext() bodies call it, so Param2's type is supplied from
-    // outside and must be established per class.
-    //
-    // WHAT WAS SEARCHED: every instruction of CruiseBehavior's own five methods
-    // (.text:062ce360 ctor, 062ce380 Engage, 062ce3a0 Disengage, 062ce3c0 SetModeFromFlags,
-    // 062ce3e0 Update -- .text:062ce360..062ce3f0 inclusive) was scanned for any operand of the
-    // form `[reg + 0x20]`. There is not one, of any shape: no `MOV reg,[this+0x20]`, no
-    // `PUSH dword ptr [this+0x20]`, no `[[this+0x20]+disp]` chain. Retail writes this field in
-    // SetContext() and the only thing that ever reads it back is the SHARED helper
-    // FUN_062d20f0, which is called by a dozen unrelated classes and therefore cannot type it
-    // for CruiseBehavior any more than FUN_062d2090 can.
-    //
-    // WHAT WOULD CLOSE IT: a site -- here or in a not-yet-ported module that calls into
-    // CruiseBehavior -- that loads +0x20 into ECX ahead of a call, or walks it to one of
-    // IBehaviorManager's own confirmed offsets (+0x08 Sys, +0xc0 CurrentBehaviorIndex,
-    // +0xc4 directive, +0x110 ContentCbPtr, +0x118/+0x11c, +0x164 TurnSensitivity,
-    // +0x174 BehaviorDispatchTable). Until then the type stays open.
-    void* BehaviorMgrPtr20;
-    SystemManager* NavHelperPtr24; // +0x24. Set by SetContext() (Param3). Engage()/Disengage()
-                               // pass `(char*)NavHelperPtr24 + 0x18` as the ThrustManager*
+
+                               // pass `(char*)NavHelper + 0x18` as the ThrustManager*
                                // to ThrustManager::engage_cruise.
-    unsigned char Flags28;     // +0x28. Cleared bit 0x1 by Engage()'s shared FUN_062d20d0 effect.
-                               // Not otherwise read by anything this pass ported.
-    unsigned char Flag29;      // +0x29. Read by SetModeFromFlags(); cleared by Disengage()'s
+
                                // shared FUN_062d20f0 effect.
 };
 
-static_assert(offsetof(CruiseBehavior, CachedHandle08) == 0x08, "CruiseBehavior::CachedHandle08 offset");
-static_assert(offsetof(CruiseBehavior, ModeSelector0xc) == 0x0c, "CruiseBehavior::ModeSelector0xc offset");
-static_assert(offsetof(CruiseBehavior, UpdateResult10) == 0x10, "CruiseBehavior::UpdateResult10 offset");
-static_assert(offsetof(CruiseBehavior, OwnerContextPtr14) == 0x14, "CruiseBehavior::OwnerContextPtr14 offset");
-static_assert(offsetof(CruiseBehavior, BehaviorMgrPtr20) == 0x20, "CruiseBehavior::BehaviorMgrPtr20 offset");
-static_assert(offsetof(CruiseBehavior, NavHelperPtr24) == 0x24, "CruiseBehavior::NavHelperPtr24 offset");
-static_assert(offsetof(CruiseBehavior, Flags28) == 0x28, "CruiseBehavior::Flags28 offset");
-static_assert(offsetof(CruiseBehavior, Flag29) == 0x29, "CruiseBehavior::Flag29 offset");
+static_assert(offsetof(CruiseBehavior, CachedHandle08) == (sizeof(void*) == 4 ? 0x08 : 0x0c), "CruiseBehavior::CachedHandle08 offset");
+static_assert(offsetof(CruiseBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "CruiseBehavior::ModeSelector0xc offset");
+static_assert(offsetof(CruiseBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "CruiseBehavior::UpdateResult10 offset");
+static_assert(offsetof(CruiseBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "CruiseBehavior::OwnerContext offset");
+static_assert(offsetof(CruiseBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "CruiseBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(CruiseBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "CruiseBehavior::NavHelper offset");
+static_assert(offsetof(CruiseBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "CruiseBehavior::Flags28 offset");
+static_assert(offsetof(CruiseBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "CruiseBehavior::Flag29 offset");
 
 // Retail object size, read off the factory body that allocates this class (`PUSH 0x2c`
 // immediately before `CALL operator_new`). This is an UPPER bound on purpose: the existing

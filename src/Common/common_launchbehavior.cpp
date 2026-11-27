@@ -10,7 +10,7 @@
 #include <cmath>
 #include <cstring>
 
-// NavHelperPtr24 is a SystemManager* (see NestedNavQuery0xbc below for the proof
+// NavHelper is a SystemManager* (see NestedNavQuery0xbc below for the proof
 // chain); common_iface.h supplies IObjInspect / ObjInspectOf for the two vtable
 // slots retail calls on SystemManager::ExternalIface from this file.
 #include "common_systemmanager.h"
@@ -66,18 +66,6 @@ static void RotateBasisRowsXZ(Vector* Rows, double Angle)
 // sets the two float thresholds.
 LaunchBehavior::LaunchBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , ThreatSourcePtr14(nullptr)
-    , Field18(nullptr)
-    , DeltaTime1c(0.0f)
-    , BehaviorMgrPtr20(nullptr)
-    , NavHelperPtr24(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , SubObjectA()
     , SubObjectB()
     , ModeState164(0)
@@ -144,16 +132,16 @@ bool LaunchBehavior::SetContext(void* Param1, void* Param2, void* Param3)
     // WIRED FOR REAL (2026-09-11, d285:common-port): retail calls SubObjectA's
     // own vtbl slot 0 here -- re-read directly from Common.dll.txt 202985-
     // 203005 byte-for-byte: both SubObjectA's and SubObjectB's calls push the
-    // SAME 3 arguments, `(ThreatSourcePtr14, NavHelperPtr24, Param2)` -- Param2
+    // SAME 3 arguments, `(OwnerContext, NavHelper, Param2)` -- Param2
     // is this function's own raw incoming 2nd parameter, captured into a
     // register BEFORE the FUN_062d2090 call above (same pattern as
     // DockBehavior::SetContext, common_dockbehavior.cpp).
-    SubObjectA.SetContext(ThreatSourcePtr14, NavHelperPtr24, Param2);
+    SubObjectA.SetContext(OwnerContext, NavHelper, Param2);
 
     // 062cd7c9: FUN_062d5980(&SubObjectA, 0) = MoveIdea::SetMode(0).
     ReleaseApproachStep(0);
 
-    SubObjectB.SetContext(ThreatSourcePtr14, NavHelperPtr24, Param2);
+    SubObjectB.SetContext(OwnerContext, NavHelper, Param2);
 
     // CORRECTED 2026-09-17 (claude:w16-behavior). Retail, Common.dll.txt
     // 203007-203020:
@@ -197,7 +185,7 @@ void LaunchBehavior::Engage()
 
     // .text:062cd863-062cd877: `MOV ECX,[ESI+0x24]; PUSH 0; ADD ECX,0x12c;
     // CALL FUN_062e9a60` -- GunGroups.SetShieldActive (item 1832).
-    ((SystemManager*)NavHelperPtr24)->GunGroups.SetShieldActive(0);
+    ((SystemManager*)NavHelper)->GunGroups.SetShieldActive(0);
 
     ModeState164 = 1;
     Flag17c = 0;
@@ -225,7 +213,7 @@ void LaunchBehavior::Disengage()
 
     // .text:062cd8d2-062cd8dd: `MOV ECX,[ESI+0x24]; PUSH 1; ADD ECX,0x12c;
     // CALL FUN_062e9a60` -- GunGroups.SetShieldActive.
-    ((SystemManager*)NavHelperPtr24)->GunGroups.SetShieldActive(1);
+    ((SystemManager*)NavHelper)->GunGroups.SetShieldActive(1);
 
     // .text:062cd8e2-062cd8e8: `CALL FUN_062d21d0(this, 1, 3)` -- Behavior::SetCruiseLock.
     SetCruiseLock(1, 3);
@@ -233,7 +221,7 @@ void LaunchBehavior::Disengage()
     Flags28 = static_cast<unsigned char>((Flags28 & ~0x2) | 0x1);
 
     // .text:062cd8f0-062cd8fe: `MOV ECX,[ESI+0x20]; PUSH 0; PUSH 8; CALL FUN_062d29a0`.
-    static_cast<IBehaviorManager*>(BehaviorMgrPtr20)->SetDirectiveResult(8, 0);
+    static_cast<IBehaviorManager*>(BehaviorMgrPtr)->SetDirectiveResult(8, 0);
 }
 
 // Own vtable slot 5 (offset 0x14). Common.dll.txt 203124-203147
@@ -256,10 +244,10 @@ int LaunchBehavior::SetModeFromFlags()
 // (FUN_062cdf30), 46 instructions.
 bool LaunchBehavior::ApplyDirective(void const* Param)
 {
-    // .text:062cdf38-062cdf59: `FUN_062e74a0(NavHelperPtr24+0x34, Param+0xc)`, then
+    // .text:062cdf38-062cdf59: `FUN_062e74a0(NavHelper+0x34, Param+0xc)`, then
     // EAX = found ? found+8 : 0; `CMP EAX,[EDI]; JZ; set_pointer(EAX)` == BaseWatcher::set.
     auto const& Op = *static_cast<pub::AI::DirectiveLaunchOp const*>(Param);
-    auto* Found = static_cast<IObjRW*>(FindLaunchHardpoint(NavHelperPtr24, &Op));
+    auto* Found = static_cast<IObjRW*>(FindLaunchHardpoint(NavHelper, &Op));
     auto const* AdjustedWatchable = static_cast<Watchable const*>(Found);
 
     if (AdjustedWatchable != Watcher168.target())
@@ -306,13 +294,13 @@ bool LaunchBehavior::ApplyDirective(void const* Param)
 // A fourth correction lives in SetContext(): retail's Field18c store was being
 // skipped along with its deferred predicate.
 //
-//   if (ThreatSourcePtr14==nullptr || Watcher168.target()==nullptr ||
+//   if (OwnerContext==nullptr || Watcher168.target()==nullptr ||
 //       Watcher168.target()-8==nullptr) { UpdateResult10=3; return 3; }
-//   void* fresh = Field18->vtbl[2]()->vtbl[0]();   // SAME chain as Engage()'s
+//   void* fresh = ObjectDb->vtbl[2]()->vtbl[0]();   // SAME chain as Engage()'s
 //                                                   // own FetchCachedResult()
 //   if (CachedResultPtr170 != fresh) { UpdateResult10=2; return 2; }
 //   if (Field188 > Field18c) { UpdateResult10=3; return 3; }   // launch timed out
-//   Field188 += DeltaTime1c;
+//   Field188 += DeltaTime;
 //   switch (ModeState164) { case 1..6: ...; default: UpdateResult10=0; return 0; }
 //
 // (the raw JA/JNZ byte-targets for EVERY "out of range" and "abort mid-case"
@@ -325,7 +313,7 @@ bool LaunchBehavior::ApplyDirective(void const* Param)
 // checking raw bytes, not the display text).
 //
 // Case bodies (ModeState164 value before the switch):
-//   1: `if (Field184>Field180) ModeState164=2; Field184+=DeltaTime1c;
+//   1: `if (Field184>Field180) ModeState164=2; Field184+=DeltaTime;
 //       UpdateResult10=0; return 0;` -- fully self-contained, ported for real.
 //      (Dwell in mode 1 until Field180 == 3.5f seconds have accumulated.)
 //   2: computes an "approach transform" via ComputeLaunchApproachTransform()
@@ -353,7 +341,7 @@ bool LaunchBehavior::ApplyDirective(void const* Param)
 //      ported for real, sub-object payload calls FULLPORT-DEFERRED.
 int LaunchBehavior::Update()
 {
-    if (ThreatSourcePtr14 == nullptr)
+    if (OwnerContext == nullptr)
     {
         UpdateResult10 = 3;
         return 3;
@@ -387,7 +375,7 @@ int LaunchBehavior::Update()
         UpdateResult10 = 3;
         return 3;
     }
-    Field188 += DeltaTime1c;
+    Field188 += DeltaTime;
 
     switch (ModeState164)
     {
@@ -407,7 +395,7 @@ int LaunchBehavior::Update()
         // mode 1 immediately instead of after Field180 (== 3.5f, ctor) seconds.
         if (Field184 > Field180)
             ModeState164 = 2;
-        Field184 += DeltaTime1c;
+        Field184 += DeltaTime;
         UpdateResult10 = 0;
         return 0;
     }
@@ -465,13 +453,13 @@ int LaunchBehavior::Update()
         }
 
         PushApproachBasisToSubObjectB(&ApproachBasis2[0]);
-        TickSubObject(&SubObjectB, DeltaTime1c);
+        TickSubObject(&SubObjectB, DeltaTime);
         SetApproachOffset(&Field1cc);
         SetApproachSpeedParam(5.0f);
         ReleaseApproachStep(1);
         SetApproachThrottleScale(Field22c);
         SetApproachMode(2);
-        int TickResult = TickSubObject(&SubObjectA, DeltaTime1c);
+        int TickResult = TickSubObject(&SubObjectA, DeltaTime);
         if (TickResult != 1)
         {
             UpdateResult10 = 0;
@@ -485,10 +473,10 @@ int LaunchBehavior::Update()
     case 5:
     {
         PushApproachBasisToSubObjectB(&LaunchBasis[0]);
-        TickSubObject(&SubObjectB, DeltaTime1c);
+        TickSubObject(&SubObjectB, DeltaTime);
         SetApproachOffset(&Field19c);
         SetApproachMode(2);
-        int TickResult = TickSubObject(&SubObjectA, DeltaTime1c);
+        int TickResult = TickSubObject(&SubObjectA, DeltaTime);
 
         // .text:062cdd4f-062cdd83: Delta1 = Field19c - Field1cc, each component FSTP'd to a
         // float stack slot (ESP+0x10/0x14/0x18), interleaved with the cache-latch test.
@@ -498,7 +486,7 @@ int LaunchBehavior::Update()
 
         // .text:062cdd57-062cdd9d: ESI = SystemManager+0x14fc; if Flags1578[2] (+0x7e) is
         // clear, the inlined FUN_062e6d40 cache refresh runs (latch, get_physical_radius).
-        SystemManager* const Sys = static_cast<SystemManager*>(NavHelperPtr24);
+        SystemManager* const Sys = static_cast<SystemManager*>(NavHelper);
         if (Sys->SelfTarget.bPosValid == 0)
             EnsureNestedNavPositionCached();
 
@@ -524,7 +512,7 @@ int LaunchBehavior::Update()
 
         ReleaseSubObject(&SubObjectA);                                   // 062cddf0 SubObjectA slot 4
         // .text:062cddf3-062cddfe: FUN_062e9a60 = GunGroups.SetShieldActive(1).
-        ((SystemManager*)NavHelperPtr24)->GunGroups.SetShieldActive(1);
+        ((SystemManager*)NavHelper)->GunGroups.SetShieldActive(1);
 
         if (Flag230 != 0)
             AdjustNavHelperThrottle(0.5f);                                // 062cde0d-062cde1a
@@ -550,7 +538,7 @@ int LaunchBehavior::Update()
         // (0.39269909f, pi/8), not loaded from a named .rdata symbol.
         SetHardpointCone(0.39269909f);
         PushApproachBasisToSubObjectB(&LaunchBasis[0]);
-        int TickResult = TickSubObject(&SubObjectB, DeltaTime1c);
+        int TickResult = TickSubObject(&SubObjectB, DeltaTime);
         if (TickResult != 1)
         {
             UpdateResult10 = 0;
@@ -580,7 +568,7 @@ int LaunchBehavior::Update()
 // systems since Engage().
 unsigned LaunchBehavior::FetchSystemId() const
 {
-    Universe::ISystem const* const System = Field18->GetZoneDb();
+    Universe::ISystem const* const System = ObjectDb->GetZoneDb();
     return System->GetId();
 }
 
@@ -598,17 +586,17 @@ void* LaunchBehavior::FindLaunchHardpoint(void* NavHelper, void const* Param)
 // (claude:w18-behavior), replacing the `return false` stub and its premise.
 //
 // THE PREMISE WAS TWICE WRONG. It described the chain as
-// `[[NavHelperPtr24+0x14fc]+0x84]->vtbl[0xbc]()` -- a DOUBLE indirection through
+// `[[NavHelper+0x14fc]+0x84]->vtbl[0xbc]()` -- a DOUBLE indirection through
 // an "unidentified nested NavHelper sub-object". Reading .text:062cd7e5-062cd7f7
 // byte for byte:
-//     MOV EAX,dword ptr [ESI + 0x24]     ; NavHelperPtr24
+//     MOV EAX,dword ptr [ESI + 0x24]     ; NavHelper
 //     ADD EAX,0x14fc
 //     MOV EAX,dword ptr [EAX + 0x84]     ; ONE load, of +0x1580
 //     MOV EDX,dword ptr [EAX]
 //     MOV ECX,EAX
 //     CALL dword ptr [EDX + 0xbc]
 // `ADD EAX,0x14fc` followed by `MOV EAX,[EAX+0x84]` is a SINGLE load of
-// NavHelperPtr24+0x1580 -- the 0x14fc is just how MSVC spelled the addend after
+// NavHelper+0x1580 -- the 0x14fc is just how MSVC spelled the addend after
 // reusing that base register. There is no nested object and nothing to identify:
 // +0x1580 is SystemManager::ExternalIface, the only field at that offset in the
 // module (common_systemmanager.h makes exactly this argument in its own
@@ -616,7 +604,7 @@ void* LaunchBehavior::FindLaunchHardpoint(void* NavHelper, void const* Param)
 // common_iface.h's RTTI-verified table -- a bare bool with no arguments, which
 // matches this call site's zero pushes.
 //
-// NavHelperPtr24 being a SystemManager* is corroborated three more ways within
+// NavHelper being a SystemManager* is corroborated three more ways within
 // this same class: AdjustNavHelperThrottle passes +0x18 (SystemManager::Thrust) to
 // Behavior_UpdateCruiseGate; ResumeUserInput passes +0x12c; and
 // EnsureNestedNavPositionCached below reads +0x14fc's +0xc/+0x18/+0x7e, which are
@@ -631,7 +619,7 @@ void* LaunchBehavior::FindLaunchHardpoint(void* NavHelper, void const* Param)
 bool LaunchBehavior::NestedNavQuery0xbc()
 {
     // .text:062cd7e5-062cd7f7: [[+0x24] + 0x1580] slot 0xbc, no null test.
-    SystemManager const* const Sys = static_cast<SystemManager const*>(NavHelperPtr24);
+    SystemManager const* const Sys = static_cast<SystemManager const*>(NavHelper);
     return Sys->SelfTarget.Iface->is_player();
 }
 
@@ -672,7 +660,7 @@ bool LaunchBehavior::NestedNavQuery0xbc()
 // The receiver is ECX == Watcher168's target minus 8 (.text:062cda2f-062cda40), the
 // same "-8 watcher back-adjustor to the owning IObjRW" the entry gate already tested.
 //
-// The hardpoint lookup at .text:062cdb03-062cdb12 is on ThreatSourcePtr14, not on the
+// The hardpoint lookup at .text:062cdb03-062cdb12 is on OwnerContext, not on the
 // watcher target, and at that point ESP is B-4 (one live push) then B-8:
 //     062cdaea  LEA EDX,[ESP+0xbc]  -> B+0xbc   (Matrix out)
 //     062cdb08  LEA EDX,[ESP+0x24]  -> B+0x20   (Vector out)
@@ -715,11 +703,11 @@ void LaunchBehavior::ComputeLaunchApproachTransform()
 
     Vector HardpointPos;
     Matrix HardpointOrient;
-    if (ObjInspectOf(ThreatSourcePtr14)->get_hardpoint("hpmount", &HardpointPos,
+    if (ObjInspectOf(OwnerContext)->get_hardpoint("hpmount", &HardpointPos,
                                                        &HardpointOrient) != 0)
         return;  // 062cdb18 `TEST EAX,EAX / JNZ LAB_062cdbdd` -- non-zero skips the tail
 
-    SystemManager* const Sys = static_cast<SystemManager*>(NavHelperPtr24);
+    SystemManager* const Sys = static_cast<SystemManager*>(NavHelper);
 
     // 062cdb23-062cdb47: byte-for-byte the same inlined cache refresh case 5 uses,
     // gated on the same latch (SystemManager+0x157a == Flags1578[2]).
@@ -1007,8 +995,8 @@ void LaunchBehavior::ReleaseSubObject(BaseIdea* SubObject) { SubObject->Commit()
 // ----------------------------------------------------------------------------
 // PORTED FOR REAL 2026-09-17 (claude:w18-behavior). .text:062cdd89-062cdd9d,
 // five instructions, reached only when case 5's `[ESI+0x7e]` gate (ESI ==
-// NavHelperPtr24+0x14fc) is clear:
-//     MOV  ECX,[ESI+0x84]            ; == NavHelperPtr24+0x1580 == ExternalIface
+// NavHelper+0x14fc) is clear:
+//     MOV  ECX,[ESI+0x84]            ; == NavHelper+0x1580 == ExternalIface
 //     LEA  EAX,[ESI+0xc]  / PUSH EAX ; == &CachedPhysicalCenter  (0x14fc+0xc  == 0x1508)
 //     LEA  EAX,[ESI+0x18] / PUSH EAX ; == &CachedPhysicalRadius  (0x14fc+0x18 == 0x1514)
 //     MOV  byte ptr [ESI+0x7e],1     ; == Flags1578[2]           (0x14fc+0x7e == 0x157a)
@@ -1025,7 +1013,7 @@ void LaunchBehavior::ReleaseSubObject(BaseIdea* SubObject) { SubObject->Commit()
 // .text:062c91d3-062c91e7 and .text:062c9236-062c924a, byte for byte.
 void LaunchBehavior::EnsureNestedNavPositionCached()
 {
-    SystemManager* const Sys = static_cast<SystemManager*>(NavHelperPtr24);
+    SystemManager* const Sys = static_cast<SystemManager*>(NavHelper);
     Sys->SelfTarget.bPosValid = 1;
     Sys->SelfTarget.Iface->get_physical_radius(Sys->SelfTarget.CachedRadius,
                                                          Sys->SelfTarget.CachedPos);
@@ -1043,9 +1031,9 @@ void LaunchBehavior::SetHardpointCone(float Angle)
     SubObjectB.FacingTolerance = Angle;
 }
 
-// FUN_062e89a0(NavHelperPtr24+0x18, Value, 0) = ThrustManager::SetThrottle (Common.dll.txt
+// FUN_062e89a0(NavHelper+0x18, Value, 0) = ThrustManager::SetThrottle (Common.dll.txt
 // 203537-203541).
 void LaunchBehavior::AdjustNavHelperThrottle(float Value)
 {
-    ((SystemManager*)NavHelperPtr24)->Thrust.SetThrottle(Value, 0);
+    ((SystemManager*)NavHelper)->Thrust.SetThrottle(Value, 0);
 }

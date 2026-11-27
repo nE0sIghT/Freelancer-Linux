@@ -447,12 +447,10 @@ bool TimerTableMissileWithinReaction08(SystemManagerTimerTable const* Self);   /
 //
 // FUN_062d2020 writes +0x04, +0x08, +0x0c = 2, +0x10 = 1, +0x14, +0x18, +0x1c, +0x24,
 // +0x28 (bits 0-1 cleared) and +0x29, so sizeof(Behavior) >= 0x2c and ALL of those fields
-// belong to Behavior itself -- not to BaseFollowerBehavior, where single inheritance
-// forced this port to declare them (see that class's own comment). Behaviors that do NOT
-// derive from BaseFollowerBehavior (TrailBehavior's 2-entry BaseClassArray is literally
-// [TrailBehavior, Behavior]) still have them, and indeed re-declare them locally today.
-// Re-homing that prefix onto Behavior is still a separate wave; several slots below are
-// FULLPORT-DEFERRED only because of it, and each says so.
+// belong to Behavior itself. Behaviors that do NOT derive from BaseFollowerBehavior
+// (TrailBehavior's 2-entry BaseClassArray is literally [TrailBehavior, Behavior]) have
+// always had them too -- and since the 2026-11-27 amd64-behavior-native-storage hoist they
+// are declared exactly once, as the canonical typed block at the end of this class.
 //
 // ============================================================================
 // THE TABLE IS 27 SLOTS, NOT 25 -- measured and reconciled 2026-09-17
@@ -539,6 +537,8 @@ bool TimerTableMissileWithinReaction08(SystemManagerTimerTable const* Self);   /
 // Slots 3, 4, 8, 9, 11, 21, 22, 25, 26 keep their SlotN placeholder names -- retail gives no
 // name evidence for them -- but their signatures are now the real ones from `RET n` and the
 // return register the body leaves set.
+class SystemManager; // forward decl needed by Behavior's NavHelper member below
+
 class Behavior
 {
 public:
@@ -752,19 +752,24 @@ public:
     // from +0x04 through +0x29 belongs to Behavior itself: not to BaseFollowerBehavior, and
     // not to any individual leaf behavior.
     //
-    // THE PORT DOES NOT MODEL IT THAT WAY, and this pass deliberately did not change that.
-    // COUNT UPDATED 2026-09-17 (claude:common-factory): it is now TWENTY-ONE, not nineteen --
-    // NullBehavior gained the block (it had none, against a 0x2c retail object, which would
-    // have made Behavior::SetTickDelta write past the end of a four-byte object the moment
-    // the factory could build one) and the newly created StrafeBehavior declares it too.
-    // Twenty-one classes across src/include/common_*behavior.h each re-declare the same block on
-    // THEMSELVES -- BuzzBehavior::DeltaTime, IdleBehavior::DeltaTime1c, EvadeBehavior::
-    // DeltaTime1c, DockBehaviorFields::..., BaseFollowerBehavior::DeltaTime, and so on, each
-    // one pinned by its own offsetof static_assert. Those asserts pass only because
-    // `sizeof(Behavior) == 4` today. Hoisting the block up into this class would move every
-    // one of those twenty-one classes' members 0x28 bytes at a stroke, so the migration has to
-    // retire all twenty-one duplicates in the same commit. It cannot be done from this file
-    // alone and it is NOT done here. Open TODO, not an accepted state.
+    // THE PORT NOW MODELS IT THAT WAY — HOISTED 2026-11-27 (amd64-behavior-native-storage).
+    // The old comment here counted TWENTY-ONE duplicate sites; the real declaration-site count
+    // is nineteen (it had counted registered behavior TYPES/factories; the six inheriting
+    // classes — Formation, Follow, Goto, FreeFlight, Dock, InstantTradeLane — never re-declared
+    // it), and the accessors right below reached it through raw `this + 0xNN` devices because
+    // "those asserts pass only because sizeof(Behavior) == 4". This commit is the migration
+    // that comment demanded: the canonical typed block is now declared ONCE on this class (see
+    // the member block at the end of this class), every duplicate declaration and constructor
+    // initializer in the family headers/.cpps is deleted in the same patch, and every raw-offset
+    // device in common_behavior.cpp became a direct typed member access. The canonical +0x18 is
+    // the TYPED IObjDB* the manager's Slot2 already wrote (BuzzBehavior::ObjectDb's form;
+    // LaunchBehavior's Field18 and thirteen classes' Opaque18[4]/[8] byte arrays are retired —
+    // the four Opaque18[8] classes hid +0x1c, but Behavior's own Slot3/ConstructBase/
+    // SetTickDelta already wrote that float on their objects, so it was always live).
+    // Slot2's store and the new GetObjectDb() accessor now round-trip on both widths; the
+    // block's dual-width static_asserts below pin retail's i686 literals and MEASURE the
+    // pointer-wide layout (TickDelta +0x28, Flags28 +0x40, sizeof 0x48 — exactly Buzz/Launch's
+    // observed LP64 shape, which every family class now shares).
     //
     // What IS closed here is the one call site that had to reach into the base by raw offset
     // regardless of which class declares the storage. IBehaviorManager::UpdateBehaviorTick
@@ -783,8 +788,8 @@ public:
     // +0x24, THE NAVHELPER POINTER, reached the same way and for the same reason
     // GetTickDelta reaches +0x1c: the shared context binder FUN_062d2090 writes this field
     // on every behavior in the family, but the storage is declared twenty-one times over on
-    // the subclasses (DrasticEvadeBehavior::NavHelperPtr24, FormationBehavior::NavHelper,
-    // LargeShipBehavior::NavHelperPtr24, ...) rather than here, because `sizeof(Behavior)`
+    // the subclasses (DrasticEvadeBehavior::NavHelper, FormationBehavior::NavHelper,
+    // LargeShipBehavior::NavHelper, ...) rather than here, because `sizeof(Behavior)`
     // has to stay 4 until the whole +0x04..+0x29 prefix can be hoisted in one commit.
     // ADDED 2026-09-17 (claude:w23-stubsweep2) so slots 16 and 17 above can be real bodies
     // on this class instead of empty stubs waiting on that migration. Deliberately NOT
@@ -837,7 +842,60 @@ public:
     // is stored anyway because retail stores it, and because an out-of-module caller can read
     // it off a Behavior* at a fixed offset.
     int GetTypeId() const;
+
+    // Reads the typed +0x18 that vtable slot 2 (FUN_0629afd0, the manager's IObjDB) writes.
+    IObjDB* GetObjectDb() const { return ObjectDb; }
+
+    // ---- THE CANONICAL +0x04..+0x2b BLOCK — native storage since 2026-11-27 -----------------
+    // Member-for-member Behavior's own block as FUN_062d2020 initialises it and the binder
+    // FUN_062d2090 writes it, in retail offset order. Declared ONCE here; every family class
+    // inherits it (all nineteen duplicate declarations and their constructor initializer lists
+    // were removed in this same commit). Names follow the family's dominant spellings; the
+    // leaves' semantic aliases (OwnerContext/OwnerContext/OwnerContext at +0x14,
+    // DeltaTime at +0x1c, BehaviorMgrPtr/Field20 at +0x20, NavHelper/Field24 at +0x24,
+    // Field18 at +0x18) are consumer interpretations of the SAME slots and now reference the
+    // canonical members. +0x18 is the typed IObjDB* (Buzz/Launch's proven form): at i686 that
+    // reproduces every retail literal exactly, and it is the only choice that can round-trip
+    // the Slot2 store at both widths.
+    // Zero-fill the block at construction: the deleted per-class initializer lists did this, and
+    // ConstructBase's `Flags28 &= 0xfc` AND must never see indeterminate bytes on a fresh object.
+    Behavior() :
+        TypeId(0), CachedHandle08(0), ModeSelector0xc(0), UpdateResult10(0), OwnerContext(nullptr),
+        ObjectDb(nullptr), DeltaTime(0.0f), BehaviorMgrPtr(nullptr), NavHelper(nullptr),
+        Flags28(0), Flag29(0), Pad2a{}
+    {
+    }
+    int TypeId;                         // +0x04, FUN_062d2020's argument
+    unsigned CachedHandle08;            // +0x08, the binder's Owner->get_id()
+    int ModeSelector0xc;                // +0x0c, Slot5's result
+    int UpdateResult10;                 // +0x10, Slot7/Update's tri-state result
+    IObjRW* OwnerContext;               // +0x14, the owner IObjRW* (the binder)
+    IObjDB* ObjectDb;                   // +0x18, the manager's object database (Slot2)
+    float DeltaTime;                    // +0x1c, stored by the manager before Slot7
+    IBehaviorManager* BehaviorMgrPtr;   // +0x20, the IBehaviorManager (the binder)
+    SystemManager* NavHelper;           // +0x24, the SystemManager (the binder)
+    unsigned char Flags28;              // +0x28
+    unsigned char Flag29;               // +0x29
+    unsigned char Pad2a[0x2c - 0x2a];   // +0x2a, alignment only
 };
+
+// i686: every literal below is retail's own offset (FUN_062d2020/FUN_062d2090/Slot2/Slot3/
+// Slot4 writes). LP64: MEASURED pointer-wide layout — identical to BuzzBehavior's and
+// LaunchBehavior's actual LP64 shape (TickDelta 0x28, Flags28 0x40, sizeof 0x48), which
+// this hoist gives to every behavior class. (Outside the class: offsetof needs the complete
+// type.)
+static_assert(offsetof(Behavior, TypeId) == (sizeof(void*) == 4 ? 0x04 : 0x08), "TypeId");
+static_assert(offsetof(Behavior, CachedHandle08) == (sizeof(void*) == 4 ? 0x08 : 0x0c), "CachedHandle08");
+static_assert(offsetof(Behavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "ModeSelector0xc");
+static_assert(offsetof(Behavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "UpdateResult10");
+static_assert(offsetof(Behavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "OwnerContext");
+static_assert(offsetof(Behavior, ObjectDb) == (sizeof(void*) == 4 ? 0x18 : 0x20), "ObjectDb");
+static_assert(offsetof(Behavior, DeltaTime) == (sizeof(void*) == 4 ? 0x1c : 0x28), "DeltaTime");
+static_assert(offsetof(Behavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "BehaviorMgrPtr");
+static_assert(offsetof(Behavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "NavHelper");
+static_assert(offsetof(Behavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "Flags28");
+static_assert(offsetof(Behavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "Flag29");
+static_assert(sizeof(Behavior) == (sizeof(void*) == 4 ? 0x2c : 0x48), "Behavior block stride");
 
 // ============================================================================
 // BaseFollowerBehavior -- RTTI ".?AVBaseFollowerBehavior@@" (TypeDescriptor .data:063ebf30),
@@ -926,19 +984,9 @@ protected:
     void UpdateTickPayload(float Delta);
 
 public:
-    // ---- Behavior's own +0x04..+0x2b block, still declared per class ----
-    int TypeId;                     // +0x04, FUN_062d2020's argument
-    unsigned CachedHandle08;        // +0x08, the binder's Owner->get_id()
-    int ModeSelector0xc;            // +0x0c, Slot5's result
-    int UpdateResult;               // +0x10, Slot7's result
-    void* OwnerContext;             // +0x14, the owner IObjRW* (binder)
-    unsigned char Opaque18[0x1c - 0x18];
-    float DeltaTime;                // +0x1c, stored by the manager before Slot7
-    IBehaviorManager* BehaviorMgrPtr; // +0x20 (binder)
-    SystemManager* NavHelper;       // +0x24 (binder)
-    unsigned char Flags28;          // +0x28, bit 1 set/cleared by slot 10
-    unsigned char Flag29;           // +0x29
-    unsigned char Pad2a[0x2c - 0x2a];
+    // +0x04..+0x2b now live on Behavior itself (amd64-behavior-native-storage hoist); the
+    // duplicate declaration this class used to carry is retired. The asserts below reference
+    // the inherited members.
 
     // ---- BaseFollowerBehavior's own block, built by FUN_062cb2b0 ----
     // +0x2c: the ship being followed. Slot7 re-points it every tick from the SystemManager's
@@ -971,15 +1019,15 @@ public:
     Vector Offset290;               // +0x290
     int Field29c;                   // +0x29c: Slot4 zeroes it; no reader found in this class
 };
-static_assert(offsetof(BaseFollowerBehavior, TypeId) == 0x04, "BaseFollowerBehavior::TypeId offset");
-static_assert(offsetof(BaseFollowerBehavior, ModeSelector0xc) == 0x0c, "BaseFollowerBehavior::ModeSelector0xc offset");
-static_assert(offsetof(BaseFollowerBehavior, UpdateResult) == 0x10, "BaseFollowerBehavior::UpdateResult offset");
-static_assert(offsetof(BaseFollowerBehavior, OwnerContext) == 0x14, "BaseFollowerBehavior::OwnerContext offset");
-static_assert(offsetof(BaseFollowerBehavior, DeltaTime) == 0x1c, "BaseFollowerBehavior::DeltaTime offset");
-static_assert(offsetof(BaseFollowerBehavior, BehaviorMgrPtr) == 0x20, "BaseFollowerBehavior::BehaviorMgrPtr offset");
-static_assert(offsetof(BaseFollowerBehavior, NavHelper) == 0x24, "BaseFollowerBehavior::NavHelper offset");
-static_assert(offsetof(BaseFollowerBehavior, Flags28) == 0x28, "BaseFollowerBehavior::Flags28 offset");
-static_assert(offsetof(BaseFollowerBehavior, Flag29) == 0x29, "BaseFollowerBehavior::Flag29 offset");
+static_assert(offsetof(BaseFollowerBehavior, TypeId) == (sizeof(void*) == 4 ? 0x04 : 0x08), "BaseFollowerBehavior::TypeId offset");
+static_assert(offsetof(BaseFollowerBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "BaseFollowerBehavior::ModeSelector0xc offset");
+static_assert(offsetof(BaseFollowerBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "BaseFollowerBehavior::UpdateResult10 offset");
+static_assert(offsetof(BaseFollowerBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "BaseFollowerBehavior::OwnerContext offset");
+static_assert(offsetof(BaseFollowerBehavior, DeltaTime) == (sizeof(void*) == 4 ? 0x1c : 0x28), "BaseFollowerBehavior::DeltaTime offset");
+static_assert(offsetof(BaseFollowerBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "BaseFollowerBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(BaseFollowerBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "BaseFollowerBehavior::NavHelper offset");
+static_assert(offsetof(BaseFollowerBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "BaseFollowerBehavior::Flags28 offset");
+static_assert(offsetof(BaseFollowerBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "BaseFollowerBehavior::Flag29 offset");
 static_assert(offsetof(BaseFollowerBehavior, LeadWatcher) == 0x2c, "BaseFollowerBehavior::LeadWatcher offset");
 static_assert(offsetof(BaseFollowerBehavior, MatchThrottle) == 0x34, "BaseFollowerBehavior::MatchThrottle offset");
 static_assert(offsetof(BaseFollowerBehavior, Face) == 0x90, "BaseFollowerBehavior::Face offset");

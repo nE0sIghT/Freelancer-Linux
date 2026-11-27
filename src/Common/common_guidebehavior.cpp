@@ -36,18 +36,6 @@
 // remaining scalar field writes.
 GuideBehavior::GuideBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , OwnerContextPtr14(nullptr)
-    , Opaque18{}
-    , DeltaTime1c(0.0f)
-    , BehaviorMgrPtr20(nullptr)
-    , NavHelperPtr24(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , WatcherA()
     , Field34(0.0f)
     , Flag38(1)
@@ -104,8 +92,8 @@ bool GuideBehavior::SetContext(void* Owner, void* Manager, void* Sys)
 void GuideBehavior::Slot3()
 {
     Behavior::Slot3();                                              // 062cf3f7 FUN_062d20d0
-    CachedPtr60 = BehaviorMgrPtr20->BehaviorDispatchTable[2];       // 062cf3ff Manager+0x17c (Goto)
-    CachedPtr64 = BehaviorMgrPtr20->BehaviorDispatchTable[17];      // 062cf408 Manager+0x1b8 (Follow)
+    CachedPtr60 = BehaviorMgrPtr->BehaviorDispatchTable[2];       // 062cf3ff Manager+0x17c (Goto)
+    CachedPtr64 = BehaviorMgrPtr->BehaviorDispatchTable[17];      // 062cf408 Manager+0x1b8 (Follow)
     (void)CachedPtr60->Slot10(&GotoOp);                             // 062cf417
     CachedPtr60->Slot3();                                           // 062cf41f
     (void)CachedPtr64->Slot10(&FollowOp);                           // 062cf42e
@@ -158,13 +146,13 @@ int GuideBehavior::Slot5(float Value)
         if (Lead != nullptr)
         {
             // 062cf586-062cf595: FUN_062e4500(Sys+0x14fc, Lead, Field34).
-            if (IsWithinInterceptRangeOfIface(&NavHelperPtr24->SelfTarget, Lead, Field34))
+            if (IsWithinInterceptRangeOfIface(&NavHelper->SelfTarget, Lead, Field34))
                 ModeSelector0xc = (Flag29 != 0) ? 3 : 1;
             else
                 ModeSelector0xc = (Flag29 != 0) ? 3 : 0;
             return ModeSelector0xc;
         }
-        BehaviorMgrPtr20->SetDirectiveResult(0xe, 1);               // 062cf571 FUN_062d29a0
+        BehaviorMgrPtr->SetDirectiveResult(0xe, 1);               // 062cf571 FUN_062d29a0
     }
     ModeSelector0xc = (Flag29 != 0) ? 3 : 2;                        // LAB_062cf539
     return ModeSelector0xc;
@@ -175,15 +163,15 @@ int GuideBehavior::Slot5(float Value)
 bool GuideBehavior::Slot10(void* DirectiveOp)
 {
     pub::AI::DirectiveGuideOp const* const Op = static_cast<pub::AI::DirectiveGuideOp const*>(DirectiveOp);
-    CachedPtr60 = BehaviorMgrPtr20->BehaviorDispatchTable[2];       // 062cfc83
-    CachedPtr64 = BehaviorMgrPtr20->BehaviorDispatchTable[17];      // 062cfc8d
+    CachedPtr60 = BehaviorMgrPtr->BehaviorDispatchTable[2];       // 062cfc83
+    CachedPtr64 = BehaviorMgrPtr->BehaviorDispatchTable[17];      // 062cfc8d
     // 062cfc90-062cfcab: REP MOVSD of 0x1c and 9 dwords -- whole-object copies, vptr included.
     std::memcpy(static_cast<void*>(&GotoOp), &Op->GotoParams, sizeof(GotoOp));
     std::memcpy(static_cast<void*>(&FollowOp), &Op->FollowParams, sizeof(FollowOp));
     bool bResult = true;                                            // 062cfcba
     // 062cfcad-062cfcda: WatcherB = the object GotoOp+0x1c names (FUN_062e74a0).
     const unsigned GotoTargetId = static_cast<unsigned>(GotoOp.Field_1C);
-    IObjRW* const GotoTarget = NavHelperPtr24->Timers.FindVerifiedObject(&GotoTargetId);
+    IObjRW* const GotoTarget = NavHelper->Timers.FindVerifiedObject(&GotoTargetId);
     WatcherB.set(GotoTarget != nullptr ? static_cast<Watchable const*>(GotoTarget) : nullptr);
     Field104 = Op->Field_A4;                                        // 062cfce5
     AngleThreshold11c = Op->Field_A8;                               // 062cfcf1
@@ -192,7 +180,7 @@ bool GuideBehavior::Slot10(void* DirectiveOp)
     FieldLow114 = Op->Field_B4;                                     // 062cfd18
     if (Op->GotoParams.Field_5C != 0)         // 062cfd1e
     {
-        IObjRW* const Escort = NavHelperPtr24->Timers.FindVerifiedObject(
+        IObjRW* const Escort = NavHelper->Timers.FindVerifiedObject(
             &Op->GotoParams.Field_5C);
         WatcherA.set(Escort != nullptr ? static_cast<Watchable const*>(Escort) : nullptr);
         if (ObjRwFromWatchable(const_cast<Watchable*>(WatcherA.target())) != nullptr)
@@ -344,7 +332,7 @@ void GuideBehavior::FireGuideEvent(IObjRW* Watched, FAiTarget* NavElem, int Even
 {
     unsigned const SelfId = NavElem->Iface->get_id();   // retail: parked in EBX first
     unsigned const WatchedId = ObjInspectOf(Watched)->get_id();
-    NotifyManagerGuideEvent(BehaviorMgrPtr20, SelfId, WatchedId, EventCode, Clearance, &Field48);
+    NotifyManagerGuideEvent(BehaviorMgrPtr, SelfId, WatchedId, EventCode, Clearance, &Field48);
 }
 
 int GuideBehavior::Update()
@@ -361,7 +349,7 @@ int GuideBehavior::Update()
         UpdateResult10 = 3;
         return 3;
     }
-    if (OwnerContextPtr14 == nullptr)
+    if (OwnerContext == nullptr)
     {
         UpdateResult10 = 3;
         return 3;
@@ -369,7 +357,7 @@ int GuideBehavior::Update()
     // 062cf622-062cf62e re-reads +0x2c and re-runs both tests. Nothing between can change it,
     // so the port evaluates ObjA once.
 
-    FAiTarget* const NavElem = &NavHelperPtr24->SelfTarget;
+    FAiTarget* const NavElem = &NavHelper->SelfTarget;
 
     // ---- 062cf630-062cf6bd: refresh the guide destination point --------------------------
     // Retail reads the mode at raw offset +0x74, which is GotoOp + 0x0C.
@@ -381,7 +369,7 @@ int GuideBehavior::Update()
         {
             // 062cf648-062cf66c.
             Flags28 = static_cast<unsigned char>(Flags28 & 0xfd);
-            BehaviorMgrPtr20->SetDirectiveResult(0xe, 1);
+            BehaviorMgrPtr->SetDirectiveResult(0xe, 1);
             UpdateResult10 = 2;
             return 2;
         }
@@ -432,7 +420,7 @@ int GuideBehavior::Update()
     }
 
     // ---- 062cf7c4-062cf7ef: ... or listed among my own formation followers ---------------
-    if (NavHelperPtr24->GunConvergenceStateBytes.IsIdAmongOwnerFormationFollowers(
+    if (NavHelper->GunConvergenceStateBytes.IsIdAmongOwnerFormationFollowers(
             ObjInspectOf(ObjA)->get_id())) // FUN_062ec520
     {
         Flag120 = 0;
@@ -477,7 +465,7 @@ int GuideBehavior::Update()
     else
     {
         // 062cf8a5-062cf8b2.
-        Field108 = Field108 + DeltaTime1c;
+        Field108 = Field108 + DeltaTime;
     }
 
     bool bSkipRadialTermination = false;
@@ -522,7 +510,7 @@ int GuideBehavior::Update()
         {
             // Still following: keep ticking CachedPtr64. Retail discards the slot-7 result here
             // (unlike the mirror-image branch below, which tests it against 2).
-            *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(CachedPtr64) + 0x1c) = DeltaTime1c;
+            CachedPtr64->SetTickDelta(DeltaTime); // Behavior's own member since the hoist (was raw +0x1c)
             CachedPtr64->Slot7();
         }
         else
@@ -593,7 +581,7 @@ int GuideBehavior::Update()
         else
         {
             // Still leading: tick CachedPtr60. A result of 2 skips the radial termination test.
-            *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(CachedPtr60) + 0x1c) = DeltaTime1c;
+            CachedPtr60->SetTickDelta(DeltaTime); // Behavior's own member since the hoist (was raw +0x1c)
             if (CachedPtr60->Slot7() == 2)
                 bSkipRadialTermination = true;
         }
@@ -624,7 +612,7 @@ int GuideBehavior::Update()
 
     // 062cfc32-062cfc56.
     Flags28 = static_cast<unsigned char>(Flags28 & 0xfd);
-    BehaviorMgrPtr20->SetDirectiveResult(0xe, 0);
+    BehaviorMgrPtr->SetDirectiveResult(0xe, 0);
     UpdateResult10 = 2;
     return 2;
 }

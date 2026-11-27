@@ -100,27 +100,6 @@ private:
     void RefreshDelegates();
 
 public:
-    // ------------------------------------------------------------------
-    // Fields, ascending offset. +0x04..+0x29 is Behavior's own block (see common_behavior.h),
-    // still declared here until the family-wide hoist.
-    // ------------------------------------------------------------------
-    int TypeId;  // +0x04. The type id retail's shared base ctor FUN_062d2020 parks here, taken
-                 // from this class's own ctor argument -- see Behavior::GetTypeId() (common_behavior.h)
-                 // for the twenty-one-factory evidence.
-    unsigned CachedHandle08;   // +0x08. IObjInspect::get_id() of the owner (the binder).
-    int ModeSelector0xc;       // +0x0c. Slot5's result.
-    int UpdateResult10;        // +0x10. Perform's result.
-    void* OwnerContextPtr14;   // +0x14. The owner (the binder).
-    unsigned char Opaque18[0x20 - 0x18];
-    // +0x20. The IBehaviorManager (the binder). Receiver proof: .text:062c7572
-    // `MOV ECX,[EAX+0x20]` then [ECX+0x17c]/[ECX+0x190]/[ECX+0x19c] (the dispatch table), and
-    // .text:062c73dc/062c7472/062c769d/062c76d9 `MOV ECX,[ESI+0x20]; CALL
-    // IBehaviorManager::get_current_directive`.
-    IBehaviorManager* BehaviorMgrPtr20;
-    SystemManager* NavHelperPtr24; // +0x24. The SystemManager (the binder).
-    unsigned char Flags28;     // +0x28.
-    unsigned char Flag29;      // +0x29. Slot5 answers 3 while it is set.
-    unsigned char Pad2a[0x2c - 0x2a];
 
     unsigned char Field2c;     // +0x2c. "A flee is running": Perform latches it on the first
                                // tick and clears it when the delegate finishes; Slot5 sets it
@@ -144,14 +123,14 @@ public:
     pub::AI::DirectiveDockOp DockOp;  // +0xbc, 0x2c bytes, ends at +0xe8.
 };
 
-static_assert(offsetof(FleeBehavior, CachedHandle08) == 0x08, "FleeBehavior::CachedHandle08 offset");
-static_assert(offsetof(FleeBehavior, ModeSelector0xc) == 0x0c, "FleeBehavior::ModeSelector0xc offset");
-static_assert(offsetof(FleeBehavior, UpdateResult10) == 0x10, "FleeBehavior::UpdateResult10 offset");
-static_assert(offsetof(FleeBehavior, OwnerContextPtr14) == 0x14, "FleeBehavior::OwnerContextPtr14 offset");
-static_assert(offsetof(FleeBehavior, BehaviorMgrPtr20) == 0x20, "FleeBehavior::BehaviorMgrPtr20 offset");
-static_assert(offsetof(FleeBehavior, NavHelperPtr24) == 0x24, "FleeBehavior::NavHelperPtr24 offset");
-static_assert(offsetof(FleeBehavior, Flags28) == 0x28, "FleeBehavior::Flags28 offset");
-static_assert(offsetof(FleeBehavior, Flag29) == 0x29, "FleeBehavior::Flag29 offset");
+static_assert(offsetof(FleeBehavior, CachedHandle08) == (sizeof(void*) == 4 ? 0x08 : 0x0c), "FleeBehavior::CachedHandle08 offset");
+static_assert(offsetof(FleeBehavior, ModeSelector0xc) == (sizeof(void*) == 4 ? 0x0c : 0x10), "FleeBehavior::ModeSelector0xc offset");
+static_assert(offsetof(FleeBehavior, UpdateResult10) == (sizeof(void*) == 4 ? 0x10 : 0x14), "FleeBehavior::UpdateResult10 offset");
+static_assert(offsetof(FleeBehavior, OwnerContext) == (sizeof(void*) == 4 ? 0x14 : 0x18), "FleeBehavior::OwnerContext offset");
+static_assert(offsetof(FleeBehavior, BehaviorMgrPtr) == (sizeof(void*) == 4 ? 0x20 : 0x30), "FleeBehavior::BehaviorMgrPtr offset");
+static_assert(offsetof(FleeBehavior, NavHelper) == (sizeof(void*) == 4 ? 0x24 : 0x38), "FleeBehavior::NavHelper offset");
+static_assert(offsetof(FleeBehavior, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x40), "FleeBehavior::Flags28 offset");
+static_assert(offsetof(FleeBehavior, Flag29) == (sizeof(void*) == 4 ? 0x29 : 0x41), "FleeBehavior::Flag29 offset");
 static_assert(offsetof(FleeBehavior, Field2c) == 0x2c, "FleeBehavior::Field2c offset");
 static_assert(offsetof(FleeBehavior, Field30) == 0x30, "FleeBehavior::Field30 offset");
 static_assert(offsetof(FleeBehavior, Field34) == 0x34, "FleeBehavior::Field34 offset");

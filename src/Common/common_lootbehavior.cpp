@@ -114,18 +114,6 @@ namespace
 // ----------------------------------------------------------------------------
 LootBehavior::LootBehavior(int InTypeId)
     : Behavior()
-    , TypeId(InTypeId)
-    , CachedHandle08(0)
-    , ModeSelector0xc(0)
-    , UpdateResult10(0)
-    , OwnerContext(nullptr)
-    , Opaque18{}
-    , DeltaTime(0.0f)
-    , BehaviorMgrPtr(nullptr)
-    , NavHelper(nullptr)
-    , Flags28(0)
-    , Flag29(0)
-    , Pad2a{}
     , Move()                        // 062ce431 FUN_062d4e60
     , Face()                        // 062ce441 FUN_062d6750
     , bHasTractor164(0)             // not written by retail's ctor; SetContext writes it
