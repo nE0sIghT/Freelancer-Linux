@@ -9,6 +9,34 @@ You need your own copy of Freelancer for the game data.
 
 [Русский](README.ru.md) · [Documentation](docs/README.md)
 
+## Key features
+
+Building on [Freelancer Decomp][original], this fork adds:
+
+- **Native Linux client and engine:** ELF binaries, SDL3 window/input and
+  Vulkan rendering through native DXVK, without Wine or retail game DLLs.
+- **A launcher for everyday setup:** language, resolution, window/fullscreen,
+  MSAA, anisotropic filtering, VSync, frame limit and postprocessing settings.
+- **Widescreen and ultrawide support:** aspect-aware camera/HUD adjustments
+  and resolution changes without restarting the game.
+- **Optional HD components:** download textures, character models, interiors,
+  HUD graphics, draw-distance data, remastered music, movies and English text
+  revisions from pinned upstream sources. Downloads show progress, support
+  cancellation and keep backups for removal. Game assets stay outside the app.
+- **Native postprocessing:** CAS sharpening or an adapted HD Edition shader
+  preset through vkBasalt; no Windows ReShade injection is required.
+- **English and Russian data:** resource text is loaded as data; the optional
+  HD main intro retains the original Russian audio for Russian installations.
+- **Engine and usability fixes:** frame-time-aware camera motion, corrected
+  HUD/navigation behavior, Unicode clipboard shortcuts and selected FLSharp
+  fixes adapted directly to the source.
+- **AppImage distribution:** bundled game runtime dependencies, window
+  decorations on GNOME Wayland and separate debug symbols for diagnostics.
+
+The main focus is single-player. Multiplayer integration is still in progress;
+amd64 remains experimental. See the [HD feature guide](docs/hd_edition.md)
+for sources, attribution and implementation limits.
+
 ## Run with AppImage
 
 Use a Vulkan-compatible driver with 32-bit Vulkan support for the i686 build.
@@ -55,6 +83,10 @@ game data setup and developer checks.
 - [Ray Hague (darkoned12000)][darkoned12000] — Linux platform and build work.
 - [Rik Schreurs (Cellcote)][cellcote] — build improvements and amd64
   adaptations.
+
+- [Freelancer: HD Edition contributors](https://github.com/FLHDE/freelancer-hd-edition)
+  and [BC46](https://github.com/BC46) — optional HD components and upstream
+  fixes; [sources and attribution](docs/hd_edition.md).
 
 ## License
 
