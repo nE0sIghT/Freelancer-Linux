@@ -185,18 +185,20 @@ The launcher can import an original ISO through the existing data installer,
 including the optional HD movie download. Installation runs asynchronously;
 Cancel terminates its process group and the importer unwinds its temporary
 work directory. The base game destination must not already exist. Installing
-individual HD texture/music packs into an existing installation and exposing
-AF controls remain work in progress; they are not represented by working
-checkboxes yet. The anti-aliasing selector is active and persists its request. Game acceptance of the launcher remains separate from the
+individual HD texture/music packs into an existing installation remains work
+in progress until its pinned catalog is installed. The anti-aliasing and
+anisotropic-filtering selectors are active and persist their selections. Game acceptance of the launcher remains separate from the
 synthetic desktop checks.
 
 Native RP8 has an optional `[RenderPipeline]` key in `DACOM.INI`:
 `TEXTURE_MAX_ANISOTROPY = 1` keeps original filtering; values such as 2, 4, 8
 or 16 select the default anisotropy limit, clamped to the device capabilities.
 Linear min/mag filters use anisotropic filtering where supported; point filters
-are retained. The setting survives device resets. This backend option currently
-requires editing the configuration of an unpacked runtime; an in-game control
-and user-profile integration have not been added.
+are retained. The setting survives device resets. The launcher exposes AF
+Off/2×/4×/8×/16× and reads the latest game profile value. Its selection is
+applied through `FREELANCER_ANISOTROPY` after profile/default loading and saved
+in XDG config `PerfOptions.ini` as `texture_max_anisotropy` (fraction of 16).
+An explicit environment value takes priority. An in-game control remains open.
 
 Native RP8 also accepts `MULTI_SAMPLE_TYPE = 0` (off) in that section.
 Values 2/4/8/16 request MSAA; the renderer selects the highest supported

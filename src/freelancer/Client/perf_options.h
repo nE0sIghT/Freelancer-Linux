@@ -57,6 +57,11 @@ float GetPerfOptionSlot(int Index);
 
 // FUN_005b40f0 — apply every option whose Value drifted from Applied.
 void ApplyChangedPerfOptions();
+#if defined(__linux__)
+// Apply explicit launcher overrides after profile loading and first-run defaults.
+void ApplyLauncherGraphicsOptions();
+#endif
+
 
 // FUN_005b38d0 / FUN_005b3ec0. FileName is a bare name. Linux uses the XDG config directory.
 // Save takes only the name and always writes [Display] from the options object g_display

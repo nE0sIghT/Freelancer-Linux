@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <cerrno>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -13,7 +14,7 @@
 
 namespace {
 struct Launcher {
-    GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *status{};
+    GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *anisotropy{}, *status{};
     GKeyFile* config = g_key_file_new();
     GSubprocess* installer = nullptr;
     GtkWidget *progress{}, *playButton{}, *installButton{}, *packsButton{};
@@ -35,11 +36,27 @@ struct Launcher {
         g_key_file_set_string(config, "Launcher", key, value.c_str());
     }
 };
+std::string saved_anisotropy(Launcher& app) {
+    GKeyFile* profile = g_key_file_new();
+    const auto path = std::filesystem::path(app.configPath).parent_path() / "PerfOptions.ini";
+    std::string result = app.get("anisotropy", "0");
+    if (g_key_file_load_from_file(profile, path.c_str(), G_KEY_FILE_NONE, nullptr)) {
+        GError* error = nullptr;
+        const double fraction = g_key_file_get_double(profile, "PerfOptions", "texture_max_anisotropy", &error);
+        if (!error && std::isfinite(fraction) && fraction >= 0 && fraction <= 1) {
+            const int level = static_cast<int>(fraction * 16 + .5);
+            result = std::to_string(level > 1 ? level : 0);
+        }
+        g_clear_error(&error);
+    }
+    g_key_file_free(profile);
+    return result;
+}
 GtkWidget* row(GtkWidget* box, const char* title, GtkWidget* control) {
     auto* line = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     auto* label = gtk_label_new(title);
     gtk_widget_set_halign(label, GTK_ALIGN_START);
-    gtk_widget_set_size_request(label, 140, -1);
+    gtk_widget_set_size_request(label, 160, -1);
     gtk_box_pack_start(GTK_BOX(line), label, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(line), control, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(box), line, FALSE, FALSE, 0);
@@ -240,6 +257,9 @@ void start(GtkButton*, gpointer opaque) {
     app.set("resolution", mode ? mode : "current");
     const gchar* samples = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.multisample));
     app.set("multisample", samples ? samples : "0");
+    const gchar* anisotropy = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.anisotropy));
+    app.set("anisotropy", anisotropy ? anisotropy : "0");
+
     const auto parent = std::filesystem::path(app.configPath).parent_path();
     if (g_mkdir_with_parents(parent.c_str(), 0700) != 0) {
         gtk_label_set_text(GTK_LABEL(app.status), "Cannot create the settings directory.");
@@ -255,6 +275,8 @@ void start(GtkButton*, gpointer opaque) {
         g_clear_error(&error);
         return;
     }
+    if (!std::getenv("FREELANCER_ANISOTROPY"))
+        setenv("FREELANCER_ANISOTROPY", app.get("anisotropy", "0").c_str(), 1);
     app.play = true;
     gtk_widget_destroy(app.window);
 }
@@ -292,6 +314,8 @@ int play_saved(Launcher& app) {
         setenv("FREELANCER_RESOLUTION", app.get("resolution", "current").c_str(), 1);
     if (!std::getenv("FREELANCER_MSAA"))
         setenv("FREELANCER_MSAA", app.get("multisample", "0").c_str(), 1);
+    if (!std::getenv("FREELANCER_ANISOTROPY"))
+        setenv("FREELANCER_ANISOTROPY", saved_anisotropy(app).c_str(), 1);
     g_key_file_free(app.config);
     return execute(app);
 }
@@ -380,6 +404,26 @@ int main(int argc, char** argv) {
     gtk_widget_set_sensitive(app.multisample, requestedSamples == nullptr);
     gtk_widget_set_tooltip_text(app.multisample, "The renderer uses the highest supported count up to your selection.");
     row(box, "Anti-aliasing", app.multisample);
+    app.anisotropy = gtk_combo_box_text_new();
+    gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.anisotropy), "0", "Off");
+    const char* explicitAnisotropy = std::getenv("FREELANCER_ANISOTROPY");
+    const std::string selection = explicitAnisotropy ? explicitAnisotropy : saved_anisotropy(app);
+    for (const char* level : {"2", "4", "8", "16"}) {
+        const std::string label = std::string(level) + "×";
+        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.anisotropy), level, label.c_str());
+    }
+    if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.anisotropy), selection.c_str())) {
+        char* end = nullptr;
+        const long level = std::strtol(selection.c_str(), &end, 10);
+        if (end != selection.c_str() && !*end && level >= 2 && level <= 16) {
+            const std::string label = selection + "×";
+            gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.anisotropy), selection.c_str(), label.c_str());
+            gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.anisotropy), selection.c_str());
+        } else gtk_combo_box_set_active(GTK_COMBO_BOX(app.anisotropy), 0);
+    }
+    gtk_widget_set_sensitive(app.anisotropy, explicitAnisotropy == nullptr);
+    row(box, "Anisotropic filtering", app.anisotropy);
+
 
     app.status = gtk_label_new("Choose settings, then Play. Command-line options take priority.");
     gtk_label_set_line_wrap(GTK_LABEL(app.status), TRUE);

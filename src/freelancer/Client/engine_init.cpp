@@ -929,6 +929,9 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
         }
     }
 
+#if defined(__linux__)
+    ApplyLauncherGraphicsOptions();
+#endif
     ApplyDisplayCmdlineOverrides(&Mode, CommandLine);
     if (!SelectInitialRenderMode(g_client.window, &Mode, Mode.fullscreen))
         ShowEngineFatalError(0xc9);
@@ -939,6 +942,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     const bool bSeeded = !bPerfOptionsCurrent && NnPreferences::SeedGraphicsDefaults();
     if (bSeeded)
         ApplyChangedPerfOptions();
+    ApplyLauncherGraphicsOptions();
     if (bPerfOptionsCurrent || bSeeded)
         SavePerfOptions("PerfOptions.ini");
 #else

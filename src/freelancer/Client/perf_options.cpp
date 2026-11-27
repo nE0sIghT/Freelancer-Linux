@@ -554,6 +554,25 @@ int GetPerfDefaultGraphics() { return G_DefaultGraphics; }
 float GetPerfSpaceDustDetail() { return G_SpaceDustDetail; }
 float GetPerfGenericEffectPerf() { return G_GenericEffectPerf; }
 
+#if defined(__linux__)
+void ApplyLauncherGraphicsOptions()
+{
+    const char* Request = getenv("FREELANCER_ANISOTROPY");
+    if (Request == nullptr) return;
+    char* End = nullptr;
+    const long Level = strtol(Request, &End, 10);
+    if (End == Request || *End != '\0' || Level < 0 || Level > 16) return;
+    FPerfOption* Option = FindPerfOption("texture_max_anisotropy");
+    if (Option == nullptr) return;
+    Option->Value = Level > 1 ? static_cast<float>(Level) / 16.f : 0.f;
+    if (Option->Applied != Option->Value)
+    {
+        Option->Applied = Option->Value;
+        Option->Apply(Option->Value);
+    }
+}
+#endif
+
 bool LoadPerfOptions(char const* FileName, FPerfDisplaySettings* Display)
 {
     // FUN_005b38d0. 0x005b38fb: GetUserDataPath's result is not tested.
