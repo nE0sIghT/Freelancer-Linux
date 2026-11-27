@@ -847,10 +847,8 @@ GENRESULT DACOM_API FMaterialBatcher::Submit(IMaterial* Material, void* Context,
         Source->View, sizeof(Record.MatrixDataB));
     if ((QueuedFlags & 0x100) != 0)
     {
-        const FVbListing* Listing = Source->VbListing;
-        const FIbScratch* Scratch = Source->IbScratch;
-        std::memcpy(&Record.VertexBufferListing, Listing, sizeof(Record.VertexBufferListing));
-        std::memcpy(&Record.IndexBufferScratch, Scratch, sizeof(Record.IndexBufferScratch));
+        Record.VertexBufferListing = *Source->VbListing;
+        Record.IndexBufferScratch = *Source->IbScratch;
         Record.Context.VbListing = &Record.VertexBufferListing;
         Record.Context.IbScratch = &Record.IndexBufferScratch;
     }

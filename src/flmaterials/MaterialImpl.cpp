@@ -1039,19 +1039,6 @@ namespace
     const unsigned long kNomadColorHi = 0x000AFFE6;
     I3DMathEngine* G_NomadMath = nullptr;
 
-    struct FNomadContext
-    {
-        void* Inst;
-        float* World;
-        float* View;
-        const FRpVertexSrcDesc* Mesh;
-        unsigned short* Indices;
-        FVbListing* VbListing;
-        void* IbWrapper;
-        // Borrowed candidate material used for inherited opacity.
-        void* Candidate;
-    };
-
     int FvfXyzSize(unsigned long Fvf)
     {
         if ((Fvf & 0xC) == 0xC)
@@ -1321,7 +1308,8 @@ namespace
             return Default;
 
         const int InstanceId =
-            (int)((intptr_t)(*(void**)(Context)));
+            static_cast<int>(reinterpret_cast<std::intptr_t>(
+                static_cast<FMaterialSubmitContext*>(Context)->Inst));
         int RootId = InstanceId;
         if (G_FlmEngineOuter != nullptr)
         {
@@ -1348,7 +1336,7 @@ namespace
         const float Value = FlmRootInstanceValue(Context, 1.0f);
         if (Context != nullptr)
         {
-            FNomadContext* Raw = (FNomadContext*)(Context);
+            auto* const Raw = static_cast<FMaterialSubmitContext*>(Context);
             Engine->GetInstanceRelative(Raw->Inst);
         }
         return Value;
@@ -1361,7 +1349,7 @@ namespace
                           unsigned long IbStart, unsigned long IndexSpan)
     {
         const double Fade = NomadFadeFromValue(NomadFadeLookup(Context));
-        FNomadContext* Submit = (FNomadContext*)(Context);
+        auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
         unsigned long Color;
         float Phase;
         if (bSecondTexture == 0)
@@ -1398,8 +1386,9 @@ namespace
         TextureOut[1].Pointer = Vertices + TextureOffset + 8;
         TextureOut[1].Stride = Stride;
         float Light[3];
-        NomadInverseLight(Submit->World, Submit->View, Light);
-        NomadCopyMesh(Submit->Mesh, Start, Count, PositionOut, ColorOut, TextureOut, Stage, Color, Phase, Light);
+        NomadInverseLight(static_cast<const float*>(Submit->World),
+                          static_cast<const float*>(Submit->View), Light);
+        NomadCopyMesh(Submit->SourceVertices, Start, Count, PositionOut, ColorOut, TextureOut, Stage, Color, Phase, Light);
         VbMgr->UnlockVertexMemory(&LockOut);
 
         FNomadRenderStateRestore DepthWrite(Pipeline, D3DRS_ZWRITEENABLE); // formerly Lighting
@@ -1421,10 +1410,10 @@ namespace
                                 unsigned long IbStart, unsigned long IndexSpan, unsigned long /*Flags*/)
     {
         // 066f60d0..622a: all pointers required, and lock/draw results pass through.
-        FNomadContext* Submit = (FNomadContext*)(Context);
+        auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
         IVertexBufferManager* Manager = VbMgr;
         const unsigned long RequestedFvf =
-            Submit->Mesh->SrcFvf;
+            Submit->SourceVertices->SrcFvf;
         FVertexMemoryLock LockOut;
         const GENRESULT Result = Manager->LockVertexMemory(RequestedFvf, Count, &LockOut);
         if (Result < 0)
@@ -1453,7 +1442,7 @@ namespace
             FvfNormalSize(GrantedFvf) + FvfColorSize(GrantedFvf)) + TextureBytes;
         void* DestBase = (void*)((uintptr_t)(LockOut.Vertices) -
             Stride * Start);
-        Manager->CopyVertexData(DestBase, GrantedFvf, Submit->Mesh,
+        Manager->CopyVertexData(DestBase, GrantedFvf, Submit->SourceVertices,
             Start, Count);
         Manager->UnlockVertexMemory(&LockOut);
         void* Indices = (void*)((uintptr_t)(Submit->Indices) +
@@ -1467,13 +1456,12 @@ namespace
                               unsigned long Prim, unsigned long Start, unsigned long Count,
                               unsigned long IbStart, unsigned long IndexSpan, unsigned long Flags)
     {
-        FNomadContext* Submit = (FNomadContext*)(Context);
+        auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
         if ((Flags & 0x100) != 0)
         {
-            const uintptr_t IbBase = *(const uintptr_t*)(
-                (const unsigned char*)(Submit->IbWrapper) + 4);
+            const auto IbBase = Submit->IbScratch->Bias;
             const GENRESULT Result = RpDrawIndexed(RpDraw, Prim, Start, Count,
-                (const void*)(IbBase + IbStart), IndexSpan);
+                reinterpret_cast<const void*>(IbBase + IbStart), IndexSpan);
             if (Result >= 0)
                 return Result;
         }
@@ -1488,7 +1476,7 @@ namespace
                 (void*)((uintptr_t)(Submit->Indices) + IbStart * 2),
                 IndexSpan, 0);
         }
-        if (Result >= 0 || Submit->Mesh == nullptr || Count == 0 || IndexSpan == 0)
+        if (Result >= 0 || Submit->SourceVertices == nullptr || Count == 0 || IndexSpan == 0)
             return Result;
         return FlmFillMeshAndDraw(Pipeline, VbMgr, Context, Prim, Start, Count, IbStart,
                                  IndexSpan, Flags);
@@ -1745,8 +1733,8 @@ namespace
                         unsigned long* GroupCursor, void* Context, unsigned long StartArg,
                         unsigned long CountArg, unsigned long IndexSpanArg)
     {
-        FNomadContext* Submit = (FNomadContext*)(Context);
-        if (Submit->Mesh == nullptr || CountArg == 0 || IndexSpanArg == 0 || G_FlmEngineOuter == nullptr)
+        auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+        if (Submit->SourceVertices == nullptr || CountArg == 0 || IndexSpanArg == 0 || G_FlmEngineOuter == nullptr)
             return (GENRESULT)(-1);
         FScopedComponentReference WireReference;
         IEngine* Engine = (IEngine*)(G_FlmEngineOuter);
@@ -1774,8 +1762,8 @@ namespace
                          IVertexBufferManager* VertexBufferManager, unsigned long* GroupCursor, void* Context,
                          unsigned long CountArg, unsigned long IndexSpanArg)
     {
-        FNomadContext* Submit = (FNomadContext*)(Context);
-        if (Submit->Mesh == nullptr || CountArg == 0 || IndexSpanArg == 0 || G_FlmEngineOuter == nullptr)
+        auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+        if (Submit->SourceVertices == nullptr || CountArg == 0 || IndexSpanArg == 0 || G_FlmEngineOuter == nullptr)
             return (GENRESULT)(-1);
         FScopedComponentReference MeshReference;
         IEngine* Engine = (IEngine*)(G_FlmEngineOuter);
@@ -1794,12 +1782,12 @@ namespace
                               void* Context, unsigned long Prim, unsigned long Start, unsigned long Count,
                               unsigned long IbStart, unsigned long IndexSpan, unsigned long Flags)
     {
-        FNomadContext* Submit = (FNomadContext*)(Context);
+        auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
         // 066f5dc7: Context is mandatory; Candidate has the actual null branch.
-        if (Submit->Candidate == nullptr)
+        if (Submit->ReplacedMaterial == nullptr)
             return (GENRESULT)(-1);
         if (EnvMapFlag == 0)
-            return ((IMaterial*)(Submit->Candidate))->Submit(Context, Prim, Start, Count,
+            return Submit->ReplacedMaterial->Submit(Context, Prim, Start, Count,
                                                                       IbStart, IndexSpan, Flags);
 
         Pipeline->SetRenderState(D3DRS_CULLMODE, 3);
@@ -1856,7 +1844,7 @@ namespace
 
         if (G_FlmEngineOuter != nullptr)
         {
-            FNomadContext* Submit = (FNomadContext*)(Context);
+            auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
             void* Result = ((IEngine*)(G_FlmEngineOuter))->GetInstanceUserData(Submit->Inst);
             if (Result != nullptr)
             {
@@ -2653,7 +2641,7 @@ GENRESULT DACOM_API FMaterialImpl::Submit(void* Context, unsigned long PrimType,
     if (Kind_ == KindCloak)
     {
         // 066f4258 reads the material's +64 flag, not the context.
-        if (Context == nullptr || ((FNomadContext*)(Context))->Candidate == nullptr)
+        if (Context == nullptr || (static_cast<FMaterialSubmitContext*>(Context))->ReplacedMaterial == nullptr)
             return GR_OK;
         unsigned long ForwardFlags = Flags;
         if (Flag64_ != 0)
@@ -3492,7 +3480,7 @@ void FMaterialImpl::BindHudIcon(void* Context)
     PipelineApplyTssTable(Pipeline_, 1, kGlassTss1);
     if (Context != nullptr && G_FlmEngineOuter != nullptr)
     {
-        FNomadContext* Submit = (FNomadContext*)(Context);
+        auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
         const float* InstanceValues = (const float*)(
             ((IEngine*)(G_FlmEngineOuter))->GetInstanceUserData(Submit->Inst));
         if (InstanceValues != nullptr)
@@ -3550,16 +3538,16 @@ GENRESULT FMaterialImpl::BindColorize(void* Context)
     {
         if (Context == nullptr)
             return (GENRESULT)(-1);
-        FNomadContext* Submit = (FNomadContext*)(Context);
-        if (Submit->Candidate == nullptr)
+        auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+        if (Submit->ReplacedMaterial == nullptr)
             return (GENRESULT)(-1);
 
         FScopedComponentReference Batched;
-        if (((IMaterial*)(Submit->Candidate))->QueryInterface(
+        if (Submit->ReplacedMaterial->QueryInterface(
                 Iids::BatchedMaterial, &Batched.Object) >= 0)
             ((IBatchedMaterial*)(Batched.Object))->Bind(Context);
         else
-            ((IMaterial*)(Submit->Candidate))->Bind(Context);
+            Submit->ReplacedMaterial->Bind(Context);
 
         // The descriptor owns three typed values. Retail constructs it after
         // binding, then destroys range/default/current before releasing Batched.
@@ -3569,8 +3557,7 @@ GENRESULT FMaterialImpl::BindColorize(void* Context)
             ~FScopedParameterDescriptor() noexcept(false) { FlmResetDescriptorEntry(Words); }
         } Descriptor;
 
-        const GENRESULT DescriptorResult = ((IMaterial*)(
-            Submit->Candidate))->GetParameterDescriptor(5, Descriptor.Words);
+        const GENRESULT DescriptorResult = Submit->ReplacedMaterial->GetParameterDescriptor(5, Descriptor.Words);
         if (DescriptorResult == GR_OK)
         {
             const char* ShortTag = (const char*)(Descriptor.Words[1]);
@@ -3582,7 +3569,7 @@ GENRESULT FMaterialImpl::BindColorize(void* Context)
                     unsigned long Words[5] = {2, 0, 0, 0, 0};
                     ~FScopedParameterValue() noexcept(false) { FlmReleaseTypedValue(Words); }
                 } Value;
-                ((IMaterial*)(Submit->Candidate))->GetParameterValue(5, Value.Words);
+                Submit->ReplacedMaterial->GetParameterValue(5, Value.Words);
                 float CandidateOpacity;
                 std::memcpy(&CandidateOpacity, &Value.Words[1], sizeof(CandidateOpacity));
                 // FLD float / FMUL float / FSTP float: multiply before rounding.
@@ -3607,9 +3594,8 @@ void FMaterialImpl::BindCloak(void* Context)
     // Cloak inherits opacity from the root-instance value and candidate material.
     float Base = FlmRootInstanceValue(Context, 1.0f); // 0x3f800000
 
-    IDAComponent* Candidate = nullptr;
-    if (Context != nullptr)
-        Candidate = *(IDAComponent**)((unsigned char*)(Context) + 0x1C);
+    auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+    IMaterial* const Candidate = Submit != nullptr ? Submit->ReplacedMaterial : nullptr;
 
     if (Candidate != nullptr)
     {
@@ -3623,7 +3609,7 @@ void FMaterialImpl::BindCloak(void* Context)
         }
         else
         {
-            ((IMaterial*)(Candidate))->Bind(Context);
+            Candidate->Bind(Context);
         }
 
         // Read back the candidate material before composing opacity.
@@ -3688,9 +3674,8 @@ void FMaterialImpl::BindEnvMap(void* Context)
     // 066f5af0..5db1: HRESULTs are tested only for QI and Slot22.
     EnvMapFlag_ = 0;
     const char* Name = nullptr;
-    IDAComponent* Candidate = Context != nullptr
-        ? *(IDAComponent**)((unsigned char*)(Context) + 0x1c)
-        : nullptr;
+    auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+    IMaterial* const Candidate = Submit != nullptr ? Submit->ReplacedMaterial : nullptr;
     if (Candidate != nullptr)
     {
         FScopedComponentReference Batched;
@@ -3716,7 +3701,7 @@ void FMaterialImpl::BindEnvMap(void* Context)
         }
         else
         {
-            void* Root = *(void**)(Context);
+            void* Root = Submit->Inst;
             // 066fc970 returns DAT_06704630, published by 066fca80.
             if (G_FlmEngineOuter != nullptr)
                 Root = ((IEngine*)(G_FlmEngineOuter))->GetInstanceRoot(Root);
@@ -3821,18 +3806,18 @@ GENRESULT FMaterialImpl::BindShadow(void* Context)
     }
     if (Context != nullptr)
     {
-        FNomadContext* Submit = (FNomadContext*)(Context);
-        if (Submit->Candidate != nullptr)
+        auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+        if (Submit->ReplacedMaterial != nullptr)
         {
             int LayerCount = (int)((intptr_t)(Context));
-            ((IMaterial*)(Submit->Candidate))->GetPassCount(&LayerCount);
+            Submit->ReplacedMaterial->GetPassCount(&LayerCount);
             if ((unsigned long)(LayerCount) != ShadowLayerCount_)
                 ShadowLayerCount_ = (unsigned long)(LayerCount);
             FShadowBatchedReference Batched;
-            if (((IDAComponent*)(Submit->Candidate))->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
+            if (Submit->ReplacedMaterial->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
                 ((IBatchedMaterial*)(Batched.Object))->Bind(Context);
             else
-                ((IMaterial*)(Submit->Candidate))->Bind(Context);
+                Submit->ReplacedMaterial->Bind(Context);
         }
     }
     return (GENRESULT)(-1);
@@ -3857,16 +3842,16 @@ GENRESULT FMaterialImpl::DrawShadow(void* Context, unsigned long Prim, unsigned 
     Pipeline_->SetTextureStageState(Stage, D3DTSS_ADDRESSV, 3);
     Pipeline_->SetTextureStageState(Stage, D3DTSS_TEXCOORDINDEX, 0x20000);
     Pipeline_->SetTextureStageState(Stage, D3DTSS_TEXTURETRANSFORMFLAGS, 0x103);
-    FNomadContext* Submit = (FNomadContext*)(Context);
+    auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
     GENRESULT Result = (GENRESULT)(-1);
-    if (Submit != nullptr && Submit->Candidate != nullptr)
+    if (Submit != nullptr && Submit->ReplacedMaterial != nullptr)
     {
         FShadowBatchedReference Batched;
-        if (((IDAComponent*)(Submit->Candidate))->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
+        if (Submit->ReplacedMaterial->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
             Result = ((IBatchedMaterial*)(Batched.Object))->Submit(Context, Prim, Start,
                 Count, IbStart, IndexSpan, Flags);
         else
-            Result = ((IMaterial*)(Submit->Candidate))->Submit(Context, Prim, Start,
+            Result = Submit->ReplacedMaterial->Submit(Context, Prim, Start,
                 Count, IbStart, IndexSpan, Flags);
     }
     if (ShadowLayerCount_ > 1)
@@ -3876,8 +3861,7 @@ GENRESULT FMaterialImpl::DrawShadow(void* Context, unsigned long Prim, unsigned 
         bool bDrawn = false;
         if ((Flags & 0x100) != 0)
         {
-            const unsigned long IbBase = *(const unsigned long*)(
-                (unsigned char*)(Submit->IbWrapper) + 4);
+            const auto IbBase = Submit->IbScratch->Bias;
             Result = RpDraw_->DrawIndexedPrimitive(Prim, Start, Count,
                 IbBase + IbStart, IndexSpan);
             bDrawn = Result >= 0;
@@ -3892,9 +3876,9 @@ GENRESULT FMaterialImpl::DrawShadow(void* Context, unsigned long Prim, unsigned 
                     (void*)((uintptr_t)(Submit->Indices) + IbStart * 2),
                     IndexSpan, 0);
             }
-            if (Result < 0 && Submit->Mesh != nullptr && Count != 0 && IndexSpan != 0)
+            if (Result < 0 && Submit->SourceVertices != nullptr && Count != 0 && IndexSpan != 0)
             {
-                const unsigned long RequestedFvf = Submit->Mesh->SrcFvf;
+                const unsigned long RequestedFvf = Submit->SourceVertices->SrcFvf;
                 FVertexMemoryLock LockOut;
                 Result = VertexBufferManager_->LockVertexMemory(
                     RequestedFvf, Count, &LockOut);
@@ -3904,7 +3888,7 @@ GENRESULT FMaterialImpl::DrawShadow(void* Context, unsigned long Prim, unsigned 
                     const unsigned long Stride = (unsigned long)(FvfStride(GrantedFvf));
                     void* DestBase = (void*)((uintptr_t)(LockOut.Vertices) - Stride * Start);
                     VertexBufferManager_->CopyVertexData(DestBase,
-                        GrantedFvf, Submit->Mesh,
+                        GrantedFvf, Submit->SourceVertices,
                         Start, Count);
                     VertexBufferManager_->UnlockVertexMemory(&LockOut);
                     Result = Pipeline_->DrawIndexedPrimitiveVb(Prim, LockOut.Listing.VertexBuffer, LockOut.Listing.BaseVertex,
@@ -3925,13 +3909,13 @@ GENRESULT FMaterialImpl::ShadowCandidateDispatch(void* Context)
 {
     if (Context == nullptr)
         return (GENRESULT)(-1);
-    FNomadContext* Submit = (FNomadContext*)(Context);
-    if (Submit->Candidate == nullptr)
+    auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+    if (Submit->ReplacedMaterial == nullptr)
         return (GENRESULT)(-1);
     FShadowBatchedReference Batched;
-    if (((IDAComponent*)(Submit->Candidate))->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
+    if (Submit->ReplacedMaterial->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
         return ((IBatchedMaterial*)(Batched.Object))->Teardown(Context);
-    return ((IMaterial*)(Submit->Candidate))->Teardown(Context);
+    return Submit->ReplacedMaterial->Teardown(Context);
 }
 
 void FMaterialImpl::TeardownCandidateIgnoringResult(void* Context)
@@ -3939,14 +3923,14 @@ void FMaterialImpl::TeardownCandidateIgnoringResult(void* Context)
     // 066f42e0 / 066f5010 / 066f6240: optional candidate, result discarded.
     if (Context == nullptr)
         return;
-    FNomadContext* Submit = (FNomadContext*)(Context);
-    if (Submit->Candidate == nullptr)
+    auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+    if (Submit->ReplacedMaterial == nullptr)
         return;
     FShadowBatchedReference Batched;
-    if (((IDAComponent*)(Submit->Candidate))->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
+    if (Submit->ReplacedMaterial->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
         ((IBatchedMaterial*)(Batched.Object))->Teardown(Context);
     else
-        ((IMaterial*)(Submit->Candidate))->Teardown(Context);
+        Submit->ReplacedMaterial->Teardown(Context);
 }
 
 GENRESULT FMaterialImpl::SubmitCandidateGeometry(void* Context, unsigned long PrimType,
@@ -3956,12 +3940,12 @@ GENRESULT FMaterialImpl::SubmitCandidateGeometry(void* Context, unsigned long Pr
                                                 unsigned long Flags)
 {
     // 066f4220: caller owns the optional candidate checks and material flag.
-    FNomadContext* Submit = (FNomadContext*)(Context);
+    auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
     FShadowBatchedReference Batched;
-    if (((IDAComponent*)(Submit->Candidate))->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
+    if (Submit->ReplacedMaterial->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
         return ((IBatchedMaterial*)(Batched.Object))->Submit(Context, PrimType, Start,
             Count, IbStart, IndexSpan, Flags);
-    return ((IMaterial*)(Submit->Candidate))->Submit(Context, PrimType, Start,
+    return Submit->ReplacedMaterial->Submit(Context, PrimType, Start,
         Count, IbStart, IndexSpan, Flags);
 }
 
@@ -3983,24 +3967,24 @@ void FMaterialImpl::BindBackdrop(void* Context)
 {
     if (Context == nullptr)
         return;
-    FNomadContext* Submit = (FNomadContext*)(Context);
-    if (Submit->Candidate == nullptr)
+    auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+    if (Submit->ReplacedMaterial == nullptr)
         return;
     FShadowBatchedReference Batched;
-    if (((IDAComponent*)(Submit->Candidate))->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
+    if (Submit->ReplacedMaterial->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
         ((IBatchedMaterial*)(Batched.Object))->Bind(Context);
     else
-        ((IMaterial*)(Submit->Candidate))->Bind(Context);
+        Submit->ReplacedMaterial->Bind(Context);
 }
 
 GENRESULT FMaterialImpl::TeardownBackdrop(void* Context)
 {
     // FUN_066f2e30 has no Context/Candidate null checks.
-    FNomadContext* Submit = (FNomadContext*)(Context);
+    auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
     FShadowBatchedReference Batched;
-    if (((IDAComponent*)(Submit->Candidate))->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
+    if (Submit->ReplacedMaterial->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
         return ((IBatchedMaterial*)(Batched.Object))->Teardown(Context);
-    return ((IMaterial*)(Submit->Candidate))->Teardown(Context);
+    return Submit->ReplacedMaterial->Teardown(Context);
 }
 
 GENRESULT FMaterialImpl::DrawBackdrop(void* Context, unsigned long Prim, unsigned long Start,
@@ -4009,8 +3993,8 @@ GENRESULT FMaterialImpl::DrawBackdrop(void* Context, unsigned long Prim, unsigne
 {
     if (Context == nullptr)
         return (GENRESULT)(-1);
-    FNomadContext* Submit = (FNomadContext*)(Context);
-    if (Submit->Candidate == nullptr)
+    auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+    if (Submit->ReplacedMaterial == nullptr)
         return (GENRESULT)(-1);
 
     // 066f2ef9..2f93: capture each pipeline anew; arm only after the corresponding force.
@@ -4026,11 +4010,11 @@ GENRESULT FMaterialImpl::DrawBackdrop(void* Context, unsigned long Prim, unsigne
     GENRESULT Result;
     {
         FShadowBatchedReference Batched;
-        if (((IDAComponent*)(Submit->Candidate))->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
+        if (Submit->ReplacedMaterial->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
             Result = ((IBatchedMaterial*)(Batched.Object))->Submit(Context, Prim, Start,
                 Count, IbStart, IndexSpan, Flags);
         else
-            Result = ((IMaterial*)(Submit->Candidate))->Submit(Context, Prim, Start,
+            Result = Submit->ReplacedMaterial->Submit(Context, Prim, Start,
                 Count, IbStart, IndexSpan, Flags);
     }
     // 066f3005..3055: reverse construction order on normal and EH paths.

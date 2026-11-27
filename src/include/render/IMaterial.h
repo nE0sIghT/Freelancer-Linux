@@ -99,11 +99,11 @@ struct FMaterialSubmitContext
     void* Field20; // Material-specific context; meaning remains unknown.
 };
 
-static_assert(offsetof(FIbScratch, Bias) == 4, "scratch+4 IRPDraw bias");
-static_assert(sizeof(FIbScratch) == 8, "IB scratch 8 bytes");
-static_assert(offsetof(FMaterialSubmitContext, SourceVertices) == 0x0C, "ctx+0x0C source vertices");
-static_assert(offsetof(FMaterialSubmitContext, Indices) == 0x10, "ctx+0x10 indices");
-static_assert(offsetof(FMaterialSubmitContext, VbListing) == 0x14, "ctx+0x14 listing");
-static_assert(offsetof(FMaterialSubmitContext, IbScratch) == 0x18, "ctx+0x18 IB scratch");
-static_assert(offsetof(FMaterialSubmitContext, ReplacedMaterial) == 0x1C, "ctx+0x1C material");
-static_assert(sizeof(FMaterialSubmitContext) == 0x24, "submit context 0x24");
+static_assert(offsetof(FIbScratch, Bias) == sizeof(void*));
+static_assert(sizeof(FIbScratch) == 2 * sizeof(void*));
+static_assert(offsetof(FMaterialSubmitContext, SourceVertices) == 3 * sizeof(void*));
+static_assert(offsetof(FMaterialSubmitContext, Indices) == 4 * sizeof(void*));
+static_assert(offsetof(FMaterialSubmitContext, VbListing) == 5 * sizeof(void*));
+static_assert(offsetof(FMaterialSubmitContext, IbScratch) == 6 * sizeof(void*));
+static_assert(offsetof(FMaterialSubmitContext, ReplacedMaterial) == 7 * sizeof(void*));
+static_assert(sizeof(FMaterialSubmitContext) == 9 * sizeof(void*));

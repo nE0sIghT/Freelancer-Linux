@@ -59,6 +59,10 @@ From cheap to expensive; do not jump straight to the last steps.
 - `ITextureLibrary2` slots 22 and 28 write an `FTextureFrameResult` with
   a native GPU handle and four UV floats. `GetFrameHandle` copies only the
   handle for callers that do not use the UV rectangle.
+- Material bind, submit and teardown share `FMaterialSubmitContext` in
+  `render/IMaterial.h`. The context borrows its material and buffer views.
+  Queued batches own copies of the vertex and index buffer views when the
+  submission flags request them.
 - ReadFile uses the two DOS/UTF prefix sizes and the complete MEM size
   declared in `readfile.h`. These are native descriptor byte counts. The
   on-disk UTF records use 32-bit words on both architectures.
