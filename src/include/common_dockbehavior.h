@@ -587,7 +587,7 @@ private:
     //                     name had picked the wrong one of two adjacent bytes.
     // Likewise PlayApproachWarning -> FaceIdea::SetAngleWeight8c (item 1632) and
     // RequestBehaviorSwitch -> SplineMoveIdea::SetField158 (item 1654), both below.
-    static float QueryHandleRange(void* HandleField, int Mode);            // FUN_062c2ad0
+    static float QueryHandleRange(FBehaviorProximityWatcher const& Watcher, int Mode);            // FUN_062c2ad0
     // (RunCollisionProbe, an always-true stub for FUN_062e53e0, is gone 2026-10-08: its one
     // call site, Update case 9 at .text:062c4edd, now calls IsPointOutsideHeadingCone.)
 
@@ -872,19 +872,7 @@ public:
     // directive is applied, corroborating this exact span. Not fully understood
     // (see items 1257/1259's own notes) -- kept as a named-but-opaque-tail
     // struct rather than raw offsets, so DockBehavior's own size is accurate.
-    struct DockProximityWatcher
-    {
-        BaseWatcher Watcher;   // +0x00 (absolute +0x450)
-        float Unknown08;       // +0x08 (absolute +0x458). Ctor zeroes as a raw dword.
-        float Unknown0c;       // +0x0c (absolute +0x45c). Ctor zeroes as a raw dword.
-        float Unknown10;       // +0x10 (absolute +0x460). Slot10 (FUN_062c3370) writes it:
-                                // the op's +0x28 when > 0, else own get_speed(1, 4) over the
-                                // docking target's get_speed(1, 1), clamped up to 1.0f
-                                // (FCOMP float at 062c3547). Not ctor-zeroed.
-        unsigned Flags14;      // +0x14 (absolute +0x464). Items 1257/1259 flags accumulator.
-        unsigned SavedFlags18; // +0x18 (absolute +0x468). Items 1257/1259 previous-flags snapshot.
-    };
-    DockProximityWatcher ProxWatcher450; // +0x450, ends +0x46c
+    FBehaviorProximityWatcher ProxWatcher450; // retail +0x450
 
     // +0x46c (ends +0x470, the end of the object). PROMOTED FROM PADDING 2026-09-17
     // (claude:common-dockmove). It was `unsigned char TailPad46c[4]`, reserved on the
@@ -914,41 +902,40 @@ public:
     float MaxApproachSpeed46c;
 };
 
-static_assert(offsetof(DockBehavior, SubObjectA) == 0x30, "DockBehavior::SubObjectA offset");
-static_assert(offsetof(DockBehavior, SubObjectB) == 0xa8, "DockBehavior::SubObjectB offset");
-static_assert(offsetof(DockBehavior, SubObjectC) == 0x168, "DockBehavior::SubObjectC offset");
-static_assert(offsetof(DockBehavior, GotoDirective) == 0x2dc, "DockBehavior::GotoDirective offset");
-static_assert(sizeof(AfterburnerIdea) == 0x14, "GotoDirectiveHandle::Idea is an AfterburnerIdea (0x14 bytes, ends at NavPilotPtr)");
-static_assert(offsetof(DockBehavior::GotoDirectiveHandle, NavPilotPtr) == 0x14, "GotoDirectiveHandle::NavPilotPtr offset (absolute +0x2f0)");
-static_assert(sizeof(DockBehavior::GotoDirectiveHandle) == 0x18, "GotoDirectiveHandle size");
-static_assert(offsetof(DockBehavior, DockOp) == 0x2f4, "DockBehavior::DockOp offset");
-static_assert(offsetof(DockBehavior, ModeState320) == 0x320, "DockBehavior::ModeState320 offset");
-static_assert(offsetof(DockBehavior, Watcher324) == 0x324, "DockBehavior::Watcher324 offset");
-static_assert(offsetof(DockBehavior, StateFlags32c) == 0x32c, "DockBehavior::StateFlags32c offset");
-static_assert(offsetof(DockBehavior, Field330) == 0x330, "DockBehavior::Field330 offset");
-static_assert(offsetof(DockBehavior, ApproachClearedFlag334) == 0x334, "DockBehavior::ApproachClearedFlag334 offset");
-static_assert(offsetof(DockBehavior, Field33c) == 0x33c, "DockBehavior::Field33c offset");
-static_assert(offsetof(DockBehavior, StateTimer340) == 0x340, "DockBehavior::StateTimer340 offset (Common.dll.txt 062c5019/062c501f/062c5049)");
-static_assert(offsetof(DockBehavior, CombatFlag344) == 0x344, "DockBehavior::CombatFlag344 offset");
-static_assert(offsetof(DockBehavior, Spline) == 0x348, "DockBehavior::Spline offset");
-static_assert(offsetof(DockBehavior, TargetShipPtr388) == 0x388, "DockBehavior::TargetShipPtr388 offset (Common.dll.txt 062c4a2c/062c4c8b/062c4f2e)");
-static_assert(offsetof(DockBehavior, Facing38c) == 0x38c, "DockBehavior::Facing38c offset");
-static_assert(offsetof(DockBehavior, AbortFlag398) == 0x398, "DockBehavior::AbortFlag398 offset");
-static_assert(offsetof(DockBehavior, Flag399) == 0x399, "DockBehavior::Flag399 offset");
-static_assert(offsetof(DockBehavior, Flag39a) == 0x39a, "DockBehavior::Flag39a offset");
-static_assert(offsetof(DockBehavior, Flag39b) == 0x39b, "DockBehavior::Flag39b offset");
-static_assert(offsetof(DockBehavior, InterceptPoint39c) == 0x39c, "DockBehavior::InterceptPoint39c offset (Common.dll.txt 062c4028/062c416a/062c4244)");
-static_assert(offsetof(DockBehavior, DestPoint3cc) == 0x3cc, "DockBehavior::DestPoint3cc offset (Common.dll.txt 062c4c6f-062c4c88, the 3-dword copy into SavedPosition3fc)");
-static_assert(offsetof(DockBehavior, OrientMatrix3d8) == 0x3d8, "DockBehavior::OrientMatrix3d8 offset");
-static_assert(offsetof(DockBehavior, SavedPosition3fc) == 0x3fc, "DockBehavior::SavedPosition3fc offset (Common.dll.txt 062c4c77/062c4ebb)");
-static_assert(offsetof(DockBehavior, Field408) == 0x408, "DockBehavior::Field408 offset");
-static_assert(offsetof(DockBehavior, Orient3a8) == 0x3a8, "DockBehavior::Orient3a8 offset (.text:062c51d4)");
-static_assert(offsetof(DockBehavior, Orient40c) == 0x40c, "DockBehavior::Orient40c offset (.text:062c5175)");
-static_assert(offsetof(DockBehavior, Field43c) == 0x43c, "DockBehavior::Field43c offset");
-static_assert(offsetof(DockBehavior, SubStateValue440) == 0x440, "DockBehavior::SubStateValue440 offset");
-static_assert(offsetof(DockBehavior, ProxWatcher450) == 0x450, "DockBehavior::ProxWatcher450 offset");
-static_assert(sizeof(DockBehavior::DockProximityWatcher) == 0x1c, "DockProximityWatcher size (0x450..0x46c span confirmed by items 1257/1259/1272)");
-static_assert(offsetof(DockBehavior, MaxApproachSpeed46c) == 0x46c, "DockBehavior::MaxApproachSpeed46c offset (Common.dll.txt 062c3d76/062c4213/062c4270/062c47fc)");
+static_assert(offsetof(DockBehavior, SubObjectA) == (sizeof(void*) == 4 ? 0x30 : 0x50));
+static_assert(offsetof(DockBehavior, SubObjectB) == (sizeof(void*) == 4 ? 0xa8 : 0xf8));
+static_assert(offsetof(DockBehavior, SubObjectC) == (sizeof(void*) == 4 ? 0x168 : 0x1d8));
+static_assert(offsetof(DockBehavior, GotoDirective) == (sizeof(void*) == 4 ? 0x2dc : 0x3b8));
+static_assert(sizeof(AfterburnerIdea) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(DockBehavior::GotoDirectiveHandle, NavPilotPtr) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(sizeof(DockBehavior::GotoDirectiveHandle) == (sizeof(void*) == 4 ? 0x18 : 0x30));
+static_assert(offsetof(DockBehavior, DockOp) == (sizeof(void*) == 4 ? 0x2f4 : 0x3e8));
+static_assert(offsetof(DockBehavior, ModeState320) == (sizeof(void*) == 4 ? 0x320 : 0x418));
+static_assert(offsetof(DockBehavior, Watcher324) == (sizeof(void*) == 4 ? 0x324 : 0x420));
+static_assert(offsetof(DockBehavior, StateFlags32c) == (sizeof(void*) == 4 ? 0x32c : 0x430));
+static_assert(offsetof(DockBehavior, Field330) == (sizeof(void*) == 4 ? 0x330 : 0x434));
+static_assert(offsetof(DockBehavior, ApproachClearedFlag334) == (sizeof(void*) == 4 ? 0x334 : 0x438));
+static_assert(offsetof(DockBehavior, Field33c) == (sizeof(void*) == 4 ? 0x33c : 0x440));
+static_assert(offsetof(DockBehavior, StateTimer340) == (sizeof(void*) == 4 ? 0x340 : 0x444));
+static_assert(offsetof(DockBehavior, CombatFlag344) == (sizeof(void*) == 4 ? 0x344 : 0x448));
+static_assert(offsetof(DockBehavior, Spline) == (sizeof(void*) == 4 ? 0x348 : 0x44c));
+static_assert(offsetof(DockBehavior, TargetShipPtr388) == (sizeof(void*) == 4 ? 0x388 : 0x490));
+static_assert(offsetof(DockBehavior, Facing38c) == (sizeof(void*) == 4 ? 0x38c : 0x498));
+static_assert(offsetof(DockBehavior, AbortFlag398) == (sizeof(void*) == 4 ? 0x398 : 0x4a4));
+static_assert(offsetof(DockBehavior, Flag399) == (sizeof(void*) == 4 ? 0x399 : 0x4a5));
+static_assert(offsetof(DockBehavior, Flag39a) == (sizeof(void*) == 4 ? 0x39a : 0x4a6));
+static_assert(offsetof(DockBehavior, Flag39b) == (sizeof(void*) == 4 ? 0x39b : 0x4a7));
+static_assert(offsetof(DockBehavior, InterceptPoint39c) == (sizeof(void*) == 4 ? 0x39c : 0x4a8));
+static_assert(offsetof(DockBehavior, DestPoint3cc) == (sizeof(void*) == 4 ? 0x3cc : 0x4d8));
+static_assert(offsetof(DockBehavior, OrientMatrix3d8) == (sizeof(void*) == 4 ? 0x3d8 : 0x4e4));
+static_assert(offsetof(DockBehavior, SavedPosition3fc) == (sizeof(void*) == 4 ? 0x3fc : 0x508));
+static_assert(offsetof(DockBehavior, Field408) == (sizeof(void*) == 4 ? 0x408 : 0x514));
+static_assert(offsetof(DockBehavior, Orient3a8) == (sizeof(void*) == 4 ? 0x3a8 : 0x4b4));
+static_assert(offsetof(DockBehavior, Orient40c) == (sizeof(void*) == 4 ? 0x40c : 0x518));
+static_assert(offsetof(DockBehavior, Field43c) == (sizeof(void*) == 4 ? 0x43c : 0x548));
+static_assert(offsetof(DockBehavior, SubStateValue440) == (sizeof(void*) == 4 ? 0x440 : 0x54c));
+static_assert(offsetof(DockBehavior, ProxWatcher450) == (sizeof(void*) == 4 ? 0x450 : 0x560));
+static_assert(offsetof(DockBehavior, MaxApproachSpeed46c) == (sizeof(void*) == 4 ? 0x46c : 0x588));
 // SIZE TIGHTENED 2026-09-17 (claude:common-dockmove): was `>= 0x470`, justified as "padded
 // 4 bytes past the previously-confirmed 0x46c ... so the shared tail cannot write past the
 // end of the object". Retail settles it outright -- the factory that allocates this class
@@ -956,4 +943,4 @@ static_assert(offsetof(DockBehavior, MaxApproachSpeed46c) == 0x46c, "DockBehavio
 // which is this class's constructor. 0x470 is the exact retail size, and the trailing four
 // bytes are not padding at all: they are MaxApproachSpeed46c, a real float EnterState()
 // writes on every call. So the assert is now exact.
-static_assert(sizeof(DockBehavior) == 0x470, "DockBehavior size == retail operator_new argument at .text:062d1a07");
+static_assert(sizeof(DockBehavior) == (sizeof(void*) == 4 ? 0x470 : 0x590));

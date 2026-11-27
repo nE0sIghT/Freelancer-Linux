@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstdlib>   // rand -- EnterState(2)'s spread
 #include <cstring>
+#include <new>
 
 // Retail pushes float parameters to the MoveIdea/FaceIdea setters as raw dword
 // bit patterns (`PUSH 0x3eb2b8c3`), so the call sites below reinterpret rather
@@ -35,12 +36,9 @@ static float BitsToFloat(unsigned int Bits)
 // header sits eight bytes earlier, and retail reaches the object by subtracting 8 and
 // treating null either side as "no object". Retail writes it as
 // `MOV EAX,[ESI+0x324]; TEST EAX,EAX; JZ ...; ADD EAX,-8`.
-static void* HeaderBlockFromWatched(Watchable const* Watched)
+static IObjRW* HeaderBlockFromWatched(Watchable const* Watched)
 {
-    if (Watched == nullptr)
-        return nullptr;
-    return const_cast<void*>(
-        static_cast<void const*>(reinterpret_cast<char const*>(Watched) - 8));
+    return ObjRwFromWatchable(const_cast<Watchable*>(Watched));
 }
 
 // DockBehavior -- see common_dockbehavior.h for the full RTTI/layout writeup
@@ -60,7 +58,7 @@ static void* HeaderBlockFromWatched(Watchable const* Watched)
 //   062c2ed1  +0x324 = +0x328 = 0                Watcher324
 //   062c2ee8  ICRSplineSegment ctor on +0x348    Spline
 //   062c2eed  +0x450 = +0x454 = 0                ProxWatcher450.Watcher
-//   062c2efd  +0x45c = +0x458 = 0                ProxWatcher450.Unknown0c / Unknown08
+//   062c2efd  +0x45c = +0x458 = 0                ProxWatcher450.Far / Unknown08
 //   062c2f09  +0x320 = 0, +0x32c = 0, byte +0x39b = 0
 //   062c2f1b  both vtables (implicit here).
 // Nothing else is written: GotoDirective.NavPilotPtr (+0x2f0) is first stored by
@@ -86,8 +84,8 @@ DockBehavior::DockBehavior(int InTypeId)
 {
     // 062c2eed-062c2f03: ProxWatcher450's watcher dwords are zeroed by its own default
     // ctor; the two floats after it are zeroed as raw dwords.
-    ProxWatcher450.Unknown0c = 0.0f;
-    ProxWatcher450.Unknown08 = 0.0f;
+    ProxWatcher450.Far = 0.0f;
+    ProxWatcher450.Near = 0.0f;
 }
 
 // FUN_062c30d0 (Common.dll.txt 187641-187718), the destructor proper; FUN_062c3020
@@ -155,10 +153,7 @@ bool DockBehavior::IsClearanceState() const
 // (LAB_062c2fe0).
 void* DockBehavior::GetWatchedRawBlock() const
 {
-    char const* Watched = reinterpret_cast<char const*>(Watcher324.target());
-    if (Watched == nullptr)
-        return nullptr;
-    return const_cast<char*>(Watched) - 8;
+    return HeaderBlockFromWatched(Watcher324.target());
 }
 
 // Own vtable slot 7 (offset 0x1c), Update/dispatch entry point.
@@ -174,9 +169,8 @@ int DockBehavior::Update()
 
     // 062c3b8b-062c3ba9 / LAB_062c3cf5: no owner, no watched object, or a watched pointer
     // of exactly 8 -> result 3.
-    void const* Watched = Watcher324.target();
-    if (OwnerContext == nullptr || Watched == nullptr ||
-        reinterpret_cast<char const*>(Watched) - 8 == nullptr)
+    Watchable const* Watched = Watcher324.target();
+    if (OwnerContext == nullptr || Watched == nullptr)
     {
         UpdateResult10 = 3;
         return 3;
@@ -228,12 +222,11 @@ int DockBehavior::Update()
 
     // LAB_062c3c9c-062c3ce3: the proximity watcher at +0x450 against the target's
     // get_position() (+0x00), re-read for each call.
-    unsigned char* const ProxWatcher = reinterpret_cast<unsigned char*>(&ProxWatcher450);
     ProxWatcherRecomputeZoneFlags(
-        ProxWatcher, NavHelper,
+        ProxWatcher450, NavHelper,
         ObjRwFromWatchable(const_cast<Watchable*>(Watcher324.target()))->get_position());
     ProxWatcherNotifyZoneChange(
-        ProxWatcher, NavHelper, BehaviorMgrPtr,
+        ProxWatcher450, NavHelper, BehaviorMgrPtr,
         ObjRwFromWatchable(const_cast<Watchable*>(Watcher324.target()))->get_position());
 
     // 062c3ce8-062c3cf4: FUN_062c4900 with `this`; its EAX is the return value.
@@ -246,7 +239,11 @@ int DockBehavior::Update()
 // retail, so the vptr travels with the bytes exactly as REP MOVSD carries it).
 bool DockBehavior::CopyDockOp(pub::AI::DirectiveDockOp* Out) const
 {
-    std::memcpy(static_cast<void*>(Out), static_cast<void const*>(&DockOp), 0xb * 4);
+    if (Out != &DockOp)
+    {
+        Out->~DirectiveDockOp();
+        new (Out) pub::AI::DirectiveDockOp(DockOp);
+    }
     return ((Flags28 >> 1) & 1) != 0;
 }
 
@@ -274,9 +271,9 @@ bool DockBehavior::OnResult(int Param1, int Param2, int Param3)
         // retail: `MOV EAX,[ESI+0x2f8]` == outer+0x324 = Watcher324's raw
         // Watched pointer, then the usual "-8 header, null either way is
         // invalid" test.
-        void const* Watched = Watcher324.target();
+        Watchable const* Watched = Watcher324.target();
         bool const bInvalidBlock =
-            (Watched == nullptr) || (reinterpret_cast<char const*>(Watched) - 8 == nullptr);
+            Watched == nullptr;
 
         if (bInvalidBlock || Param3 == -1)
         {
@@ -458,9 +455,9 @@ void DockBehavior::RecomputeApproach()
     // .text:062c3741: `CALL FUN_062d20d0` -- Behavior's own slot 3 body.
     Behavior::Slot3();
 
-    void const* Watched = Watcher324.target();
+    Watchable const* Watched = Watcher324.target();
     bool const bInvalidBlock =
-        (Watched == nullptr) || (reinterpret_cast<char const*>(Watched) - 8 == nullptr);
+        Watched == nullptr;
     if (bInvalidBlock)
     {
         EnterState(0xd);                                             // 062c375b
@@ -490,9 +487,7 @@ void DockBehavior::RecomputeApproach()
     {
         // 062c37bc-062c37e8: owner->get_lane_start(watched object, &TargetShipPtr388,
         // &DestPoint3cc, &Facing38c) (IObjInspect +0x138; the object is target - 8, or null).
-        IObjInspect const* const WatchedObj = ObjInspectOf(Watched != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched) - 8)
-            : nullptr);
+        IObjInspect const* const WatchedObj = ObjInspectOf(HeaderBlockFromWatched(Watched));
         ObjInspectOf(OwnerContext)->get_lane_start(
             WatchedObj, *static_cast<IObjInspect const**>(static_cast<void*>(&TargetShipPtr388)),
             DestPoint3cc, Facing38c);
@@ -502,9 +497,7 @@ void DockBehavior::RecomputeApproach()
         // Watcher324's target - 8 re-read; on a null target retail calls through a null
         // pointer (062c3829 XOR ECX,ECX / MOV EDX,[ECX]) -- reproduced literally.
         Watchable const* const Watched2 = Watcher324.target();
-        void const* const Obj2 = Watched2 != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched2) - 8)
-            : nullptr;
+        void const* const Obj2 = HeaderBlockFromWatched(Watched2);
         SubObjectA.PublishTargetId(ObjInspectOf(Obj2)->get_id());
     }
     else if ((StateFlags32c & 0x40) != 0) // LAB_062c383b `TEST AL,0x40`
@@ -564,9 +557,7 @@ void DockBehavior::RecomputeApproach()
         // 062c385b-062c3879: Watcher324 re-read, object = target - 8 (or null, no test);
         // owner->get_position() first, then the object's (both IObjInspect slot 0).
         Watchable const* const Watched3 = Watcher324.target();
-        void const* const Obj3 = Watched3 != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched3) - 8)
-            : nullptr;
+        void const* const Obj3 = HeaderBlockFromWatched(Watched3);
         Vector const& ThreatPos = ThreatObject->get_position();
         Vector const& WatchedPos = ObjInspectOf(Obj3)->get_position();
 
@@ -649,8 +640,7 @@ void DockBehavior::Disengage()
             CObject const* const Obj = ObjInspectOf(OwnerContext)->cobject(); // +0x150
             CShip* Ship = nullptr;
             if (Obj != nullptr &&
-                (*reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(Obj) + 0x4c) &
-                 0x503) == 0x503)
+                (static_cast<unsigned int>(Obj->ObjectClass) & 0x503) == 0x503)
                 Ship = const_cast<CShip*>(static_cast<CShip const*>(Obj));
             Ship->request_exit_tradelane();
         }
@@ -700,12 +690,10 @@ void DockBehavior::CancelOwnerRequest(int RequestType)
 {
     unsigned int Id = 0;
     Watchable const* const Watched = Watcher324.target();
-    if (Watched != nullptr && reinterpret_cast<char const*>(Watched) - 8 != nullptr)
+    if (Watched != nullptr)
     {
         Watchable const* const Again = Watcher324.target();
-        void const* const Obj = Again != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Again) - 8)
-            : nullptr;
+        void const* const Obj = HeaderBlockFromWatched(Again);
         Id = ObjInspectOf(Obj)->get_id();
     }
     ObjAffectOf(OwnerContext)->slot_60(RequestType, &Id, 0);
@@ -800,8 +788,8 @@ void DockBehavior::SubmitGotoDirective(Vector const& ReferencePoint)
         Op.Field_5C = ObjInspectOf(ProxObj)->get_id();               // [EDX+0x20]
     else
         Op.Field_5C = 0;
-    Op.Field_60 = ProxWatcher450.Unknown08;                          // 062c55c2-062c55d0
-    Op.Field_64 = ProxWatcher450.Unknown0c;                          // 062c55d4-062c55da
+    Op.Field_60 = ProxWatcher450.Near;                          // 062c55c2-062c55d0
+    Op.Field_64 = ProxWatcher450.Far;                          // 062c55d4-062c55da
 
     if ((StateFlags32c & 0xc0) != 0)                                 // 062c55c8 byte test
     {
@@ -814,9 +802,7 @@ void DockBehavior::SubmitGotoDirective(Vector const& ReferencePoint)
         // test on the result) ->get_id.
         Op.Field_0C = 0;
         Watchable const* const Watched = Watcher324.target();
-        void const* const Obj = Watched != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched) - 8)
-            : nullptr;
+        void const* const Obj = HeaderBlockFromWatched(Watched);
         Op.Field_1C = static_cast<int32_t>(ObjInspectOf(Obj)->get_id()); // 062c561f
     }
 
@@ -827,32 +813,25 @@ void DockBehavior::SubmitGotoDirective(Vector const& ReferencePoint)
 // All 51 instructions traced. The one argument is a two-dword message {TypeCode, Payload}.
 void DockBehavior::OnWatchedObjectDestroyed(void* Message)
 {
-    int const TypeCode = *static_cast<int const*>(Message);              // 062c54b7
-    unsigned char const* const Payload =
-        *reinterpret_cast<unsigned char const* const*>(static_cast<char const*>(Message) + 4);
+    const auto& Event = *static_cast<FBehaviorManagerEvent const*>(Message);
+    const auto* Payload = static_cast<unsigned char const*>(Event.Data);
 
-    if (TypeCode == 4)
+    if (Event.Type == 4)
     {
         // 062c54bf-062c54fa: no null test on the payload. Byte 0 must be clear, the owner's
         // id must equal Payload+0xc and Watcher324's object's id (target - 8, no null test on
         // the result) must equal Payload+0x10.
-        if (Payload[0] != 0)
+        const auto& TradeLane = *static_cast<FBehaviorTradelaneEvent const*>(Event.Data);
+        if (TradeLane.bEnteringLane || OwnerContext->get_id() != TradeLane.ShipId)
             return;
-        if (ObjInspectOf(OwnerContext)->get_id() !=
-            *reinterpret_cast<unsigned int const*>(Payload + 0xc))
-            return;
-        Watchable const* const Watched = Watcher324.target();
-        void const* const Obj = Watched != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched) - 8)
-            : nullptr;
-        if (ObjInspectOf(Obj)->get_id() != *reinterpret_cast<unsigned int const*>(Payload + 0x10))
+        if (HeaderBlockFromWatched(Watcher324.target())->get_id() != TradeLane.EntranceId)
             return;
         Flag399 = 1;                                                     // 062c54f3
         EnterState(0xc);                                                 // 062c54fa
         return;
     }
 
-    if (TypeCode == 3)
+    if (Event.Type == 3)
     {
         // LAB_062c5504: a null payload is ignored; otherwise the SystemManager's external
         // interface id must equal Payload+8. No Flag399 store on this path.
@@ -940,10 +919,10 @@ void DockBehavior::EnterState(int NewState)
             Op.Field_5C = 0;
         }
 
-        // 062c3de8 / 062c3df8: +0x458 is ProxWatcher450.Unknown08, read as a float;
+        // 062c3de8 / 062c3df8: +0x458 is ProxWatcher450.Near, read as a float;
         // FUN_062c2ad0(this+0x450, 0) is the far threshold unscaled (PUSH EBP == 0).
-        Op.Field_60 = ProxWatcher450.Unknown08;
-        Op.Field_64 = QueryHandleRange(&ProxWatcher450, 0);
+        Op.Field_60 = ProxWatcher450.Near;
+        Op.Field_64 = QueryHandleRange(ProxWatcher450, 0);
 
         if ((StateFlags32c & 0xc0) != 0)
         {
@@ -1251,12 +1230,12 @@ void DockBehavior::RefreshApproachState()
     if (Field43c < -1)
         return;
     Watchable const* const Watched = Watcher324.target();
-    if (Watched == nullptr || reinterpret_cast<char const*>(Watched) - 8 == nullptr)
+    if (Watched == nullptr)
         return;
 
     // 062c5112-062c5148: object->get_dock_hardpoints(Field43c, &SubStateValue440, &A, &B,
     // &C, &Field408) (IObjInspect +0xc8; the object is re-read as target - 8).
-    IObjInspect const* const Obj = ObjInspectOf(reinterpret_cast<char const*>(Watched) - 8);
+    IObjInspect const* const Obj = HeaderBlockFromWatched(Watched);
     Transform XformA;   // [ESP+0x40] local_90 -- left uninitialised by retail
     Transform XformB;   // [ESP+0x70] local_60
     Transform XformC;   // [ESP+0xa0] local_30
@@ -1401,11 +1380,8 @@ int DockBehavior::UpdateApproachTail()
     }
 
     {
-        void* ProxWatched = const_cast<void*>(
-            static_cast<void const*>(ProxWatcher450.Watcher.target()));
-        if (bAborted ||
-            ((ProxWatched != nullptr) && (ProxWatched != reinterpret_cast<void*>(8)) &&
-             ((ProxWatcher450.Flags14 & 2) == 0)))
+        if (bAborted || (ProxWatcher450.Watcher.target() != nullptr &&
+                         (ProxWatcher450.ZoneFlags & 2) == 0))
         {
             // LAB_062c49b9: `LEA EDI,[ESI+0x30]` is the receiver for all three.
             SubObjectA.SetField44(0);     // 062c49bf FUN_062d88b0
@@ -1848,12 +1824,12 @@ void DockBehavior::AdvancePreamble()
         // (an inlined min): 062c4898 FCOMPs the unrounded result against LinearCap,
         // `TEST AH,0x41; JZ` skips only when it is strictly greater, and 062c48b9
         // calls again with the same arguments and FSTPs that result.
-        if (!(ProxWatcherComputeSpeedCap(reinterpret_cast<unsigned char*>(&ProxWatcher450),
+        if (!(ProxWatcherComputeSpeedCap(ProxWatcher450,
                                          OwnerContext, NavHelper, 1, 1.0f) >
               static_cast<double>(LinearCap)))
         {
             LinearCap = static_cast<float>(ProxWatcherComputeSpeedCap(
-                reinterpret_cast<unsigned char*>(&ProxWatcher450), OwnerContext, NavHelper, 1, 1.0f));
+                ProxWatcher450, OwnerContext, NavHelper, 1, 1.0f));
         }
     }
 
@@ -2003,12 +1979,11 @@ double const DockBehavior::kEnterState9RadiusScale = 0.6;
 // far threshold (+0x0c) and, when the byte argument is set, FMUL its cruise ratio (+0x10).
 // The caller FSTPs the result to a float, so one float rounding is the whole precision.
 // (Was a stub returning 0.0f, 2026-10-08.)
-float DockBehavior::QueryHandleRange(void* HandleField, int Mode)
+float DockBehavior::QueryHandleRange(FBehaviorProximityWatcher const& Watcher, int Mode)
 {
-    DockProximityWatcher const* const Watcher = static_cast<DockProximityWatcher const*>(HandleField);
     if (static_cast<unsigned char>(Mode) != 0)
-        return static_cast<float>(static_cast<double>(Watcher->Unknown0c) * Watcher->Unknown10);
-    return Watcher->Unknown0c;
+        return static_cast<float>(static_cast<double>(Watcher.Far) * Watcher.CruiseRatio);
+    return Watcher.Far;
 }
 // PlayApproachWarning (FUN_062d93c0) and RequestBehaviorSwitch (FUN_062da400) are
 // GONE too (2026-09-17, claude:w21-stubsweep). Both were guessed names, and both
@@ -2025,7 +2000,12 @@ bool DockBehavior::Slot10(void* DirectiveOp)
 {
     SystemManagerTimerTable* const ObjDb = &static_cast<SystemManager*>(NavHelper)->Timers;
     // 062c337c-062c3387: REP MOVSD of 0xb dwords -- the whole op, vptr included.
-    std::memcpy(static_cast<void*>(&DockOp), DirectiveOp, sizeof(DockOp));
+    const auto* Incoming = static_cast<const pub::AI::DirectiveDockOp*>(DirectiveOp);
+    if (Incoming != &DockOp)
+    {
+        DockOp.~DirectiveDockOp();
+        new (&DockOp) pub::AI::DirectiveDockOp(*Incoming);
+    }
     ModeState320 = 0;                                               // 062c3398
     StateFlags32c = 0;                                              // 062c339e
     // 062c3389-062c33c4: Watcher324 = the object DockOp.DockObjectId names.
@@ -2069,37 +2049,8 @@ bool DockBehavior::Slot10(void* DirectiveOp)
     // op's +0x20/+0x24 floats; its flag words cleared.
     IObjRW* const Prox = static_cast<IObjRW*>(
         ObjDb->FindVerifiedObject((unsigned const*)&DockOp.Field_1C));
-    ProxWatcher450.Unknown08 = DockOp.Field_20;
-    ProxWatcher450.Unknown0c = DockOp.Field_24;
-    ProxWatcher450.Watcher.set(Prox != nullptr ? static_cast<Watchable const*>(Prox) : nullptr);
-    ProxWatcher450.Flags14 = 0;
-    ProxWatcher450.SavedFlags18 = 0;
-    IObjRW* const ProxObj = ObjRwFromWatchable(const_cast<Watchable*>(ProxWatcher450.Watcher.target()));
-    if (ProxObj != nullptr)
-    {
-        // 062c34f4-062c3503: op+0x28 as a float against 0.0 (double DAT_0639c430); TEST
-        // AH,0x41 + JNZ -> not greater takes the speed-ratio branch.
-        float const Ratio = *reinterpret_cast<float const*>(&DockOp.Field_28);
-        if (Ratio > 0.0)
-        {
-            ProxWatcher450.Unknown10 = Ratio;                       // 062c3509
-        }
-        else
-        {
-            // LAB_062c350e: own ship (SystemManager::Watcher target - 8) get_speed(1.0f, 4),
-            // rounded to float, divided by the prox object's get_speed(1.0f, 1) (FDIVR).
-            SystemManager* const Sys = static_cast<SystemManager*>(NavHelper);
-            IObjRW* const Self = ObjRwFromWatchable(const_cast<Watchable*>(Sys->Watcher.target()));
-            float const OwnSpeed = Behavior_InvokeManagerSlotD8(
-                ObjInspectOf(Self), 1.0f, IObject::ThrustEquipCruise);      // PUSH 0x4
-            double const ProxSpeed = Behavior_InvokeManagerSlotD8(
-                ObjInspectOf(ProxObj), 1.0f, IObject::ThrustEquipEngine);   // PUSH 0x1
-            ProxWatcher450.Unknown10 = static_cast<float>(OwnSpeed / ProxSpeed);
-        }
-        // LAB_062c3544: TEST AH,0x5 + JP keeps the value on >= 1.0f or unordered.
-        if (ProxWatcher450.Unknown10 < 1.0f)
-            ProxWatcher450.Unknown10 = 1.0f;
-    }
+    ProxWatcherInit(ProxWatcher450, NavHelper, Prox, DockOp.Field_20, DockOp.Field_24,
+                    BitsToFloat(static_cast<unsigned>(DockOp.Field_28)));
     // LAB_062c355b.
     Flags28 = static_cast<unsigned char>((Flags28 & 0xfe) | 0x2);
     return true;

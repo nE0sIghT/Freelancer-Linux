@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "common_fleebehavior.h"
+#include "common_gotobehavior.h"
 #include "common_dockbehavior.h"     // DockBehavior::CopyDockOp (FUN_062c3590)
 #include "common_aisteer.h"          // HasReadyWeaponSlot (FUN_062eb910)
 #include "common_systemmanager.h"    // SystemManager
@@ -17,8 +18,6 @@
 
 // FUN_062ecaf0 (item 1869) is FGunConvergenceStateBlock::GetCurrentLeader: the follow /
 // formation leader watched at SystemManager+0x1364 (an IObjRW*, already "-8"ed), or 0.
-// FUN_062fe940 (item 2001, common_gotobehavior.cpp): GotoBehavior's own DirectiveGotoOp copy-out.
-extern "C" bool __fastcall FUN_062fe940(unsigned char* This, void* OutBuffer);
 
 namespace
 {
@@ -293,7 +292,7 @@ int FleeBehavior::Perform()
             IDirectiveInfo const* const Current = BehaviorMgrPtr->get_current_directive();
             if (IsDirectiveSlot(Current, 2))
             {
-                if (FUN_062fe940(reinterpret_cast<unsigned char*>(Field3c), &GotoOp))
+                if (static_cast<GotoBehavior*>(Field3c)->CopyGotoOp(GotoOp))
                     Field48 = 1;
             }
             Field3c->Slot10(&Op);

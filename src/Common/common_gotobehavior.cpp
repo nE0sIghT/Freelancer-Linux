@@ -13,7 +13,8 @@
 
 #include <cmath>
 #include <cstdint>
-#include <cstring> // std::memcpy -- the GotoOp copy in Slot10 (LAB_062fe670)
+#include <cstring>
+#include <new>
 
 // GotoBehavior -- see common_gotobehavior.h for the full RTTI/layout writeup
 // this pass relied on. Ported from EXE/Disasm/Common.dll.txt (raw
@@ -75,23 +76,7 @@ GotoBehavior::GotoBehavior(int InTypeId)
     , Flag36b(0)
     , Flag36c(1)
     , Pad36d{}
-    , Watcher370()
-    , Field378(0.0f)
-    , Field37c(0.0f)
-    // Field380/Flags384/SavedFlags388 are the recovered tail of the shared
-    // 0x1c-byte proximity-watcher struct (common_gotobehavior.h). The shared
-    // ctor FUN_062c29b0 zeroes only the FIRST FOUR DWORDS of it -- Watcher370's
-    // two words plus Field378/Field37c -- and stops. Retail therefore leaves
-    // these three uninitialized at construction, exactly as DockBehavior's own
-    // ctor does at +0x460/+0x464/+0x468. They are zeroed here anyway: reading
-    // an uninitialized member is UB in C++ (unlike x86, which just reads
-    // whatever was in the block), and GotoBehavior::Update DOES read Flags384
-    // (.text:062fe1c4) on a path reachable before FUN_062c2af0 has necessarily
-    // written it. Deliberate, documented divergence from retail, not an
-    // oversight.
-    , Field380(0.0f)
-    , Flags384(0)
-    , SavedFlags388(0)
+    , Proximity()
     , GotoOp()
 {
     // Retail default-constructs SubObjectA/SubObjectB/SubObjectC here via
@@ -126,7 +111,7 @@ GotoBehavior::~GotoBehavior()
     // The two SubObjectC offsets landing exactly on its embedded MoveIdea's
     // and FaceIdea's own Watcher members is independent structural
     // confirmation of SplineMoveIdea's layout, not an assumption.
-    Watcher370.set(nullptr);
+    Proximity.Watcher.set(nullptr);
     Watcher310.set(nullptr);
     SubObjectC.Face.Watcher.set(nullptr);
     SubObjectC.Move.Watcher.set(nullptr);
@@ -186,26 +171,23 @@ GotoBehavior::~GotoBehavior()
 // FUN_062c29f0 (.text:062c29f0-062c2aa5, RET 0x14, item 1254). Ported 2026-10-08
 // (claude-code:cmn-ai5); its "blocked on the qhull cluster" note was stale -- the struct is
 // the shared proximity watcher and its only caller is GotoBehavior::Slot10.
-void ProxWatcherInit(unsigned char* Watcher, void* NavHelper, void* Target, float Near, float Far,
+void ProxWatcherInit(FBehaviorProximityWatcher& Proximity, SystemManager* NavHelper, IObjRW* Target, float Near, float Far,
                      float CruiseRatio)
 {
-    BaseWatcher* const W = reinterpret_cast<BaseWatcher*>(Watcher);
-    *reinterpret_cast<float*>(Watcher + 0x08) = Near;               // 062c29fb
-    *reinterpret_cast<float*>(Watcher + 0x0c) = Far;                // 062c2a05
+    Proximity.Near = Near;               // 062c29fb
+    Proximity.Far = Far;                // 062c2a05
     // 062c29fe-062c2a18: Target + 8 (or 0), set_pointer only when it differs.
-    IObjRW* const TargetObj = static_cast<IObjRW*>(Target);
-    W->set(TargetObj != nullptr ? static_cast<Watchable const*>(TargetObj) : nullptr);
-    *reinterpret_cast<unsigned*>(Watcher + 0x14) = 0;               // 062c2a21
-    *reinterpret_cast<unsigned*>(Watcher + 0x18) = 0;               // 062c2a28
-    IObjRW* const Watched = ObjRwFromWatchable(const_cast<Watchable*>(W->target()));
+    Proximity.Watcher.set(static_cast<Watchable const*>(Target));
+    Proximity.ZoneFlags = 0;               // 062c2a21
+    Proximity.SavedZoneFlags = 0;               // 062c2a28
+    IObjRW* const Watched = ObjRwFromWatchable(const_cast<Watchable*>(Proximity.Watcher.target()));
     if (Watched == nullptr)
         return;                                                     // 062c2a2f / 062c2a36
-    float* const Ratio = reinterpret_cast<float*>(Watcher + 0x10);
     // 062c2a38-062c2a47: CruiseRatio against double 0.0 (DAT_0639c430); TEST AH,0x41 + JNZ ->
     // not-greater or NaN takes the speed quotient.
     if (CruiseRatio > 0.0)
     {
-        *Ratio = CruiseRatio;                                       // 062c2a4d
+        Proximity.CruiseRatio = CruiseRatio;                                       // 062c2a4d
     }
     else
     {
@@ -217,29 +199,26 @@ void ProxWatcherInit(unsigned char* Watcher, void* NavHelper, void* Target, floa
             ObjInspectOf(Self), 1.0f, IObject::ThrustEquipCruise);
         double const WatchedSpeed = Behavior_InvokeManagerSlotD8(
             ObjInspectOf(Watched), 1.0f, IObject::ThrustEquipEngine);
-        *Ratio = static_cast<float>(OwnSpeed / WatchedSpeed);
+        Proximity.CruiseRatio = static_cast<float>(OwnSpeed / WatchedSpeed);
     }
     // LAB_062c2a8c: TEST AH,0x5 + JP keeps >= 1.0f or unordered; strictly less -> 1.0f.
-    if (*Ratio < 1.0f)
-        *Ratio = 1.0f;
+    if (Proximity.CruiseRatio < 1.0f)
+        Proximity.CruiseRatio = 1.0f;
 }
 
 // FUN_062c2af0 (Common.dll.txt 186949-187101, 135/135 insns, item 1257).
-void ProxWatcherRecomputeZoneFlags(unsigned char* Watcher, void* NavHelper, Vector const& RefPoint)
+void ProxWatcherRecomputeZoneFlags(FBehaviorProximityWatcher& Proximity, SystemManager* NavHelper, Vector const& RefPoint)
 {
     // .text:062c2af6-062c2b05. Retail's second guard (`LEA ECX,[EAX-8]; TEST
     // ECX,ECX; JZ`) can only fire if the watched pointer is literally 8;
     // ObjRwFromWatchable's null return covers the first and, in practice, both.
-    IObjRW* const Obj = ObjRwFromWatchable(*reinterpret_cast<void**>(Watcher + 0x00));
+    IObjRW* const Obj = ObjRwFromWatchable(const_cast<Watchable*>(Proximity.Watcher.target()));
     if (Obj == nullptr)
         return;
 
-    unsigned* const ZoneFlags = reinterpret_cast<unsigned*>(Watcher + 0x14);
-    unsigned* const SavedFlags = reinterpret_cast<unsigned*>(Watcher + 0x18);
-
     // .text:062c2b0b-062c2b0e -- snapshot last tick's zones first; the
     // hysteresis bands below OR that snapshot back in.
-    *SavedFlags = *ZoneFlags;
+    Proximity.SavedZoneFlags = Proximity.ZoneFlags;
 
     // .text:062c2b11-062c2b42. Slot 0 is IObjInspect::get_position().
     Vector const& Pos = ObjInspectOf(Obj)->get_position();
@@ -247,7 +226,7 @@ void ProxWatcherRecomputeZoneFlags(unsigned char* Watcher, void* NavHelper, Vect
     float const Dy = Pos.y - RefPoint.y;
     float const Dz = Pos.z - RefPoint.z;
 
-    FAiTarget* const SteerElem = &((SystemManager*)NavHelper)->SelfTarget;
+    FAiTarget* const SteerElem = &NavHelper->SelfTarget;
     // The ST0 return stays on the x87 stack until the FCOMPP below.
     double const RadialClearance = GetSignedRadialClearanceToPoint(SteerElem, RefPoint); // FUN_062e4ea0, item 1751
 
@@ -256,33 +235,33 @@ void ProxWatcherRecomputeZoneFlags(unsigned char* Watcher, void* NavHelper, Vect
     // FCOMPP` -- so the comparison is RadialClearance against Distance, and
     // `TEST AH,0x41 / JNZ` SKIPS the write when C0|C3 is set, i.e. when
     // RadialClearance <= Distance or the compare is unordered.
-    *ZoneFlags = 0;
+    Proximity.ZoneFlags = 0;
     double const Distance = std::sqrt((static_cast<double>(Dz) * Dz + static_cast<double>(Dx) * Dx) +
                                       static_cast<double>(Dy) * Dy);
     if (RadialClearance > Distance)
-        *ZoneFlags = 1;
+        Proximity.ZoneFlags = 1;
 
     // .text:062c2b81-062c2b95. Retail re-reads the watcher slot before each of
     // the next two calls (separately-inlined accessors) and re-guards neither:
     // a null head gives a null receiver, as here.
-    IObjRW* const ClearanceObj = ObjRwFromWatchable(*reinterpret_cast<void**>(Watcher + 0x00));
+    IObjRW* const ClearanceObj = ObjRwFromWatchable(const_cast<Watchable*>(Proximity.Watcher.target()));
     // 062c2b95: `FSTP float` (into the RefPoint argument's home slot) rounds the ST0 return.
     float const InterceptClearance = static_cast<float>(GetInterceptClearanceOfIface(SteerElem, ClearanceObj)); // FUN_062e4bb0, item 1749
 
     // .text:062c2b99-062c2bb3. Slot +0x60 is is_cruise_active(bool&).
-    IObjRW* const CruiseObj = ObjRwFromWatchable(*reinterpret_cast<void**>(Watcher + 0x00));
+    IObjRW* const CruiseObj = ObjRwFromWatchable(const_cast<Watchable*>(Proximity.Watcher.target()));
     bool bCruiseActive = false;
     ObjInspectOf(CruiseObj)->is_cruise_active(bCruiseActive);
 
     // Each limit is re-derived on the x87 stack before each compare and never stored:
     // FLD [+0x08/+0x0c], FMUL [+0x10] while cruising -- unrounded.
-    float const CruiseScale = *reinterpret_cast<float*>(Watcher + 0x10);
+    float const CruiseScale = Proximity.CruiseRatio;
     double const NearLimit = bCruiseActive
-        ? static_cast<double>(*reinterpret_cast<float*>(Watcher + 0x08)) * CruiseScale
-        : static_cast<double>(*reinterpret_cast<float*>(Watcher + 0x08));
+        ? static_cast<double>(Proximity.Near) * CruiseScale
+        : static_cast<double>(Proximity.Near);
     double const FarLimit = bCruiseActive
-        ? static_cast<double>(*reinterpret_cast<float*>(Watcher + 0x0c)) * CruiseScale
-        : static_cast<double>(*reinterpret_cast<float*>(Watcher + 0x0c));
+        ? static_cast<double>(Proximity.Far) * CruiseScale
+        : static_cast<double>(Proximity.Far);
 
     // .rdata:DAT_0639e6d4 == 0x42480000 == 50.0f -- the half-width of the
     // hysteresis band around each limit (FSUBR / FADD on the stack).
@@ -295,30 +274,30 @@ void ProxWatcherRecomputeZoneFlags(unsigned char* Watcher, void* NavHelper, Vect
     // zone bits are OR'd back in, which is what makes this hysteresis rather
     // than a plain threshold.
     if (Clearance <= NearLimit - HysteresisBand)
-        *ZoneFlags |= 2;
+        Proximity.ZoneFlags |= 2;
     else if (Clearance <= NearLimit + HysteresisBand)
-        *ZoneFlags |= *SavedFlags;
+        Proximity.ZoneFlags |= Proximity.SavedZoneFlags;
 
     // .text:062c2c0d-062c2c69. Same shape on the far limit -- note retail
     // RETURNS immediately after setting bit 0x4 rather than falling into the
     // band test.
     if (Clearance <= FarLimit - HysteresisBand)
     {
-        *ZoneFlags |= 4;
+        Proximity.ZoneFlags |= 4;
         return;
     }
     if (Clearance <= FarLimit + HysteresisBand)
-        *ZoneFlags |= *SavedFlags;
+        Proximity.ZoneFlags |= Proximity.SavedZoneFlags;
 }
 
 // FUN_062c2c70 (Common.dll.txt 187107-187226, 99/99 insns, item 1258).
-double ProxWatcherComputeSpeedCap(unsigned char* Watcher, void* OwnerContext, void* NavHelper,
+double ProxWatcherComputeSpeedCap(FBehaviorProximityWatcher& Proximity, IObjRW* OwnerContext, SystemManager* NavHelper,
                                   int Selector, float SelectorValue)
 {
     // .text:062c2c71-062c2c8d. `local_4` is pre-loaded with
     // .rdata:DAT_06399408 (0x00000000 == 0.0f) purely so the two early-return
     // paths have something on the FPU stack.
-    IObjRW* const Obj = ObjRwFromWatchable(*reinterpret_cast<void**>(Watcher + 0x00));
+    IObjRW* const Obj = ObjRwFromWatchable(const_cast<Watchable*>(Proximity.Watcher.target()));
     if (Obj == nullptr)
         return 0.0f;
 
@@ -334,7 +313,7 @@ double ProxWatcherComputeSpeedCap(unsigned char* Watcher, void* OwnerContext, vo
     float const OwnerSpeed =
         Behavior_InvokeManagerSlotD8(ObjInspectOf(OwnerContext), QueryValue, ThrustType); // FUN_062e5af0, item 1762
 
-    unsigned const ZoneFlags = *reinterpret_cast<unsigned*>(Watcher + 0x14);
+    unsigned const ZoneFlags = Proximity.ZoneFlags;
     double ZoneSpeed;
     if ((ZoneFlags & 3) != 0)
     {
@@ -343,7 +322,7 @@ double ProxWatcherComputeSpeedCap(unsigned char* Watcher, void* OwnerContext, vo
         // because Behavior_InvokeManagerSlotD8 itself returns 0.0f on a null
         // receiver -- item 1762's own confirmed null-fallback.
         ZoneSpeed = Behavior_InvokeManagerSlotD8(
-            ObjInspectOf(ObjRwFromWatchable(*reinterpret_cast<void**>(Watcher + 0x00))), 1.0f, ThrustType);
+            ObjInspectOf(ObjRwFromWatchable(const_cast<Watchable*>(Proximity.Watcher.target()))), 1.0f, ThrustType);
     }
     else if ((ZoneFlags & 4) == 0)
     {
@@ -355,9 +334,9 @@ double ProxWatcherComputeSpeedCap(unsigned char* Watcher, void* OwnerContext, vo
         // .text:062c2cd7-062c2d45. Linear blend of the clearance across the
         // struct's own two thresholds -- UNSCALED here, unlike
         // ProxWatcherRecomputeZoneFlags, which cruise-scales the same pair.
-        float const NearThreshold = *reinterpret_cast<float*>(Watcher + 0x08);
-        float const FarThreshold = *reinterpret_cast<float*>(Watcher + 0x0c);
-        FAiTarget* const SteerElem = &((SystemManager*)NavHelper)->SelfTarget;
+        float const NearThreshold = Proximity.Near;
+        float const FarThreshold = Proximity.Far;
+        FAiTarget* const SteerElem = &NavHelper->SelfTarget;
         // 062c2cf4-062c2d0c: FSUB / FLD / FSUB / FDIVP / FSUBR all run on the x87
         // stack straight off the ST0 return; the only rounding is the final
         // `FSTP float` of Blend. Hence double for the clearance and the
@@ -372,7 +351,7 @@ double ProxWatcherComputeSpeedCap(unsigned char* Watcher, void* OwnerContext, vo
         // a square, not a transcription slip; re-checked against the raw bytes.
         // Both FMULs run on the stack (no rounding until the caller's store).
         float const FullSpeed = Behavior_InvokeManagerSlotD8(
-            ObjInspectOf(ObjRwFromWatchable(*reinterpret_cast<void**>(Watcher + 0x00))), 1.0f, ThrustType);
+            ObjInspectOf(ObjRwFromWatchable(const_cast<Watchable*>(Proximity.Watcher.target()))), 1.0f, ThrustType);
         ZoneSpeed = (static_cast<double>(FullSpeed) * Blend) * Blend;
 
         // .text:062c2d30-062c2d45: `FCOM DAT_0639e884; FNSTSW AX; TEST AH,0x5;
@@ -392,11 +371,11 @@ double ProxWatcherComputeSpeedCap(unsigned char* Watcher, void* OwnerContext, vo
 }
 
 // FUN_062c2d90 (Common.dll.txt 187229-187298, 60/60 insns, item 1259).
-void ProxWatcherNotifyZoneChange(unsigned char* Watcher, void* NavHelper, void* BehaviorMgr,
+void ProxWatcherNotifyZoneChange(FBehaviorProximityWatcher& Proximity, SystemManager* NavHelper, IBehaviorManager* BehaviorMgr,
                                  Vector const& RefPoint)
 {
     // .text:062c2d90-062c2da1
-    IObjRW* const Obj = ObjRwFromWatchable(*reinterpret_cast<void**>(Watcher + 0x00));
+    IObjRW* const Obj = ObjRwFromWatchable(const_cast<Watchable*>(Proximity.Watcher.target()));
     if (Obj == nullptr)
         return;
 
@@ -404,8 +383,8 @@ void ProxWatcherNotifyZoneChange(unsigned char* Watcher, void* NavHelper, void* 
     // tick's snapshot (+0x18) and this tick's zones (+0x14); anything else
     // returns without notifying. Retail's third arm is reached by falling out
     // of the first, which is why the (Saved & 4) test appears twice.
-    unsigned const Saved = *reinterpret_cast<unsigned*>(Watcher + 0x18);
-    unsigned const ZoneFlags = *reinterpret_cast<unsigned*>(Watcher + 0x14);
+    unsigned const Saved = Proximity.SavedZoneFlags;
+    unsigned const ZoneFlags = Proximity.ZoneFlags;
 
     int Code;
     if ((Saved & 4) != 0 && (Saved & 2) == 0 && (ZoneFlags & 2) != 0)
@@ -419,7 +398,7 @@ void ProxWatcherNotifyZoneChange(unsigned char* Watcher, void* NavHelper, void* 
 
     // .text:062c2dbb-062c2dc9 (and its two verbatim copies). Slot +0x20 is
     // IObjInspect::get_id(); `NavHelper + 0x1580` is SelfTarget.Iface, the own ship.
-    unsigned const OwnerId = ((SystemManager*)NavHelper)->SelfTarget.Iface->get_id();
+    unsigned const OwnerId = NavHelper->SelfTarget.Iface->get_id();
 
     // .text:062c2e1b-062c2e1f: the same slot on the watched object itself.
     unsigned const WatchedId = ObjInspectOf(Obj)->get_id();
@@ -428,7 +407,7 @@ void ProxWatcherNotifyZoneChange(unsigned char* Watcher, void* NavHelper, void* 
     // two dwords pushed just before it -- that is what proves those two are
     // FUN_062d2a10's arguments and that slot +0x20 takes none. FUN_062d2a10 is
     // IBehaviorManager::NotifyTetherEvent (common_behaviormanager.cpp); the result is dropped.
-    (void)static_cast<IBehaviorManager*>(BehaviorMgr)->NotifyTetherEvent(
+    (void)BehaviorMgr->NotifyTetherEvent(
         OwnerId, WatchedId, static_cast<pub::AI::ContentCallback::TetherStatusType>(Code), RefPoint);
 }
 
@@ -1056,9 +1035,9 @@ void GotoBehavior::Slot21(void* Arg)
     IObjRW* const Dest = ObjRwFromWatchable(const_cast<Watchable*>(Watcher310.target()));
     if (Dest != nullptr && Dest->get_id() == LeftId)
         Watcher310.set(nullptr);
-    IObjRW* const Prox = ObjRwFromWatchable(const_cast<Watchable*>(Watcher370.target()));
+    IObjRW* const Prox = ObjRwFromWatchable(const_cast<Watchable*>(Proximity.Watcher.target()));
     if (Prox != nullptr && Prox->get_id() == LeftId)
-        Watcher370.set(nullptr);
+        Proximity.Watcher.set(nullptr);
 }
 
 // Slot 24, LAB_062c6db0 (.text:062c6db0-062c6dc0): Watcher310's object (target - 8) or null.
@@ -1311,9 +1290,8 @@ int GotoBehavior::Update()
     }
 
     // LAB_062fe0d3: FUN_062c2af0 / FUN_062c2d90 on the proximity watcher at +0x370.
-    unsigned char* const ProxWatcher = reinterpret_cast<unsigned char*>(&Watcher370);
-    ProxWatcherRecomputeZoneFlags(ProxWatcher, NavHelper, Field2f8);
-    ProxWatcherNotifyZoneChange(ProxWatcher, NavHelper, BehaviorMgrPtr, Field2f8);
+    ProxWatcherRecomputeZoneFlags(Proximity, NavHelper, Field2f8);
+    ProxWatcherNotifyZoneChange(Proximity, NavHelper, BehaviorMgrPtr, Field2f8);
 
     if (Field2f4 == 2)
     {
@@ -1322,13 +1300,13 @@ int GotoBehavior::Update()
         Field2f8 = Spline.P2;
         SubObjectC.SetBankBlendCap(Throttle);
 
-        if (GotoWatchedObject(Watcher370) != nullptr)
+        if (GotoWatchedObject(Proximity.Watcher) != nullptr)
         {
             // 062fe15a-062fe197: Clearance = FUN_062c2c70(Owner, Sys, 1, Field360) (`FSTP
             // float`); when Owner's get_speed(Throttle, engine) (FUN_062e5af0) is strictly
             // greater (`TEST AH,0x41; JNZ`), FUN_062da4e0 with that cap.
             Clearance = static_cast<float>(
-                ProxWatcherComputeSpeedCap(ProxWatcher, OwnerContext, NavHelper, 1, Field360));
+                ProxWatcherComputeSpeedCap(Proximity, OwnerContext, NavHelper, 1, Field360));
             if (Behavior_InvokeManagerSlotD8(Owner, Throttle, ThrustEquipEngine) > Clearance)
                 SubObjectC.SetThrottleScale(Clearance);
         }
@@ -1350,7 +1328,7 @@ int GotoBehavior::Update()
         {
             // 062fe1b7-062fe1ed: done with the spline -- keep going (1) while the watcher still
             // has an object, is outside zone 2 and Flag366 is clear, else LAB_062fe1ee (2).
-            if (GotoWatchedObject(Watcher370) != nullptr && (Flags384 & 0x2) == 0 && Flag366 == 0)
+            if (GotoWatchedObject(Proximity.Watcher) != nullptr && (Proximity.ZoneFlags & 0x2) == 0 && Flag366 == 0)
             {
                 Result = 1;
                 UpdateResult10 = Result;
@@ -1422,18 +1400,18 @@ int GotoBehavior::Update()
 
         // LAB_062fe356: bTargetCruise = the watched object's is_cruise_active (slot +0x60).
         unsigned char bTargetCruise = 0;
-        if (GotoWatchedObject(Watcher370) != nullptr)
+        if (GotoWatchedObject(Proximity.Watcher) != nullptr)
         {
             bool bWatchedCruise = false;
-            GotoWatchedObject(Watcher370)->is_cruise_active(bWatchedCruise);
+            GotoWatchedObject(Proximity.Watcher)->is_cruise_active(bWatchedCruise);
             bTargetCruise = bWatchedCruise ? 1 : 0;
         }
 
         // LAB_062fe37f: unless forced, a watched object that is not cruising and is not one of
         // our formation followers (FUN_062c2ab0, FUN_062ec520 on Sys+0x1364) cancels cruise.
-        if (Flag36a == 0 && GotoWatchedObject(Watcher370) != nullptr && bTargetCruise == 0)
+        if (Flag36a == 0 && GotoWatchedObject(Proximity.Watcher) != nullptr && bTargetCruise == 0)
         {
-            if (!Sys->GunConvergenceStateBytes.IsIdAmongOwnerFormationFollowers(Watcher370.get_watched_id()))
+            if (!Sys->GunConvergenceStateBytes.IsIdAmongOwnerFormationFollowers(Proximity.Watcher.get_watched_id()))
                 bCruise = 0;
         }
 
@@ -1459,10 +1437,10 @@ int GotoBehavior::Update()
         // When Owner's get_speed(Throttle, type) is strictly greater (`TEST AH,0x41; JNZ`),
         // Throttle = get_projected_throttle(cap, type) (FUN_062e5b70). The query type is
         // cruise only while both we and the watched object cruise.
-        if (GotoWatchedObject(Watcher370) != nullptr)
+        if (GotoWatchedObject(Proximity.Watcher) != nullptr)
         {
             Clearance = static_cast<float>(ProxWatcherComputeSpeedCap(
-                ProxWatcher, OwnerContext, NavHelper, Flag368 != 0 ? 4 : 1, Field360));
+                Proximity, OwnerContext, NavHelper, Flag368 != 0 ? 4 : 1, Field360));
             ThrustEquipType const QueryType =
                 (Flag368 != 0 && bTargetCruise != 0) ? ThrustEquipCruise : ThrustEquipEngine;
             if (Behavior_InvokeManagerSlotD8(Owner, Throttle, QueryType) > Clearance)
@@ -1522,7 +1500,7 @@ int GotoBehavior::Update()
             }
 
             // LAB_062fe59d: same keep-going test as the spline arm, else LAB_062fe1ee (2).
-            if (GotoWatchedObject(Watcher370) != nullptr && (Flags384 & 0x2) == 0 && Flag366 == 0)
+            if (GotoWatchedObject(Proximity.Watcher) != nullptr && (Proximity.ZoneFlags & 0x2) == 0 && Flag366 == 0)
             {
                 Result = 1;
                 UpdateResult10 = Result;
@@ -1565,7 +1543,12 @@ bool GotoBehavior::Slot10(void* DirectiveOp)
 {
     Flags28 = static_cast<unsigned char>(Flags28 & 0xfe);           // 062fe680 / 062fe691
     // 062fe682-062fe68f: REP MOVSD of 0x1c dwords, the whole op (vptr included) -> GotoOp.
-    std::memcpy(static_cast<void*>(&GotoOp), DirectiveOp, sizeof(GotoOp));
+    const auto* Incoming = static_cast<const pub::AI::DirectiveGotoOp*>(DirectiveOp);
+    if (Incoming != &GotoOp)
+    {
+        GotoOp.~DirectiveGotoOp();
+        new (&GotoOp) pub::AI::DirectiveGotoOp(*Incoming);
+    }
     pub::AI::DirectiveGotoOp const& Op = *static_cast<pub::AI::DirectiveGotoOp const*>(DirectiveOp);
     SystemManagerTimerTable const* const ObjDb = &static_cast<SystemManager*>(NavHelper)->Timers;
     Field2f4 = Op.Field_0C;                                         // 062fe699
@@ -1631,18 +1614,18 @@ bool GotoBehavior::Slot10(void* DirectiveOp)
 
     // 062fe8c8-062fe91b: the proximity watcher. Only a nonzero op+0x5c is looked up, and only
     // then are op+0x60/+0x64/+0x68 passed; otherwise all four arguments are zero.
-    void* ProxTarget = nullptr;
+    IObjRW* ProxTarget = nullptr;
     float ProxNear = 0.0f;
     float ProxFar = 0.0f;
     float ProxRatio = 0.0f;
     if (Op.Field_5C != 0)
     {
-        ProxTarget = ObjDb->FindVerifiedObject((unsigned const*)&GotoOp.Field_5C);
+        ProxTarget = static_cast<IObjRW*>(ObjDb->FindVerifiedObject(&GotoOp.Field_5C));
         ProxNear = Op.Field_60;
         ProxFar = Op.Field_64;
-        ProxRatio = *reinterpret_cast<float const*>(&Op.Field_68);
+        std::memcpy(&ProxRatio, &Op.Field_68, sizeof(ProxRatio));
     }
-    ProxWatcherInit(reinterpret_cast<unsigned char*>(&Watcher370), NavHelper, ProxTarget,
+    ProxWatcherInit(Proximity, NavHelper, ProxTarget,
                     ProxNear, ProxFar, ProxRatio);                  // 062fe91b FUN_062c29f0
 
     Flags28 = static_cast<unsigned char>(Flags28 | 0x2);            // 062fe925
@@ -1650,16 +1633,15 @@ bool GotoBehavior::Slot10(void* DirectiveOp)
     return true;
 }
 
-// Common.dll.txt 282558-282576 / Common.dll.c 136404-136417 (decomp-tracker item 2001,
-// FUN_062fe940). Tiny getter/predicate pair for the same sibling class as LAB_062fda60/
-// LAB_062fe670/LAB_062fdb80 above: copies the 0x70-byte state block back OUT of
-// this+0x38c (the exact inverse of LAB_062fe670's own IN-copy above) into a caller-
-// supplied buffer, and returns bit 1 of Flags28 (this+0x28) as a bool.
-// thiscall(this, void* OutBuffer).
-extern "C" bool __fastcall FUN_062fe940(unsigned char* param_1, void* outBuffer)
+// FUN_062fe940: copies the current operation and reports whether it is active.
+bool GotoBehavior::CopyGotoOp(pub::AI::DirectiveGotoOp& Out) const
 {
-    std::memcpy(outBuffer, param_1 + 0x38c, 0x70);
-    return (param_1[0x28] & 0x2) != 0;
+    if (&Out != &GotoOp)
+    {
+        Out.~DirectiveGotoOp();
+        new (&Out) pub::AI::DirectiveGotoOp(GotoOp);
+    }
+    return (Flags28 & 0x2) != 0;
 }
 
 // Retail's two-sided clamp to [-1, 1] at .text:062fea1a-062fea69 (and again for +0x2dc):

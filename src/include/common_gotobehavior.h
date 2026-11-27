@@ -146,6 +146,7 @@ public:
     // See Behavior::GetTypeId() in common_behavior.h.
     explicit GotoBehavior(int InTypeId);
     ~GotoBehavior() override;
+    bool CopyGotoOp(pub::AI::DirectiveGotoOp& Out) const;
 
     // ------------------------------------------------------------------
     // Vtable (.rdata:0x063a2284, 27 slots, COL [-4] 063a2280 -> 063a9f94). Own slots versus
@@ -254,61 +255,8 @@ public:
     // confirmed `BaseWatcher::set_pointer(nullptr)` call on this exact offset
     // proves the first 8 of those 16 zeroed bytes are a real BaseWatcher.
     //
-    // 2026-09-17 -- THE REST OF THE TYPE IS NOW RECOVERED, and it is not
-    // GotoBehavior-specific. It is the SAME 0x1c-byte "proximity watcher"
-    // struct DockBehavior embeds at its own +0x450 (see
-    // common_dockbehavior.h's DockProximityWatcher, recovered independently
-    // by the 2026-09-11 DockBehavior pass). Four independent facts line up:
-    //
-    //   1. SIZE. This span runs +0x370..+0x38c, because GotoOp (a real,
-    //      already-ported pub::AI::DirectiveGotoOp) starts at +0x38c. That is
-    //      0x1c bytes -- exactly sizeof(DockBehavior::DockProximityWatcher),
-    //      which its own header static_asserts. The old `Pad380[0xc]`
-    //      "unconfirmed span" was this struct's tail all along.
-    //   2. CONSTRUCTOR. Both classes build the object by calling the same
-    //      shared FUN_062c29b0, which zeroes the first 4 dwords and nothing
-    //      else -- see common_dockbehavior.cpp's ctor comment, which
-    //      independently records "ProxWatcher450's first 4 dwords
-    //      (+0x450/+0x454/+0x458/+0x45c)".
-    //   3. METHODS. FUN_062c2af0 / FUN_062c2c70 / FUN_062c2d90 (items
-    //      1257/1258/1259) are called on THIS object from GotoBehavior::Update
-    //      -- `LEA EBX,[ESI+0x370]` at .text:062fe0dd, with ECX==EBX at every
-    //      one of the four CALLs (.text:062fe0e6/062fe0f6/062fe16d/062fe435).
-    //      Those three items were on record as "DockBehavior methods"; they
-    //      are not. They are methods of this shared struct, which is why they
-    //      show up under two unrelated owners. (Lesson #44 in reverse: a
-    //      shared callee proves a shared PARAMETER type, not a shared owner.)
-    //   4. FIELD USE. Item 1257 describes +0x14 as the "3-bit distance zone"
-    //      flags dword. GotoBehavior::Update reads exactly that dword, at
-    //      absolute +0x384 == 0x370 + 0x14: `TEST byte ptr [ESI+0x384],0x2`
-    //      at .text:062fe1c4, one of the three conditions in this class's
-    //      shared "clear to proceed" watcher guard.
-    //
-    // Fields are named after DockProximityWatcher's own recovered names where
-    // those are established, and offset-named where they are not. The type is
-    // NOT hoisted into a shared header here: that would edit
-    // common_dockbehavior.h, which this lane does not own. Recorded on
-    // decomp-tracker items 1257/1258/1259 instead so the owning lane can do it.
-    BaseWatcher Watcher370;        // +0x370 (ends +0x378). Struct-relative +0x00.
-    float Field378;                // +0x378. Struct-relative +0x08 (DockProximityWatcher
-                                   // ::Unknown08). Zeroed by the shared ctor. A threshold
-                                   // item 1257 compares a distance against; exact meaning
-                                   // not recovered. TODO.
-    float Field37c;                // +0x37c. Struct-relative +0x0c (::Unknown0c). Zeroed by
-                                   // the shared ctor. Second threshold of the same triple.
-                                   // TODO.
-    float Field380;                // +0x380. Struct-relative +0x10 (::Unknown10). Cruise
-                                   // speed ratio, written by ProxWatcherInit (FUN_062c29f0);
-                                   // NOT zeroed by the shared ctor (which stops after 4
-                                   // dwords). Retyped from unsigned 2026-10-08.
-    unsigned Flags384;             // +0x384. Struct-relative +0x14 (::Flags14). Distance-zone
-                                   // flags accumulator, bits 0x1/0x2/0x4, recomputed by
-                                   // FUN_062c2af0. Bit 0x2 is read by this class's own
-                                   // "clear to proceed" watcher guard, at both of its
-                                   // inlined sites (.text:062fe1c4 and .text:062fe5b6).
-    unsigned SavedFlags388;        // +0x388. Struct-relative +0x18 (::SavedFlags18).
-                                   // Previous-frame snapshot of Flags384, per items
-                                   // 1257/1259.
+    // Shared proximity watcher (retail +0x370, FUN_062c29b0).
+    FBehaviorProximityWatcher Proximity;
     pub::AI::DirectiveGotoOp GotoOp; // +0x38c (ends +0x3fc). Real, already-ported type
                                        // (common_pub.h).
 
@@ -362,68 +310,45 @@ public:
     IObjRW const* get_target() override;                               // 24 LAB_062c6db0
 };
 
-static_assert(offsetof(GotoBehavior, SubObjectA) == 0x2c, "GotoBehavior::SubObjectA offset");
-static_assert(offsetof(GotoBehavior, SubObjectB) == 0xa4, "GotoBehavior::SubObjectB offset");
-static_assert(offsetof(GotoBehavior, SubObjectC) == 0x164, "GotoBehavior::SubObjectC offset");
-static_assert(offsetof(GotoBehavior, Field2d8) == 0x2d8, "GotoBehavior::Field2d8 offset");
-static_assert(offsetof(GotoBehavior, Field2dc) == 0x2dc, "GotoBehavior::Field2dc offset");
-static_assert(offsetof(GotoBehavior, Field2e0) == 0x2e0, "GotoBehavior::Field2e0 offset");
-static_assert(offsetof(GotoBehavior, Field2e4) == 0x2e4, "GotoBehavior::Field2e4 offset");
-static_assert(offsetof(GotoBehavior, Flag2e8) == 0x2e8, "GotoBehavior::Flag2e8 offset");
-static_assert(offsetof(GotoBehavior, Flag2e9) == 0x2e9, "GotoBehavior::Flag2e9 offset");
-static_assert(offsetof(GotoBehavior, Flag2ea) == 0x2ea, "GotoBehavior::Flag2ea offset");
-static_assert(offsetof(GotoBehavior, Flag2eb) == 0x2eb, "GotoBehavior::Flag2eb offset");
-static_assert(offsetof(GotoBehavior, Flag2ec) == 0x2ec, "GotoBehavior::Flag2ec offset");
-static_assert(offsetof(GotoBehavior, Field2f0) == 0x2f0, "GotoBehavior::Field2f0 offset");
-static_assert(offsetof(GotoBehavior, Field2f4) == 0x2f4, "GotoBehavior::Field2f4 offset");
-static_assert(offsetof(GotoBehavior, Field2f8) == 0x2f8, "GotoBehavior::Field2f8 offset");
-static_assert(offsetof(GotoBehavior, Field304) == 0x304, "GotoBehavior::Field304 offset");
-static_assert(offsetof(GotoBehavior, Flag367) == 0x367, "GotoBehavior::Flag367 offset");
-static_assert(offsetof(GotoBehavior, Watcher310) == 0x310, "GotoBehavior::Watcher310 offset");
-static_assert(offsetof(GotoBehavior, Spline) == 0x318, "GotoBehavior::Spline offset");
-static_assert(offsetof(GotoBehavior, Field358) == 0x358, "GotoBehavior::Field358 offset");
-static_assert(offsetof(GotoBehavior, Field35c) == 0x35c, "GotoBehavior::Field35c offset");
-static_assert(offsetof(GotoBehavior, Field360) == 0x360, "GotoBehavior::Field360 offset");
-static_assert(offsetof(GotoBehavior, Flag364) == 0x364, "GotoBehavior::Flag364 offset");
-static_assert(offsetof(GotoBehavior, Flag365) == 0x365, "GotoBehavior::Flag365 offset");
-static_assert(offsetof(GotoBehavior, Flag366) == 0x366, "GotoBehavior::Flag366 offset");
-static_assert(offsetof(GotoBehavior, Flag368) == 0x368, "GotoBehavior::Flag368 offset");
-static_assert(offsetof(GotoBehavior, Flag369) == 0x369, "GotoBehavior::Flag369 offset");
-static_assert(offsetof(GotoBehavior, Flag36a) == 0x36a, "GotoBehavior::Flag36a offset");
-static_assert(offsetof(GotoBehavior, Flag36b) == 0x36b, "GotoBehavior::Flag36b offset");
-static_assert(offsetof(GotoBehavior, Flag36c) == 0x36c, "GotoBehavior::Flag36c offset");
-static_assert(offsetof(GotoBehavior, Watcher370) == 0x370, "GotoBehavior::Watcher370 offset");
-static_assert(offsetof(GotoBehavior, Field378) == 0x378, "GotoBehavior::Field378 offset");
-static_assert(offsetof(GotoBehavior, Field37c) == 0x37c, "GotoBehavior::Field37c offset");
-static_assert(offsetof(GotoBehavior, Field380) == 0x380, "GotoBehavior::Field380 offset");
-static_assert(offsetof(GotoBehavior, Flags384) == 0x384, "GotoBehavior::Flags384 offset (== Watcher370 + 0x14, the DockProximityWatcher::Flags14 slot read at .text:062fe1c4)");
-static_assert(offsetof(GotoBehavior, SavedFlags388) == 0x388, "GotoBehavior::SavedFlags388 offset");
-static_assert(offsetof(GotoBehavior, GotoOp) == 0x38c, "GotoBehavior::GotoOp offset");
-static_assert(sizeof(GotoBehavior) == 0x3fc, "GotoBehavior sizeof 0x3fc (operator_new(0x3fc) confirmed at every allocation site, decomp-tracker item 1253)");
+static_assert(offsetof(GotoBehavior, SubObjectA) == (sizeof(void*) == 4 ? 0x2c : 0x48));
+static_assert(offsetof(GotoBehavior, SubObjectB) == (sizeof(void*) == 4 ? 0xa4 : 0xf0));
+static_assert(offsetof(GotoBehavior, SubObjectC) == (sizeof(void*) == 4 ? 0x164 : 0x1d0));
+static_assert(offsetof(GotoBehavior, Field2d8) == (sizeof(void*) == 4 ? 0x2d8 : 0x3b0));
+static_assert(offsetof(GotoBehavior, Field2dc) == (sizeof(void*) == 4 ? 0x2dc : 0x3b4));
+static_assert(offsetof(GotoBehavior, Field2e0) == (sizeof(void*) == 4 ? 0x2e0 : 0x3b8));
+static_assert(offsetof(GotoBehavior, Field2e4) == (sizeof(void*) == 4 ? 0x2e4 : 0x3bc));
+static_assert(offsetof(GotoBehavior, Flag2e8) == (sizeof(void*) == 4 ? 0x2e8 : 0x3c0));
+static_assert(offsetof(GotoBehavior, Flag2e9) == (sizeof(void*) == 4 ? 0x2e9 : 0x3c1));
+static_assert(offsetof(GotoBehavior, Flag2ea) == (sizeof(void*) == 4 ? 0x2ea : 0x3c2));
+static_assert(offsetof(GotoBehavior, Flag2eb) == (sizeof(void*) == 4 ? 0x2eb : 0x3c3));
+static_assert(offsetof(GotoBehavior, Flag2ec) == (sizeof(void*) == 4 ? 0x2ec : 0x3c4));
+static_assert(offsetof(GotoBehavior, Field2f0) == (sizeof(void*) == 4 ? 0x2f0 : 0x3c8));
+static_assert(offsetof(GotoBehavior, Field2f4) == (sizeof(void*) == 4 ? 0x2f4 : 0x3cc));
+static_assert(offsetof(GotoBehavior, Field2f8) == (sizeof(void*) == 4 ? 0x2f8 : 0x3d0));
+static_assert(offsetof(GotoBehavior, Field304) == (sizeof(void*) == 4 ? 0x304 : 0x3dc));
+static_assert(offsetof(GotoBehavior, Flag367) == (sizeof(void*) == 4 ? 0x367 : 0x447));
+static_assert(offsetof(GotoBehavior, Watcher310) == (sizeof(void*) == 4 ? 0x310 : 0x3e8));
+static_assert(offsetof(GotoBehavior, Spline) == (sizeof(void*) == 4 ? 0x318 : 0x3f8));
+static_assert(offsetof(GotoBehavior, Field358) == (sizeof(void*) == 4 ? 0x358 : 0x438));
+static_assert(offsetof(GotoBehavior, Field35c) == (sizeof(void*) == 4 ? 0x35c : 0x43c));
+static_assert(offsetof(GotoBehavior, Field360) == (sizeof(void*) == 4 ? 0x360 : 0x440));
+static_assert(offsetof(GotoBehavior, Flag364) == (sizeof(void*) == 4 ? 0x364 : 0x444));
+static_assert(offsetof(GotoBehavior, Flag365) == (sizeof(void*) == 4 ? 0x365 : 0x445));
+static_assert(offsetof(GotoBehavior, Flag366) == (sizeof(void*) == 4 ? 0x366 : 0x446));
+static_assert(offsetof(GotoBehavior, Flag368) == (sizeof(void*) == 4 ? 0x368 : 0x448));
+static_assert(offsetof(GotoBehavior, Flag369) == (sizeof(void*) == 4 ? 0x369 : 0x449));
+static_assert(offsetof(GotoBehavior, Flag36a) == (sizeof(void*) == 4 ? 0x36a : 0x44a));
+static_assert(offsetof(GotoBehavior, Flag36b) == (sizeof(void*) == 4 ? 0x36b : 0x44b));
+static_assert(offsetof(GotoBehavior, Flag36c) == (sizeof(void*) == 4 ? 0x36c : 0x44c));
+static_assert(offsetof(GotoBehavior, Proximity) == (sizeof(void*) == 4 ? 0x370 : 0x450));
+static_assert(offsetof(GotoBehavior, GotoOp) == (sizeof(void*) == 4 ? 0x38c : 0x478));
+static_assert(sizeof(GotoBehavior) == (sizeof(void*) == 4 ? 0x3fc : 0x4f0));
 
 // ============================================================================
 // The shared 0x1c-byte proximity-watcher struct's three methods
 // (decomp-tracker items 1257 / 1258 / 1259, PORTED 2026-09-17
-// claude:common-attack-goto). See GotoBehavior::Watcher370 above for the
-// four-fact proof that the struct embedded at GotoBehavior+0x370 and at
-// DockBehavior+0x450 (common_dockbehavior.h's DockProximityWatcher) is the
-// same type; these three retail functions are called on BOTH.
-//
-// They take the struct's BASE ADDRESS as a raw `unsigned char*` rather than a
-// typed pointer on purpose: the type is still declared twice (as this class's
-// Watcher370/Field378/Field37c/Field380/Flags384/SavedFlags388 run of members,
-// and as DockBehavior::DockProximityWatcher), and hoisting it into one shared
-// declaration would edit a header outside this wave's file ownership. The
-// struct-relative offsets used below are exactly the ones retail uses:
-//   +0x00 BaseWatcher (Watchable* + chain link)
-//   +0x08 float  near threshold   (cruise-scaled by +0x10 when the watched
-//                                  object reports IObjInspect::is_cruise_active)
-//   +0x0c float  far threshold    (same scaling)
-//   +0x10 float  cruise multiplier
-//   +0x14 unsigned  3-bit distance-zone flags (0x1 / 0x2 / 0x4)
-//   +0x18 unsigned  previous-tick snapshot of +0x14
-// TODO(items 1257/1258/1259): once one lane owns both headers, hoist the
-// struct and turn these back into real member functions.
+// claude:common-attack-goto). Goto and Dock call these operations on
+// their embedded FBehaviorProximityWatcher.
 // ============================================================================
 
 // FUN_062c29f0 (.text:062c29f0-062c2aa5, RET 0x14, item 1254). Re-arms the watcher:
@@ -432,7 +357,7 @@ static_assert(sizeof(GotoBehavior) == 0x3fc, "GotoBehavior sizeof 0x3fc (operato
 // get_speed(1.0f, cruise) / Target's get_speed(1.0f, engine), clamped up to 1.0f.
 // `NavHelper` is the SystemManager whose +0x08 Watcher names the own ship. GotoBehavior's
 // Slot10 calls it; DockBehavior::Slot10 inlines the same sequence.
-void ProxWatcherInit(unsigned char* Watcher, void* NavHelper, void* Target, float Near, float Far,
+void ProxWatcherInit(FBehaviorProximityWatcher& Proximity, SystemManager* NavHelper, IObjRW* Target, float Near, float Far,
                      float CruiseRatio);
 
 // FUN_062c2af0 (Common.dll.txt 186949-187101, 135 insns, item 1257).
@@ -441,7 +366,7 @@ void ProxWatcherInit(unsigned char* Watcher, void* NavHelper, void* Target, floa
 // AI steering element common_aisteer.h's GetSignedRadialClearanceToPoint /
 // GetInterceptClearanceOfIface operate on. `RefPoint` is the world point the
 // zones are measured against (GotoBehavior passes &this->Field2f8).
-void ProxWatcherRecomputeZoneFlags(unsigned char* Watcher, void* NavHelper, Vector const& RefPoint);
+void ProxWatcherRecomputeZoneFlags(FBehaviorProximityWatcher& Proximity, SystemManager* NavHelper, Vector const& RefPoint);
 
 // FUN_062c2c70 (Common.dll.txt 187107-187226, 99 insns, item 1258). Returns a
 // speed cap: the lesser of the zone-derived speed and the owner's own
@@ -449,14 +374,14 @@ void ProxWatcherRecomputeZoneFlags(unsigned char* Watcher, void* NavHelper, Vect
 // the Behavior family's OwnerContext, `NavHelper` its NavHelper.
 // Retail returns 0.0f when nothing is watched. The result is left unrounded in ST0
 // (DockBehavior::AdvancePreamble FCOMPs it directly at .text:062c489d), hence double.
-double ProxWatcherComputeSpeedCap(unsigned char* Watcher, void* OwnerContext, void* NavHelper,
+double ProxWatcherComputeSpeedCap(FBehaviorProximityWatcher& Proximity, IObjRW* OwnerContext, SystemManager* NavHelper,
                                   int Selector, float SelectorValue);
 
 // FUN_062c2d90 (Common.dll.txt 187229-187298, 60 insns, item 1259). Compares
 // this tick's +0x14 flags against the +0x18 snapshot and, on one of three
 // recognised transitions, raises notification code 1/2/3 through the behavior
 // manager's own dispatcher (FUN_062d2a10, item 1550). Does nothing otherwise.
-void ProxWatcherNotifyZoneChange(unsigned char* Watcher, void* NavHelper, void* BehaviorMgr,
+void ProxWatcherNotifyZoneChange(FBehaviorProximityWatcher& Proximity, SystemManager* NavHelper, IBehaviorManager* BehaviorMgr,
                                             Vector const& RefPoint);
 
 // ============================================================================

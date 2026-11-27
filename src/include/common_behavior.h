@@ -17,6 +17,19 @@
 
 struct IObjDB; // common_cobjdb.h -- Behavior::Slot2's argument (pointer-only use here)
 
+// Shared by Goto and Dock. Distance-zone flags retain the previous tick for hysteresis.
+struct FBehaviorProximityWatcher
+{
+    BaseWatcher Watcher;
+    float Near = 0.0f;
+    float Far = 0.0f;
+    float CruiseRatio = 0.0f;
+    unsigned ZoneFlags = 0;
+    unsigned SavedZoneFlags = 0;
+};
+static_assert(offsetof(FBehaviorProximityWatcher, Near) == sizeof(BaseWatcher));
+static_assert(sizeof(FBehaviorProximityWatcher) == (sizeof(void*) == 4 ? 0x1c : 0x28));
+
 // Common.dll AI/formation-flying state machine family (FormationBehavior and friends).
 //
 // A concurrent decomp-tracker pass identified the owning class hierarchy for this

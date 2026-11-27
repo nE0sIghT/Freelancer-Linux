@@ -368,19 +368,18 @@ bool InstantTradeLaneBehavior::AttachDirective(void* Directive)
 // (LAB_062cf1d0).
 void InstantTradeLaneBehavior::HandleTargetEvent(void* Event)
 {
-    // Retail's tagged-event shape: `struct { int Tag; void* Payload; } const*`.
-    // Only proceeds when Tag == 4 and Payload->FirstByte == 0.
-    struct TaggedEvent { int Tag; unsigned char* Payload; };
-    TaggedEvent const* Ev = static_cast<TaggedEvent const*>(Event);
-
-    if (Ev->Tag != 4 || Ev->Payload[0] != 0)                         // 062cf1d7-062cf1e3, no null test
+    const auto& Message = *static_cast<FBehaviorManagerEvent const*>(Event);
+    if (Message.Type != 4)
+        return;
+    const auto& Lane = *static_cast<FBehaviorTradelaneEvent const*>(Message.Data);
+    if (Lane.bEnteringLane != 0)
         return;
 
     // CLOSED 2026-09-17 (claude:common-largeship-itl). OwnerContext is an IObjRW*, so
     // vtbl+0x20 is IObjInspect::get_id() -- the very slot the family's own shared context
     // initializer (item 1532) reaches through the same offset on the same kind of pointer.
     // Retail, .text:062cf1e5-062cf1f0.
-    if (OwnerContext->get_id() != *reinterpret_cast<unsigned const*>(Ev->Payload + 0xc))
+    if (OwnerContext->get_id() != Lane.ShipId)
         return;
 
     // `MOV dword ptr [ESI+0x30],5` -- State30=5 is set UNCONDITIONALLY once
