@@ -46,8 +46,10 @@ double SpaceEffectPerfOneMinus();
 // FUN_005554d0 (cdecl, 6 args) -- the StarSys per-object lighting: ambient (with the containing
 // nebula's lerp and fog), then the nearby lights. Callers 0x00518574 (cockpit), 0x005227c1
 // (asteroid ambient), 0x00539bb1 (FUN_00539b40).
-void SpaceApplyObjectLighting(float const* Pos3, float Radius, void* Camera, unsigned DrawStateA,
-                              unsigned DrawStateB, unsigned char Flag);
+struct FNebulaEffect;
+
+void SpaceApplyObjectLighting(float const* Pos3, float Radius, void* Camera, FNebulaEffect* Nebula,
+                              float FogFactor, unsigned char Flag);
 
 // FUN_0040fb60 (thiscall on the camera, RET 8) -- ZNear (+0xa4) and ZFar (+0xa8) written.
 void SpaceCameraSetNearFar(FSpaceCamera* Cam, float ZNear, float ZFar);

@@ -24,6 +24,7 @@
 struct FCliEquipFirePacket; // cli_projectile_fx.h
 struct FEffectArch;         // vis_effect_arch.h
 struct FParticleEffect;
+struct FNebulaEffect;
 struct FTradeLaneRingRuntime;
 struct FStarSphere;         // star_sphere.h (Solar +0xe4)
 struct ISoundSource;
@@ -142,7 +143,7 @@ struct FEquipFxList
     void* Head;                  // +0x04  sentinel, operator_new(0xc), next = prev = itself
     int Count;                   // +0x08
 };
-static_assert(sizeof(FEquipFxList) == 0x0c, "EquippedObj equip-FX list 0xc");
+static_assert(sizeof(FEquipFxList) == (sizeof(void*) == 4 ? 0x0c : 0x18));
 
 // EquippedObj+0xc0 -- the list of burning fuses (VC6 std::list<ClientFuse>, node 0x40 =
 // FFuseBurnNode {next, prev, ClientFuse}). Its constructor is inlined in FUN_00532bc0 at
@@ -161,7 +162,7 @@ struct FEquippedFuseList
     void* Head;                  // +0x04  sentinel, operator_new(0x40), only the links written
     int Count;                   // +0x08
 };
-static_assert(sizeof(FEquippedFuseList) == 0x0c, "EquippedObj fuse list 0xc");
+static_assert(sizeof(FEquippedFuseList) == (sizeof(void*) == 4 ? 0x0c : 0x18));
 
 // GameObject+0x84 element: the destructor stops (vt+0x60, ISoundSource::Stop) and releases
 // (vt+0x8) the interface at +4 of every 8-byte element.
@@ -170,7 +171,7 @@ struct FGameobjSound
     unsigned Field_0x00;  // +0x00  not read by any function ported so far
     ISoundSource* Source; // +0x04
 };
-static_assert(sizeof(FGameobjSound) == 8, "GameObject sound element 8 bytes");
+static_assert(sizeof(FGameobjSound) == (sizeof(void*) == 4 ? 8 : 0x10));
 
 // EquippedObj+0xcc map value (retail node +0x10 / +0x14): the target object id and its
 // sub-object. A new entry is {0, SUBOBJ_ID_NONE} (0x005356d5..0x005356f3,
@@ -247,9 +248,9 @@ public:
     // drain calls this slot through the node LAB_0051f7a0.
     virtual unsigned* Slot188(unsigned* OutLod, void* Camera, unsigned CachedLod, void* Matrix,
                               void* Extra);
-    // 99 +0x18c LAB_00524e50 (RET 4): *OutB = DrawStateB; return DrawStateA.
-    virtual unsigned Slot18c(unsigned* OutB);
-    // 100 +0x190 LAB_00524e60: DrawStateA = DrawStateB = 0, Field_0x34 = 10.0f.
+    // 99 +0x18c LAB_00524e50 (RET 4): *OutFogFactor = DrawFogFactor; return DrawNebula.
+    virtual FNebulaEffect* Slot18c(float* OutFogFactor);
+    // 100 +0x190 LAB_00524e60: clear DrawNebula and DrawFogFactor, Field_0x34 = 10.0f.
     virtual void Slot190();
     // 101 +0x194 FUN_00539c90 (RET 0x10): the collision pair --
     // Other->Slot1a0(A, D, this, B), then this->Slot1ac(A, B, Other, D).
@@ -371,8 +372,8 @@ public:
     ActionDB Actions;                  // +0x20  update(Dt) by slot 93, add by slot 108
     FGameobjEffectList EffectList;     // +0x28
     float Field_0x34;                  // +0x34  ctor 0; slot 100 sets 10.0f; Ship ctor rand()/32768
-    unsigned DrawStateA;               // +0x38  slot 99 / slot 100; lighting FUN_005554d0 arg
-    unsigned DrawStateB;               // +0x3c
+    FNebulaEffect* DrawNebula;               // +0x38  slot 99 / slot 100; lighting FUN_005554d0 arg
+    float DrawFogFactor;               // +0x3c
     Archetype::Explosion* ExplosionArch; // +0x40 slot 92 resolves; the dtor releases
     unsigned char Flags;               // +0x44  bit0 slot 86/87, bit1 slot 88/89, bit2 slot 85
     unsigned char Pad45[3];
@@ -394,25 +395,25 @@ public:
     unsigned char Pada9[3];
 };
 
-static_assert(offsetof(FClientGameobj, ListNext) == 0x14, "Gameobj ListNext +0x14");
-static_assert(offsetof(FClientGameobj, ListPrev) == 0x18, "Gameobj ListPrev +0x18");
-static_assert(offsetof(FClientGameobj, ManagerKind) == 0x1c, "Gameobj ManagerKind +0x1c");
-static_assert(offsetof(FClientGameobj, Actions) == 0x20, "Gameobj ActionDB +0x20");
-static_assert(offsetof(FClientGameobj, EffectList) == 0x28, "Gameobj effect list +0x28");
-static_assert(offsetof(FClientGameobj, Field_0x34) == 0x34, "Gameobj +0x34");
-static_assert(offsetof(FClientGameobj, DrawStateA) == 0x38, "Gameobj +0x38");
-static_assert(offsetof(FClientGameobj, DrawStateB) == 0x3c, "Gameobj +0x3c");
-static_assert(offsetof(FClientGameobj, ExplosionArch) == 0x40, "Gameobj explosion +0x40");
-static_assert(offsetof(FClientGameobj, Flags) == 0x44, "Gameobj flags +0x44");
-static_assert(offsetof(FClientGameobj, Field_0x48) == 0x48, "Gameobj font string +0x48");
-static_assert(offsetof(FClientGameobj, Field_0x7c) == 0x7c, "Gameobj +0x7c");
-static_assert(offsetof(FClientGameobj, SoundsBegin) == 0x84, "Gameobj sounds +0x84");
-static_assert(offsetof(FClientGameobj, HitEffects) == 0x90, "Gameobj hit effects +0x90");
-static_assert(offsetof(FClientGameobj, CachedAttitude) == 0x9c, "Gameobj attitude +0x9c");
-static_assert(offsetof(FClientGameobj, AttitudeCountdown) == 0xa0, "Gameobj countdown +0xa0");
-static_assert(offsetof(FClientGameobj, Field_0xa4) == 0xa4, "Gameobj +0xa4");
-static_assert(offsetof(FClientGameobj, bWatchListed) == 0xa8, "Gameobj +0xa8");
-static_assert(sizeof(FClientGameobj) == 0xac, "GameObject sizeof 0xac");
+static_assert(offsetof(FClientGameobj, ListNext) == (sizeof(void*) == 4 ? 0x14 : 0x28));
+static_assert(offsetof(FClientGameobj, ListPrev) == (sizeof(void*) == 4 ? 0x18 : 0x30));
+static_assert(offsetof(FClientGameobj, ManagerKind) == (sizeof(void*) == 4 ? 0x1c : 0x38));
+static_assert(offsetof(FClientGameobj, Actions) == (sizeof(void*) == 4 ? 0x20 : 0x40));
+static_assert(offsetof(FClientGameobj, EffectList) == (sizeof(void*) == 4 ? 0x28 : 0x50));
+static_assert(offsetof(FClientGameobj, Field_0x34) == (sizeof(void*) == 4 ? 0x34 : 0x68));
+static_assert(offsetof(FClientGameobj, DrawNebula) == (sizeof(void*) == 4 ? 0x38 : 0x70));
+static_assert(offsetof(FClientGameobj, DrawFogFactor) == (sizeof(void*) == 4 ? 0x3c : 0x78));
+static_assert(offsetof(FClientGameobj, ExplosionArch) == (sizeof(void*) == 4 ? 0x40 : 0x80));
+static_assert(offsetof(FClientGameobj, Flags) == (sizeof(void*) == 4 ? 0x44 : 0x88));
+static_assert(offsetof(FClientGameobj, Field_0x48) == (sizeof(void*) == 4 ? 0x48 : 0x90));
+static_assert(offsetof(FClientGameobj, Field_0x7c) == (sizeof(void*) == 4 ? 0x7c : 0xe0));
+static_assert(offsetof(FClientGameobj, SoundsBegin) == (sizeof(void*) == 4 ? 0x84 : 0xe8));
+static_assert(offsetof(FClientGameobj, HitEffects) == (sizeof(void*) == 4 ? 0x90 : 0x100));
+static_assert(offsetof(FClientGameobj, CachedAttitude) == (sizeof(void*) == 4 ? 0x9c : 0x118));
+static_assert(offsetof(FClientGameobj, AttitudeCountdown) == (sizeof(void*) == 4 ? 0xa0 : 0x11c));
+static_assert(offsetof(FClientGameobj, Field_0xa4) == (sizeof(void*) == 4 ? 0xa4 : 0x120));
+static_assert(offsetof(FClientGameobj, bWatchListed) == (sizeof(void*) == 4 ? 0xa8 : 0x124));
+static_assert(sizeof(FClientGameobj) == (sizeof(void*) == 4 ? 0xac : 0x128));
 
 // Simple : GameObject -- FUN_00547440. Adds no data; its ctor zeroes bWatchListed.
 class FClientSimpleGameobj : public FClientGameobj
@@ -437,7 +438,7 @@ public:
     // The first argument is not read.
     void SetWatchListed(int Unused, int bWatch);
 };
-static_assert(sizeof(FClientSimpleGameobj) == 0xac, "Simple sizeof 0xac");
+static_assert(sizeof(FClientSimpleGameobj) == (sizeof(void*) == 4 ? 0xac : 0x128));
 
 // EquippedObj : Simple, INotify -- FUN_00532bc0. INotify's vptr lands at +0xac (right after
 // Simple), the way retail's ctor stores 005de1a8 there.
@@ -556,12 +557,12 @@ static_assert(offsetof(FClientEquippedObj, SubTargets) +
               sizeof(decltype(FClientEquippedObj::SubTargets)) <=
               offsetof(FClientEquippedObj, Field_0xe0),
               "subtarget container cannot overlap the following object flag");
-static_assert(offsetof(FClientEquippedObj, EquipFlags) == 0xb0, "EquippedObj +0xb0");
-static_assert(offsetof(FClientEquippedObj, EquipFx) == 0xb4, "EquippedObj equip-FX list +0xb4");
-static_assert(offsetof(FClientEquippedObj, Fuses) == 0xc0, "EquippedObj fuse list +0xc0");
-static_assert(offsetof(FClientEquippedObj, SubTargets) == 0xcc, "EquippedObj sub-target map +0xcc");
-static_assert(offsetof(FClientEquippedObj, Field_0xe0) == 0xe0, "EquippedObj +0xe0");
-static_assert(sizeof(FClientEquippedObj) == 0xe4, "EquippedObj sizeof 0xe4");
+static_assert(offsetof(FClientEquippedObj, EquipFlags) == (sizeof(void*) == 4 ? 0xb0 : 0x130));
+static_assert(offsetof(FClientEquippedObj, EquipFx) == (sizeof(void*) == 4 ? 0xb4 : 0x138));
+static_assert(offsetof(FClientEquippedObj, Fuses) == (sizeof(void*) == 4 ? 0xc0 : 0x150));
+static_assert(offsetof(FClientEquippedObj, SubTargets) == (sizeof(void*) == 4 ? 0xcc : 0x168));
+static_assert(offsetof(FClientEquippedObj, Field_0xe0) == (sizeof(void*) == 4 ? 0xe0 : 0x180));
+static_assert(sizeof(FClientEquippedObj) == (sizeof(void*) == 4 ? 0xe4 : 0x188));
 
 class FClientSolarGameobj : public FClientEquippedObj
 {
@@ -614,11 +615,11 @@ public:
     ID_String Field_0x200;             // +0x200 ctor ID_String::clear; "jump_effect" CreateID
     void* Field_0x204;                 // +0x204 ctor 0; the dtor runs FUN_00502e40 and frees it
 };
-static_assert(offsetof(FClientSolarGameobj, DockScript) == 0xe8, "Solar +0xe8 dock_script");
-static_assert(offsetof(FClientSolarGameobj, BurnColor) == 0x1f4, "Solar +0x1f4 burn_color");
-static_assert(offsetof(FClientSolarGameobj, Field_0x1f0) == 0x1f0, "Solar +0x1f0");
-static_assert(offsetof(FClientSolarGameobj, Field_0x200) == 0x200, "Solar +0x200");
-static_assert(sizeof(FClientSolarGameobj) == 0x208, "Solar sizeof 0x208");
+static_assert(offsetof(FClientSolarGameobj, DockScript) == (sizeof(void*) == 4 ? 0xe8 : 0x190));
+static_assert(offsetof(FClientSolarGameobj, BurnColor) == (sizeof(void*) == 4 ? 0x1f4 : 0x29c));
+static_assert(offsetof(FClientSolarGameobj, Field_0x1f0) == (sizeof(void*) == 4 ? 0x1f0 : 0x298));
+static_assert(offsetof(FClientSolarGameobj, Field_0x200) == (sizeof(void*) == 4 ? 0x200 : 0x2a8));
+static_assert(sizeof(FClientSolarGameobj) == (sizeof(void*) == 4 ? 0x208 : 0x2b8));
 
 class FClientShipGameobj : public FClientEquippedObj
 {
@@ -807,20 +808,20 @@ public:
     unsigned char Field_0x18c;
     unsigned char Pad18d[3];
 };
-static_assert(offsetof(FClientShipGameobj, Field_0xec) == 0xec, "Ship +0xec");
-static_assert(offsetof(FClientShipGameobj, Field_0xf0) == 0xf0, "Ship +0xf0");
-static_assert(offsetof(FClientShipGameobj, Field_0x104) == 0x104, "Ship +0x104");
-static_assert(offsetof(FClientShipGameobj, Field_0x108) == 0x108, "Ship mesh holder +0x108");
-static_assert(offsetof(FClientShipGameobj, Field_0x118) == 0x118, "Ship transform +0x118");
-static_assert(offsetof(FClientShipGameobj, Field_0x148) == 0x148, "Ship +0x148");
-static_assert(offsetof(FClientShipGameobj, Field_0x158) == 0x158, "Ship +0x158");
-static_assert(offsetof(FClientShipGameobj, TradeLaneRing) == (sizeof(void*) == 4 ? 0x160 : 0x230));
-static_assert(offsetof(FClientShipGameobj, Field_0x164) == (sizeof(void*) == 4 ? 0x164 : 0x238));
-static_assert(offsetof(FClientShipGameobj, Field_0x174) == (sizeof(void*) == 4 ? 0x174 : 0x258));
-static_assert(offsetof(FClientShipGameobj, Field_0x184) == (sizeof(void*) == 4 ? 0x184 : 0x278));
-static_assert(offsetof(FClientShipGameobj, Field_0x188) == 0x188, "Ship +0x188");
-static_assert(offsetof(FClientShipGameobj, Field_0x18c) == 0x18c, "Ship +0x18c");
-static_assert(sizeof(FClientShipGameobj) == 0x190, "Ship sizeof 0x190 (operator_new(400))");
+static_assert(offsetof(FClientShipGameobj, Field_0xec) == (sizeof(void*) == 4 ? 0xec : 0x190));
+static_assert(offsetof(FClientShipGameobj, Field_0xf0) == (sizeof(void*) == 4 ? 0xf0 : 0x198));
+static_assert(offsetof(FClientShipGameobj, Field_0x104) == (sizeof(void*) == 4 ? 0x104 : 0x1c0));
+static_assert(offsetof(FClientShipGameobj, Field_0x108) == (sizeof(void*) == 4 ? 0x108 : 0x1c8));
+static_assert(offsetof(FClientShipGameobj, Field_0x118) == (sizeof(void*) == 4 ? 0x118 : 0x1e8));
+static_assert(offsetof(FClientShipGameobj, Field_0x148) == (sizeof(void*) == 4 ? 0x148 : 0x218));
+static_assert(offsetof(FClientShipGameobj, Field_0x158) == (sizeof(void*) == 4 ? 0x158 : 0x230));
+static_assert(offsetof(FClientShipGameobj, TradeLaneRing) == (sizeof(void*) == 4 ? 0x160 : 0x238));
+static_assert(offsetof(FClientShipGameobj, Field_0x164) == (sizeof(void*) == 4 ? 0x164 : 0x240));
+static_assert(offsetof(FClientShipGameobj, Field_0x174) == (sizeof(void*) == 4 ? 0x174 : 0x260));
+static_assert(offsetof(FClientShipGameobj, Field_0x184) == (sizeof(void*) == 4 ? 0x184 : 0x280));
+static_assert(offsetof(FClientShipGameobj, Field_0x188) == (sizeof(void*) == 4 ? 0x188 : 0x288));
+static_assert(offsetof(FClientShipGameobj, Field_0x18c) == (sizeof(void*) == 4 ? 0x18c : 0x290));
+static_assert(sizeof(FClientShipGameobj) == (sizeof(void*) == 4 ? 0x190 : 0x298));
 
 // ===========================================================================
 // The projectile branch: Projectile : Simple, Munition : Projectile, Beam : Munition.
@@ -874,9 +875,9 @@ public:
     float ConstEffectDelay;     // +0xac  -1.0f = not armed
     void* OneShotCompanion[4];  // +0xb0  {EffectArch, ISoundSource*, particle, light}
 };
-static_assert(offsetof(FClientProjectileGameobj, ConstEffectDelay) == 0xac, "Projectile +0xac");
-static_assert(offsetof(FClientProjectileGameobj, OneShotCompanion) == 0xb0, "Projectile +0xb0");
-static_assert(sizeof(FClientProjectileGameobj) == 0xc0, "Projectile sizeof 0xc0");
+static_assert(offsetof(FClientProjectileGameobj, ConstEffectDelay) == (sizeof(void*) == 4 ? 0xac : 0x128));
+static_assert(offsetof(FClientProjectileGameobj, OneShotCompanion) == (sizeof(void*) == 4 ? 0xb0 : 0x130));
+static_assert(sizeof(FClientProjectileGameobj) == (sizeof(void*) == 4 ? 0xc0 : 0x150));
 
 class FClientMunitionGameobj : public FClientProjectileGameobj
 {
@@ -890,7 +891,7 @@ public:
     // this->Slot1ac(A, B, Other, D).
     void Slot194(void const* A, void const* B, FClientGameobj* Other, void const* D) override;
 };
-static_assert(sizeof(FClientMunitionGameobj) == 0xc0, "Munition sizeof 0xc0");
+static_assert(sizeof(FClientMunitionGameobj) == (sizeof(void*) == 4 ? 0xc0 : 0x150));
 
 struct FBeamEffect; // beam_effect.h
 
@@ -929,9 +930,9 @@ public:
     void* Companion[4];       // +0xc0  FUN_005154a0; the effect list gets a copy
     FBeamEffect* BeamAlloc;   // +0xd0  FUN_0053f340's beam effect
 };
-static_assert(offsetof(FClientBeamGameobj, Companion) == 0xc0, "Beam +0xc0");
-static_assert(offsetof(FClientBeamGameobj, BeamAlloc) == 0xd0, "Beam +0xd0");
-static_assert(sizeof(FClientBeamGameobj) == 0xd4, "Beam sizeof 0xd4");
+static_assert(offsetof(FClientBeamGameobj, Companion) == (sizeof(void*) == 4 ? 0xc0 : 0x150));
+static_assert(offsetof(FClientBeamGameobj, BeamAlloc) == (sizeof(void*) == 4 ? 0xd0 : 0x170));
+static_assert(sizeof(FClientBeamGameobj) == (sizeof(void*) == 4 ? 0xd4 : 0x178));
 
 // Mine : Projectile (retail E:\FL\Scratch\Source\Client\Space\Mine.cpp has no string of its own;
 // the bodies sit at 0x0053e930..0x0053eae0 beside Loot.cpp's).
@@ -959,10 +960,10 @@ public:
     // GameObject's munition-hit effect (a tail JMP to FUN_00539d80).
     void Slot1a4(void const* A, void const* B, FClientGameobj* Munition) override;
     // 110 +0x1b8 FUN_0053ea60 (RET 4): while Field_0x34 is exactly 0, the nebula at the position
-    // into DrawStateA / its fog factor into DrawStateB, and Field_0x34 = 1.0f.
+    // into DrawNebula / its fog factor into DrawFogFactor, and Field_0x34 = 1.0f.
     void Slot1b8(float Dt) override;
 };
-static_assert(sizeof(FClientMineGameobj) == 0xc0, "Mine sizeof 0xc0 (operator new(0xc0))");
+static_assert(sizeof(FClientMineGameobj) == (sizeof(void*) == 4 ? 0xc0 : 0x150));
 
 // CounterMeasure : Projectile (bodies at 0x0052ff90..0x005300c0).
 class FClientCounterMeasureGameobj : public FClientProjectileGameobj
@@ -984,7 +985,7 @@ public:
     // 110 +0x1b8 FUN_0053ea60: Mine's.
     void Slot1b8(float Dt) override;
 };
-static_assert(sizeof(FClientCounterMeasureGameobj) == 0xc0, "CounterMeasure sizeof 0xc0");
+static_assert(sizeof(FClientCounterMeasureGameobj) == (sizeof(void*) == 4 ? 0xc0 : 0x150));
 
 // Guided : Munition -- the missile (retail Munition.cpp, .rdata 005df858; bodies at
 // 0x0053ec30..0x0053f1d0).
@@ -1024,7 +1025,7 @@ public:
     // the server (IServer::SetTarget) when the request came from this connection.
     int set_target(IObjRW* Target, unsigned short SubTarget, int SourceClient) override;
 };
-static_assert(sizeof(FClientGuidedGameobj) == 0xc0, "Guided sizeof 0xc0");
+static_assert(sizeof(FClientGuidedGameobj) == (sizeof(void*) == 4 ? 0xc0 : 0x150));
 
 // Loot : Simple (retail E:\FL\Scratch\Source\Client\Space\Loot.cpp, .rdata 005df7e0).
 //   ctor FUN_0053e470  0xb0  IObjRW 005df5d4, IObjAffect 005df554, CBase 005df548 -> FUN_0053e4b0
@@ -1041,7 +1042,7 @@ public:
     // 91 +0x16c LAB_0053e5a0 (RET 4): CObject::Find(Id, 0x803), advise(true), Object != 0.
     bool find(unsigned const& Id) override;
     // 92 +0x170 LAB_0053e5e0: GameObject's slot 92, the crate's tractored_explosion into +0xac,
-    // then the nebula lookup (FUN_005553b0) into DrawStateA / DrawStateB.
+    // then the nebula lookup (FUN_005553b0) into DrawNebula / DrawFogFactor.
     void Slot170() override;
     // 93 +0x174 FUN_0053e6a0 (RET 4): GameObject's update, then the CLoot's vt+0x50 update.
     void update(float Dt) override;
@@ -1054,8 +1055,8 @@ public:
 
     Archetype::Explosion* TractoredExplosionArch; // +0xac  slot 92 resolves; the dtor releases
 };
-static_assert(offsetof(FClientLootGameobj, TractoredExplosionArch) == 0xac, "Loot +0xac");
-static_assert(sizeof(FClientLootGameobj) == 0xb0, "Loot sizeof 0xb0 (operator new(0xb0))");
+static_assert(offsetof(FClientLootGameobj, TractoredExplosionArch) == (sizeof(void*) == 4 ? 0xac : 0x128));
+static_assert(sizeof(FClientLootGameobj) == (sizeof(void*) == 4 ? 0xb0 : 0x130));
 
 // FUN_00549e30 -- before the docking camera takes the view, close the HUD's rear view
 // (command 0x39 when HUD_Status +0x5ba == 1) and turret view (command 0xbf when +0x5b9 == 1).

@@ -889,7 +889,7 @@ namespace
     //   a3 the containing nebula (Gameobj +0x38; nebula vtable PTR_DAT_005dacbc),
     //   a4 the float lerp factor (Gameobj +0x3c), a5 Flag (FUN_00537f40's last arg).
     void StarSysApplyObjectLighting(float const* Pos3, float Radius, void* Camera,
-                                    unsigned DrawStateA, unsigned DrawStateB,
+                                    FNebulaEffect* Nebula, float FogFactor,
                                     unsigned char Flag)
     {
         Win3DDisable(kWin3DFog); // 0x005554d8 FUN_00421ed0(0xb60)
@@ -913,13 +913,11 @@ namespace
 
         // 00555578: EBX = &DAT_0067986c; 00555576/0055557d: no nebula -> straight to the tail.
         unsigned char const* AmbientPtr = G_AmbientWorkRgb;
-        FNebulaEffect* const Nebula = (FNebulaEffect*)(uintptr_t)DrawStateA;
         if (Nebula != nullptr)
         {
 
             // 00555588: +0x48 (LAB_00509770) -- the nebula's ambient bytes, or null (0055558f
             // skips the lerp but not the fog block).
-            using FSlot48 = unsigned char const*(__thiscall*)(void*);
             unsigned char const* const Src = Nebula->GetAmbientBytes();
             if (Src != nullptr)
             {
@@ -927,13 +925,11 @@ namespace
                 // a4) + FIADD work + FADD 0.5 (double DAT_005c75e8), ftol, store AL. No
                 // clamp: the low byte of the truncated int is kept. The product of a 9-bit int
                 // and a float is exact in double, as in the x87 register.
-                float T = 0.0f;
-                memcpy(&T, &DrawStateB, sizeof(float));
                 for (int C = 0; C < 3; ++C)
                 {
                     int const Work = static_cast<int>(G_AmbientWorkRgb[C]);
                     int const Diff = static_cast<int>(Src[C]) - Work;
-                    double const V = static_cast<double>(Diff) * static_cast<double>(T) +
+                    double const V = static_cast<double>(Diff) * static_cast<double>(FogFactor) +
                                      static_cast<double>(Work) + 0.5;
                     G_AmbientLerpRgb[C] = static_cast<unsigned char>(static_cast<int>(V));
                 }
@@ -1021,7 +1017,7 @@ namespace
             Flag = 0;
 
         Vector const& Pos = Self->get_position();
-        StarSysApplyObjectLighting(&Pos.x, Radius, Camera, Self->DrawStateA, Self->DrawStateB,
+        StarSysApplyObjectLighting(&Pos.x, Radius, Camera, Self->DrawNebula, Self->DrawFogFactor,
                                    Flag);
     }
 
@@ -1132,8 +1128,8 @@ namespace
                 return;
 
             // 0x0051f3cd..0x0051f3de: vt+0x18c (DrawStateA) must be 0.
-            unsigned DrawStateB = 0;
-            if (Go->Slot18c(&DrawStateB) != 0)
+            float FogFactor = 0.0f;
+            if (Go->Slot18c(&FogFactor) != nullptr)
                 return;
 
             PushNode(2, Go, DistSq, Lod); // DAT_00675310, bucket 2
@@ -1163,13 +1159,11 @@ namespace
         unsigned Bucket = 0;
         if (G_FieldController != nullptr)
         {
-            unsigned EncloseBits = 0;
-            const unsigned DrawStateA = Go->Slot18c(&EncloseBits);
             float Enclose = 0.0f;
-            memcpy(&Enclose, &EncloseBits, sizeof(float));
+            FNebulaEffect* const Nebula = Go->Slot18c(&Enclose);
 
             float E;
-            if (reinterpret_cast<void*>(static_cast<uintptr_t>(DrawStateA)) != G_FieldController)
+            if (Nebula != G_FieldController)
             {
                 // 0x0051f4c3..0x0051f4de: another enclosure -- above 0.25 (double 0x005cbf58)
                 // is dropped (TEST AH,0x41 / JZ); otherwise E = 0.0f.
@@ -2167,11 +2161,11 @@ double SpaceEffectPerfOneMinus()
     return EffectPerfOneMinus();
 }
 
-void SpaceApplyObjectLighting(float const* Pos3, float Radius, void* Camera, unsigned DrawStateA,
-                              unsigned DrawStateB, unsigned char Flag)
+void SpaceApplyObjectLighting(float const* Pos3, float Radius, void* Camera, FNebulaEffect* Nebula,
+                              float FogFactor, unsigned char Flag)
 {
     // FUN_005554d0 -- the body is StarSysApplyObjectLighting above.
-    StarSysApplyObjectLighting(Pos3, Radius, Camera, DrawStateA, DrawStateB, Flag);
+    StarSysApplyObjectLighting(Pos3, Radius, Camera, Nebula, FogFactor, Flag);
 }
 
 void SpaceCameraSetNearFar(FSpaceCamera* Cam, float ZNear, float ZFar)

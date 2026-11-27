@@ -424,8 +424,8 @@ void FClientDebrisGameobj::Init(FDebrisArch const* Arch)
     // 0x0053047f..0x00530496: the nebula at get_position() into +0x38, its fog factor into
     // +0x3c (FUN_005553b0, no hint).
     FNebulaEffect* const Nebula =
-        StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), nullptr);
-    DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+        StarSysFindNebula(&get_position(), &DrawFogFactor, nullptr);
+    DrawNebula = Nebula;
 }
 
 FClientDebrisGameobj* CreateDebrisGameobjForObject(CObject* Object, FDebrisArch const* Arch)

@@ -25,6 +25,7 @@
 
 #include <cstddef>
 
+struct FNebulaEffect;
 struct IMaterial;
 
 // One billboard rock, 0x20 bytes: the array FUN_0054de10 allocates at block +0x0C (operator new
@@ -133,7 +134,7 @@ struct FCliAsteroid
     unsigned char FlagD1;
     unsigned char FlagD2;
     unsigned char FlagD3;                              // +0xD3  contains_fog_zone
-    unsigned ZeroD4;
+    FNebulaEffect* LightingNebula;
     float FloatD8;
     Exclusion::AsteroidExclusionZoneMgr* ExclusionMgr; // +0xDC
     unsigned char ShapeDbE0[0x18];                     // +0xE0  the field's ShapeDB (FShapeDB in place)

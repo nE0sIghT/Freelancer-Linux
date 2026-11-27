@@ -795,7 +795,7 @@ namespace
         This->MeshVerts = nullptr;
         This->MeshIndices = nullptr;
         This->MeshIndexCount = 0;
-        This->ZeroD4 = 0;
+        This->LightingNebula = nullptr;
         This->FloatD8 = 100.0f;
 
         // 0x0052047a: FUN_005995c0 destroys the (empty) band range; 0x0052047f: +0x194 = 0.
@@ -1850,8 +1850,7 @@ void CliAsteroidUpdate(FCliAsteroid* This, FSpaceCamera* Cam, float Dt)
     // cleared either way.
     if (This->Flag21C != 0 && This->Zone != nullptr)
     {
-        This->ZeroD4 = static_cast<unsigned>(reinterpret_cast<uintptr_t>(
-            StarSysFindNebula(&This->Zone->GetPos(), nullptr, nullptr)));
+        This->LightingNebula = StarSysFindNebula(&This->Zone->GetPos(), nullptr, nullptr);
     }
     This->Flag21C = 0;
 
@@ -2189,13 +2188,12 @@ namespace
             void* const Controller = GetSpaceFieldController();
             if (Controller != nullptr && GetSpaceFieldEnclosure() != 0)
             {
-                Field->ZeroD4 = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Controller));
-                using FControllerFloatFn = float(__thiscall*)(void*);
-                FogFactor = ((FNebulaEffect*)Controller)->GetFloat294();
+                Field->LightingNebula = static_cast<FNebulaEffect*>(Controller);
+                FogFactor = Field->LightingNebula->GetFloat294();
             }
             else
             {
-                Field->ZeroD4 = 0;
+                Field->LightingNebula = nullptr;
             }
         }
 
@@ -2208,9 +2206,7 @@ namespace
         Point[0] = AxisX + CamPos[0];
         Point[1] = AxisY + CamPos[1];
         Point[2] = AxisZ + CamPos[2];
-        unsigned FogBits = 0;
-        memcpy(&FogBits, &FogFactor, sizeof(FogBits));
-        SpaceApplyObjectLighting(Point, 250.0f, Cam, Field->ZeroD4, FogBits, 1);
+        SpaceApplyObjectLighting(Point, 250.0f, Cam, Field->LightingNebula, FogFactor, 1);
 
         // 0x005227c6..0x00522836: D3DRS_AMBIENT back as bytes, plus ambient_increase, capped.
         unsigned char Ambient[3];

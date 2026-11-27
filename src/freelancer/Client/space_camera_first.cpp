@@ -537,9 +537,9 @@ void FirstPersonCameraSceneDraw(FFirstPersonCamera* Cam, unsigned LayerFlags, un
             unsigned char Flag = 1;
             if (SpaceEffectPerfOneMinus() < 0.999)
                 Flag = 0;
-            unsigned DrawStateB = 0;
-            const unsigned DrawStateA = Ship->Slot18c(&DrawStateB);
-            SpaceApplyObjectLighting(Center, Radius, Space, DrawStateA, DrawStateB, Flag);
+            float FogFactor = 0.0f;
+            FNebulaEffect* const Nebula = Ship->Slot18c(&FogFactor);
+            SpaceApplyObjectLighting(Center, Radius, Space, Nebula, FogFactor, Flag);
         }
 
         // 0x0051857c..0x005185d2: depth range [0.75, 1] (Pipeline slot 23), the cockpit mesh

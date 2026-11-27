@@ -267,8 +267,8 @@ FClientGameobj::FClientGameobj(EClientGameobjKind Kind)
     // whatever the allocation held.
     Flags = static_cast<unsigned char>(Flags & 0xf0u);
     Field_0x34 = 0.0f;
-    DrawStateA = 0;
-    DrawStateB = 0;
+    DrawNebula = nullptr;
+    DrawFogFactor = 0.0f;
     ExplosionArch = nullptr;
     // Field_0x48: FUN_004144b0 -- FFontString's own constructor, run as a member.
     Field_0x7c = 0;
@@ -462,18 +462,18 @@ unsigned* FClientGameobj::Slot188(unsigned* OutLod, void* Camera, unsigned Cache
     return GameobjSubmitDrawRetail(this, OutLod, Camera, CachedLod, Matrix, Extra);
 }
 
-unsigned FClientGameobj::Slot18c(unsigned* OutB)
+FNebulaEffect* FClientGameobj::Slot18c(float* OutFogFactor)
 {
     // LAB_00524e50.
-    *OutB = DrawStateB;
-    return DrawStateA;
+    *OutFogFactor = DrawFogFactor;
+    return DrawNebula;
 }
 
 void FClientGameobj::Slot190()
 {
     // LAB_00524e60.
-    DrawStateA = 0;
-    DrawStateB = 0;
+    DrawNebula = nullptr;
+    DrawFogFactor = 0.0f;
     Field_0x34 = 10.0f; // 0x41200000
 }
 
@@ -1905,8 +1905,8 @@ void FClientSolarGameobj::Slot170()
     // fog factor into +0x3c (FUN_005553b0, no hint).
     FClientEquippedObj::Slot170();
     FNebulaEffect* const Nebula =
-        StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), nullptr);
-    DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+        StarSysFindNebula(&get_position(), &DrawFogFactor, nullptr);
+    DrawNebula = Nebula;
 }
 
 void FClientSolarGameobj::update(float Dt)
@@ -2222,8 +2222,8 @@ void FClientSolarGameobj::ReadIni(INI_Reader& Reader)
     // 0x0054886a..0x00548880: the nebula at the solar's position into +0x38, its fog factor
     // into +0x3c (FUN_005553b0, no hint).
     FNebulaEffect* const Nebula =
-        StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), nullptr);
-    DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+        StarSysFindNebula(&get_position(), &DrawFogFactor, nullptr);
+    DrawNebula = Nebula;
 }
 
 // ===========================================================================
@@ -3459,8 +3459,8 @@ void FClientShipGameobj::Slot1b8(float Dt)
     // 0x005455ba..0x005455d6: jump states 2 and 3 (in the tunnel) -> no nebula, no factor.
     if (Field_0x158 == 2 || Field_0x158 == 3)
     {
-        DrawStateA = 0;
-        DrawStateB = 0;
+        DrawNebula = nullptr;
+        DrawFogFactor = 0.0f;
         return;
     }
 
@@ -3471,7 +3471,7 @@ void FClientShipGameobj::Slot1b8(float Dt)
     float Period = 1.0f;
     if (this == GetPlayerObjRW())
     {
-        float const Factor = *reinterpret_cast<float const*>(&DrawStateB);
+        float const Factor = DrawFogFactor;
         if (Factor > 0.0f && Factor < 1.0f)
             Period = 0.1f;
         else
@@ -3485,10 +3485,9 @@ void FClientShipGameobj::Slot1b8(float Dt)
 
     // 0x00545628..0x00545643: FUN_005553b0(get_position() (vt+0), &+0x3c, hint +0x38) into
     // +0x38.
-    FNebulaEffect* const Hint = reinterpret_cast<FNebulaEffect*>(static_cast<uintptr_t>(DrawStateA));
     FNebulaEffect* const Nebula =
-        StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), Hint);
-    DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+        StarSysFindNebula(&get_position(), &DrawFogFactor, DrawNebula);
+    DrawNebula = Nebula;
 
     // 0x0054563c..0x0054565f: the clock reloaded; above the period it is reduced on the FPU
     // stack (FSUB / FCOM / TEST AH,0x41 / JZ loops while still greater) and stored once.
@@ -4756,8 +4755,8 @@ namespace
         if (!(Self->Field_0x34 == 0.0f))
             return;
         FNebulaEffect* const Nebula = StarSysFindNebula(
-            &Self->get_position(), reinterpret_cast<float*>(&Self->DrawStateB), nullptr);
-        Self->DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+            &Self->get_position(), &Self->DrawFogFactor, nullptr);
+        Self->DrawNebula = Nebula;
         Self->Field_0x34 = 1.0f;
     }
 
@@ -5074,10 +5073,7 @@ int FClientGuidedGameobj::set_target(IObjRW* Target, unsigned short SubTarget, i
     // 0x0053ef0e..0x0053ef3b: the current target (the watcher at +0xf0, its Watchable minus
     // eight) and sub-target (+0xf8) both unchanged -> 0.
     Watchable const* const Watched = Guided->TargetWatch.target();
-    IObjRW const* const Current =
-        (Watched != nullptr)
-            ? reinterpret_cast<IObjRW const*>(reinterpret_cast<unsigned char const*>(Watched) - 8)
-            : nullptr;
+    IObjRW const* const Current = static_cast<IObjRW const*>(Watched);
     if (Current == Target && Guided->SubTarget == SubTarget)
         return 0;
 
@@ -5094,11 +5090,7 @@ int FClientGuidedGameobj::set_target(IObjRW* Target, unsigned short SubTarget, i
     // BaseWatcher::set. The seeker is re-read before each of the two stores.
     if (static_cast<Archetype::Munition const*>(Guided->Archetype)->Seeker != 0)
     {
-        Watchable const* const NewWatched =
-            (Target != nullptr) ? reinterpret_cast<Watchable const*>(
-                                      reinterpret_cast<unsigned char const*>(Target) + 8)
-                                : nullptr;
-        Guided->TargetWatch.set(NewWatched);
+        Guided->TargetWatch.set(static_cast<Watchable const*>(Target));
     }
     // 0x0053ef9e..0x0053efb3: +0xf8 = SubTarget.
     if (static_cast<Archetype::Munition const*>(Guided->Archetype)->Seeker != 0)
@@ -5182,10 +5174,10 @@ void FClientLootGameobj::Slot170()
                   kLootSourceFile, 0x47, ArchName, ExplName);
         }
     }
-    // 0x0053e677..0x0053e68c: FUN_005553b0(&get_position(), &DrawStateB, 0) into DrawStateA.
+    // 0x0053e677..0x0053e68c: FUN_005553b0(&get_position(), &DrawFogFactor, 0) into DrawNebula.
     FNebulaEffect* const Nebula =
-        StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), nullptr);
-    DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+        StarSysFindNebula(&get_position(), &DrawFogFactor, nullptr);
+    DrawNebula = Nebula;
 }
 
 void FClientLootGameobj::update(float Dt)
@@ -5260,10 +5252,7 @@ namespace
     // watcher with nothing behind it compares as null (0x0045aa6c..0045aa80).
     IObjRW const* WatchedGameobj(BaseWatcher const& Watcher)
     {
-        Watchable const* const Target = Watcher.target();
-        if (Target == nullptr)
-            return nullptr;
-        return reinterpret_cast<IObjRW const*>(reinterpret_cast<unsigned char const*>(Target) - 8);
+        return static_cast<IObjRW const*>(Watcher.target());
     }
 
     // FUN_0045aa10(out, first, last, &Obj): the first node from first up to last whose
@@ -5293,12 +5282,7 @@ void GameobjWatchListAdd(IObjRW* Obj)
     // pointed at Obj+8 the way that constructor does it (set on an empty watcher is
     // set_pointer).
     G_GameobjWatchList.emplace_back();
-    if (Obj != nullptr)
-    {
-        Watchable const* const Target =
-            reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char const*>(Obj) + 8);
-        G_GameobjWatchList.back().set(Target);
-    }
+    G_GameobjWatchList.back().set(static_cast<Watchable const*>(Obj));
 }
 
 void GameobjWatchListRemove(IObjRW* Obj)
