@@ -249,7 +249,8 @@ namespace PhySys
         CObjectCB* Listener;        // +0x40  phantom enter/leave listener (see CObjectCB above)
     };
 
-    static_assert(sizeof(PhantomParms) == 0x44, "PhySys::PhantomParms is 0x44 bytes");
+    static_assert(offsetof(PhantomParms, Listener) == 0x40);
+    static_assert(sizeof(PhantomParms) == (sizeof(void*) == 4 ? 0x44 : 0x48));
 
     // ---- RayHit ----
     // FindRayCollisions / FindRayIntersect output.
@@ -265,7 +266,10 @@ namespace PhySys
         unsigned PartId;           // +0x1c
     };
 
-    static_assert(sizeof(RayHit) == 0x20, "PhySys::RayHit sizeof 0x20");
+    static_assert(offsetof(RayHit, Point) == (sizeof(void*) == 4 ? 0x4 : 0x8));
+    static_assert(offsetof(RayHit, Normal) == (sizeof(void*) == 4 ? 0x10 : 0x14));
+    static_assert(offsetof(RayHit, PartId) == (sizeof(void*) == 4 ? 0x1c : 0x20));
+    static_assert(sizeof(RayHit) == (sizeof(void*) == 4 ? 0x20 : 0x28));
 
     // ---- CollisionEvent ----
     // GetCollisions output range [Begin, End) -- the std::vector at world+0x20
@@ -299,7 +303,12 @@ namespace PhySys
         Vector RelativeVelocity;   // +0x28
     };
 
-    static_assert(sizeof(CollisionEvent) == 0x34, "PhySys::CollisionEvent sizeof 0x34");
+    static_assert(offsetof(CollisionEvent, PartIdA) == (sizeof(void*) == 4 ? 0x8 : 0x10));
+    static_assert(offsetof(CollisionEvent, PartIdB) == (sizeof(void*) == 4 ? 0xc : 0x14));
+    static_assert(offsetof(CollisionEvent, Point) == (sizeof(void*) == 4 ? 0x10 : 0x18));
+    static_assert(offsetof(CollisionEvent, SurfaceNormal) == (sizeof(void*) == 4 ? 0x1c : 0x24));
+    static_assert(offsetof(CollisionEvent, RelativeVelocity) == (sizeof(void*) == 4 ? 0x28 : 0x30));
+    static_assert(sizeof(CollisionEvent) == (sizeof(void*) == 4 ? 0x34 : 0x40));
 
     // ---- IVP_Time ----
     // There is no PhySys::IVP_Time. Retail's export ?GetCurrentTime@PhySys@@YA?AVIVP_Time@@I@Z
@@ -444,7 +453,7 @@ namespace PhySys
     };
 #pragma warning(pop)
 
-    static_assert(sizeof(PhyCollisionStateManager) == 0x14, "PhyCollisionStateManager 0x14");
+    static_assert(sizeof(PhyCollisionStateManager) == (sizeof(void*) == 4 ? 0x14 : 0x20));
 
     // ---- Startup / Shutdown ----
     COMMON_API void __cdecl Startup(unsigned SystemId);
