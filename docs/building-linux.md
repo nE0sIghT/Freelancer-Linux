@@ -171,6 +171,14 @@ python3 linux/tools/bookworm_appimage_inputs.py --architecture "$arch" \
   --libdecor "$build_dir/libdecor/install" > appimage-dependencies.json
 ```
 
+Native RP8 has an optional `[RenderPipeline]` key in `DACOM.INI`:
+`TEXTURE_MAX_ANISOTROPY = 1` keeps original filtering; values such as 2, 4, 8
+or 16 select the default anisotropy limit, clamped to the device capabilities.
+Linear min/mag filters use anisotropic filtering where supported; point filters
+are retained. The setting survives device resets. This backend option currently
+requires editing the configuration of an unpacked runtime; an in-game control
+and user-profile integration have not been added.
+
 Pass `--host-allowlist linux/appimage/bookworm-host-libraries.txt` and
 `--max-glibc-version 2.36` to both staging and packaging. The system supplies
 glibc, compiler runtimes and the Wayland libraries shared with its graphics

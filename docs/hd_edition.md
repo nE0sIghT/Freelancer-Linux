@@ -30,7 +30,7 @@ its separate plugin source repositories or establish their licenses.
 | Candidate | Native implementation owner and dependencies | Acceptance and current boundary |
 |---|---|---|
 | AA | RP8 device creation and render targets; DXVK device capabilities. `RP8.cpp` currently requests `D3DMULTISAMPLE_NONE`. | Select supported sample counts, handle unsupported requests, and preserve settings across device resets. Not implemented by enabling a render state alone. |
-| AF | RP8 texture-stage state and material/filter selection. | Apply an optional setting consistently, clamp to device capabilities, and preserve it across reset and material switches. Existing MAXANISOTROPY state support is not a complete user setting. |
+| AF | RP8 texture-stage state and material/filter selection. | Apply an optional setting consistently, clamp to device capabilities, and preserve it across reset and material switches. Native RP8 now accepts an optional TEXTURE_MAX_ANISOTROPY backend key; device/reset/state acceptance passes. In-game/user-profile controls and image-quality acceptance remain open. |
 | Draw distance | Separate DATA LOD settings from runtime scaling of ships, particles, characters and asteroids. | Compare the same scene and measure frame/load cost; retain an original-distance option. Exact source pins and plugin licenses remain to be examined before code adaptation. |
 | Widescreen scenes and HUD | Existing native Hor+ cameras and HUD camera shift, plus scene-specific DATA changes. | Confirm cursor alignment after live mode changes and inspect cinematic entrances/exits at 16:9 and ultrawide. Existing Hor+ does not prove all scene scripts work. |
 | PNG screenshots | Linux screenshot command now selects PNG through the existing RP8/SDL3_image encoder; Windows keeps BMP. | Save correct pixels, dimensions and unique filenames in windowed/fullscreen modes. Client command builds; windowed/fullscreen capture remains to be checked. Plugin implementation has not been imported. |
@@ -116,8 +116,9 @@ gls_workaround.
   edges by a camera shift (`widescreen.h`, `hud_widescreen.*`). This is the port's own mechanism that
   replaces the jflp recalculation and HudShift; it does not repeat them byte for byte. It is described
   in [re/freelancer.md](re/freelancer.md), the deviations in [re/deviations.md](re/deviations.md).
-- Everything else (`hd_edition.h`, `FL_HD_*`, the `FreelancerEdition` property, the `binhd\`
+- The plugin/configuration framework (`hd_edition.h`, `FL_HD_*`, the `FreelancerEdition` property, the `binhd\`
   directory, `FHdConfig`, plugin recognition in dacom) is **not implemented**.
+  The native improvements listed above do not imply support for all HD plugins.
 
 ## Backlog outside the installed version
 

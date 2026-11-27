@@ -1381,6 +1381,63 @@ void FDirectX8::ApplyAbilityOverrides()
     }
 }
 
+#if defined(__linux__)
+// Linux-only: [RenderPipeline] TEXTURE_MAX_ANISOTROPY. Fold the device
+// capability and the requested value into the device-effective state. Runs from
+// ApplyDeviceCaps, which the port calls both at startup and after CreateDevice, so a
+// device/adapter change refreshes the limits; a plain Reset keeps the current device and
+// therefore the current limits, and ApplyDefaultTextureStages re-asserts the effective
+// values on both paths (see below).
+void FDirectX8::ApplyAnisotropyCaps(const D3DCAPS8* Caps)
+{
+    // DX9/DXVK treat MaxAnisotropy < 2 as "no anisotropic filtering"; keep 1 = off.
+    DeviceMaxAnisotropy_ = Caps->MaxAnisotropy >= 2 ? Caps->MaxAnisotropy : 1;
+    bMinFilterAnisotropic_ =
+        (Caps->TextureFilterCaps & D3DPTFILTERCAPS_MINFANISOTROPIC) != 0 ? 1 : 0;
+    bMagFilterAnisotropic_ =
+        (Caps->TextureFilterCaps & D3DPTFILTERCAPS_MAGFANISOTROPIC) != 0 ? 1 : 0;
+    EffectiveMaxAnisotropy_ =
+        RequestedMaxAnisotropy_ < DeviceMaxAnisotropy_ ? RequestedMaxAnisotropy_
+                                                       : DeviceMaxAnisotropy_;
+    if (!bMinFilterAnisotropic_ && !bMagFilterAnisotropic_)
+        EffectiveMaxAnisotropy_ = 1;
+}
+
+// Linux-only: the device-effective value of one texture-stage write. Both
+// choke points (SetTextureStageState and ApplyDefaultTextureStages) route through this so
+// the write cache -- and therefore GetTextureStageState -- always holds what was asked of
+// the device, never a pre-clamp request.
+unsigned long FDirectX8::EffectiveTextureStageValue(unsigned long Type,
+                                                    unsigned long Value) const
+{
+    switch (Type)
+    {
+    case D3DTSS_MAXANISOTROPY:
+        // A request is clamped down to the device maximum; 0/1 stay "off" as written.
+        return Value > DeviceMaxAnisotropy_ ? DeviceMaxAnisotropy_ : Value;
+    case D3DTSS_MINFILTER:
+    case D3DTSS_MAGFILTER:
+    {
+        const bool bAxisCapable = (Type == D3DTSS_MINFILTER) ? bMinFilterAnisotropic_ != 0
+                                                             : bMagFilterAnisotropic_ != 0;
+        if (Value == D3DTEXF_LINEAR)
+        {
+            // Promote the LINEAR selection the setting enables; an axis without the
+            // capability keeps LINEAR.
+            return (EffectiveMaxAnisotropy_ > 1 && bAxisCapable) ? D3DTEXF_ANISOTROPIC
+                                                                 : Value;
+        }
+        if (Value == D3DTEXF_ANISOTROPIC)
+            return bAxisCapable ? D3DTEXF_ANISOTROPIC : D3DTEXF_LINEAR;
+        // POINT (1), NONE (0) and any other filter selector pass through untouched.
+        return Value;
+    }
+    default:
+        return Value;
+    }
+}
+#endif
+
 // FUN_06d020ab(caps), from startup and create_buffers: the 0x14 abilities from the caps
 // (06d020bf..06d0239b), the texture-stage count into pipeline-state id 6 (06d023a1..06d023ef),
 // the MGSDB database (06d023f1..06d035d1) and the INI ability overrides (06d035d8..06d03768).
@@ -1411,6 +1468,9 @@ void FDirectX8::ApplyDeviceCaps(const D3DCAPS8* Caps)
     Ability_[16] = (Caps->TextureFilterCaps & 0x20000) != 0;
     Ability_[6] = Caps->MaxTextureWidth != 0 ? Caps->MaxTextureWidth : 0x100;
     Ability_[7] = Caps->MaxTextureHeight != 0 ? Caps->MaxTextureHeight : 0x100;
+#if defined(__linux__)
+    ApplyAnisotropyCaps(Caps);
+#endif
 
     unsigned long Stages = Caps->MaxTextureBlendStages;
     if (Stages >= 8)
@@ -2397,13 +2457,24 @@ void FDirectX8::ApplyDefaultTextureStages()
             const FRp8Property& State = It->second;
             if (State.bEnabled == 0)
                 continue;
+            unsigned long Value = State.Default;
+#if defined(__linux__)
+            // Native setting: the MAXANISOTROPY default re-asserts the effective user setting so
+            // it survives every device reset (CreateBuffers Reset branch included); the
+            // LINEAR->ANISOTROPIC promotion then runs on the min/mag defaults through the
+            // same helper as runtime requests. Off (Effective == 1) writes the untouched
+            // retail defaults.
+            if (State.Id == (int)D3DTSS_MAXANISOTROPY)
+                Value = EffectiveMaxAnisotropy_;
+            Value = EffectiveTextureStageValue((unsigned long)State.Id, Value);
+#endif
             FRp8TextureStageState& Tss = DeviceStates_.TextureStates[Stage][State.Id];
             Tss.bValid = 0;
             const HRESULT Hr = Device_->SetTextureStageState(
-                Stage, (D3DTEXTURESTAGESTATETYPE)State.Id, State.Default);
+                Stage, (D3DTEXTURESTAGESTATETYPE)State.Id, Value);
             Tss.bValid = Hr >= 0 ? 1 : 0;
             if (Tss.bValid != 0)
-                Tss.Value = State.Default;
+                Tss.Value = Value;
         }
     }
 }
@@ -2616,6 +2687,18 @@ GENRESULT DACOM_API FDirectX8::Startup(const char* SectionName)
     const unsigned char bSwapLoss =
         ReadProfileNumber(Dacom, Parser_, SectionName, "HANDLE_SWAPLOSS", 1, nullptr) != 0 ? 1 : 0;
     *SwapByte = (unsigned char)((*SwapByte & 0xFB) | (bSwapLoss << 2));
+
+#if defined(__linux__)
+    // Native setting: optional native setting, [RenderPipeline] TEXTURE_MAX_ANISOTROPY, default
+    // 1 = off (retail behavior). Anything below 2 is off; larger values are clamped to the
+    // device's MaxAnisotropy by ApplyDeviceCaps/ApplyAnisotropyCaps, which runs after this
+    // in the same Startup, and again on every CreateDevice.
+    unsigned long WantedMaxAnisotropy = 1;
+    ReadProfileNumber(Dacom, Parser_, SectionName, "TEXTURE_MAX_ANISOTROPY", 1,
+                      &WantedMaxAnisotropy);
+    RequestedMaxAnisotropy_ = WantedMaxAnisotropy > 1 && WantedMaxAnisotropy <= 0x7fffffffUL
+                                  ? WantedMaxAnisotropy : 1;
+#endif
 
     // 06d07577: every enabled pipeline-state property is read into its node and stored as
     // {Value, 1, 1} at +0x354 + Id*0xC (the slot is first reset to {0, 1, 0}).
@@ -4493,6 +4576,12 @@ GENRESULT DACOM_API FDirectX8::SetTextureStageState(int Stage, int Type, int Val
         return Ready;
     // FUN_06d0fbcf 06d0fc40: entry {value, valid byte}; valid && value == Value -> nothing;
     // else Device+0xfc SetTextureStageState, valid = (hr >= 0), valid -> value = Value; 0.
+#if defined(__linux__)
+    // Native setting: clamp/promote before the cache probe so cache, device and
+    // GetTextureStageState all observe the same effective value (types other than
+    // MINFILTER/MAGFILTER/MAXANISOTROPY and an off setting pass through unchanged).
+    Value = (int)EffectiveTextureStageValue((unsigned long)Type, (unsigned long)Value);
+#endif
     FRp8TextureStageState& Cache = DeviceStates_.TextureStates[Stage][Type];
     if (Cache.bValid != 0 && Cache.Value == static_cast<std::uint32_t>(Value))
         return GR_OK;

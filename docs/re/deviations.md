@@ -402,3 +402,15 @@ dispatch game input or render another frame during this wait. Windows retains
 synchronous creation. Actual synthetic TGA loading through ReadFile/ximage/RP8
 completed under X11; the reported GNOME/Wayland transition remains a separate
 user acceptance check.
+
+### Native anisotropic filtering option (RP8-ANISOTROPY, 2026-11-27)
+
+Linux RP8 accepts `[RenderPipeline] TEXTURE_MAX_ANISOTROPY`, default 1. The
+configured default is clamped to device capabilities and reapplied when buffers
+are recreated. Linear min/mag selections are promoted only on supported axes;
+point and disabled filter selections retain their values. The texture-stage
+cache records effective device writes. Public interfaces and the Windows path
+are unchanged; the extra state is private to native RP8. Real-device acceptance
+covers off, 4x, 16x, oversized and negative configuration requests, point-filter
+preservation, and linear-filter promotion after repeated device/mode changes.
+This does not validate final image quality or add an in-game settings control.
