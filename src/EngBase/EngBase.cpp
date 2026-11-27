@@ -9,9 +9,11 @@
 #include "EngBase.h"
 #include "readfile.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -585,10 +587,10 @@ static GENRESULT DACOM_API ChannelArchetypeSamplePair(FChannelArchetypeObject* T
 static GENRESULT DACOM_API ChannelArchetypeGetFrame(FChannelArchetypeObject* This,
                                                    unsigned char bLast, const unsigned char** Out);
 static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject* This, float Time0,
-                                                       float Time1, float* OutKeys,
+                                                       float Time1, FChannelEventKey* OutKeys,
                                                        unsigned long Capacity, unsigned long* Count);
 static GENRESULT DACOM_API ChannelArchetypeCollectAt(FChannelArchetypeObject* This, float Time,
-                                                    float* OutKeys, unsigned long Capacity,
+                                                    FChannelEventKey* OutKeys, unsigned long Capacity,
                                                     unsigned long* Count);
 static void ChannelDecompressFrames(FChannelArchetypeObject* Channel);
 static void FillFileSystemDesc(FFileSystemDesc* Desc, const char* Path, const char* Backend);
@@ -1714,7 +1716,7 @@ void TypedApplyFromArchetype(FTypedChannel* This)
 
 // FUN_0661b120 thiscall RET 0x18 (T0, T1, Mode, Buf, Cap, Count): gather the keys an event
 static unsigned long TypedCollect(FTypedChannel* This, float T0, float T1, unsigned long Mode,
-                                  float* Buf, unsigned long Cap, unsigned long* Count)
+                                  FChannelEventKey* Buf, unsigned long Cap, unsigned long* Count)
 {
     float Duration = 0.0f;
     This->Archetype->GetDuration(&Duration);                     // 0661b12d..36 vtbl+0x10
@@ -1736,19 +1738,19 @@ static unsigned long TypedCollect(FTypedChannel* This, float T0, float T1, unsig
         if ((Mode & 1) != 0)                                     // 0661b172..97
         {
             This->Archetype->CollectAt(T0, Buf, Cap, &Found);
-            *Count += Found;
+            *Count += (std::min)(Found, Cap - *Count);
         }
         // FLD T0; FCOMP T1; TEST AH,0x44; JNP -- "equal" skips the range.
         if (T0 != T1)                                            // 0661b199..a6
         {
             Found = 0;
-            This->Archetype->CollectRange(T0, T1, Buf + *Count * 2, Cap - *Count, &Found);
-            *Count += Found;                                     // 0661b1a8..e1
+            This->Archetype->CollectRange(T0, T1, Buf + *Count, Cap - *Count, &Found);
+            *Count += (std::min)(Found, Cap - *Count);         // 0661b1a8..e1
             if ((Mode & 2) != 0)                                 // 0661b1df..0661b213
             {
                 Found = 0;
-                This->Archetype->CollectAt(T1, Buf + *Count * 2, Cap - *Count, &Found);
-                *Count += Found;
+                This->Archetype->CollectAt(T1, Buf + *Count, Cap - *Count, &Found);
+                *Count += (std::min)(Found, Cap - *Count);
             }
         }
         This->Time = T1;                                         // 0661b215..1a
@@ -1765,19 +1767,19 @@ static unsigned long TypedCollect(FTypedChannel* This, float T0, float T1, unsig
     if ((Mode & 1) != 0)                                         // 0661b275..96
     {
         This->Archetype->CollectAt(T0, Buf, Cap, &Found);
-        *Count += Found;
+        *Count += (std::min)(Found, Cap - *Count);
     }
     // FLD Span; FCOMP 0.0f; TEST AH,0x44; JNP -- a zero span skips the range. Found is not
     // cleared before either of the two calls below (0661b2a9..0661b317).
     if (Span != 0.0f)
     {
         const float EndTime = (float)((double)Span + T0);
-        This->Archetype->CollectRange(T0, EndTime, Buf + *Count * 2, Cap - *Count, &Found);
-        *Count += Found;
+        This->Archetype->CollectRange(T0, EndTime, Buf + *Count, Cap - *Count, &Found);
+        *Count += (std::min)(Found, Cap - *Count);
         if ((Mode & 2) != 0)
         {
-            This->Archetype->CollectAt(EndTime, Buf + *Count * 2, Cap - *Count, &Found);
-            *Count += Found;
+            This->Archetype->CollectAt(EndTime, Buf + *Count, Cap - *Count, &Found);
+            *Count += (std::min)(Found, Cap - *Count);
         }
     }
 
@@ -1788,11 +1790,11 @@ static unsigned long TypedCollect(FTypedChannel* This, float T0, float T1, unsig
         Found = 0;
         if (bForward)
             TypedCollect(This, 0.0f, (float)((double)T1 - Duration), 3,
-                         Buf + *Count * 2, Cap - *Count, &Found);
+                         Buf + *Count, Cap - *Count, &Found);
         else
             TypedCollect(This, Duration, (float)((double)Duration + T1), 3,
-                         Buf + *Count * 2, Cap - *Count, &Found);
-        *Count += Found;
+                         Buf + *Count, Cap - *Count, &Found);
+        *Count += (std::min)(Found, Cap - *Count);
         return 0;
     }
     if ((Loop & 4) != 0)                                         // 0661b38c..0661b3f2
@@ -1801,8 +1803,8 @@ static unsigned long TypedCollect(FTypedChannel* This, float T0, float T1, unsig
         This->Weight = -This->Weight;                            // FLD; FCHS; FSTP
         Found = 0;
         TypedCollect(This, Turn, (float)((double)Turn - T1), 2,
-                     Buf + *Count * 2, Cap - *Count, &Found);
-        *Count += Found;
+                     Buf + *Count, Cap - *Count, &Found);
+        *Count += (std::min)(Found, Cap - *Count);
         return 0;
     }
     This->Time = bForward ? Duration : 0.0f;                     // 0661b3f5..0a
@@ -1838,18 +1840,14 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
     This->Archetype->GetFlags(&Flags);                           // 0661b490..9b vtbl+0x14
     if (Flags == 8)                                              // 0661b49e..a3
     {
-        float Keys[0x40][2];                                     // frame +0x2A4
-        unsigned long KeyCount = 0;
-        Result = TypedCollect(This, OldTime, This->Time, 3, &Keys[0][0], 0x40, &KeyCount);
-        if (KeyCount == 0)                                       // 0661b4d6..d8
+        FChannelKeyBatch Batch;
+        Batch.Count = 0;
+        Result = TypedCollect(This, OldTime, This->Time, 3, Batch.Keys, 0x40, &Batch.Count);
+        if (Batch.Count == 0)
             return Result;
         void* Sink = This->Binding.Extra;
-        if (Sink == nullptr)                                     // 0661b4de..e3
+        if (Sink == nullptr)
             return Result;
-        FChannelKeyBatch Batch;                                  // frame +0xA0
-        Batch.Count = KeyCount;                                  // 0661b4eb
-        // REP MOVSD of (count & 0x1FFFFFFF) * 2 dwords (0661b4f4..0661b50a).
-        std::memcpy(Batch.Keys, Keys, (KeyCount & 0x1FFFFFFFu) * 2 * sizeof(float));
         IChannelSink* KeySink = (IChannelSink*)Sink;
         KeySink->OnKeys((unsigned long)((size_t)This),
                         This->Binding.Typed,
@@ -4173,18 +4171,17 @@ static const float G_ChannelTimeEpsPos = 1.0000000116860974e-07f;
 // FUN_0661e3d0, thiscall RET 0x4 (Index), 0661e3d0..ee: *(dword*)FUN_0661d7a0(Index) +
 // Frames (+0x10) + Stride (+0x14) * FrameCount (+4). No checks (the port used to return 0
 // for a null payload, channel or Frames).
-static unsigned long ChannelRelocatedKey(const FChannelArchetypeObject* Channel, unsigned long Index)
+static const unsigned char* ChannelRelocatedKey(const FChannelArchetypeObject* Channel, unsigned long Index)
 {
     const unsigned char* Payload = ChannelFramePayload(Channel, Index);
-    unsigned long Reloc = 0;
+    std::uint32_t Reloc;
     std::memcpy(&Reloc, Payload, sizeof(Reloc));
-    return Channel->Stride * Channel->FrameCount + (unsigned long)(Channel->Frames) +
-           Reloc;
+    return Channel->Frames + Channel->Stride * Channel->FrameCount + Reloc;
 }
 
 // LAB_0661e400, IChannelArchetype slot 9, RET 0x18 (Time0, Time1, OutKeys, Capacity, Count),
 static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject* This, float Time0,
-                                                       float Time1, float* OutKeys,
+                                                       float Time1, FChannelEventKey* OutKeys,
                                                        unsigned long Capacity, unsigned long* Count)
 {
     *Count = 0;
@@ -4200,10 +4197,12 @@ static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject*
     if (Time0 == Time1)
         return (GENRESULT)0xFFFFFFFE;
 
-    long Start = 0;
-    std::memcpy(&Start, &Time0, sizeof(Start));
-    long Stop = 0;
-    std::memcpy(&Stop, &DurEps, sizeof(Stop));
+    std::int32_t StartBits;
+    std::int32_t StopBits;
+    std::memcpy(&StartBits, &Time0, sizeof(StartBits));
+    std::memcpy(&StopBits, &DurEps, sizeof(StopBits));
+    long Start = StartBits;
+    long Stop = StopBits;
     long Step = 1;
     if (Time0 < Time1)
     {
@@ -4239,10 +4238,9 @@ static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject*
     {
         if (*Count < Capacity)
         {
-            OutKeys[*Count * 2] =
-                (float)(ChannelFrameTime(This, (unsigned long)Start));
-            const unsigned long Key = ChannelRelocatedKey(This, (unsigned long)Start);
-            std::memcpy(OutKeys + *Count * 2 + 1, &Key, sizeof(Key));
+            const auto Index = static_cast<unsigned long>(Start);
+            OutKeys[*Count] = {static_cast<float>(ChannelFrameTime(This, Index)),
+                               ChannelRelocatedKey(This, Index)};
         }
         Start += Step;
         *Count += 1;
@@ -4252,7 +4250,7 @@ static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject*
 
 // LAB_0661e310, IChannelArchetype slot 10, RET 0x14 (Time, OutKeys, Capacity, Count),
 static GENRESULT DACOM_API ChannelArchetypeCollectAt(FChannelArchetypeObject* This, float Time,
-                                                    float* OutKeys, unsigned long Capacity,
+                                                    FChannelEventKey* OutKeys, unsigned long Capacity,
                                                     unsigned long* Count)
 {
     *Count = 0;
@@ -4265,9 +4263,7 @@ static GENRESULT DACOM_API ChannelArchetypeCollectAt(FChannelArchetypeObject* Th
         {
             if (*Count < Capacity)
             {
-                OutKeys[*Count * 2] = Time;
-                const unsigned long Key = ChannelRelocatedKey(This, Index);
-                std::memcpy(OutKeys + *Count * 2 + 1, &Key, sizeof(Key));
+                OutKeys[*Count] = {Time, ChannelRelocatedKey(This, Index)};
             }
             else
                 Result = (GENRESULT)0xFFFFFFFF;
@@ -8045,12 +8041,12 @@ GENRESULT DACOM_API FChannelArchetypeObject::GetFrame(unsigned char bLast, const
 {
     return ChannelArchetypeGetFrame(this, bLast, Out);
 }
-GENRESULT DACOM_API FChannelArchetypeObject::CollectRange(float Time0, float Time1, float* OutKeys,
+GENRESULT DACOM_API FChannelArchetypeObject::CollectRange(float Time0, float Time1, FChannelEventKey* OutKeys,
                                                           unsigned long Capacity, unsigned long* Count)
 {
     return ChannelArchetypeCollectRange(this, Time0, Time1, OutKeys, Capacity, Count);
 }
-GENRESULT DACOM_API FChannelArchetypeObject::CollectAt(float Time, float* OutKeys,
+GENRESULT DACOM_API FChannelArchetypeObject::CollectAt(float Time, FChannelEventKey* OutKeys,
                                                         unsigned long Capacity, unsigned long* Count)
 {
     return ChannelArchetypeCollectAt(this, Time, OutKeys, Capacity, Count);

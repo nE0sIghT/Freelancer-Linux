@@ -845,9 +845,9 @@ struct FChannelArchetypeObject : IChannelArchetype
                                     const unsigned char** OutHi, float* TimeLo, float* TimeHi,
                                     float* Alpha) override;
     GENRESULT DACOM_API GetFrame(unsigned char bLast, const unsigned char** Out) override;
-    GENRESULT DACOM_API CollectRange(float Time0, float Time1, float* OutKeys,
+    GENRESULT DACOM_API CollectRange(float Time0, float Time1, FChannelEventKey* OutKeys,
                                         unsigned long Capacity, unsigned long* Count) override;
-    GENRESULT DACOM_API CollectAt(float Time, float* OutKeys, unsigned long Capacity,
+    GENRESULT DACOM_API CollectAt(float Time, FChannelEventKey* OutKeys, unsigned long Capacity,
                                      unsigned long* Count) override;
 };
 

@@ -106,17 +106,23 @@ static void check_utf_paths(ICOManager* manager, const std::filesystem::path& ro
     require(directory->Release() == 0, "release the DOS data directory");
 }
 
-static void check_animation_channel(ICOManager* manager, FFileSystemDesc directory_desc)
+static void check_animation_channel(ICOManager* manager, FFileSystemDesc directory_desc,
+                                    bool event_channel)
 {
-    const std::uint32_t header[] = {2, 0x3e800000, 2}; // Two position keys at 0.25 s.
-    const float frames[] = {1.0f, 2.0f, 3.0f, -4.0f, 5.0f, 6.0f};
+    const std::uint32_t header[] = {event_channel ? 3u : 2u, 0x3e800000,
+                                   event_channel ? 8u : 2u};
+    const float positions[] = {1.0f, 2.0f, 3.0f, -4.0f, 5.0f, 6.0f};
+    const std::uint32_t events[] = {0, 4, 8, 0x12345678, 0xabcdef01, 0x89123456};
     const std::filesystem::path root(directory_desc.Path);
     {
         std::ofstream header_file(root / "Header", std::ios::binary);
         header_file.write(reinterpret_cast<const char*>(header), sizeof(header));
         require(header_file.good(), "write animation channel header");
         std::ofstream frames_file(root / "Frames", std::ios::binary);
-        frames_file.write(reinterpret_cast<const char*>(frames), sizeof(frames));
+        if (event_channel)
+            frames_file.write(reinterpret_cast<const char*>(events), sizeof(events));
+        else
+            frames_file.write(reinterpret_cast<const char*>(positions), sizeof(positions));
         require(frames_file.good(), "write animation channel frames");
     }
     IFileSystem* directory = nullptr;
@@ -131,13 +137,34 @@ static void check_animation_channel(ICOManager* manager, FFileSystemDesc directo
     unsigned long flags = 0;
     float duration = 0.0f;
     const unsigned char* frame = nullptr;
-    require(channel->GetFlags(&flags) == GR_OK && flags == 2,
-            "channel keeps its position type for playback");
-    require(channel->GetDuration(&duration) == GR_OK && duration == 0.25f,
+    require(channel->GetFlags(&flags) == GR_OK && flags == header[2],
+            "channel keeps its type for playback");
+    require(channel->GetDuration(&duration) == GR_OK && duration == (header[0] - 1) * 0.25f,
             "channel keeps its sample interval");
-    require(channel->GetFrame(1, &frame) == GR_OK && frame &&
-            std::memcmp(frame, frames + 3, 3 * sizeof(float)) == 0,
-            "channel locates the final position key");
+    require(channel->GetFrame(1, &frame) == GR_OK && frame, "channel locates the final key");
+    if (event_channel)
+    {
+        struct
+        {
+            FChannelEventKey Key;
+            std::uintptr_t Canary;
+        } result{{}, 0xaabbccdd};
+        unsigned long count = 0;
+        require(channel->CollectAt(0.25f, &result.Key, 1, &count) == GR_OK && count == 1,
+                "collect the exact event key");
+        require(result.Key.Time == 0.25f && result.Key.Data == frame + 8 &&
+                std::memcmp(result.Key.Data, events + 4, sizeof(events[4])) == 0 &&
+                result.Canary == 0xaabbccdd, "event relocation preserves the address and output bounds");
+        require(channel->CollectRange(0.0f, 0.5f, &result.Key, 1, &count) == GR_OK &&
+                count == 1 && result.Key.Time == 0.25f && result.Key.Data == frame + 8 &&
+                result.Canary == 0xaabbccdd, "collect the interior event in a forward range");
+        require(channel->CollectRange(0.5f, 0.0f, &result.Key, 1, &count) == GR_OK &&
+                count == 1 && result.Key.Time == 0.25f && result.Key.Data == frame + 8 &&
+                result.Canary == 0xaabbccdd, "collect the interior event in a reverse range");
+    }
+    else
+        require(std::memcmp(frame, positions + 3, 3 * sizeof(float)) == 0,
+                "channel locates the final position key");
     channel->Release();
     directory->Release();
 }
@@ -247,7 +274,8 @@ int main(int argc, char** argv)
     file->Release();
     check_utf_paths(manager, temp, file_desc);
     file_desc.Path = temp;
-    check_animation_channel(manager, file_desc);
+    check_animation_channel(manager, file_desc, false);
+    check_animation_channel(manager, file_desc, true);
     std::filesystem::remove_all(temp);
 
     if (argc == 3)

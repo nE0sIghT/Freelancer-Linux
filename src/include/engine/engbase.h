@@ -282,12 +282,19 @@ struct IChannelOwner
     virtual int DACOM_API Apply(float* Sampled, unsigned long ChannelKey, void* BindDesc,
                                 float Time) = 0; // +0x00
 };
+// The runtime key points into the archetype's frame data.
+struct FChannelEventKey
+{
+    float Time;
+    const unsigned char* Data;
+};
+
 // Keys an event channel (archetype flags 8) crossed in one tick: FUN_0661b120 fills at most
 // 0x40 {time, value} pairs, FUN_0661b420 copies them here with the count behind them
 // (0661b4eb..0661b50a, frame +0xA0 .. +0x2A0).
 struct FChannelKeyBatch
 {
-    float Keys[0x40][2];
+    FChannelEventKey Keys[0x40];
     unsigned long Count;
 };
 // Key batches and loop transforms borrow context from the bind descriptor.
@@ -402,9 +409,9 @@ struct IChannelArchetype : IDAComponent
                                             const unsigned char** OutHi, float* TimeLo,
                                             float* TimeHi, float* Alpha) = 0;           // 7
     virtual GENRESULT DACOM_API GetFrame(unsigned char bLast, const unsigned char** Out) = 0; // 8
-    virtual GENRESULT DACOM_API CollectRange(float Time0, float Time1, float* OutKeys,
+    virtual GENRESULT DACOM_API CollectRange(float Time0, float Time1, FChannelEventKey* OutKeys,
                                                 unsigned long Capacity, unsigned long* Count) = 0; // 9
-    virtual GENRESULT DACOM_API CollectAt(float Time, float* OutKeys, unsigned long Capacity,
+    virtual GENRESULT DACOM_API CollectAt(float Time, FChannelEventKey* OutKeys, unsigned long Capacity,
                                              unsigned long* Count) = 0;                // 10
 };
 
