@@ -68,6 +68,12 @@ int main(int argc, char** argv)
     checkListPacket(2, 0x3d, cargoUpdate, sizeof(cargoUpdate));
     const unsigned char collisionGroups[] = {0x36, 3, 1, 0, 0x34, 0x12, 0, 0, 0x40, 0x3f};
     checkListPacket(3, 0x36, collisionGroups, sizeof(collisionGroups));
+    const unsigned char missionObjectives[] = {
+        0x35, 2, 44, 0, 0, 0, 2, 0, 0, 0, 5, 0, 0, 0,
+        2, 0, 0, 0, 'A', 0, 2, 0, 0, 0, 'B', 0,
+        1, 2, 0, 0, 0, 'C', 0, 2, 2, 0, 0, 0, 'D', 0
+    };
+    checkListPacket(2, 0x35, missionObjectives, sizeof(missionObjectives));
 
     FPacketBase* save = nullptr;
     FPacketBase* incomingSave = nullptr;

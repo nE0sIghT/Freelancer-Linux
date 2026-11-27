@@ -1099,29 +1099,21 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_GFUPDATECHAR) == sizeof(FRpcServerB
 // FLPACKET_SERVER_CREATELOOT -- id 0x20028, registered at 06d9bfa5.
 // Factory FUN_06d9d100: operator new(0x34) + ctor FUN_06d9d140. Vtable .rdata:06db50ac =
 // { 06d9d1d0, 06d928c0, 06d92d20, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_SERVER_CREATELOOT : public FPacketBase {
+using FRpcServerCreateLootPacket = FRpcValuePacket<FPayloadServerCreateLoot,
+    RpcEncodeServerCreateLoot, RpcDecodeServerCreateLoot>;
+
+class FPacket_FLPACKET_SERVER_CREATELOOT : public FRpcServerCreateLootPacket {
 public:
-    FPacket_FLPACKET_SERVER_CREATELOOT() : FPacketBase(0x20028u) {
-        RpcPacketStoreField(this, 0x20u, 4, 0u);   // 06d9d17f
-        RpcPacketStoreField(this, 0x24u, 1, 0u);   // 06d9d182
-        RpcPacketBuildListSentinel(this, 0x28u, 0x50u);   // 06d9d19c operator new(0x50), Head
+    FPacket_FLPACKET_SERVER_CREATELOOT() : FRpcServerCreateLootPacket(0x20028u) {
+        Body = {};
+        RpcPacketLootListInit(this);
     }
-    // FUN_06d9d1f0
+
     ~FPacket_FLPACKET_SERVER_CREATELOOT() override {
-        // 06d9d1f5..06d9d238: the list at +0x28 (Head +0x2c, Size +0x30).
-        RpcPacketDestroyEmbeddedList(this, 0x28u);
+        RpcPacketLootListRelease(this);
     }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06d928c0
-        return RpcEncodeServerCreateLoot(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06d92d20
-        return RpcDecodeServerCreateLoot(*this, Buffer, Size, OutLength);
-    }
-    unsigned char Body[0x14];   // +0x20
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_CREATELOOT) == 0x34u, "FLPACKET_SERVER_CREATELOOT is operator new(0x34)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_CREATELOOT) == sizeof(FRpcServerCreateLootPacket));
 
 // FLPACKET_SERVER_SETREPUTATION -- id 0x20029, registered at 06d9bfbb.
 // Factory FUN_06d9d250: operator new(0x68) + ctor FUN_06d9d290. Vtable .rdata:06db3d50 =
@@ -1501,49 +1493,37 @@ static_assert(sizeof(FPacket_FLPACKET_SERVER_MARKOBJ) == sizeof(FRpcDwordBytePac
 // FLPACKET_SERVER_SETMISSIONOBJECTIVES -- id 0x20035, registered at 06d9c131.
 // Factory FUN_06d9da00: operator new(0x48) + ctor FUN_06d9da40. Vtable .rdata:06db3c90 =
 // { 06d8fbf0, 06d8fc90, 06d8ffd0, no-op dump (ICF'd onto IServerImpl::GetServerStats) }.
-class FPacket_FLPACKET_SERVER_SETMISSIONOBJECTIVES : public FPacketBase {
+using FRpcServerSetMissionObjectivesPacket = FRpcValuePacket<FPayloadServerSetMissionObjectives,
+    RpcEncodeServerSetMissionObjectives, RpcDecodeServerSetMissionObjectives>;
+
+class FPacket_FLPACKET_SERVER_SETMISSIONOBJECTIVES : public FRpcServerSetMissionObjectivesPacket {
 public:
-    FPacket_FLPACKET_SERVER_SETMISSIONOBJECTIVES() : FPacketBase(0x20035u) {
-        RpcPacketStoreField(this, 0x28u, 4, 0u);   // 06d9da7f
-        RpcPacketStoreField(this, 0x2cu, 4, 0u);   // 06d9da82
-        RpcPacketStoreField(this, 0x30u, 4, 0u);   // 06d9da85
-        RpcPacketStoreField(this, 0x34u, 4, 0u);   // 06d9da88
-        RpcPacketStoreField(this, 0x38u, 4, 0u);   // 06d9da8f
-        RpcPacketBuildListSentinel(this, 0x3cu, 0x0cu);   // 06d9daad operator new(0xc), Head
+    FPacket_FLPACKET_SERVER_SETMISSIONOBJECTIVES() : FRpcServerSetMissionObjectivesPacket(0x20035u) {
+        Body = {};
+        auto* Sentinel = new FRpcMissionObjectiveNode{};
+        Sentinel->Next = Sentinel;
+        Sentinel->Prev = Sentinel;
+        Body.Objectives.Head = Sentinel;
     }
-    // FUN_06d8fb00
+
     ~FPacket_FLPACKET_SERVER_SETMISSIONOBJECTIVES() override {
-        // 06d8fb28..06d8fb65: every record, then its text block before the record itself.
-        FRpcPacketListNode* Sentinel = RpcPacketField<FRpcPacketListNode*>(this, 0x40u);
-        for (FRpcPacketListNode* Node = Sentinel->Next; Node != Sentinel; Node = Node->Next) {
-            unsigned char* Record = static_cast<unsigned char*>(Node->Value);
-            if (Record != nullptr) {                                   // 06d8fb43
-                void* Text = *reinterpret_cast<void**>(Record + 0x08);  // 06d8fb47
-                if (Text != nullptr) {
-                    ::operator delete(Text);                           // 06d8fb4f
-                }
-                ::operator delete(Record);                             // 06d8fb58
+        auto* Sentinel = Body.Objectives.Head;
+        auto* Node = Sentinel->Next;
+        while (Node != Sentinel) {
+            auto* Next = Node->Next;
+            if (Node->Value != nullptr) {
+                ::operator delete(Node->Value->TextBuffer);
+                ::operator delete(Node->Value);
             }
+            ::operator delete(Node);
+            Node = Next;
         }
-        RpcPacketDestroyEmbeddedList(this, 0x3cu);   // 06d8fb67..06d8fb97, FUN_06d901f0
-        if (RpcPacketField<void*>(this, 0x34u) != nullptr) {   // 06d8fb9a..06d8fba6
-            ::operator delete(RpcPacketField<void*>(this, 0x34u));
-        }
-        if (RpcPacketField<void*>(this, 0x2cu) != nullptr) {   // 06d8fbae..06d8fbb6
-            ::operator delete(RpcPacketField<void*>(this, 0x2cu));
-        }
+        delete Sentinel;
+        ::operator delete(Body.TextBBuffer);
+        ::operator delete(Body.TextABuffer);
     }
-    unsigned int Encode(unsigned char** BufferHolder, unsigned int Capacity,
-                        unsigned int* OutLength) override {   // 06d8fc90
-        return RpcEncodeServerSetMissionObjectives(*this, BufferHolder, Capacity, OutLength);
-    }
-    unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
-                        unsigned int* OutLength) override {   // 06d8ffd0
-        return RpcDecodeServerSetMissionObjectives(*this, Buffer, Size, OutLength);
-    }
-    unsigned char Body[0x28];   // +0x20
 };
-static_assert(sizeof(FPacket_FLPACKET_SERVER_SETMISSIONOBJECTIVES) == 0x48u, "FLPACKET_SERVER_SETMISSIONOBJECTIVES is operator new(0x48)");
+static_assert(sizeof(FPacket_FLPACKET_SERVER_SETMISSIONOBJECTIVES) == sizeof(FRpcServerSetMissionObjectivesPacket));
 
 // FLPACKET_SERVER_REPLACEMISSIONOBJECTIVE -- id 0x20034, registered at 06d9c147.
 // Factory FUN_06d9d740: operator new(0x30) + ctor FUN_06d9d780. Vtable .rdata:06db512c =

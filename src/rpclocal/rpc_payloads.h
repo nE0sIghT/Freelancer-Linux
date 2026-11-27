@@ -1046,7 +1046,7 @@ struct FRpcLootWireNode {
     FRpcLootWireNode* Prev;         // +0x04
     FRpcLootWireRecord Value;       // +0x08
 };
-static_assert(sizeof(FRpcLootWireNode) == 0x50, "retail loot list node is operator new(0x50)");
+static_assert(sizeof(FRpcLootWireNode) == (sizeof(void*) == 4 ? 0x50 : 0x58));
 
 struct FRpcLootWireList {
     unsigned char Allocator;        // +0x00
@@ -1054,7 +1054,7 @@ struct FRpcLootWireList {
     FRpcLootWireNode* Head;         // +0x04
     unsigned int Size;              // +0x08
 };
-static_assert(sizeof(FRpcLootWireList) == 0x0c, "retail std::list header is 0x0c");
+static_assert(sizeof(FRpcLootWireList) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
 struct FPayloadServerCreateLoot {
     unsigned int Field_0x00;        // +0x00 <- argument+0x00 (06d8ab03/06d8ab09)
@@ -1062,7 +1062,7 @@ struct FPayloadServerCreateLoot {
     unsigned char Pad_0x05[3];      // +0x05
     FRpcLootWireList Items;         // +0x08
 };
-static_assert(sizeof(FPayloadServerCreateLoot) == 0x14, "CREATELOOT payload 0x14");
+static_assert(sizeof(FPayloadServerCreateLoot) == (sizeof(void*) == 4 ? 0x14 : 0x20));
 
 // The argument struct behind IClient::SendServerCreateLoot is Server.dll's
 // FServerCreateLootRequest (server_createinfo.h; the private FServerCreateLootInfo was
@@ -1374,16 +1374,14 @@ struct FRpcMissionObjectiveRecord {
     unsigned int TextSize;          // +0x04  06d8b1a0
     void* TextBuffer;               // +0x08  06d8b1b2
 };
-static_assert(sizeof(FRpcMissionObjectiveRecord) == 0x0c,
-              "per-objective record is operator new(0xc)");
+static_assert(sizeof(FRpcMissionObjectiveRecord) == (sizeof(void*) == 4 ? 0xc : 0x10));
 
 struct FRpcMissionObjectiveNode {
     FRpcMissionObjectiveNode* Next; // +0x00
     FRpcMissionObjectiveNode* Prev; // +0x04
     FRpcMissionObjectiveRecord* Value;  // +0x08  again a POINTER, not an inline value
 };
-static_assert(sizeof(FRpcMissionObjectiveNode) == 0x0c,
-              "retail objective list node is operator new(0xc)");
+static_assert(sizeof(FRpcMissionObjectiveNode) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
 struct FRpcMissionObjectiveList {
     unsigned char Allocator;        // +0x00
@@ -1391,8 +1389,7 @@ struct FRpcMissionObjectiveList {
     FRpcMissionObjectiveNode* Head; // +0x04
     unsigned int Size;              // +0x08
 };
-static_assert(sizeof(FRpcMissionObjectiveList) == 0x0c,
-              "retail std::list header is 0x0c: allocator, head, size");
+static_assert(sizeof(FRpcMissionObjectiveList) == (sizeof(void*) == 4 ? 0xc : 0x18));
 
 struct FPayloadServerSetMissionObjectives {
     unsigned int Field_0x00;        // +0x00  06d8b04b <- arg+0x00
@@ -1406,8 +1403,7 @@ struct FPayloadServerSetMissionObjectives {
                                     //        with the list size at packet+0x44
     FRpcMissionObjectiveList Objectives;  // +0x1c  packet+0x3c..+0x47
 };
-static_assert(sizeof(FPayloadServerSetMissionObjectives) == 0x28,
-              "SETMISSIONOBJECTIVES payload 0x28");
+static_assert(sizeof(FPayloadServerSetMissionObjectives) == (sizeof(void*) == 4 ? 0x28 : 0x48));
 
 // FServerMissionObjectiveEntry / FServerSetMissionObjectivesInfo (the slot 72
 // argument) moved to src/include/rpc_iclient_args.h: Server.dll builds them
