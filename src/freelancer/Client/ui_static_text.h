@@ -37,6 +37,6 @@ public:
     float LocalHeight;              // +0xf0 -- payload +0x04
 };
 
-static_assert(sizeof(UiStaticText) == 0xf4, "retail UIStaticText is 0xf4 bytes");
-static_assert(offsetof(UiStaticText, LocalWidth) == 0xec, "UIStaticText +0xec");
-static_assert(offsetof(UiStaticText, LocalHeight) == 0xf0, "UIStaticText +0xf0");
+static_assert(sizeof(UiStaticText) == (sizeof(void*) == 4 ? 0xf4 : 0x148), "retail UIStaticText is 0xf4 bytes");
+static_assert(offsetof(UiStaticText, LocalWidth) == (sizeof(void*) == 4 ? 0xec : 0x13c), "UIStaticText +0xec");
+static_assert(offsetof(UiStaticText, LocalHeight) == (sizeof(void*) == 4 ? 0xf0 : 0x140), "UIStaticText +0xf0");

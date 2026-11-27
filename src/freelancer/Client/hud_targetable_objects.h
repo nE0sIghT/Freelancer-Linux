@@ -111,7 +111,7 @@ struct FCameraRayHit
     float Distance;             // +0x14 |Point - camera position|
 };
 
-static_assert(sizeof(FCameraRayHit) == 0x18, "FUN_0051dd20 result is 0x18 bytes");
+static_assert(sizeof(FCameraRayHit) == (sizeof(void*) == 4 ? 0x18 : 0x20), "FUN_0051dd20 result is 0x18 bytes");
 
 // FUN_0051ddd0 (cdecl, returns Out) -- cast a ray from the camera's position to *To through the
 // active system (PhySys::FindRayCollisions, at most 8 hits) and keep the first hit whose object

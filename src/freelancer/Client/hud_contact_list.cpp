@@ -120,14 +120,9 @@ namespace
     float const kNameRowOffset = 0.015f;            // DAT_005d1f04
     float const kIconRowTop = 0.00100000016f;       // DAT_005d7b90 (0x3a831270)
 
-    // Watchable is IObjRW's third base, at +8 (retail spells `obj ? obj + 8 : 0` out).
     Watchable const* WatchableOf(IObjRW* Obj)
     {
-        if (Obj == nullptr)
-        {
-            return nullptr;
-        }
-        return reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char const*>(Obj) + 8);
+        return static_cast<Watchable const*>(Obj);
     }
 
     // The chain retail inlines on the player object: IObjRW + 0xc (the IObjInspectImpl CBase),
@@ -179,40 +174,14 @@ namespace
         return Arch != nullptr && Arch->bNomad;
     }
 
-    // CShip +0x1b4 -- the player group id (the PhySys::Controller tail slot the port keeps
-    // opaque). Retail reads it with no test of the ship pointer: a null ship faults on
-    // [0 + 0x1b4], as it does here.
-    unsigned ShipGroupId(CObject const* Ship)
+    int OtherPlayerKind(CShip const* Ship)
     {
-        unsigned Value = 0;
-        memcpy(&Value, reinterpret_cast<unsigned char const*>(Ship) + 0x1b4, sizeof(Value));
-        return Value;
-    }
-
-    // The player ship through the inline chain (0x004d401a..0x004d403b, 0x004d02a4..,
-    // 0x004d095f..): a non-ship gives null, which the caller then reads +0x1b4 of.
-    CObject const* PlayerShipForGroup(IObjRW* Player)
-    {
-        CObject* const Object = InlineCObjectOf(Player);
-        if (Object == nullptr || !IsClass(Object, 0x503u))
+        if (Ship->GroupId != 0)
         {
-            return nullptr;
-        }
-        return Object;
-    }
-
-    // The same-group test every "other player" row makes: kind 0xf when Ship is in a group
-    // (+0x1b4 != 0) and the player ship's group is the same, 0xe otherwise.
-    int OtherPlayerKind(CObject const* Ship)
-    {
-        unsigned const Group = ShipGroupId(Ship);
-        if (Group != 0)
-        {
-            IObjRW* const Player = static_cast<IObjRW*>(GetPlayerObjRW()); // FUN_0054baf0
-            if (Player != nullptr && ShipGroupId(PlayerShipForGroup(Player)) == Group)
-            {
+            auto* const Player = static_cast<IObjRW*>(GetPlayerObjRW());
+            auto const* const PlayerShip = AsShip(InlineCObjectOf(Player));
+            if (PlayerShip != nullptr && PlayerShip->GroupId == Ship->GroupId)
                 return 0xf;
-            }
         }
         return 0xe;
     }
@@ -553,10 +522,10 @@ IObjRW* FHudContactEntry::Object() const
 // HUD_ContactList
 // -------------------------------------------------------------------------------------------
 
-static_assert(offsetof(HUD_ContactList, Tiles) == 0x368, "HUD_ContactList +0x368 tiles");
-static_assert(offsetof(HUD_ContactList, Icons) == 0x3ac, "HUD_ContactList +0x3ac icons");
-static_assert(offsetof(HUD_ContactList, Scroll) == 0x40c, "HUD_ContactList +0x40c scroll");
-static_assert(sizeof(FHudContactEntry) == 0x1c, "retail contact entry is 0x1c bytes");
+static_assert(offsetof(HUD_ContactList, Tiles) == (sizeof(void*) == 4 ? 0x368 : 0x3c0), "HUD_ContactList +0x368 tiles");
+static_assert(offsetof(HUD_ContactList, Icons) == (sizeof(void*) == 4 ? 0x3ac : 0x448), "HUD_ContactList +0x3ac icons");
+static_assert(offsetof(HUD_ContactList, Scroll) == (sizeof(void*) == 4 ? 0x40c : 0x508), "HUD_ContactList +0x40c scroll");
+static_assert(sizeof(FHudContactEntry) == (sizeof(void*) == 4 ? 0x1c : 0x28), "retail contact entry is 0x1c bytes");
 
 HUD_ContactList::HUD_ContactList(INI_Reader& /*Reader*/)
 {

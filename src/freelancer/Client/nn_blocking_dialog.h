@@ -46,9 +46,9 @@ public:
     unsigned char Pad32d[3];       // +0x32d
 };
 
-static_assert(sizeof(BlockingDialog) == 0x330,
+static_assert(sizeof(BlockingDialog) == (sizeof(void*) == 4 ? 0x330 : 0x368),
               "retail BlockingDialog is 0x330 bytes (operator_new 004747d8)");
-static_assert(offsetof(BlockingDialog, bCursorDrawFlag) == 0x32c, "BlockingDialog +0x32c");
+static_assert(offsetof(BlockingDialog, bCursorDrawFlag) == (sizeof(void*) == 4 ? 0x32c : 0x364), "BlockingDialog +0x32c");
 
 // FUN_00474520 (cdecl) -- unless one is registered, build a BlockingDialog, send it SetProperty
 // 0x42 with {0,0,0} (WinControl's switch ignores 0x42) and capture the mouse.

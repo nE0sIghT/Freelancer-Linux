@@ -35,7 +35,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static_assert(sizeof(HUD_Waypoint) == 0x390, "retail HUD_Waypoint is 0x390 bytes");
+static_assert(sizeof(HUD_Waypoint) == (sizeof(void*) == 4 ? 0x390 : 0x3f0), "retail HUD_Waypoint is 0x390 bytes");
 
 namespace
 {

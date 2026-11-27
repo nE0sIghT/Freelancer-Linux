@@ -69,9 +69,9 @@ static_assert(offsetof(FCommWindow, FlyTime) == 0x48, "comm window +0x48 fly_tim
 static_assert(offsetof(FCommWindow, bOpenRequest) == 0x4c, "comm window +0x4c open request");
 static_assert(offsetof(FCommWindow, bStatic) == 0x4e, "comm window +0x4e static");
 static_assert(offsetof(FCommWindow, Corner) == 0x50, "comm window +0x50 corner holder");
-static_assert(offsetof(FCommWindow, CornerXform) == 0x78, "comm window +0x78 corner transforms");
-static_assert(sizeof(FCommWindow) == 0x138, "retail comm window is 0x138 bytes");
-static_assert(sizeof(FCommSlot) == 0x10, "retail comm slot is 0x10 bytes");
+static_assert(offsetof(FCommWindow, CornerXform) == (sizeof(void*) == 4 ? 0x78 : 0x90), "comm window +0x78 corner transforms");
+static_assert(sizeof(FCommWindow) == (sizeof(void*) == 4 ? 0x138 : 0x150), "retail comm window is 0x138 bytes");
+static_assert(sizeof(FCommSlot) == (sizeof(void*) == 4 ? 0x10 : 0x18), "retail comm slot is 0x10 bytes");
 static_assert(sizeof(FCommInbox) == 0x984, "retail comm inbox is 0x984 bytes");
 // FCommVoice / FCommChannel / HUD_Receiver carry a std::vector where retail has VC6's
 // four-dword vector plus an iterator (no retail ABI, AGENTS.md), so their sizes are the port's.

@@ -25,8 +25,8 @@
 #include <math.h>
 #include <string.h>
 
-static_assert(sizeof(FHudDamageIndicatorPart) == 0x2c, "retail damage-indicator part is 0x2c");
-static_assert(sizeof(HUD_DamageIndicator) == 0x414, "retail HUD_DamageIndicator is 0x414 bytes");
+static_assert(sizeof(FHudDamageIndicatorPart) == (sizeof(void*) == 4 ? 0x2c : 0x48), "retail damage-indicator part is 0x2c");
+static_assert(sizeof(HUD_DamageIndicator) == (sizeof(void*) == 4 ? 0x414 : 0x4d8), "retail HUD_DamageIndicator is 0x414 bytes");
 
 namespace
 {

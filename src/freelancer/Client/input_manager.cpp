@@ -50,7 +50,7 @@
 #pragma comment(lib, "dinput8.lib")
 #pragma comment(lib, "dxguid.lib")
 
-static_assert(sizeof(DIDEVICEOBJECTDATA) == 0x14, "FUN_0041fa10 walks 0x14-byte records");
+static_assert(sizeof(DIDEVICEOBJECTDATA) == (sizeof(void*) == 4 ? 0x14 : 0x18), "FUN_0041fa10 walks 0x14-byte records");
 static_assert(sizeof(DIMOUSESTATE2) == 0x14, "FUN_0041fd90 reads 0x14 bytes into +0x2c");
 
 namespace
@@ -168,7 +168,7 @@ namespace
         float Fps;              // +0x68 "anim" [2]
         TString<32> AnimName;   // +0x6c "anim" [0] -- a printf format taking the frame
     };
-    static_assert(sizeof(FMouseCursor) == 0x90, "FUN_0041df30 allocates 0x90 bytes");
+    static_assert(sizeof(FMouseCursor) == (sizeof(void*) == 4 ? 0x90 : 0x98), "FUN_0041df30 allocates 0x90 bytes");
 
     // FUN_0041e550. Fps (+0x68) is not written by retail; operator new leaves it as it finds it.
     // The port zeroes it -- it is read only after "anim" has stored it (FUN_0041dae0 tests
@@ -877,17 +877,14 @@ namespace
             if (!bHasNickname)
                 continue;
 
-            char const* const Nickname = Reader.get_value_string(0);
-            FMouseCursor* const Cursor = static_cast<FMouseCursor*>(operator new(0x90));
-            CursorConstruct(Cursor);
-            Cursor->Name = Nickname; // FUN_00420750
+            if (G_CursorCount >= kMaxCursors)
+                continue;
 
-            // 0x0041e099: past 0x14 cursors the record is still filled but never stored.
-            if (G_CursorCount < kMaxCursors)
-            {
-                G_Cursors[G_CursorCount] = Cursor;
-                ++G_CursorCount;
-            }
+            char const* const Nickname = Reader.get_value_string(0);
+            auto* const Cursor = new FMouseCursor;
+            CursorConstruct(Cursor);
+            Cursor->Name = Nickname;
+            G_Cursors[G_CursorCount++] = Cursor;
 
             if (!Reader.read_value())
                 continue;
@@ -1153,7 +1150,7 @@ void MouseShutdown()
     unsigned Index = 0;
     for (; Index < G_CursorCount; ++Index)
     {
-        operator delete(G_Cursors[Index]);
+        delete G_Cursors[Index];
         G_Cursors[Index] = nullptr;
     }
     G_CursorCount = 0;

@@ -22,7 +22,7 @@
 #include <stdint.h>
 #include <wchar.h>
 
-static_assert(sizeof(HUD_CruiseProgress) == 0x36c + sizeof(wchar_t) * 0x60, "cruise progress host layout follows its native caption buffers");
+static_assert(sizeof(HUD_CruiseProgress) == (sizeof(void*) == 4 ? 0x36c + sizeof(wchar_t) * 0x60 : 0x548), "cruise progress host layout follows its native caption buffers");
 
 HUD_CruiseProgress::HUD_CruiseProgress(INI_Reader& /*Reader*/)
     : CruiseProgressText(nullptr)

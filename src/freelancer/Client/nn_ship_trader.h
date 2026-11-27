@@ -112,21 +112,16 @@ private:
     // The close sequence of KeyEvent, SetProperty 0x26 / 0x27 / 0x4e and OnEvent: the NavBar
     // (FUN_004424f0(0), FUN_00442850), FUN_0043d2a0 on every child, slot 10, scalar deleting dtor.
     void Close();
-    // Retail indexes the row arrays with Selected == -2 in SelectRow (0x004b8f29, 0x004b8f5b,
-    // 0x004b904f) and so reads the dwords 8 bytes before the array. The layout is retail's
-    // (static_asserts below), so this reads the same fields.
-    int RowDword(size_t ArrayOffset, int Index) const;
-
     NnShipTrader(NnShipTrader const&) = delete;
     NnShipTrader& operator=(NnShipTrader const&) = delete;
 };
 
-static_assert(sizeof(NnShipTrader) == 0x448, "retail NN_ShipTrader is 0x448 bytes (operator_new 0x004b9738)");
-static_assert(offsetof(NnShipTrader, CancelButton) == 0x330, "NN_ShipTrader +0x330");
-static_assert(offsetof(NnShipTrader, ShipView) == 0x370, "NN_ShipTrader +0x370");
-static_assert(offsetof(NnShipTrader, PlayerWorth) == 0x3a4, "NN_ShipTrader +0x3a4");
-static_assert(offsetof(NnShipTrader, RowCount) == 0x3cc, "NN_ShipTrader +0x3cc");
-static_assert(offsetof(NnShipTrader, bDragStart) == 0x3e4, "NN_ShipTrader +0x3e4");
-static_assert(offsetof(NnShipTrader, BaseFeeling) == 0x3f8, "NN_ShipTrader +0x3f8");
-static_assert(offsetof(NnShipTrader, RankLevel) == 0x420, "NN_ShipTrader +0x420");
-static_assert(offsetof(NnShipTrader, RowClassTexts) == 0x43c, "NN_ShipTrader +0x43c");
+static_assert(sizeof(NnShipTrader) == (sizeof(void*) == 4 ? 0x448 : 0x530), "retail NN_ShipTrader is 0x448 bytes (operator_new 0x004b9738)");
+static_assert(offsetof(NnShipTrader, CancelButton) == (sizeof(void*) == 4 ? 0x330 : 0x370), "NN_ShipTrader +0x330");
+static_assert(offsetof(NnShipTrader, ShipView) == (sizeof(void*) == 4 ? 0x370 : 0x3f0), "NN_ShipTrader +0x370");
+static_assert(offsetof(NnShipTrader, PlayerWorth) == (sizeof(void*) == 4 ? 0x3a4 : 0x458), "NN_ShipTrader +0x3a4");
+static_assert(offsetof(NnShipTrader, RowCount) == (sizeof(void*) == 4 ? 0x3cc : 0x48c), "NN_ShipTrader +0x3cc");
+static_assert(offsetof(NnShipTrader, bDragStart) == (sizeof(void*) == 4 ? 0x3e4 : 0x4b0), "NN_ShipTrader +0x3e4");
+static_assert(offsetof(NnShipTrader, BaseFeeling) == (sizeof(void*) == 4 ? 0x3f8 : 0x4c4), "NN_ShipTrader +0x3f8");
+static_assert(offsetof(NnShipTrader, RankLevel) == (sizeof(void*) == 4 ? 0x420 : 0x4ec), "NN_ShipTrader +0x420");
+static_assert(offsetof(NnShipTrader, RowClassTexts) == (sizeof(void*) == 4 ? 0x43c : 0x518), "NN_ShipTrader +0x43c");

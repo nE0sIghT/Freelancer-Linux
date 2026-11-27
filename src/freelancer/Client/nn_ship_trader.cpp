@@ -95,14 +95,6 @@ NnShipTrader::~NnShipTrader()
     // WinControl destructors, which C++ runs in that order.
 }
 
-int NnShipTrader::RowDword(size_t ArrayOffset, int Index) const
-{
-    int Value = 0;
-    unsigned char const* const Bytes = reinterpret_cast<unsigned char const*>(this);
-    memcpy(&Value, Bytes + ArrayOffset + static_cast<ptrdiff_t>(Index) * 4, sizeof(Value));
-    return Value;
-}
-
 void NnShipTrader::Close()
 {
     // e.g. 0x004b8883..0x004b8890: FUN_0043d2a0 on every child (the next sibling read first),
@@ -778,7 +770,9 @@ bool NnShipTrader::OnEvent(unsigned MsgId)
 
 void NnShipTrader::SelectRow(int Row)
 {
-    // FUN_004b8a00 (RET 4).
+    // FUN_004b8a00 (RET 4). -2 selects the current ship.
+    if (Row != -2 && (Row < 0 || Row >= RowCount))
+        return;
     Selected = Row;
 
     // 004b8a27..004b8a7e: the rows' frames checked (property 0xc) only for Row.
@@ -883,16 +877,22 @@ void NnShipTrader::SelectRow(int Row)
         ShipView->SetDragYpr(Ypr);   // FUN_00585070
     }
 
-    // 004b8f23..004b90d5: why the row cannot be bought, or the buy controls. Retail indexes the
-    // row arrays with Selected even when it is -2 (the dwords 8 bytes before each array); the
-    // -2 case hides everything again below.
-    int const Status = RowDword(offsetof(NnShipTrader, RowStatus), Selected);
+    // The current ship is displayed but cannot be purchased.
+    if (Selected == -2)
+    {
+        BuyButton->SetProperty(1, 1, 0);
+        BuyText->SetProperty(1, 1, 0);
+        ErrorHelp->SetProperty(1, 1, 0);
+        return;
+    }
+
+    int const Status = RowStatus[Selected];
     if (Status == 1)
     {
         // 004b8f39..004b8f7e: ids 0x61b with the required rank level.
         GetIdsStringWWithRawFallback(0x61b, G_NnTextScratchA, G_NnTextScratchCapacity); // FUN_004347e0
         swprintf(G_NnTextScratchB, 0x1000, G_NnTextScratchA,
-                 RowDword(offsetof(NnShipTrader, RowRequiredLevels), Selected));
+                 RowRequiredLevels[Selected]);
         ErrorHelp->SetProperty(0x1d, PointerArg(G_NnTextScratchB), 0);
         ErrorHelp->SetProperty(1, 0, 0);
         BuyButton->SetProperty(1, 1, 0);
@@ -906,7 +906,7 @@ void NnShipTrader::SelectRow(int Row)
         BuyButton->SetProperty(1, 1, 0);
         BuyText->SetProperty(1, 1, 0);
     }
-    else if (RowDword(offsetof(NnShipTrader, RowPrices), Selected) > PlayerWorth)
+    else if (RowPrices[Selected] > PlayerWorth)
     {
         // 004b904f..004b90ab: too expensive (ids 0x49a).
         ErrorHelp->SetProperty(0x1e, 0x49a, 0);
@@ -920,13 +920,5 @@ void NnShipTrader::SelectRow(int Row)
         ErrorHelp->SetProperty(1, 1, 0);
         BuyButton->SetProperty(1, 0, 0);
         BuyText->SetProperty(1, 0, 0);
-    }
-
-    // 004b90db..004b9119: the current ship cannot be bought.
-    if (Selected == -2)
-    {
-        BuyButton->SetProperty(1, 1, 0);
-        BuyText->SetProperty(1, 1, 0);
-        ErrorHelp->SetProperty(1, 1, 0);
     }
 }
