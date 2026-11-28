@@ -392,7 +392,7 @@ void select_packs(GtkButton*, gpointer opaque) {
     if (game.parent_path().filename() == "languages") game = game.parent_path().parent_path();
     auto* dialog = gtk_dialog_new_with_buttons("HD components", GTK_WINDOW(app.window),
         GTK_DIALOG_MODAL, "Cancel", GTK_RESPONSE_CANCEL, "Apply", GTK_RESPONSE_ACCEPT, nullptr);
-    gtk_window_set_default_size(GTK_WINDOW(dialog), 560, 360);
+    gtk_window_set_default_size(GTK_WINDOW(dialog), 560, -1);
     gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
     auto* content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
     gtk_container_set_border_width(GTK_CONTAINER(content), 16);
@@ -401,10 +401,8 @@ void select_packs(GtkButton*, gpointer opaque) {
     auto* description = gtk_label_new("Checked components will be installed. Uncheck a component to restore original files.");
     gtk_label_set_line_wrap(GTK_LABEL(description), TRUE);
     gtk_box_pack_start(GTK_BOX(content), description, FALSE, FALSE, 8);
-    auto* scroll = gtk_scrolled_window_new(nullptr, nullptr);
-    gtk_box_pack_start(GTK_BOX(content), scroll, TRUE, TRUE, 0);
     auto* list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
-    gtk_container_add(GTK_CONTAINER(scroll), list);
+    gtk_box_pack_start(GTK_BOX(content), list, FALSE, FALSE, 0);
     gsize count = 0;
     gchar** groups = g_key_file_get_groups(index, &count);
     struct Choice { std::string id; GtkWidget* toggle; bool installed; };
