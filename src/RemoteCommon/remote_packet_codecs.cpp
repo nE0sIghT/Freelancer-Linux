@@ -5,11 +5,13 @@
 // Author: Giperion.
 
 #include "portable_rpc_quantization.h"
+#include "portable_utf16.h"
 #include "rpc_packet_codec.h"
 #include "common_misc.h" // SinglePlayer selects retail's two FIREWEAPON formats.
 #include "common_net.h" // PLAYER_TRADE counts its trailer by IsMPServer direction.
 #include "common_text.h" // Canonical FmtStr::Val size calculation.
 
+#include <algorithm>
 #include <cfloat>
 #include <cwchar>
 #include <cstdio>
@@ -931,22 +933,23 @@ unsigned int FRpcCharacterIdPacketBase::Decode(const unsigned char* Buffer,
 
 // These string helpers return an error without writing MarshalError. Their
 // strict capacity comparison and delayed pointer commit differ from scalar IO.
-static unsigned int RpcEncodeWideString(FPacketBase& Packet, const wchar_t* Value) {
+static unsigned int RpcEncodeWideString(FPacketBase& Packet, std::wstring_view Value) {
     unsigned char* Destination = reinterpret_cast<unsigned char*>(Packet.MarshalPtr);
     Packet.MarshalCursor += 2u;
     if (Packet.MarshalCursor >= Packet.MarshalLimit) return 0x16u;
-    const unsigned short Length = static_cast<unsigned short>(std::wcslen(Value));
+    const auto Units = PortableUtf16::Encode(Value);
+    const unsigned short Length = static_cast<unsigned short>(Units.size());
     std::memcpy(Destination, &Length, 2u);
     const unsigned int ByteCount = static_cast<unsigned int>(Length) * 2u;
     Packet.MarshalCursor += ByteCount;
     Destination += 2u;
     if (Packet.MarshalCursor >= Packet.MarshalLimit) return 0x16u;
-    std::memcpy(Destination, Value, ByteCount);
+    PortableUtf16::WriteLE(Destination, std::u16string_view(Units).substr(0, Length));
     Packet.MarshalPtr = reinterpret_cast<std::uintptr_t>(Destination + ByteCount);
     return 0;
 }
 
-static unsigned int RpcDecodeWideString(FPacketBase& Packet, wchar_t** Value) {
+static unsigned int RpcDecodeWideString(FPacketBase& Packet, std::u16string& Value) {
     const unsigned char* Source = reinterpret_cast<const unsigned char*>(Packet.MarshalPtr);
     Packet.MarshalCursor += 2u;
     if (Packet.MarshalCursor >= Packet.MarshalLimit) return 0x17u;
@@ -956,13 +959,8 @@ static unsigned int RpcDecodeWideString(FPacketBase& Packet, wchar_t** Value) {
     const unsigned int ByteCount = static_cast<unsigned int>(Length) * 2u;
     Packet.MarshalCursor += ByteCount;
     if (Packet.MarshalCursor >= Packet.MarshalLimit) return 0x17u;
-    *Value = nullptr;
     if (Length != 0) {
-        *Value = static_cast<wchar_t*>(::operator new(ByteCount + 2u, std::nothrow));
-        // Native has no OOM branch. A zero-length value instead leaves both
-        // the packet name and the moving input pointer completely untouched.
-        std::memcpy(*Value, Source, ByteCount);
-        (*Value)[Length] = L'\0';
+        Value = PortableUtf16::ReadLE(Source, Length);
         Packet.MarshalPtr = reinterpret_cast<std::uintptr_t>(Source + ByteCount);
     }
     return 0;
@@ -973,7 +971,8 @@ unsigned int FRpcCreateNewCharacterPacket::Encode(unsigned char** BufferHolder,
     // RC06b55eb0 / RS06c038b0: every failure returns 0x16 (literal or EBP).
     FRpcWireStream Stream(*this, BufferHolder, Capacity);
     Stream.PutHeader();
-    if (RpcEncodeWideString(*this, Name) != 0) return 0x16u;
+    const auto NameLength = PortableUtf16::Length(Name, std::size(Name));
+    if (RpcEncodeWideString(*this, {Name, NameLength}) != 0) return 0x16u;
     if (!Stream.Put(&Field_0x80, 4u)) return 0x16u;
     if (!Stream.Put(&Field_0x84, 4u)) return 0x16u;
     if (!Stream.Put(&Field_0x88, 4u)) return 0x16u;
@@ -984,17 +983,18 @@ unsigned int FRpcCreateNewCharacterPacket::Encode(unsigned char** BufferHolder,
 unsigned int FRpcCreateNewCharacterPacket::Decode(const unsigned char* Buffer,
     unsigned int Size, unsigned int* OutLength) {
     FRpcWireStream Stream(*this, const_cast<unsigned char*>(Buffer), Size);
-    wchar_t* Temporary;
-    if (RpcDecodeWideString(*this, &Temporary) != 0) return 0x17u;
-    if (Temporary != nullptr) {
+    std::u16string Units;
+    if (RpcDecodeWideString(*this, Units) != 0) return 0x17u;
+    if (!Units.empty()) {
 #if defined(REMOTECLIENT_EXPORTS)
-        std::wcsncpy(Name, Temporary, 24u);
-        Name[23] = L'\0';
+        constexpr auto Capacity = 24u;
 #else
-        // RS uses wcscpy, not the bounded RC operation or a synthetic 64 cap.
-        std::wcscpy(Name, Temporary);
+        constexpr auto Capacity = 64u;
 #endif
-        ::operator delete(Temporary);
+        const auto Limit = Units.find(u'\0');
+        const auto Text = PortableUtf16::Decode(
+            std::u16string_view(Units).substr(0, std::min<std::size_t>(Limit, Capacity - 1)));
+        std::wmemcpy(Name, Text.c_str(), Text.size() + 1);
     }
     if (!Stream.Get(&Field_0x80, 4u)) return MarshalError;
     if (!Stream.Get(&Field_0x84, 4u)) return MarshalError;
