@@ -2,9 +2,11 @@
 #include "portable_utf16.h"
 #include "common_goods.h"
 #include "common_iface.h"
+#include "common_misc.h"
 #include "common_server.h"
 #include "linux_port/module_loader.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -56,6 +58,52 @@ int main(int argc, char** argv)
                 "re-encode wire packet with unchanged wire bytes");
         packet->Release();
     };
+    const auto checkFireWeapon = [&](bool multiplayer, float targetY,
+                                     const unsigned char* expected, unsigned size) {
+        SetMultiPlayer(multiplayer);
+        XFireWeaponInfo fire;
+        fire.ObjectId = 0x12345678;
+        fire.TargetPos = {32.0f, targetY, -32.0f};
+        fire.Hardpoints.push_back(0x4321);
+        const FRpcArg args[] = {1, reinterpret_cast<FRpcArg>(&fire)};
+        FPacketBase* packet = nullptr;
+        require(serializer.Allocate(1, 2, &packet) == 0 && packet, "create fire packet");
+        const auto* codec = RpcFindPayloadCodec(1, 2);
+        require(codec && codec->Marshal(packet, args, 2), "marshal native fire request");
+        unsigned char storage[32]{};
+        auto* output = storage;
+        unsigned encoded = 0;
+        require(packet->Encode(&output, sizeof(storage), &encoded) == 0 &&
+                encoded == size && std::memcmp(storage, expected, size) == 0,
+                "fire request keeps the signed coordinate bytes");
+        packet->Release();
+
+        require(serializer.Allocate(1, 2, &packet) == 0 && packet, "create incoming fire packet");
+        unsigned decoded = 0;
+        require(packet->Decode(expected + 2, size - 2, &decoded) == 0 && decoded == size - 2,
+                "decode fire request");
+        const auto* firePayload = reinterpret_cast<const FPayloadCommonFireWeapon*>(packet->Payload());
+        const float decodedY = firePayload->TargetPos.y;
+        require((multiplayer ? std::abs(decodedY - targetY) < 0.25f : decodedY == targetY) &&
+                firePayload->Hardpoints.Count() == 1 && firePayload->Hardpoints.Begin[0] == 0x4321,
+                "decoded fire request retains the aim direction and hardpoint");
+        packet->Release();
+    };
+    const bool originalSinglePlayer = SinglePlayer();
+    const unsigned char fireSpUp[]{2, 1, 0x78, 0x56, 0x34, 0x12, 0, 0, 0, 0x42,
+                                  0, 0, 0, 0x45, 0, 0, 0, 0xc2, 1, 0x21, 0x43};
+    const unsigned char fireSpDown[]{2, 1, 0x78, 0x56, 0x34, 0x12, 0, 0, 0, 0x42,
+                                    0, 0, 0, 0xc5, 0, 0, 0, 0xc2, 1, 0x21, 0x43};
+    checkFireWeapon(false, 2048.0f, fireSpUp, sizeof(fireSpUp));
+    checkFireWeapon(false, -2048.0f, fireSpDown, sizeof(fireSpDown));
+    const unsigned char fireMpUp[]{2, 1, 0x78, 0x56, 0x34, 0x12, 0x59, 0x3f,
+                                  0xff, 0x1f, 0xc1, 0x21, 0x43};
+    const unsigned char fireMpDown[]{2, 1, 0x78, 0x56, 0x34, 0x12, 0x59, 0x3f,
+                                    0x01, 0xe0, 0xc1, 0x21, 0x43};
+    checkFireWeapon(true, 2048.0f, fireMpUp, sizeof(fireMpUp));
+    checkFireWeapon(true, -2048.0f, fireMpDown, sizeof(fireMpDown));
+    SetMultiPlayer(!originalSinglePlayer);
+
     constexpr int signedRecordKey = -0x76543211;
     constexpr unsigned wireRecordKey = 0x89abcdef;
     MissionVendorProperties offer;
