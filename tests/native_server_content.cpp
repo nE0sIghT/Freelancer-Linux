@@ -61,6 +61,63 @@ static void check_external_equipment_connector()
     CHECK(!equipment.IsConnected());
 }
 
+static void check_gun_joint_limits(ICOManager* manager)
+{
+    AGGDESC desc{sizeof(AGGDESC), "Engine"};
+    IEngine* engine = nullptr;
+    CHECK(manager->CreateInstance(&desc, reinterpret_cast<void**>(&engine)) == GR_OK && engine);
+    if (!engine)
+        return;
+
+    FEngineName name{"native_gun_joint", 0x896edac4u};
+    void* archetype = engine->CreateCompoundArchetype(&name);
+    CHECK(archetype != G_InvalidEngineHandle);
+    void* root = engine->CreateInstance(archetype, nullptr);
+    void* pitch = engine->CreateInstance(archetype, nullptr);
+    engine->ReleaseHandle(archetype);
+    CHECK(root != G_InvalidEngineHandle && pitch != G_InvalidEngineHandle);
+    FEngineJointWord joint[G_EngineJointPayloadDwords] = {2};
+    const float identity[]{1, 0, 0, 0, 1, 0, 0, 0, 1};
+    const float axis_and_limits[]{1, 0, 0, -0.2f, 0.4f};
+    std::memcpy(joint + 7, identity, sizeof(identity));
+    std::memcpy(joint + 16, axis_and_limits, sizeof(axis_and_limits));
+    CHECK(engine->CreateJoint(root, pitch, joint) == 1);
+    float root_transform[]{1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    CHECK(engine->SetInstanceMatrix(root, root_transform) == GR_OK);
+    CHECK(engine->UpdateInstance(root, 0, nullptr) == GR_OK);
+
+    class GunProbe final : public CEGun
+    {
+    public:
+        GunProbe(const Archetype::Gun* arch, Archetype::Munition& munition, void* root, void* pitch)
+            : CEGun(nullptr, 0, arch, false), Root(reinterpret_cast<long>(root))
+        {
+            Projectile = &munition;
+            Projectile->AddRef();
+            Pitch.EngineIndex = reinterpret_cast<std::intptr_t>(pitch);
+        }
+
+        bool IsConnected() const override { return true; }
+        long GetParentConnector(bool) const override { return Root; }
+
+    private:
+        long Root;
+    };
+    DALib::Engine = engine;
+    {
+        Archetype::Gun gun_arch;
+        Archetype::Munition munition;
+        GunProbe gun(&gun_arch, munition, root, pitch);
+        CHECK(gun.CanPointAt(Vector{0, 3, -10}, 0.01f));
+        CHECK(gun.CanPointAt(Vector{0, -1, -10}, 0.01f));
+        CHECK(!gun.CanPointAt(Vector{0, 5, -10}, 0.01f));
+        CHECK(!gun.CanPointAt(Vector{0, -3, -10}, 0.01f));
+    }
+    DALib::Engine = nullptr;
+    engine->DestroyInstance(root);
+    engine->Release();
+}
+
 static void check_base_records()
 {
     using namespace pub::GF;
@@ -176,6 +233,7 @@ int main(int argc, char** argv)
         "\n[Libraries]\nReadFile.dll\nx86math.dll\nEngBase.dll\nsystem.dll\n";
     CHECK(manager->SetINIConfig(config.c_str(),2) >= 0);
     check_external_equipment_connector();
+    check_gun_joint_limits(manager);
     check_base_records();
     const Transform base{Matrix(1, 0, 0, 0, 1, 0, 0, 0, 1), Vector{10, -20, 30}};
     constexpr float radius = 100.0f;

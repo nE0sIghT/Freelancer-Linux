@@ -53,8 +53,9 @@ namespace CmnCequip
                   "FJointRelative is the whole IEngine joint block");
 
     // IEngine+0xc4 for an instance id (retail never tests the result for null where it reads it).
-    inline FJointRelative const* InstanceRelative(long Instance)
+    inline FJointRelative const* InstanceRelative(std::intptr_t Instance)
     {
-        return (FJointRelative const*)DALib::Engine->GetInstanceRelative((void*)Instance);
+        return reinterpret_cast<FJointRelative const*>(
+            DALib::Engine->GetInstanceRelative(reinterpret_cast<void*>(Instance)));
     }
 }

@@ -933,7 +933,7 @@ namespace
     // TEST AH,0x41 / JZ loops on greater) and Hi += 2pi while Hi < 0 (TEST AH,0x5 / JNP loops on
     // less), 2pi = float DAT_0639c9e8. Value passes when Lo <= Value (FCOMP, TEST AH,0x41 / JP
     // fails on greater or unordered) and Value <= Hi (same test).
-    bool JointWindowContains(int EngineIndex, float Angle, float NegAngle, float Value)
+    bool JointWindowContains(std::intptr_t EngineIndex, float Angle, float NegAngle, float Value)
     {
         float Lo = NegAngle;
         double Hi = (double)(Angle);
