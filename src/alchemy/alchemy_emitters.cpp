@@ -107,7 +107,7 @@ namespace AlchemyImpl
             StoreAlchemyFpuFloat(LengthSq, static_cast<double>(Vec[0]) * Vec[0] +
                                               static_cast<double>(Vec[1]) * Vec[1] +
                                               static_cast<double>(Vec[2]) * Vec[2]);
-            long Bits = 0;
+            std::int32_t Bits = 0;
             std::memcpy(&Bits, &LengthSq, sizeof(Bits));
             Bits = 0x5F3759DF - (Bits >> 1);
             float Guess = 0.0f;
@@ -325,7 +325,7 @@ namespace AlchemyImpl
 
     GENRESULT DACOM_API FFxEmitterBase::SetNodeFlags(unsigned long Flags)
     {
-        if (AssociatedAppearance_ != nullptr && static_cast<long>(Flags) < 0)
+        if (AssociatedAppearance_ != nullptr && (Flags & kNodeSubmitted) != 0)
             AsFxNode(AssociatedAppearance_)->ReleaseEmitterRef();
         NodeFlags_ = Flags;
         return GR_OK;
@@ -344,7 +344,7 @@ namespace AlchemyImpl
             return GR_OK;
         IGenericFx* const Appearance = AsFxNode(AssociatedAppearance_);
         if (static_cast<unsigned char>(Appearance->IsNodeDead()) != 0 ||
-            static_cast<long>(NodeFlags_) < 0)
+            (NodeFlags_ & kNodeSubmitted) != 0)
         {
             AssociatedAppearance_->Release();
             AssociatedAppearance_ = nullptr;

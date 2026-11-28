@@ -3771,7 +3771,7 @@ void FGcsDockHailHandler::HandleMessage(pub::Controller::EMessage MessageId, voi
     }
 
     // 06ee9c66: a ship touched a phantom.
-    FGcsPhantomTouch const* Touch = static_cast<FGcsPhantomTouch const*>(Parms);
+    const auto* Touch = static_cast<const pub::Controller::FPhantomTouch*>(Parms);
     std::map<unsigned int, std::map<void*, unsigned int>>::iterator SystemIt =
         Phantoms.find(Touch->System);
     if (SystemIt == Phantoms.end())

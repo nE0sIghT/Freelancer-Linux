@@ -1368,14 +1368,6 @@ namespace Archetype
             return Ctx.MaxDistance;
         }
 
-        // FUN_004022f0 — cdecl thunk: (EngineIndex, LodHead, BlendSource, bSolarOrShip).
-        float ComputeLodPick(long EngineIndex, FLodNode* LodHead, int BlendSource,
-                             bool bSolarOrShip)
-        {
-            float const* Blend = reinterpret_cast<float const*>(
-                static_cast<ptrdiff_t>(BlendSource));
-            return ComputeLodPickThis(LodHead, EngineIndex, Blend, bSolarOrShip);
-        }
 
         // FUN_00402580 is BindRendererLods (part_cache.h); this file has no caller of it.
 
@@ -1964,7 +1956,7 @@ namespace Archetype
 
             AClassType ClassType = BoundRoot->get_class_type();
             bool bSolarOrShip = (ClassType == AClassShip || ClassType == AClassSolar);
-            LodPick = ComputeLodPick(BoundRoot->EngineIndex, LodHead, 0, bSolarOrShip);
+            LodPick = ComputeLodPickThis(LodHead, BoundRoot->EngineIndex, nullptr, bSolarOrShip);
         }
 
         void FCliObj::Bind(Root* Record)
@@ -2038,10 +2030,7 @@ namespace Archetype
                 return;
             }
 
-            int BlendArg = 0;
-            if (BlendSource != nullptr)
-                BlendArg = static_cast<int>(reinterpret_cast<ptrdiff_t>(BlendSource));
-            LodPick = ComputeLodPick(BoundRoot->EngineIndex, LodHead, BlendArg, bSolarOrShip);
+            LodPick = ComputeLodPickThis(LodHead, BoundRoot->EngineIndex, BlendSource, bSolarOrShip);
         }
 
         // FUN_00406cd0 — explicit-parameter overload (no Root::is_loaded gate).
@@ -2054,10 +2043,7 @@ namespace Archetype
                 return;
             }
 
-            int BlendArg = 0;
-            if (BlendSource != nullptr)
-                BlendArg = static_cast<int>(reinterpret_cast<ptrdiff_t>(BlendSource));
-            LodPick = ComputeLodPick(EngineIndex, LodHead, BlendArg, bSolarOrShip);
+            LodPick = ComputeLodPickThis(LodHead, EngineIndex, BlendSource, bSolarOrShip);
         }
 
         void FCliObj::PushResolvedEntry(FCliMaterialEntry* Entry)
@@ -2316,7 +2302,7 @@ namespace Archetype
                 return 1;
             }
 
-            LodPick = ComputeLodPick(BoundRoot->EngineIndex, LodHead, 0, bSolarOrShip);
+            LodPick = ComputeLodPickThis(LodHead, BoundRoot->EngineIndex, nullptr, bSolarOrShip);
             StateFlags = static_cast<unsigned char>(StateFlags | CliObjFlagLodPickDone);
             return 1;
         }

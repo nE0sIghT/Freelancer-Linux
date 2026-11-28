@@ -839,7 +839,7 @@ void FCharacterObject::DrawOpaque(ICamera* Camera)
 
     // 0x0044522c..0x0044523d: the shadow (FUN_0044b370 with the instance, the height and 1).
     float const Height = GetFloat1C();
-    unsigned long HeightBits = 0;
+    std::uint32_t HeightBits = 0;
     memcpy(&HeightBits, &Height, sizeof(HeightBits));
     RoomControlDrawShadow(Owner, static_cast<unsigned long>(reinterpret_cast<uintptr_t>(Instance)),
                           HeightBits, 1);

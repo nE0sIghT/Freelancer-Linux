@@ -18,6 +18,7 @@
 #include "client_mesh_load.h"       // ClientMeshHolderHasInstance (FUN_00420d60)
 #include "client_objdb.h"           // ClientObjDb_FindObject (FUN_005416c0)
 #include "globals.h"                // GetClientFrameTimeCapped (FUN_0042d680)
+#include "handle_value.h"
 #include "hud_status_core.h"        // GetHudStatus (DAT_00674aa0), G_HudTargetPanel (DAT_00674b04)
 #include "hud_target.h"             // HudShipOfObjRw (FUN_00543320), HudTargetBase
 #include "ids_rdl.h"                // LoadIdsIntoRdl (FUN_0057da40), RdlAppendNode
@@ -1272,7 +1273,8 @@ intptr_t NnTrade::SetProperty(int Msg, uintptr_t A, uintptr_t B)
         // cleared and the row is lifted: layer 2 when selected (bit 6), else 1 while hovered.
         // Only ButtonControls send these (0x0055b8cb, 0x0055bbf9); the rows' buttons carry the
         // row in +0x2f0.
-        CTradeEquipListLine* const Line = reinterpret_cast<CTradeEquipListLine*>(Control->Field2f0);
+        CTradeEquipListLine* const Line = HandleValue::To<CTradeEquipListLine>(
+            static_cast<HandleValue::Value>(Control->Field2f0));
         if (Line == nullptr)
             return 0;
         if (Control == Line->InfoCard)
@@ -1318,7 +1320,8 @@ intptr_t NnTrade::SetProperty(int Msg, uintptr_t A, uintptr_t B)
                 SetQuantity(static_cast<int>(B));
             return 0;
         }
-        CTradeEquipList* const List = reinterpret_cast<CTradeEquipList*>(Control->Field2f0);
+        CTradeEquipList* const List = HandleValue::To<CTradeEquipList>(
+            static_cast<HandleValue::Value>(Control->Field2f0));
         if (List != nullptr && List->TopIndex != static_cast<int>(B))
         {
             List->TopIndex = static_cast<int>(B);
@@ -1542,7 +1545,8 @@ intptr_t NnTrade::SetProperty(int Msg, uintptr_t A, uintptr_t B)
     }
 
     // 0x004c3500..0x004c35b0: a row's button.
-    CTradeEquipListLine* const Line = reinterpret_cast<CTradeEquipListLine*>(Control->Field2f0);
+    CTradeEquipListLine* const Line = HandleValue::To<CTradeEquipListLine>(
+        static_cast<HandleValue::Value>(Control->Field2f0));
     if (Line == nullptr || Line->bInUse == 0)
         return 0;
     CTradeEquipList* const List = Line->Owner;

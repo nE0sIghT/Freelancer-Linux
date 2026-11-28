@@ -12,6 +12,7 @@
 #include "cargo_bar_control.h"
 #include "character_select_equip.h" // GetPlayerEquipDescListRetail (FUN_004c4060), credits (FUN_004c4ce0)
 #include "client_cliobj.h"          // Archetype::CliObjMaterialPaths (companion +0x20)
+#include "handle_value.h"
 #include "nn_button_control.h"
 #include "star_sphere.h"            // Win3DIdentityRotation3x3 (FUN_004215b0)
 #include "win_factory.h"
@@ -168,6 +169,7 @@ CTradeEquipListLine::~CTradeEquipListLine()
 {
     // LAB_004be7c0: the vftable is reset and, with the delete flag, the row freed. The widgets
     // are children of the parent control and are not touched.
+    HandleValue::Forget(this);
 }
 
 void CTradeEquipListLine::Init(WinControl* Parent, float const* Position)
@@ -194,7 +196,7 @@ void CTradeEquipListLine::Init(WinControl* Parent, float const* Position)
         InfoCard = static_cast<NnButtonControl*>(Parent->CreateButtonControl(
             G_TradeWidgetName, kQuestionMesh, kQuestionMesh, nullptr, nullptr, At, nullptr, Zero,
             0, 0, 0, 1, 0, 0, 0));
-        InfoCard->Field2f0 = PointerField(this);
+        InfoCard->Field2f0 = static_cast<int>(HandleValue::Of(this));
         WinControlHalfExtentsFromMesh(InfoCard->HalfExtents, &InfoCard->MeshHolder);
         InfoCard->HitPriority = 1000;
         InfoCard->SetProperty(1, 1, 0);
@@ -212,7 +214,7 @@ void CTradeEquipListLine::Init(WinControl* Parent, float const* Position)
     InfoFrame = static_cast<NnButtonControl*>(Parent->CreateButtonControl(
         G_TradeWidgetName, kItemInfoMesh, kItemInfoMesh, nullptr, nullptr, Base, nullptr, Zero, 1,
         0, 0, 1, 0, 0, 0));
-    InfoFrame->Field2f0 = PointerField(this);
+    InfoFrame->Field2f0 = static_cast<int>(HandleValue::Of(this));
     WinControlHalfExtentsFromMesh(InfoFrame->HalfExtents, &InfoFrame->MeshHolder);
 
     // 0x004be994..0x004bea4c: the item frame 0.175 left of Base ("333>" read as a float,
@@ -227,7 +229,7 @@ void CTradeEquipListLine::Init(WinControl* Parent, float const* Position)
     IconFrame = static_cast<NnButtonControl*>(Parent->CreateButtonControl(
         G_TradeWidgetName, kItemViewMesh, kItemViewMesh, nullptr, nullptr, At, nullptr, Zero, 1,
         0, 0, 1, 0, 0, 0));
-    IconFrame->Field2f0 = PointerField(this);
+    IconFrame->Field2f0 = static_cast<int>(HandleValue::Of(this));
     IconFrame->SetByte337(1);
     WinControlHalfExtentsFromMesh(IconFrame->HalfExtents, &IconFrame->MeshHolder);
 
@@ -247,7 +249,7 @@ void CTradeEquipListLine::Init(WinControl* Parent, float const* Position)
     IconMesh = Parent->CreateStaticControl(G_TradeWidgetName, kItemViewMesh, IconAt, nullptr, At, 0,
                                            0, 0, 1, 0, 1, 1, 100, 0, 0, Zero);
     IconMesh->Field2ec = PointerField(IconMesh);
-    IconMesh->Field2f0 = PointerField(this);
+    IconMesh->Field2f0 = static_cast<int>(HandleValue::Of(this));
     WinControlHalfExtentsFromMesh(IconMesh->HalfExtents, &IconMesh->MeshHolder);
     InfoFrame->Field2ec = PointerField(IconMesh);
 
@@ -471,7 +473,7 @@ CTradeEquipList::CTradeEquipList(WinControl* NewParent, char const* RowsHp,
         NextOffset, ScrollDownHp, NextMouse, false, kUpArrowMesh, PrevOffset, ScrollUpHp,
         PrevMouse, false, kScrollHandleMesh, ThumbOffset0, ThumbOffset1, ThumbTopHp,
         ThumbBottomHp, ThumbMouse, false, 0, 0, VisibleRows, false, false);
-    ScrollBar->Field2f0 = PointerField(this);
+    ScrollBar->Field2f0 = static_cast<int>(HandleValue::Of(this));
 
     Refresh(-1);
 }
@@ -486,6 +488,7 @@ CTradeEquipList::~CTradeEquipList()
             delete Lines[Index];
     }
     Lines.clear();
+    HandleValue::Forget(this);
 }
 
 int CTradeEquipList::SetMoney(int Count)

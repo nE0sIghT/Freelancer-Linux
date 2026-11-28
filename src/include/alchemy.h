@@ -22,6 +22,7 @@
 
 struct IFxEffect;
 struct IFileSystem;
+struct ICamera;
 
 // File / vtable rec16 is 4 dwords. AddRec16 stores [in2, id, in0, in1]; GetRec16 un-reorders.
 // These are node IDs / edges, not factory names — no emitter/field objects from them.
@@ -98,7 +99,7 @@ struct IAlchemy : IFxNodeLibrary
     virtual GENRESULT DACOM_API Slot15(void* A, void* B) = 0;                   // 15 RET 0xC
     virtual GENRESULT DACOM_API Slot16(void* A, void* B) = 0;                   // 16 RET 0xC
     virtual GENRESULT DACOM_API DrawNodes(void* A, void* B) = 0;                // 17 RET 0xC
-    virtual GENRESULT DACOM_API GetDrawCookie() = 0;                            // 18 RET 4
+    virtual ICamera* DACOM_API GetDrawCookie() = 0;                              // 18 RET 4
     virtual GENRESULT DACOM_API Slot19(const char* Name, void* Unused) = 0;    // 19 +0x4C RET 0xC
     virtual GENRESULT DACOM_API AttachNode(void* A, void* B) = 0;               // 20 RET 0xC
     virtual GENRESULT DACOM_API Slot21(void* A, void* B) = 0;                   // 21 RET 0xC

@@ -315,9 +315,9 @@ namespace AlchemyImpl
         // subtract from 0x5f3759df, then y * (1.5 - y*y*x*0.5) in that operand order.
         float RetailInverseSqrt(float Value)
         {
-            long Bits = 0;
+            std::int32_t Bits = 0;
             std::memcpy(&Bits, &Value, sizeof(Bits));
-            const long GuessBits = 0x5f3759dfL - (Bits >> 1);
+            const std::int32_t GuessBits = 0x5f3759df - (Bits >> 1);
             float Guess = 0.0f;
             std::memcpy(&Guess, &GuessBits, sizeof(Guess));
             return (1.5f - ((Guess * Guess) * Value) * 0.5f) * Guess;
@@ -1371,7 +1371,7 @@ namespace AlchemyImpl
             return;
         const bool bFrameLookup = Texture_.FrameCount != 1 && (Descriptor_->Flags & 8u) == 0;
         const bool bStreak = (Descriptor_->Flags & 4u) != 0;
-        ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+        ICamera* const Camera = DrawCameraFromCookie();
         float ViewWorld[12];
         ComposeTransform(ViewWorld, Camera->GetViewTransform(), NodeWorldXform_);
         FTextureFrameResult FrameBlock = Texture_.Frame;
@@ -1556,7 +1556,7 @@ namespace AlchemyImpl
     {
         const FPooledParticle* Particle = InstanceListHead_;
         const bool bFrameLookup = Texture_.FrameCount != 1 && (Descriptor_->Flags & 8u) == 0;
-        ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+        ICamera* const Camera = DrawCameraFromCookie();
         const float* const View = Camera->GetViewTransform();
         if (G_BasicGeometry3DMath == nullptr)
             G_BasicGeometry3DMath = Create3DMath();
@@ -2002,7 +2002,7 @@ namespace AlchemyImpl
             std::memcpy(&FrameBlock.Uv[1], &Previous, sizeof(Previous));
         }
         std::int32_t LastFrame = -1;
-        ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+        ICamera* const Camera = DrawCameraFromCookie();
         const float* const CameraPosition = Camera->GetPosition();
         if (G_Rect3DMath == nullptr)
             G_Rect3DMath = Create3DMath();
@@ -2471,7 +2471,7 @@ namespace AlchemyImpl
         void* const FrameTexture = reinterpret_cast<void*>(Texture_.Frame.Handle);
         G_RenderPipeline->SetTextureStageTexture(0, FrameTexture);
 
-        ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+        ICamera* const Camera = DrawCameraFromCookie();
         const float* const View = Camera->GetViewTransform();
         if (G_Perp3DMath == nullptr)
             G_Perp3DMath = Create3DMath();
@@ -2527,7 +2527,7 @@ namespace AlchemyImpl
             std::memcpy(&FrameBlock.Uv[1], &Previous, sizeof(Previous));
         }
         std::int32_t LastFrame = -1;
-        ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+        ICamera* const Camera = DrawCameraFromCookie();
         FVector CameraPosition;
         std::memcpy(&CameraPosition, Camera->GetPosition(), sizeof(CameraPosition));
         const float Scale = static_cast<float>(ForwardAppearanceSingleEval(
@@ -3007,7 +3007,7 @@ namespace AlchemyImpl
             ComputeGeneralInverseTransform(*reinterpret_cast<const FTransform*>(NodeWorldXform_),
                 InverseTemporary, InverseW);
             std::memcpy(&InverseNode, &InverseTemporary, sizeof(InverseNode));
-            ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+            ICamera* const Camera = DrawCameraFromCookie();
             std::memcpy(&CameraPosition, Camera->GetPosition(), sizeof(CameraPosition));
         }
         FTextureFrameResult FrameBlock = Texture_.Frame;
@@ -3036,8 +3036,8 @@ namespace AlchemyImpl
             float M[12];
             if (static_cast<unsigned char>(Descriptor_->LocalTransform->IsIdentity()) == 0)
             {
-                unsigned long OuterBits;
-                unsigned long InnerBits;
+                std::uint32_t OuterBits;
+                std::uint32_t InnerBits;
                 std::memcpy(&OuterBits, &AppearanceOuterTime_, sizeof(OuterBits));
                 std::memcpy(&InnerBits, &InnerTime, sizeof(InnerBits));
                 Descriptor_->LocalTransform->Evaluate(OuterBits, InnerBits, M);
@@ -3239,7 +3239,7 @@ namespace AlchemyImpl
         G_RenderPipeline->SetRenderState(D3DRS_DESTBLEND, static_cast<int>(Descriptor_->BlendInfo[1]));
         void* const FrameTexture = reinterpret_cast<void*>(Texture_.Frame.Handle);
         G_RenderPipeline->SetTextureStageTexture(0, FrameTexture);
-        ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+        ICamera* const Camera = DrawCameraFromCookie();
         float ViewWorld[12];
         ComposeTransform(ViewWorld, Camera->GetViewTransform(), NodeWorldXform_);
         G_RenderPipeline->SetModelview(ViewWorld);
@@ -3463,7 +3463,7 @@ namespace AlchemyImpl
         if (Particle == nullptr)
             return GR_OK;
 
-        ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+        ICamera* const Camera = DrawCameraFromCookie();
         const float* CameraView = Camera->GetViewTransform();
         ComposeTransform(ViewXform_, CameraView, NodeWorldXform_);
 
@@ -3473,7 +3473,7 @@ namespace AlchemyImpl
         GetQueuedIndexCount(&IndexCount);
 
         float CameraPos[3];
-        ICamera* const PositionCamera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+        ICamera* const PositionCamera = DrawCameraFromCookie();
         std::memcpy(CameraPos, PositionCamera->GetPosition(), sizeof(CameraPos));
         float CameraDelta[3];
         StoreAlchemyFpuFloat(CameraDelta[0], static_cast<double>(CameraPos[0]) - LastCameraPos_[0]);
@@ -4214,7 +4214,7 @@ namespace AlchemyImpl
         } SavedFillMode(G_RenderPipeline, FillMode);
 
         float ViewWorld[12];
-        ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+        ICamera* const Camera = DrawCameraFromCookie();
         ComposeTransform(ViewWorld, Camera->GetViewTransform(), NodeWorldXform_);
         G_RenderPipeline->SetModelview(ViewWorld);
     }
@@ -4446,7 +4446,7 @@ namespace AlchemyImpl
         State.PrevPos[1] = 0.0f;
         State.PrevPos[2] = 0.0f;
         float Basis[12];
-        ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
+        ICamera* const Camera = DrawCameraFromCookie();
         ComposeTransform(Basis, Camera->GetOrientation(), NodeWorldXform_);
         std::memcpy(State.Xform, Basis, sizeof(Basis));
 
@@ -4917,8 +4917,8 @@ namespace AlchemyImpl
                                0.0f, 0.0f, 0.0f };
             {
                 const float Phase = Age / Duration;
-                unsigned long TimeA = 0;
-                unsigned long TimeB = 0;
+                std::uint32_t TimeA = 0;
+                std::uint32_t TimeB = 0;
                 std::memcpy(&TimeA, &AppearanceOuterTime_, sizeof(TimeA));
                 std::memcpy(&TimeB, &Phase, sizeof(TimeB));
                 Set->ParticleTransform->Evaluate(TimeA, TimeB, Anim);
@@ -5023,7 +5023,7 @@ namespace AlchemyImpl
             ++Field;
         }
 
-        unsigned long DtBits = 0;
+        std::uint32_t DtBits = 0;
         std::memcpy(&DtBits, &Dt, sizeof(DtBits));
         FPooledParticle* Particle = InstanceListHead_;
         while (Particle != nullptr)
@@ -5096,8 +5096,8 @@ namespace AlchemyImpl
                                        0.0f, 0.0f, 0.0f };
                     {
                         const float Phase = Item->Age / Item->Duration;
-                        unsigned long TimeA = 0;
-                        unsigned long TimeB = 0;
+                        std::uint32_t TimeA = 0;
+                        std::uint32_t TimeB = 0;
                         std::memcpy(&TimeA, &AppearanceOuterTime_, sizeof(TimeA));
                         std::memcpy(&TimeB, &Phase, sizeof(TimeB));
                         Set->ParticleTransform->Evaluate(TimeA, TimeB, Anim);
@@ -5144,7 +5144,7 @@ namespace AlchemyImpl
         while (Item != nullptr)
         {
             IFxMesh* const Mesh = ParticleComponent<IFxMesh>(Item);
-            Mesh->Slot6(reinterpret_cast<void*>(static_cast<std::uintptr_t>(G_DrawCookie)));
+            Mesh->Slot6(DrawCameraFromCookie());
             Item = Item->Next;
         }
         return GR_OK;

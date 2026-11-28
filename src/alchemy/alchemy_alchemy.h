@@ -84,9 +84,9 @@ namespace AlchemyImpl
         GENRESULT DACOM_API Slot15(void* A, void* B) override;
         GENRESULT DACOM_API Slot16(void* A, void* B) override;
         GENRESULT DACOM_API DrawNodes(void* Cookie, void* StartNode) override;
-        GENRESULT DACOM_API GetDrawCookie() override
+        ICamera* DACOM_API GetDrawCookie() override
         {
-            return static_cast<GENRESULT>(G_DrawCookie);
+            return G_DrawCamera;
         }
         GENRESULT DACOM_API Slot19(const char* Name, void* Unused) override;
         GENRESULT DACOM_API AttachNode(void* ParentRaw, void* ChildRaw) override;

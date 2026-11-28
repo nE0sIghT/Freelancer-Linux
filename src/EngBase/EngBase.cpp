@@ -1392,7 +1392,7 @@ static unsigned long DACOM_API TypedBindType6(FPosQuatTypedChannel* This, const 
         This->Delta[1] = Position[1] - Xformed[1];
         This->Delta[2] = Position[2] - Xformed[2];
     }
-    unsigned long Bits = 0;
+    std::uint32_t Bits = 0;
     std::memcpy(&Bits, &This->Delta[1], sizeof(Bits));
     return Bits;
 }
@@ -1558,7 +1558,7 @@ static unsigned long DACOM_API TypedSlerpType4(FQuatTypedChannel* This, float* O
     Out[1] = Result[1];
     Out[2] = Result[2];
     Out[3] = Result[3];
-    unsigned long ScaleBits = 0;
+    std::uint32_t ScaleBits = 0;
     std::memcpy(&ScaleBits, &This->Scale, sizeof(ScaleBits));
     if (ScaleBits == 0x3F800000)
         return (unsigned long)((size_t)Out);
@@ -2004,7 +2004,7 @@ static unsigned long DACOM_API SetChannelOverlayPosition(FPosQuatTypedChannel* T
     This->AppliedPos[0] = Target[0];
     This->AppliedPos[1] = Target[1];
     This->AppliedPos[2] = Target[2];
-    unsigned long Bits = 0;
+    std::uint32_t Bits = 0;
     std::memcpy(&Bits, &Target[2], sizeof(Bits));
     return Bits;
 }
@@ -2025,7 +2025,7 @@ static unsigned long DACOM_API TypedLerpPosQuat(FPosQuatTypedChannel* This, floa
     Out[4] = Quat[1];
     Out[5] = Quat[2];
     Out[6] = Quat[3];
-    unsigned long Bits = 0;
+    std::uint32_t Bits = 0;
     std::memcpy(&Bits, &Quat[1], sizeof(Bits));
     return Bits;
 }
@@ -2036,7 +2036,7 @@ static unsigned long DACOM_API TypedLerpPosQuatScaled(FPosQuatTypedChannel* This
                                                       double Alpha)
 {
     This->InterpolatePose(Out, Left, Right, Alpha);
-    unsigned long ScaleBits = 0;
+    std::uint32_t ScaleBits = 0;
     std::memcpy(&ScaleBits, &This->Scale, sizeof(ScaleBits));
     if (ScaleBits == 0x3F800000)
         return ScaleBits;
@@ -2048,7 +2048,7 @@ static unsigned long DACOM_API TypedLerpPosQuatScaled(FPosQuatTypedChannel* This
     Out[4] = Nlerped[1];
     Out[5] = Nlerped[2];
     Out[6] = Nlerped[3];
-    unsigned long LastBits = 0;
+    std::uint32_t LastBits = 0;
     std::memcpy(&LastBits, &Nlerped[3], sizeof(LastBits));
     return LastBits;
 }
@@ -2092,7 +2092,7 @@ static unsigned long DACOM_API ApplyPositionQuaternionSample(FPosQuatTypedChanne
         This->AppliedQuat[1] = Composed[1];
         This->AppliedQuat[2] = Composed[2];
         This->AppliedQuat[3] = Composed[3];
-        unsigned long Bits = 0;
+        std::uint32_t Bits = 0;
         std::memcpy(&Bits, &Composed[3], sizeof(Bits));
         return Bits;
     }
@@ -2103,7 +2103,7 @@ static unsigned long DACOM_API ApplyPositionQuaternionSample(FPosQuatTypedChanne
         This->AppliedQuat[1] = Local[4];
         This->AppliedQuat[2] = Local[5];
         This->AppliedQuat[3] = Local[6];
-        unsigned long Bits = 0;
+        std::uint32_t Bits = 0;
         std::memcpy(&Bits, &Local[6], sizeof(Bits));
         return Bits;
     }
@@ -2145,7 +2145,7 @@ static unsigned long DACOM_API TypedGetType6(FTypedChannel* This)
 static unsigned long DACOM_API TypedCopySampledDword(FScalarTypedChannel* This, float* Out)
 {
     Out[0] = This->Sampled[0];
-    unsigned long Bits = 0;
+    std::uint32_t Bits = 0;
     std::memcpy(&Bits, &This->Sampled[0], sizeof(Bits));
     return Bits;
 }
@@ -2277,7 +2277,7 @@ static unsigned long DACOM_API TypedStepDeltaType6(FPosQuatTypedChannel* This, f
     This->StepDelta[0] = (float)((double)Dx * Inv);
     This->StepDelta[1] = (float)(Dy * Inv);
     This->StepDelta[2] = (float)(Dz * Inv);
-    unsigned long Bits = 0;
+    std::uint32_t Bits = 0;
     std::memcpy(&Bits, &This->StepDelta[1], sizeof(Bits));
     return Bits;
 }
@@ -2455,7 +2455,7 @@ static unsigned long DACOM_API SetChannelOverlayOrientation(FPosQuatTypedChannel
     float R3[9];
     MathMulMatrix(Acquire3DMathEngine(), R3, R2, QuatMatrix);
     MathMatrixToQuat(Acquire3DMathEngine(), This->AppliedQuat, R3);
-    unsigned long Bits = 0;
+    std::uint32_t Bits = 0;
     std::memcpy(&Bits, &This->AppliedQuat[3], sizeof(Bits));
     return Bits;
 }
@@ -6946,7 +6946,8 @@ static unsigned long DACOM_API HardpointConnect(FHardpointObject* This, FEngineI
             FEngineJointWord Payload[G_EngineJointPayloadDwords];
             std::memset(Payload, 0, sizeof(Payload));
             Status = 3;
-            const unsigned long TypeB = *(unsigned long*)DataB;
+            std::uint32_t TypeB;
+            std::memcpy(&TypeB, DataB, sizeof(TypeB));
             Payload[0] = TypeB;
             float* PayloadF = (float*)Payload;
             const float* PosA = (const float*)(DataA + 4);

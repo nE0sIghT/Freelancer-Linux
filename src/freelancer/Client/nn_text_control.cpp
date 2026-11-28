@@ -752,7 +752,7 @@ void NnTextControl::Draw()
     // 0058aa6a..0058abf7: the colour (FUN_00417780).
     if (bColourOverride != 0)
     {
-        unsigned long PackedOverride;
+        std::uint32_t PackedOverride;
         memcpy(&PackedOverride, OverrideColour, sizeof(PackedOverride));
         FontAtlasSetDrawColor(static_cast<unsigned>(PackedOverride));
     }

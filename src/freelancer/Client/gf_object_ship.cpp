@@ -539,7 +539,7 @@ void FObjectShip::DrawOpaque(ICamera* Camera)
     if (bShadow != 0)
     {
         float const Height = GetFloat1C();
-        unsigned long HeightBits = 0;
+        std::uint32_t HeightBits = 0;
         memcpy(&HeightBits, &Height, sizeof(HeightBits));
         RoomControlDrawShadow(Owner, static_cast<unsigned long>(reinterpret_cast<uintptr_t>(Instance)),
                               HeightBits, 0);
@@ -946,7 +946,7 @@ void FDealerShipObject::DrawOpaque(ICamera* /*Camera*/)
     if (bShadow != 0)
     {
         float const Height = GetFloat1C();
-        unsigned long HeightBits = 0;
+        std::uint32_t HeightBits = 0;
         memcpy(&HeightBits, &Height, sizeof(HeightBits));
         RoomControlDrawShadow(Owner, static_cast<unsigned long>(reinterpret_cast<uintptr_t>(Instance)),
                               HeightBits, 0);

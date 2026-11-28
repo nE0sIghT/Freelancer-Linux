@@ -251,8 +251,8 @@ namespace AlchemyImpl
 
         FAleChunk Chunk;
         Chunk.OpenChunk(Filesys, kAleNodeName, 0);
-        unsigned long VersionBits = 0;
-        long Count = 0;
+        std::uint32_t VersionBits = 0;
+        std::int32_t Count = 0;
         if (Chunk.ReadBytes(&VersionBits, 4) < 0 || Chunk.ReadBytes(&Count, 4) < 0)
         {
             Chunk.CloseChunk();
@@ -293,7 +293,7 @@ namespace AlchemyImpl
             }
             Archetype->SetHeader16(Header16);
 
-            long RecCount = 0;
+            std::int32_t RecCount = 0;
             if (Chunk.ReadBytes(&RecCount, 4) < 0)
                 break;
             for (long RecIndex = 0; RecIndex < RecCount; ++RecIndex)

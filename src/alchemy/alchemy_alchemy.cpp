@@ -461,7 +461,7 @@ namespace AlchemyImpl
             FdumpAlchemyWarning(0x12C, kMsgDrawWithoutBegin);
             return GR_GENERIC;
         }
-        G_DrawCookie = static_cast<unsigned long>(reinterpret_cast<unsigned int>(Cookie));
+        G_DrawCamera = static_cast<ICamera*>(Cookie);
         IDAComponent* Start = static_cast<IDAComponent*>(StartNode);
         if (Start == nullptr)
             Start = G_RootNode;
@@ -603,7 +603,7 @@ namespace AlchemyImpl
         SubmitChildNodes(NodePtr);
         unsigned long Flag = 0;
         AsFxNode(NodePtr)->GetNodeFlags(&Flag);
-        Flag |= 0x80000000u;
+        Flag |= kNodeSubmitted;
         AsFxNode(NodePtr)->SetNodeFlags(Flag);
         if (G_UpdateCallback != nullptr)
             G_UpdateCallback(0, NodePtr, 0);
@@ -763,12 +763,7 @@ namespace AlchemyImpl
 
     GENRESULT DACOM_API FAlchemy::CopyCounters(void* Out9Dwords)
     {
-        unsigned char* const OutBytes = static_cast<unsigned char*>(Out9Dwords);
-        for (unsigned long Index = 0; Index < 9; ++Index)
-        {
-            const unsigned long Word = G_DrawCounters[Index];
-            std::memcpy(OutBytes + Index * sizeof(Word), &Word, sizeof(Word));
-        }
+        std::memcpy(Out9Dwords, G_DrawCounters, sizeof(G_DrawCounters));
         return GR_OK;
     }
 
@@ -933,7 +928,7 @@ namespace AlchemyImpl
                 SubmitNodeChain(Child);
             unsigned long Flag = 0;
             AsFxNode(Node)->GetNodeFlags(&Flag);
-            Flag |= 0x80000000u;
+            Flag |= kNodeSubmitted;
             AsFxNode(Node)->SetNodeFlags(Flag);
             if (G_UpdateCallback != nullptr)
                 G_UpdateCallback(0, Node, 0);

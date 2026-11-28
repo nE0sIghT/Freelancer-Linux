@@ -763,8 +763,8 @@ namespace AlchemyImpl
             }
             // 0x06240355..0x062403a4.
             IAnimatedTransform* const Anim = FindNodeAnimatedTransform();
-            unsigned long TimeA = 0;
-            unsigned long TimeB = 0;
+            std::uint32_t TimeA = 0;
+            std::uint32_t TimeB = 0;
             std::memcpy(&TimeB, &Age_, sizeof(TimeB));
             std::memcpy(&TimeA, &AppearanceOuterTime_, sizeof(TimeA));
             Anim->Evaluate(TimeA, TimeB, NodeLocalXform_);
@@ -790,8 +790,8 @@ namespace AlchemyImpl
         // 0x062401ef..0x062402f5.
         float Local[12] = { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
         IAnimatedTransform* const Anim = FindNodeAnimatedTransform();
-        unsigned long TimeA = 0;
-        unsigned long TimeB = 0;
+        std::uint32_t TimeA = 0;
+        std::uint32_t TimeB = 0;
         std::memcpy(&TimeB, &Age_, sizeof(TimeB));
         std::memcpy(&TimeA, &AppearanceOuterTime_, sizeof(TimeA));
         Anim->Evaluate(TimeA, TimeB, Local);

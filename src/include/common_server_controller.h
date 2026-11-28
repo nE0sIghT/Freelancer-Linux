@@ -125,6 +125,14 @@ struct CreateParms { virtual ~CreateParms() = default; };
 struct FStoryCreateParms final : CreateParms { unsigned int PlayerId; };
 struct TimerExpired { unsigned int Param1; unsigned int Param2; };
 
+// In-process callback payload for PhantomEnter and PhantomExit.
+struct FPhantomTouch
+{
+    unsigned int Ship;
+    void* Phantom;
+    unsigned int System;
+};
+
 // MissionResponse, message 0x2c. Both Server and Content can dispatch it.
 struct FMissionOfferAcceptMsg
 {

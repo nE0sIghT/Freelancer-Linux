@@ -1589,7 +1589,7 @@ unsigned long FDirectX8::EffectiveTextureStageValue(unsigned long Type,
 // the MGSDB database (06d023f1..06d035d1) and the INI ability overrides (06d035d8..06d03768).
 void FDirectX8::ApplyDeviceCaps(const D3DCAPS8* Caps)
 {
-    memset(Ability_, 0, 0x14 * sizeof(unsigned long));
+    memset(Ability_, 0, sizeof(Ability_));
     Ability_[3] = VidMem_;
     Ability_[1] = (Caps->RasterCaps & 0x20000) != 0;
     Ability_[2] = (Caps->RasterCaps & 0x100000) != 0;

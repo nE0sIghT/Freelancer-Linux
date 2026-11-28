@@ -18,6 +18,7 @@
 #include "render/IMaterial.h"
 #include "render/IRenderPipeline.h"
 #include "render/rendcomp.h"
+#include "render/shading.h"
 #include "x86math.h"
 
 #include <cmath>
@@ -223,9 +224,7 @@ void SubmitWin3DTintedEngineInstance(void* ArchAnchor, void* EngineInstance,
 
     // 0x00434431..0x004344b2: parameter 0 = the colour (type 4, each byte times the double
     // 1/255 of DAT_005c89c8, stored as floats), material +0x4c.
-    alignas(4) unsigned char ValueBlob[4 + 16];
-    *reinterpret_cast<unsigned long*>(ValueBlob) = 4u;
-    float* const Floats = reinterpret_cast<float*>(ValueBlob + 4);
+    float Floats[4];
     double const ByteToUnit = 0.00392156862745098; // DAT_005c89c8
     Floats[0] = static_cast<float>(static_cast<double>(ColorRgba[0]) * ByteToUnit);
     Floats[1] = static_cast<float>(static_cast<double>(ColorRgba[1]) * ByteToUnit);
@@ -234,7 +233,10 @@ void SubmitWin3DTintedEngineInstance(void* ArchAnchor, void* EngineInstance,
 #ifdef FREELANCER_WALK_MODE
     Floats[3] *= BaseWalkGetInterfaceDrawOpacity();
 #endif
-    Material->SetParameterValue(0, ValueBlob);
+    FShadingPropertyValue Value = {};
+    Value.Type = 4;
+    Value.ReadPackedWords(Floats);
+    Material->SetParameterValue(0, &Value);
 
     // 0x004344b5..0x0043456b: Scale != 1 (FCOMP 1.0 / TEST AH,0x44 / JNP: equal skips) scales a
     // local identity through DAT_00667e38 and passes it with Flags | 0x30; else no matrix.
@@ -308,9 +310,7 @@ int SubmitWin3DMaterialEngineInstance(void* Camera, void* EngineInstance, unsign
 
     // 0x00434071..0x0043413d: parameter 0 = the colour (type 4, each byte times the double
     // 1/255 of DAT_005c89c8, stored as floats), parameter 0xa = bParam10 (type 1).
-    alignas(4) unsigned char ColourValue[4 + 16];
-    *reinterpret_cast<unsigned long*>(ColourValue) = 4u;
-    float* const Colour = reinterpret_cast<float*>(ColourValue + 4);
+    float Colour[4];
     double const ByteToUnit = 0.00392156862745098; // DAT_005c89c8
     Colour[0] = static_cast<float>(static_cast<double>(ColorRgba[0]) * ByteToUnit);
     Colour[1] = static_cast<float>(static_cast<double>(ColorRgba[1]) * ByteToUnit);
@@ -319,12 +319,14 @@ int SubmitWin3DMaterialEngineInstance(void* Camera, void* EngineInstance, unsign
 #ifdef FREELANCER_WALK_MODE
     Colour[3] *= BaseWalkGetInterfaceDrawOpacity();
 #endif
-    Material->SetParameterValue(0, ColourValue);
-    alignas(4) unsigned char FlagValue[4 + 16];
-    memset(FlagValue, 0, sizeof(FlagValue));
-    *reinterpret_cast<unsigned long*>(FlagValue) = 1u;
-    *reinterpret_cast<unsigned long*>(FlagValue + 4) = (bParam10 != 0) ? 1u : 0u;
-    Material->SetParameterValue(0xa, FlagValue);
+    FShadingPropertyValue ColourValue = {};
+    ColourValue.Type = 4;
+    ColourValue.ReadPackedWords(Colour);
+    Material->SetParameterValue(0, &ColourValue);
+    FShadingPropertyValue FlagValue = {};
+    FlagValue.Type = 1;
+    FlagValue.Payload0 = (bParam10 != 0) ? 1u : 0u;
+    Material->SetParameterValue(0xa, &FlagValue);
 
     // 0x00434140..0x00434235: the flags, the optional scaled identity, IRenderer2 +0x1c.
     unsigned long SlotFlags = Flags | 0x100u;

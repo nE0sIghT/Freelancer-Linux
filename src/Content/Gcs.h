@@ -1209,14 +1209,6 @@ public:
     virtual int GetType() const = 0;
 };
 
-// Parms of message 0x2d as the dock hail handler reads them.
-struct FGcsPhantomTouch
-{
-    unsigned int Ship;                  // +0x00
-    void* Phantom;                      // +0x04
-    unsigned int System;                // +0x08
-};
-
 // Handler 0 (0x24 bytes, vtable 06fb7488: FUN_06ee99b0, LAB_06ee9c10, LAB_06ea1450):
 // a 2500 m phantom around every dockable solar with voice data; a ship touching one is
 // hailed by the solar (event type 1) unless the pair is in the recent-hail list.

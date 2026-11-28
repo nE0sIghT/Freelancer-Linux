@@ -64,6 +64,30 @@
 // ============================================================================
 namespace
 {
+    struct IVP_Friction_Basis_Context
+    {
+        const float* Tangent0;
+        const float* Tangent1;
+        const IVP_U_Point* AuxAxis;
+        float Basis[2][12];
+        float WeightedBasis[2][12];
+        float Mass00;
+        float Mass01;
+        float Mass02;
+        float Mass11;
+        float Mass12;
+        float Mass22;
+        float Velocity0;
+        float Velocity1;
+        float Velocity2;
+
+        float A00() const { return Mass00; }
+        float A01() const { return Mass01; }
+        float A11() const { return Mass11; }
+        float RelVel0() const { return Velocity0; }
+        float RelVel1() const { return Velocity1; }
+    };
+
     // Common.dll.txt 06365ce0-06365d00 (FUN_06365ce0), thiscall (this; param_1),
     // RET 4: 4-component dot product. The sum is accumulated w, z, y, x on the
     // x87 stack -- ((t3*p3 + t2*p2) + t1*p1) + t0*p0 -- and returned unrounded
@@ -90,11 +114,6 @@ namespace
         param_1_00[3] = param_1[3] * param_2[3];
     }
 
-    inline float Ivp_ReactionFloatAt(const unsigned char* Base, int Offset)
-    {
-        return *reinterpret_cast<const float*>(Base + Offset);
-    }
-
     // FUN_0628be40 (thiscall this=A; B), RET 4: ((A.z*B.z + A.y*B.y) + A.x*B.x),
     // returned unrounded in ST0.
     inline double Ivp_ReactionDotZYX(const float* A, const float* B)
@@ -112,7 +131,7 @@ namespace
     //   Out1 = (cz*R2.y + cy*R1.y) + R0.y*cx
     //   Out2 = (cz*R2.z + cy*R1.z) + R0.z*cx
     // where Rn is row n of the core's rotation at core+0xf4.
-    inline void Ivp_ReactionRow(const unsigned char* Core, const float* Delta, const float* Axis,
+    inline void Ivp_ReactionRow(const IVP_U_Matrix3& Rotation, const float* Delta, const float* Axis,
                                 double& Out0, double& Out1, double& Out2)
     {
         const double Dx = Delta[0];
@@ -121,12 +140,12 @@ namespace
         const double Cx = Dy * Axis[2] - Dz * Axis[1];
         const double Cy = Dz * Axis[0] - Dx * Axis[2];
         const double Cz = Dx * Axis[1] - Dy * Axis[0];
-        Out0 = (Ivp_ReactionFloatAt(Core, 0x114) * Cz + Ivp_ReactionFloatAt(Core, 0xf4) * Cx) +
-               Ivp_ReactionFloatAt(Core, 0x104) * Cy;
-        Out1 = (Cz * Ivp_ReactionFloatAt(Core, 0x118) + Cy * Ivp_ReactionFloatAt(Core, 0x108)) +
-               Ivp_ReactionFloatAt(Core, 0xf8) * Cx;
-        Out2 = (Cz * Ivp_ReactionFloatAt(Core, 0x11c) + Cy * Ivp_ReactionFloatAt(Core, 0x10c)) +
-               Ivp_ReactionFloatAt(Core, 0xfc) * Cx;
+        Out0 = (Rotation.rows[2].k[0] * Cz + Rotation.rows[0].k[0] * Cx) +
+               Rotation.rows[1].k[0] * Cy;
+        Out1 = (Cz * Rotation.rows[2].k[1] + Cy * Rotation.rows[1].k[1]) +
+               Rotation.rows[0].k[1] * Cx;
+        Out2 = (Cz * Rotation.rows[2].k[2] + Cy * Rotation.rows[1].k[2]) +
+               Rotation.rows[0].k[2] * Cx;
     }
 
     // Common.dll.txt 063658f0-06365cd2 (FUN_063658f0), thiscall (this; posRef,
@@ -134,35 +153,35 @@ namespace
     // tangent 1, aux axis) of the core's reaction to a unit impulse along the
     // axis at posRef and accumulates their products into this's sums.
     void
-    ReactionFrameAccumulateCore(unsigned char* thisPtr, const float* posRef, unsigned char* structPtr,
-                                float* basis1, float* basis2, float sign) // formerly FUN_063658f0
+    ReactionFrameAccumulateCore(IVP_Friction_Basis_Context& Frame, const Vector& Position,
+                                const IVP_Core& Core, float* basis1, float* basis2,
+                                float sign)
     {
-        const float* TangentDir0 = *reinterpret_cast<const float* const*>(thisPtr + 0x00);
-        unsigned char* RotationBytes = structPtr + 0xf4;
-        *reinterpret_cast<unsigned char**>(thisPtr + 0x6c) = RotationBytes;                // 06365909
-        const float* Weight = reinterpret_cast<const float*>(structPtr + 0x34);             // 0636592c
-        const float* RotSpeed = reinterpret_cast<const float*>(structPtr + 0x94);           // 06365a00
-        const float* Speed = reinterpret_cast<const float*>(structPtr + 0xa4);              // 06365a06
-        float* const SumA00 = reinterpret_cast<float*>(thisPtr + 0xd4);
-        float* const SumA01 = reinterpret_cast<float*>(thisPtr + 0xd8);
-        float* const SumA02 = reinterpret_cast<float*>(thisPtr + 0xdc);
-        float* const SumA11 = reinterpret_cast<float*>(thisPtr + 0xe8);
-        float* const SumA12 = reinterpret_cast<float*>(thisPtr + 0xec);
-        float* const SumA22 = reinterpret_cast<float*>(thisPtr + 0xfc);
-        float* const SumV0 = reinterpret_cast<float*>(thisPtr + 0x104);
-        float* const SumV1 = reinterpret_cast<float*>(thisPtr + 0x108);
-        float* const SumV2 = reinterpret_cast<float*>(thisPtr + 0x10c);
+        const float* TangentDir0 = Frame.Tangent0;
+        const IVP_U_Matrix& Rotation = Core.MWorldFCore;
+        const float Weight[4] = {
+            Core.InvRotInertia.x, Core.InvRotInertia.y, Core.InvRotInertia.z, Core.InvMass};
+        const float RotSpeed[] = {Core.RotSpeed.x, Core.RotSpeed.y, Core.RotSpeed.z};
+        const float Speed[] = {Core.Speed.x, Core.Speed.y, Core.Speed.z};
+        float* const SumA00 = &Frame.Mass00;
+        float* const SumA01 = &Frame.Mass01;
+        float* const SumA02 = &Frame.Mass02;
+        float* const SumA11 = &Frame.Mass11;
+        float* const SumA12 = &Frame.Mass12;
+        float* const SumA22 = &Frame.Mass22;
+        float* const SumV0 = &Frame.Velocity0;
+        float* const SumV1 = &Frame.Velocity1;
+        float* const SumV2 = &Frame.Velocity2;
 
-        // 0636590c-06365939: posRef - core position, spilled as three floats.
         IVP_U_Point Delta;
-        Delta.k[0] = (float)((double)(posRef[0]) - Ivp_ReactionFloatAt(structPtr, 0x124));
-        Delta.k[1] = (float)((double)(posRef[1]) - Ivp_ReactionFloatAt(structPtr, 0x128));
-        Delta.k[2] = (float)((double)(posRef[2]) - Ivp_ReactionFloatAt(structPtr, 0x12c));
+        Delta.k[0] = (float)((double)(Position.x) - Rotation.vv.k[0]);
+        Delta.k[1] = (float)((double)(Position.y) - Rotation.vv.k[1]);
+        Delta.k[2] = (float)((double)(Position.z) - Rotation.vv.k[2]);
 
         // --- row 0 (tangent 0) ---
         {
             double R0, R1, R2;
-            Ivp_ReactionRow(structPtr, Delta.k, TangentDir0, R0, R1, R2);
+            Ivp_ReactionRow(Rotation, Delta.k, TangentDir0, R0, R1, R2);
             basis1[0] = (float)(R0);                                         // 0636599b
             const float B1Y = (float)(R1);                                   // 063659af
             basis1[3] = 1.0f;                                                           // 063659b3
@@ -192,7 +211,7 @@ namespace
         }
 
         // 06365a95: TEST tangentDir1; JZ -> return.
-        const float* TangentDir1 = *reinterpret_cast<const float* const*>(thisPtr + 0x04);
+        const float* TangentDir1 = Frame.Tangent1;
         if (TangentDir1 == nullptr)
             return;
 
@@ -201,7 +220,7 @@ namespace
         float* const Basis2Row1 = basis2 + 4;
         {
             double R0, R1, R2;
-            Ivp_ReactionRow(structPtr, Delta.k, TangentDir1, R0, R1, R2);
+            Ivp_ReactionRow(Rotation, Delta.k, TangentDir1, R0, R1, R2);
             Basis1Row1[0] = (float)(R0); // 06365b02
             Basis1Row1[1] = (float)(R1); // 06365b16
             Basis1Row1[2] = (float)(R2); // 06365b33
@@ -227,7 +246,7 @@ namespace
 
             // 06365bbf-06365bff: rot_speed . row1 (z, y, x) + speed . tangent1 (z, y, x);
             // tangent1 is re-read from this+4.
-            const float* TangentDir1Reload = *reinterpret_cast<const float* const*>(thisPtr + 0x04);
+            const float* TangentDir1Reload = Frame.Tangent1;
             const double AngularPart = ((double)(Basis1Row1[2]) * RotSpeed[2] +
                                         (double)(Basis1Row1[1]) * RotSpeed[1]) +
                                        (double)(Basis1Row1[0]) * RotSpeed[0];
@@ -238,18 +257,20 @@ namespace
         }
 
         // 06365bea/06365c05: TEST auxAxis; JZ -> return.
-        const float* AuxAxis = *reinterpret_cast<const float* const*>(thisPtr + 0x08);
+        const IVP_U_Point* AuxAxis = Frame.AuxAxis;
         if (AuxAxis == nullptr)
             return;
 
         // --- row 2 (aux axis) ---
         // 06365c0b-06365c15: FUN_0628bed0(this=Cross; &Delta, AuxAxis) = Delta x AuxAxis.
         IVP_U_Point Cross;
-        IVP_CalcCrossProduct(&Cross, &Delta, reinterpret_cast<const IVP_U_Point*>(AuxAxis));
+        IVP_CalcCrossProduct(&Cross, &Delta, AuxAxis);
         // 06365c1a-06365c25: FUN_06366010(this=core rotation; &Cross, basis1+0x20) = R^T * Cross.
         float* const Basis1Row2 = basis1 + 8;
         float* const Basis2Row2 = basis2 + 8;
-        reinterpret_cast<const IVP_U_Matrix3*>(RotationBytes)->vimult(&Cross, reinterpret_cast<IVP_U_Point*>(Basis1Row2));
+        IVP_U_Point Row;
+        Rotation.vimult(&Cross, &Row);
+        std::memcpy(Basis1Row2, Row.k, 3 * sizeof(float));
         basis1[11] = 1.0f;                                  // 06365c38
         Mul4(Basis2Row2, Basis1Row2, Weight);               // 06365c3f: basis2 row 2 = row 2 .* weight (FUN_06365d10)
 
@@ -260,7 +281,7 @@ namespace
         // 06365c81-06365c96: FUN_0628be40(this=basis2 row 2; basis1 row 1) + old.
         *SumA12 = (float)(Ivp_ReactionDotZYX(Basis2Row2, Basis1Row1) + *SumA12);
         // 06365c9c-06365ca9: FUN_0628be40(this=speed; AuxAxis), spilled as float.
-        const float LinearPart = (float)(Ivp_ReactionDotZYX(Speed, AuxAxis));
+        const float LinearPart = (float)(Ivp_ReactionDotZYX(Speed, AuxAxis->k));
         // 06365cad-06365cc5: (FUN_0628be40(this=rot_speed; basis1 row 2) + that float) * sign + old.
         *SumV2 = (float)((Ivp_ReactionDotZYX(RotSpeed, Basis1Row2) + LinearPart) * sign + *SumV2);
     }
@@ -274,31 +295,21 @@ namespace
     // +1.0f, core1 -> this+0x3c / this+0xa4 with -1.0f (push order at
     // 06365daa-06365db8 / 06365dc8-06365dd9). No arithmetic of its own.
     void
-    ReactionFrameInit(unsigned char* thisPtr, unsigned char* posA, unsigned char* posB, void* structShared,
-                      const float* tangentDir0, const float* tangentDir1, const void* auxAxis) // formerly FUN_06365d50
+    ReactionFrameInit(IVP_Friction_Basis_Context& Frame, const IVP_Core* CoreA,
+                      const IVP_Core* CoreB, const Vector& Position,
+                      const float* TangentDir0, const float* TangentDir1,
+                      const IVP_U_Point* AuxAxis)
     {
-        *reinterpret_cast<const float**>(thisPtr + 0x00) = tangentDir0;
-        *reinterpret_cast<const float**>(thisPtr + 0x04) = tangentDir1;
-        *reinterpret_cast<const void**>(thisPtr + 0x08) = auxAxis;
-
-        if (tangentDir1 != nullptr) {
-            std::memset(thisPtr + 0xd4, 0, 0x30);   // this+0xd4 .. this+0x103 (12 dwords)
-            *reinterpret_cast<float*>(thisPtr + 0x104) = 0.0f;
-            *reinterpret_cast<float*>(thisPtr + 0x108) = 0.0f;
-            *reinterpret_cast<float*>(thisPtr + 0x10c) = 0.0f;
-        } else {
-            *reinterpret_cast<float*>(thisPtr + 0xd4) = 0.0f;
-            *reinterpret_cast<float*>(thisPtr + 0x104) = 0.0f;
-        }
-
-        if (posA != 0) {
-            ReactionFrameAccumulateCore(thisPtr, reinterpret_cast<const float*>(structShared), posA,
-                                        reinterpret_cast<float*>(thisPtr + 0xc), reinterpret_cast<float*>(thisPtr + 0x74), 1.0f);
-        }
-        if (posB != 0) {
-            ReactionFrameAccumulateCore(thisPtr, reinterpret_cast<const float*>(structShared), posB,
-                                        reinterpret_cast<float*>(thisPtr + 0x3c), reinterpret_cast<float*>(thisPtr + 0xa4), -1.0f);
-        }
+        Frame = {};
+        Frame.Tangent0 = TangentDir0;
+        Frame.Tangent1 = TangentDir1;
+        Frame.AuxAxis = AuxAxis;
+        if (CoreA != nullptr)
+            ReactionFrameAccumulateCore(Frame, Position, *CoreA, Frame.Basis[0],
+                                        Frame.WeightedBasis[0], 1.0f);
+        if (CoreB != nullptr)
+            ReactionFrameAccumulateCore(Frame, Position, *CoreB, Frame.Basis[1],
+                                        Frame.WeightedBasis[1], -1.0f);
     }
 
     // Common.dll.txt 06365df0-06366008 (FUN_06365df0), thiscall (this; core0,
@@ -311,86 +322,61 @@ namespace
 
     // Field[i] = float(Scale * V[i] + Field[i]) for i = 0..2; every operand is
     // read before the first store (FUN_0628be60 and the inlined copies).
-    inline void Ivp_ReactionAddScaled(float* Field, const float* V, double Scale)
+    inline void Ivp_ReactionAddScaled(Vector& Field, const float* V, double Scale)
     {
-        const double Y = Scale * V[1] + Field[1];
-        const double Z = Scale * V[2] + Field[2];
-        const double X = Scale * V[0] + Field[0];
-        Field[2] = (float)(Z);
-        Field[0] = (float)(X);
-        Field[1] = (float)(Y);
+        const double Y = Scale * V[1] + Field.y;
+        const double Z = Scale * V[2] + Field.z;
+        const double X = Scale * V[0] + Field.x;
+        Field.z = (float)(Z);
+        Field.x = (float)(X);
+        Field.y = (float)(Y);
     }
 
     void
-    ReactionFrameApplyImpulse(unsigned char* thisPtr, unsigned char* structA, unsigned char* structB,
+    ReactionFrameApplyImpulse(const IVP_Friction_Basis_Context& Frame, IVP_Core* CoreA, IVP_Core* CoreB,
                               const float* impulse) // formerly FUN_06365df0
     {
         // 06365dfb: TEST core0; JZ -> core1 block.
-        if (structA != nullptr)
+        if (CoreA != nullptr)
         {
-            const float InvMassA = *reinterpret_cast<const float*>(structA + 0x40);
-            float* const SpeedA = reinterpret_cast<float*>(structA + 0xa4);
-            float* const RotSpeedA = reinterpret_cast<float*>(structA + 0x94);
-            const float* TangentDir0 = *reinterpret_cast<const float* const*>(thisPtr + 0x00);
+            const float InvMassA = CoreA->InvMass;
+            Vector& SpeedA = CoreA->Speed;
+            Vector& RotSpeedA = CoreA->RotSpeed;
+            const float* TangentDir0 = Frame.Tangent0;
 
             // 06365e05-06365e24: FUN_0628be60(this=speed; speed, tangent0, float(inv_mass*impulse[0])).
             const float Scale0 = (float)((double)(InvMassA) * impulse[0]);
             Ivp_ReactionAddScaled(SpeedA, TangentDir0, Scale0);
 
             // 06365e29-06365e56: inv_mass*impulse[1] kept extended; tangent1 has no null check.
-            const float* TangentDir1 = *reinterpret_cast<const float* const*>(thisPtr + 0x04);
+            const float* TangentDir1 = Frame.Tangent1;
             Ivp_ReactionAddScaled(SpeedA, TangentDir1, (double)(InvMassA) * impulse[1]);
 
             // 06365e5a-06365ed9: rot_speed += impulse[0] * basis2 row 0, then impulse[1] * row 1.
-            Ivp_ReactionAddScaled(RotSpeedA, reinterpret_cast<const float*>(thisPtr + 0x74), impulse[0]);
-            Ivp_ReactionAddScaled(RotSpeedA, reinterpret_cast<const float*>(thisPtr + 0x84), impulse[1]);
+            Ivp_ReactionAddScaled(RotSpeedA, Frame.WeightedBasis[0], impulse[0]);
+            Ivp_ReactionAddScaled(RotSpeedA, Frame.WeightedBasis[0] + 4, impulse[1]);
         }
 
         // 06365edf: TEST core1; JZ -> return.
-        if (structB != nullptr)
+        if (CoreB != nullptr)
         {
-            const double InvMassB = *reinterpret_cast<const float*>(structB + 0x40);
-            float* const SpeedB = reinterpret_cast<float*>(structB + 0xa4);
-            float* const RotSpeedB = reinterpret_cast<float*>(structB + 0x94);
+            const double InvMassB = CoreB->InvMass;
+            Vector& SpeedB = CoreB->Speed;
+            Vector& RotSpeedB = CoreB->RotSpeed;
 
             // 06365eeb-06365f2b: -(inv_mass*impulse[0]) kept extended (FCHS), times tangent0.
-            Ivp_ReactionAddScaled(SpeedB, *reinterpret_cast<const float* const*>(thisPtr + 0x00), -(InvMassB * impulse[0]));
+            Ivp_ReactionAddScaled(SpeedB, Frame.Tangent0, -(InvMassB * impulse[0]));
             // 06365f31-06365f6d: -(inv_mass*impulse[1]), times tangent1.
-            Ivp_ReactionAddScaled(SpeedB, *reinterpret_cast<const float* const*>(thisPtr + 0x04), -(InvMassB * impulse[1]));
+            Ivp_ReactionAddScaled(SpeedB, Frame.Tangent1, -(InvMassB * impulse[1]));
             // 06365f73-06365fff: rot_speed += -impulse[i] * basis2 row i of core1 (this+0xa4 / +0xb4).
-            Ivp_ReactionAddScaled(RotSpeedB, reinterpret_cast<const float*>(thisPtr + 0xa4), -(double)(impulse[0]));
-            Ivp_ReactionAddScaled(RotSpeedB, reinterpret_cast<const float*>(thisPtr + 0xb4), -(double)(impulse[1]));
+            Ivp_ReactionAddScaled(RotSpeedB, Frame.WeightedBasis[1], -(double)(impulse[0]));
+            Ivp_ReactionAddScaled(RotSpeedB, Frame.WeightedBasis[1] + 4, -(double)(impulse[1]));
         }
     }
 }
 
 namespace
 {
-    // The 0x114-byte stack object FUN_06365d50/FUN_063658f0 fill in. Retail
-    // allocates it as a raw frame slice (Common.dll.txt:06354120's own
-    // `SUB ESP,0x2b8` frame holds two of them back to back at +0xa0 and
-    // +0x1b4, exactly 0x114 apart) and "constructs" its interior blocks at
-    // +0x3c/+0x74/+0xa4/+0xd4 through MSVC's vector-constructor-iterator
-    // (FUN_06273bc0) over an EMPTY ctor -- a runtime no-op, see this
-    // cluster's header comment. Only the accumulator slots below are read
-    // back by the caller.
-    struct IVP_Friction_Basis_Context
-    {
-        uint32_t Raw[0x114 / 4];
-
-        unsigned char* Bytes() { return reinterpret_cast<unsigned char*>(Raw); }
-        float At(int ByteOffset) const
-        {
-            return *reinterpret_cast<const float*>(reinterpret_cast<const unsigned char*>(Raw) + ByteOffset);
-        }
-        float A00() const { return At(0xd4); }   // effective inverse mass along TangentDir0
-        float A01() const { return At(0xd8); }   // off-diagonal coupling term
-        float A11() const { return At(0xe8); }   // ... along TangentDir1
-        float RelVel0() const { return At(0x104); }
-        float RelVel1() const { return At(0x108); }
-    };
-    static_assert(sizeof(IVP_Friction_Basis_Context) == 0x114, "friction-basis context size");
-
     // Retail inlines its dot products with a fixed accumulation order that
     // is NOT x-then-y-then-z, and keeps the sum on the x87 stack. FUN_06354120
     // uses the z,y,x form for its four tangent-basis projections
@@ -673,7 +659,6 @@ namespace
         const float* const Axis1 = reinterpret_cast<const float*>(&Frame->TangentAxis1);
 
         IVP_Friction_Basis_Context Ctx;
-        std::memset(&Ctx, 0, sizeof(Ctx));
 
         // --- gate, 063541bb-063541f4 ----------------------------------------
         bool bUseAxisLock = (CoreA != nullptr) && (CoreA->AxisLock != nullptr) && (CoreB == nullptr);
@@ -739,17 +724,16 @@ namespace
                 const float P1 = (float)((double)(D11) * Contact->SpanFrictionS[1] +
                                                     (double)(D10) * Contact->SpanFrictionS[0]);
 
-                ReactionFrameInit(Ctx.Bytes(), reinterpret_cast<unsigned char*>(CoreA), nullptr,
-                             &Frame->SolverContactPointWS, Tangent0.k, Tangent1.k, nullptr);
+                ReactionFrameInit(Ctx, CoreA, nullptr,
+                             Frame->SolverContactPointWS, Tangent0.k, Tangent1.k, nullptr);
 
                 const float A11 = Ctx.A11(); // 0635437e: raw copy into local_2b8
 
                 // 063543d6-063543fc: a one-axis context for the OPPOSING core
                 // along Tangent1 only; its A00 divides the gain below.
                 IVP_Friction_Basis_Context OppCtx;
-                std::memset(&OppCtx, 0, sizeof(OppCtx));
-                ReactionFrameInit(OppCtx.Bytes(), reinterpret_cast<unsigned char*>(OppCore), nullptr,
-                             &Frame->SolverContactPointWS, Tangent1.k, nullptr, nullptr);
+                ReactionFrameInit(OppCtx, OppCore, nullptr,
+                             Frame->SolverContactPointWS, Tangent1.k, nullptr, nullptr);
                 const float OppA00 = OppCtx.A00();
 
                 // 06354401-06354416: B = P * i_delta_time - RelVel, kept.
@@ -864,7 +848,7 @@ namespace
                     }
                 }
 
-                ReactionFrameApplyImpulse(Ctx.Bytes(), reinterpret_cast<unsigned char*>(CoreA), nullptr, Impulse);
+                ReactionFrameApplyImpulse(Ctx, CoreA, nullptr, Impulse);
                 return 0.0f;
             }
 
@@ -873,9 +857,8 @@ namespace
         }
 
         // --- generic two-core path, LAB_0635475a ----------------------------
-        ReactionFrameInit(Ctx.Bytes(), reinterpret_cast<unsigned char*>(CoreA),
-                     reinterpret_cast<unsigned char*>(CoreB),
-                     &Frame->SolverContactPointWS, Axis0, Axis1, nullptr);
+        ReactionFrameInit(Ctx, CoreA, CoreB, Frame->SolverContactPointWS,
+                          Axis0, Axis1, nullptr);
 
         // 06354779-0635478c: B = i_delta_time * Span - RelVel, kept.
         const double B0 = (double)(EventSim->i_delta_time) * Contact->SpanFrictionS[0] - Ctx.RelVel0();
@@ -897,8 +880,7 @@ namespace
             Impulse[1] = (float)(Scale * Impulse[1]);
         }
 
-        ReactionFrameApplyImpulse(Ctx.Bytes(), reinterpret_cast<unsigned char*>(CoreA),
-                     reinterpret_cast<unsigned char*>(CoreB), Impulse);
+        ReactionFrameApplyImpulse(Ctx, CoreA, CoreB, Impulse);
 
         // 0635487a-063548bf: Work = sqrt((S0*S0 + S1*S1) * ((dt*dt) *
         // SolvedF)) * 0.5f kept; return float(Work - TangentWork), then

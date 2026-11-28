@@ -723,9 +723,9 @@ namespace AlchemyImpl
         const double R3 = (AlchemyRand01() - 0.5) * 2.0;
         const float LengthSq = static_cast<float>(R3 * R3 + static_cast<double>(R2) * R2 +
                                                   static_cast<double>(R1) * R1);
-        long Bits = 0;
+        std::int32_t Bits = 0;
         std::memcpy(&Bits, &LengthSq, sizeof(Bits));
-        const long GuessBits = 0x5f3759dfL - (Bits >> 1);
+        const std::int32_t GuessBits = 0x5f3759df - (Bits >> 1);
         float Guess = 0.0f;
         std::memcpy(&Guess, &GuessBits, sizeof(Guess));
         const double Scale =

@@ -45,17 +45,6 @@ namespace
     // .rdata:005e2af4 -- L"-", the text of an empty value window.
     wchar_t const kDashText[] = L"-";
 
-    // The UIListBox rows carry the CharacterInfo* as their data word (0x0056b667 / 0x0056b685).
-    int InfoToItemData(CCharacterSet::CharacterInfo* Info)
-    {
-        return static_cast<int>(reinterpret_cast<intptr_t>(Info));
-    }
-
-    CCharacterSet::CharacterInfo* ItemDataToInfo(int Data)
-    {
-        return reinterpret_cast<CCharacterSet::CharacterInfo*>(static_cast<intptr_t>(Data));
-    }
-
     void AppendStyle(UiRichTextWin* Win, unsigned short Style)
     {
         StyleNode const Node(Style);
@@ -280,8 +269,8 @@ bool PageCharacterSelectSingle::Create(Win3D* NewParent, void* /*Payload*/)
             Entry.Time.assign(TimeText, wcslen(TimeText));
             Entries.push_back(Entry);
             FCharSelectSingleEntry const& Last = Entries.back();
-            CharSelDesc->AddItem(Last.Name.c_str(), InfoToItemData(Last.Info));
-            CharSelTime->AddItem(Last.Time.c_str(), InfoToItemData(Last.Info));
+            CharSelDesc->AddItem(Last.Name.c_str(), Added + 1);
+            CharSelTime->AddItem(Last.Time.c_str(), Added + 1);
             ++Added;
         } // Entry destroyed (FUN_00487c30)
 
@@ -386,6 +375,14 @@ void PageCharacterSelectSingle::UpdateScrollVisibility()
         CharScroll->Flags = static_cast<unsigned char>(CharScroll->Flags | 3);
     else
         CharScroll->Flags = static_cast<unsigned char>(CharScroll->Flags & 0xfc);
+}
+
+CCharacterSet::CharacterInfo* PageCharacterSelectSingle::CharacterForItemData(int Data) const
+{
+    // The list boxes use 0 for no row. Positive values index the current roster.
+    if (Data <= 0 || static_cast<size_t>(Data) > Entries.size())
+        return nullptr;
+    return Entries[static_cast<size_t>(Data - 1)].Info;
 }
 
 void PageCharacterSelectSingle::ShowDetails(CCharacterSet::CharacterInfo const* Info)
@@ -562,7 +559,7 @@ bool PageCharacterSelectSingle::Slot23(unsigned Msg, uintptr_t A, uintptr_t B)
                 // MOVSD, 0x80 dwords), the rows dropped (FUN_004890c0), both lists emptied,
                 // the bar's range 0..0.
                 CCharacterSet::CharacterInfo const* const Victim =
-                    ItemDataToInfo(CharSelDesc->GetItemData(CharSelDesc->SelectedIndex));
+                    CharacterForItemData(CharSelDesc->GetItemData(CharSelDesc->SelectedIndex));
                 CHARACTER_ID VictimId;
                 memcpy(VictimId.Buffer, Victim->Id.Buffer, sizeof(VictimId.Buffer));
                 Entries.clear();
@@ -624,7 +621,7 @@ bool PageCharacterSelectSingle::Slot23(unsigned Msg, uintptr_t A, uintptr_t B)
             if (CharSelDesc->SelectedIndex == -1)
                 return true;
             CCharacterSet::CharacterInfo const* const Selected =
-                ItemDataToInfo(CharSelDesc->GetItemData(CharSelDesc->SelectedIndex));
+                CharacterForItemData(CharSelDesc->GetItemData(CharSelDesc->SelectedIndex));
             NnConfirmOpenFormatted(this, NnLoadSaveEntryText(Selected), nullptr); // FUN_00488a80
             return true;
         }
@@ -658,7 +655,7 @@ bool PageCharacterSelectSingle::Slot23(unsigned Msg, uintptr_t A, uintptr_t B)
             CharSelDesc->SelectedIndex = Row;
         if (Row >= -1 && Row < CharSelTime->ItemCount)
             CharSelTime->SelectedIndex = Row;
-        ShowDetails(ItemDataToInfo(CharSelDesc->GetItemData(Row)));
+        ShowDetails(CharacterForItemData(CharSelDesc->GetItemData(Row)));
         return false;
     }
 
@@ -731,8 +728,8 @@ void PageCharacterSelectSingle::RefillLists()
         Entry.Time.assign(TimeText, wcslen(TimeText));
         Entries.push_back(Entry); // FUN_00575700
         FCharSelectSingleEntry const& Last = Entries.back();
-        CharSelDesc->AddItem(Last.Name.c_str(), InfoToItemData(Last.Info));
-        CharSelTime->AddItem(Last.Time.c_str(), InfoToItemData(Last.Info));
+        CharSelDesc->AddItem(Last.Name.c_str(), Added + 1);
+        CharSelTime->AddItem(Last.Time.c_str(), Added + 1);
         ++Added;
     }
 
@@ -874,7 +871,7 @@ void PageCharacterSelectSingle::Update()
     LoadingScreenSetClear(1); // FUN_00579280(1)
     LoadingScreenStart();     // FUN_00579290
     CCharacterSet::CharacterInfo const* const Chosen =
-        ItemDataToInfo(CharSelDesc->GetItemData(CharSelDesc->SelectedIndex));
+        CharacterForItemData(CharSelDesc->GetItemData(CharSelDesc->SelectedIndex));
     if (Chosen == nullptr)
         return;
     bCharacterChosen = 1;

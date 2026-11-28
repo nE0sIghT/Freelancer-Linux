@@ -519,7 +519,7 @@ namespace AlchemyImpl
         // base default, so emitters never reached the mesh spawn.
         GENRESULT DACOM_API Pad47(const float* Six, float Age, float Duration) override
         {
-            unsigned long AgeBits = 0;
+            std::uint32_t AgeBits = 0;
             std::memcpy(&AgeBits, &Age, sizeof(AgeBits));
             return EmitOne(Six, AgeBits, Duration);
         }

@@ -564,7 +564,7 @@ namespace AlchemyImpl
         // FUN_06233170's own camera-related call sequence
         // (alchemy.dll.txt:0x062332b3-0x06233311) end to end:
         //   MOV EAX,[DAT_06257908]; ...; CALL [EAX_vtbl+0x40]
-        // is the EXACT same G_DrawCookie-vtable+0x40 call shape wave48
+        // is the EXACT same G_DrawCamera-vtable+0x40 call shape wave48
         // already resolved into GetDrawCameraTransform() (alchemy_common.h/
         // .cpp) -- confirmed by directly comparing this function's raw bytes
         // against GetDrawCameraTransform's own documented retail trace, not

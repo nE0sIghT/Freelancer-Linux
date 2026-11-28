@@ -1849,7 +1849,7 @@ namespace AlchemyImpl
             {
             case 0:
             {
-                const unsigned long StepBits = 0xFFFFFFFFu;
+                const std::uint32_t StepBits = 0xFFFFFFFFu;
                 std::memcpy(&Prev.OutSlope, &StepBits, sizeof(StepBits));
                 break;
             }
@@ -1918,7 +1918,7 @@ namespace AlchemyImpl
             return B->Value;
         const double Span = static_cast<double>(B->Time) - A->Time;
         const float U = static_cast<float>((static_cast<double>(Time) - A->Time) / Span);
-        unsigned long OutBits = 0;
+        std::uint32_t OutBits = 0;
         std::memcpy(&OutBits, &A->OutSlope, sizeof(OutBits));
         if (OutBits == 0xFFFFFFFFu)
             return A->Value;
@@ -2268,8 +2268,8 @@ namespace AlchemyImpl
         const float kDegToRad = 0.017453292f;
 
         const double RadC = static_cast<double>(AngleC) * kDegToRad;
-        const unsigned long ZeroBits = 0;
-        const unsigned long OneBits = 0x3F800000;
+        const std::uint32_t ZeroBits = 0;
+        const std::uint32_t OneBits = 0x3F800000;
         std::memcpy(Out9 + 1, &ZeroBits, sizeof(ZeroBits));
         std::memcpy(Out9 + 4, &OneBits, sizeof(OneBits));
         std::memcpy(Out9 + 5, &ZeroBits, sizeof(ZeroBits));
@@ -2321,7 +2321,7 @@ namespace AlchemyImpl
     void DACOM_API FFxAnimatedTransform::Evaluate(unsigned long TimeA, unsigned long TimeB,
                                                   float* Out12)
     {
-        const unsigned long IdentityBits[12] = {
+        const std::uint32_t IdentityBits[12] = {
             0x3F800000, 0, 0, 0, 0x3F800000, 0, 0, 0, 0x3F800000, 0, 0, 0};
         std::memcpy(Out12, IdentityBits, sizeof(IdentityBits));
 

@@ -1152,30 +1152,27 @@ namespace
                 return Result;
             }
             unsigned long* HighPtr = OffHighOut;
-            unsigned long High = 0;
-            if (HighPtr != nullptr)
-                High = *HighPtr;
-            else if ((long)(OffLow) < 0)
-                High = 0xFFFFFFFFu;
-            unsigned long long Target = ((unsigned long long)(High) << 32) | OffLow;
+            const auto Low = static_cast<std::uint32_t>(OffLow);
+            const auto High = HighPtr != nullptr ? static_cast<std::uint32_t>(*HighPtr)
+                : (Low & 0x80000000u) != 0 ? 0xffffffffu : 0u;
+            std::uint64_t Target = (static_cast<std::uint64_t>(High) << 32) | Low;
             if (Origin == FILE_CURRENT)
             {
                 unsigned long CurrentHigh = 0;
-                const unsigned long CurrentLow = (unsigned long)(
+                const auto CurrentLow = static_cast<std::uint32_t>(
                     GetFilePosition(Handle, &CurrentHigh));
-                Target = Target + (((unsigned long long)(CurrentHigh) << 32) | CurrentLow);
+                Target += (static_cast<std::uint64_t>(CurrentHigh) << 32) | CurrentLow;
             }
             else if (Origin == FILE_END)
             {
                 // Retail reads the high dword from an uninitialised stack slot that only a
                 // successful GetFileSize writes; the port starts it at 0.
                 unsigned long SizeHigh = 0;
-                const unsigned long SizeLow =
-                    GetSize(Handle, &SizeHigh);
-                Target = (((unsigned long long)(SizeHigh) << 32) | SizeLow) - Target;
+                const auto SizeLow = static_cast<std::uint32_t>(GetSize(Handle, &SizeHigh));
+                Target = ((static_cast<std::uint64_t>(SizeHigh) << 32) | SizeLow) - Target;
             }
-            const unsigned long NewLow = (unsigned long)(Target);
-            const unsigned long NewHigh = (unsigned long)(Target >> 32);
+            const auto NewLow = static_cast<std::uint32_t>(Target);
+            const auto NewHigh = static_cast<std::uint32_t>(Target >> 32);
 
             FDosOpenFile* Open = FindOpenFile(Handle);
             if (Open == nullptr || Open->View == nullptr)
@@ -2394,11 +2391,12 @@ namespace
                 return -1;
             }
             const unsigned long Size = UtfHandle->Size();
-            unsigned long NewPos = OffLow;
+            const auto Offset = static_cast<std::uint32_t>(OffLow);
+            std::uint32_t NewPos = Offset;
             if (Origin == FILE_CURRENT)
-                NewPos = UtfHandle->Position + OffLow;
+                NewPos = static_cast<std::uint32_t>(UtfHandle->Position) + Offset;
             else if (Origin == FILE_END)
-                NewPos = Size - OffLow;
+                NewPos = static_cast<std::uint32_t>(Size) - Offset;
             if (NewPos > Size)
                 return -1;
             UtfHandle->Position = NewPos;
@@ -3199,11 +3197,12 @@ namespace
             // (unsigned, no clamp), anything else = off; pos = it; high out (if any) = 0.
             if (Handle != 0)
                 return -1;
-            unsigned long NewPos = OffLow;
+            const auto Offset = static_cast<std::uint32_t>(OffLow);
+            std::uint32_t NewPos = Offset;
             if (Origin == FILE_CURRENT)
-                NewPos = MappedPos + OffLow;
+                NewPos = static_cast<std::uint32_t>(MappedPos) + Offset;
             else if (Origin == FILE_END)
-                NewPos = AllocSize - OffLow;
+                NewPos = static_cast<std::uint32_t>(AllocSize) - Offset;
             MappedPos = NewPos;
             if (OffHighOut != 0)
                 *OffHighOut = 0;

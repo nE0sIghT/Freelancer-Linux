@@ -2284,20 +2284,14 @@ void Server_PumpPhantomEvents()
         ServerPhantom* const Ph = *It;                                   // .text:06cffde0
         for (std::list<unsigned int>::iterator Id = Ph->Entered.begin();
              Id != Ph->Entered.end(); ++Id) {
-            unsigned int Event[3];
-            Event[0] = *Id;                                              // .text:06cffdf7
-            Event[1] = static_cast<unsigned int>(reinterpret_cast<uintptr_t>(Ph)); // .text:06cffdf3
-            Event[2] = Ph->SystemId;                                     // .text:06cffe05
-            Server_ControllerDispatch(0, pub::Controller::EMessage::PhantomEnter, Event); // .text:06cffe09
+            const pub::Controller::FPhantomTouch Event{*Id, Ph, Ph->SystemId};
+            Server_ControllerDispatch(0, pub::Controller::EMessage::PhantomEnter, &Event);
         }
         Ph->Entered.clear();                                             // .text:06cffe2f
         for (std::list<unsigned int>::iterator Id = Ph->Left.begin();
              Id != Ph->Left.end(); ++Id) {
-            unsigned int Event[3];
-            Event[0] = *Id;                                              // .text:06cffe47
-            Event[1] = static_cast<unsigned int>(reinterpret_cast<uintptr_t>(Ph)); // .text:06cffe43
-            Event[2] = Ph->SystemId;                                     // .text:06cffe55
-            Server_ControllerDispatch(0, pub::Controller::EMessage::PhantomExit, Event); // .text:06cffe59
+            const pub::Controller::FPhantomTouch Event{*Id, Ph, Ph->SystemId};
+            Server_ControllerDispatch(0, pub::Controller::EMessage::PhantomExit, &Event);
         }
         Ph->Left.clear();                                                // .text:06cffe6d .. 06cffea5
     }

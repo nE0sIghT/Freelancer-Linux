@@ -251,23 +251,13 @@ namespace AlchemyImpl
 
     GENRESULT DACOM_API FFxEffectArchetype::GetHeader16(unsigned char* Out16)
     {
-        for (unsigned long Index = 0; Index < 16; Index += 4)
-        {
-            unsigned long Word;
-            std::memcpy(&Word, Header16_ + Index, sizeof(Word));
-            std::memcpy(Out16 + Index, &Word, sizeof(Word));
-        }
+        std::memcpy(Out16, Header16_, sizeof(Header16_));
         return GR_OK;
     }
 
     GENRESULT DACOM_API FFxEffectArchetype::SetHeader16(const unsigned char* Header16)
     {
-        for (unsigned long Index = 0; Index < 16; Index += 4)
-        {
-            unsigned long Word;
-            std::memcpy(&Word, Header16 + Index, sizeof(Word));
-            std::memcpy(Header16_ + Index, &Word, sizeof(Word));
-        }
+        std::memcpy(Header16_, Header16, sizeof(Header16_));
         return GR_OK;
     }
 

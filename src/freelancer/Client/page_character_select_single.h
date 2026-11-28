@@ -116,6 +116,7 @@ private:
     void UpdateScrollVisibility();
     // FUN_0056bd40 (RET 4) -- the four value windows from Info, or "-" with Load / Delete off.
     void ShowDetails(CCharacterSet::CharacterInfo const* Info);
+    CCharacterSet::CharacterInfo* CharacterForItemData(int Data) const;
     // FUN_0056cb40 -- the roster (all but the restart save) into Entries and both lists.
     void RefillLists();
     // The leave sequence Slot23 spells inline three times (0x0056c3bb..0x0056c4a7,

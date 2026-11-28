@@ -346,30 +346,9 @@ namespace AlchemyImpl
     IDAComponent* G_RpDraw = nullptr;          // DAT_06257bcc
     void* G_VbHandle = nullptr;                // DAT_0625791c
     void* G_IbHandle = nullptr;
-    // wave15 (sonnet:alchemy-wave15-lane3): DAT_06257908 is NOT an opaque
-    // handle in retail — every one of its 12+ XREFs dereferences it as a COM
-    // object (`(**(code**)(*DAT_06257908 + N))(DAT_06257908, ...)`, N in
-    // {0xc,0x10,0x40}). It is populated directly from IAlchemy::DrawNodes's
-    // own first stack parameter (LAB_06201910, alchemy.dll.c: `MOV
-    // ECX,[ESP+8]` then `MOV [DAT_06257908],ECX`, executed before the
-    // node-tree walk begins) — NOT via a DACOM_Acquire/CreateInstance call
-    // like G_3DMath and its per-appearance-type siblings
-    // (DAT_06257ac0/b8c/79c8, all lazily built by FUN_0623e830). This port's
-    // FAlchemy::DrawNodes (alchemy_alchemy.cpp) already receives and stores
-    // that exact parameter unchanged:
-    //     G_DrawCookie = static_cast<unsigned long>(reinterpret_cast<unsigned int>(Cookie));
-    // See DrawCameraFromCookie/GetDrawCameraPosition below for the
-    // retail-verified vtable+0xc "GetPosition" method this cookie exposes —
-    // consumed as a live camera/viewpoint position by at least
-    // FLDustAppearance (FUN_0620fcb0, alchemy.dll.c 11485-11526, distance
-    // fade) and FxRectAppearance (FUN_06238a70, alchemy.dll.c 35349-35354,
-    // camera-facing axis). Recovering this needs no change to
-    // FAlchemy::DrawNodes, its signature, or any file outside this one: the
-    // pointer already round-trips through this unsigned long bit-for-bit on
-    // this project's Win32 target (alchemy.vcxproj) — it was only ever
-    // stored as a plain integer because nothing previously dereferenced it.
-    unsigned long G_DrawCookie = 0;            // DAT_06257908
-    unsigned long G_DrawCounters[9] = {};      // DAT_062578e4
+    // Non-owning camera supplied by the client for immediate and batched draws.
+    ICamera* G_DrawCamera = nullptr;            // DAT_06257908
+    std::uint32_t G_DrawCounters[9] = {};       // DAT_062578e4
     unsigned char G_DrawFlagA = 1;             // DAT_06255060
     unsigned char G_DrawFlagB = 1;             // DAT_06255061
 
@@ -935,7 +914,7 @@ namespace AlchemyImpl
     // DrawNodes forwards the caller's canonical camera through the draw cookie.
     ICamera* DrawCameraFromCookie()
     {
-        return (ICamera*)G_DrawCookie;
+        return G_DrawCamera;
     }
 
     bool GetDrawCameraPosition(float* Out)
@@ -1416,9 +1395,9 @@ namespace AlchemyImpl
 #endif
     static void ComputeSinCosSse(float AngleRadians, float* Out)
     {
-        unsigned long AngleBits;
+        std::uint32_t AngleBits;
         std::memcpy(&AngleBits, &AngleRadians, sizeof(AngleBits));
-        const unsigned long AbsBits = AngleBits & 0x7FFFFFFFu;
+        const std::uint32_t AbsBits = AngleBits & 0x7FFFFFFFu;
         float AbsAngle;
         std::memcpy(&AbsAngle, &AbsBits, sizeof(AbsAngle));
         __m128 CosValue = _mm_load_ss(&AbsAngle);
@@ -1427,10 +1406,10 @@ namespace AlchemyImpl
         CosValue = _mm_add_ss(CosValue, _mm_set_ss(1.0f));
         const int CosQuadrant = _mm_cvtt_ss2si(CosValue);
         const int SinQuadrant = _mm_cvtt_ss2si(SinValue);
-        const unsigned long CosSign =
-            (static_cast<unsigned long>(CosQuadrant) << 30) & 0x80000000u;
-        const unsigned long SinSign = (AngleBits & 0x80000000u) ^
-            ((static_cast<unsigned long>(SinQuadrant) << 30) & 0x80000000u);
+        const std::uint32_t CosSign =
+            (static_cast<std::uint32_t>(CosQuadrant) << 30) & 0x80000000u;
+        const std::uint32_t SinSign = (AngleBits & 0x80000000u) ^
+            ((static_cast<std::uint32_t>(SinQuadrant) << 30) & 0x80000000u);
         const __m128 CosQuadrantFloat = _mm_cvtsi32_ss(_mm_setzero_ps(), CosQuadrant);
         const __m128 SinQuadrantFloat = _mm_cvtsi32_ss(_mm_setzero_ps(), SinQuadrant);
         CosValue = _mm_sub_ss(CosValue, CosQuadrantFloat);
@@ -2306,8 +2285,8 @@ namespace AlchemyImpl
         }
         else if (Kind == 2 || Kind == 3)
         {
-            unsigned long Value;
-            if (Chunk->ReadBytes(&Value, 4) < 0)
+            std::uint32_t Value;
+            if (Chunk->ReadBytes(&Value, sizeof(Value)) < 0)
                 return;
             if (Kind == 2)
             {
@@ -2329,9 +2308,10 @@ namespace AlchemyImpl
         }
         else if (Kind == 0x104)
         {
-            unsigned long Pair[2];
-            if (Chunk->ReadBytes(Pair, 8) < 0)
+            std::uint32_t DiskPair[2];
+            if (Chunk->ReadBytes(DiskPair, sizeof(DiskPair)) < 0)
                 return;
+            const unsigned long Pair[2] = {DiskPair[0], DiskPair[1]};
             Set->SetPropPair(Hash, Pair);
         }
         else if (Kind == 0x100)
@@ -2670,9 +2650,11 @@ namespace AlchemyImpl
             }
             else if (Kind == 0x104)
             {
-                unsigned long Pair[2];
+                unsigned long Pair[2] = {};
                 Set->GetPropPair(Hash, Pair);
-                Chunk->WriteBytes(Pair, 8);
+                const std::uint32_t DiskPair[2] = {
+                    static_cast<std::uint32_t>(Pair[0]), static_cast<std::uint32_t>(Pair[1])};
+                Chunk->WriteBytes(DiskPair, sizeof(DiskPair));
             }
             else if (Kind == 0x105)
             {
