@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <memory>
 #include <new>
@@ -412,18 +413,14 @@ static void BoneListPush(FBoneVertexList* List, unsigned short VertexIndex)
 }
 
 // FUN_065f89e0 tail, 065f8a27..8ac2: a counted array of Holder+8 (the bound bone count)
-static void BuildBoneVertexLists(FMeshArchetype* Arch, FLodHolder* Holder, IFileSystem* Fs)
+static void BuildBoneVertexLists(FMeshArchetype* Arch, FLodHolder* Holder)
 {
     const size_t BoneCount = Holder->BindCursor;
-    const unsigned char AllocatorByte = (unsigned char)((uintptr_t)Fs);
     auto* const Block = new unsigned char[sizeof(BoneCount) + BoneCount * sizeof(FBoneVertexList)];
     std::memcpy(Block, &BoneCount, sizeof(BoneCount));
     auto* const Lists = reinterpret_cast<FBoneVertexList*>(Block + sizeof(BoneCount));
     for (size_t Index = 0; Index < BoneCount; ++Index)
-    {
         new (&Lists[Index]) FBoneVertexList{};
-        Lists[Index].Pad00 = AllocatorByte;
-    }
     Arch->BoneVerts = Lists;
 
     unsigned int Vertex = 0;
@@ -998,9 +995,12 @@ unsigned char FMeshArchetype::Draw(ICamera* Camera, FDeformPart* Part)
         if (Group->UvBoneIndex >= 0 && Group->UvBoneIndex < UvDeformCount)
         {
             FUvDeformRecord* const Record = &UvDeform[Group->UvBoneIndex];
-            Binding.Record = Record;
-            Binding.Bone = &Part->Lod->BoneSlots[Record->BoneId];
-            Group->UvBinding = &Binding;
+            if (Record->BoneId >= 0 && Record->BoneId < Part->Lod->BindCursor)
+            {
+                Binding.Record = Record;
+                Binding.Bone = &Part->Lod->BoneSlots[Record->BoneId];
+                Group->UvBinding = &Binding;
+            }
         }
         DrawFaceGroup(Group, &Context, (int)Start);
         Group->UvBinding = nullptr;
@@ -1224,48 +1224,61 @@ static void CloseMappedFileNode(FMappedFileNode* Node)
     DropFileSystem(&Node->Fs);
 }
 
-// The open-and-map sequence FUN_065f7760 inlines twice (065f795a..79bc, 065f7aba..7b18):
-// +0x7C on the node's FileSystem; a handle -> Size = +0x28 (h, 0), Mapping = +0x3C (h, 0, 2, 0,
-// 0, 0); a mapping -> View = +0x40 (Mapping, 4, 0, 0, 0).
-static void OpenMappedFileNode(FMappedFileNode* Node, const char* NodeName)
+class FScopedDfmNode
+{
+public:
+    FScopedDfmNode(IFileSystem* Fs, const char* Name)
+    {
+        HoldFileSystem(&Node.Fs, Fs);
+        FFileSystemDesc Desc;
+        FillFileDesc(&Desc, Name);
+        Node.Handle = Fs->OpenByDesc(&Desc);
+        if (Node.Handle == -1)
+            return;
+
+        Node.Size = Fs->GetSize(static_cast<unsigned long>(Node.Handle), 0);
+        if (Node.Size == 0)
+            return;
+
+        Node.Mapping = Fs->CreateMapping(static_cast<unsigned long>(Node.Handle), 0, 2, 0, 0, 0);
+        if (Node.Mapping != -1 && Node.Mapping != 0)
+            Node.View = Fs->MapReadOnlyView(Node.Mapping);
+    }
+
+    ~FScopedDfmNode() { CloseMappedFileNode(&Node); }
+
+    FScopedDfmNode(const FScopedDfmNode&) = delete;
+    FScopedDfmNode& operator=(const FScopedDfmNode&) = delete;
+
+    FMappedFileNode Node{-1, 0, -1, nullptr, nullptr};
+};
+
+static bool ReadDfmRecords(IFileSystem* Fs, const char* Name, size_t RecordBytes,
+                           std::unique_ptr<unsigned char[]>& Buffer, int& Count)
 {
     FFileSystemDesc Desc;
-    FillFileDesc(&Desc, NodeName);
-    Node->Handle = Node->Fs->OpenByDesc(&Desc);
-    if (Node->Handle == -1)
-        return;
-    Node->Size = Node->Fs->GetSize((unsigned long)Node->Handle, 0);
-    Node->Mapping = Node->Fs->CreateMapping((unsigned long)Node->Handle, 0, 2, 0, 0, 0);
-    Node->View = Node->Fs->MapReadOnlyView(Node->Mapping);
-}
+    FillFileDesc(&Desc, Name);
+    const int Handle = Fs->OpenByDesc(&Desc);
+    if (Handle == -1)
+        return true;
 
-// FUN_065f8360 (thiscall RET 4: Fs): +0x10 = Fs, AddRef when non-null; Handle = -1, Size = 0,
-// View = 0. Mapping is not touched (every reader tests Handle first).
-static void InitMappedFileNode(FMappedFileNode* Node, IFileSystem* Fs)
-{
-    HoldFileSystem(&Node->Fs, Fs);
-    Node->Handle = -1;
-    Node->Size = 0;
-    Node->View = nullptr;
-}
-
-// FUN_065f8390 (thiscall RET 8: name, find handle), 065f8390..846d: the 0x34 desc of
-static int MapFileNode(FMappedFileNode* Node, const char* NodeName, unsigned long FindHandle)
-{
-    FFileSystemDesc Desc;
-    FillFileDesc(&Desc, NodeName);
-    Desc.Field30 = FindHandle;
-    Node->Handle = Node->Fs->OpenByDesc(&Desc);
-    if (Node->Handle == -1)
-        return -8;
-    Node->Size = Node->Fs->GetSize((unsigned long)Node->Handle, 0);
-    Node->Mapping = Node->Fs->CreateMapping((unsigned long)Node->Handle, 0, 2, 0, 0, 0);
-    if (Node->Mapping == -1 || Node->Mapping == 0)
-        return -6;
-    Node->View = Node->Fs->MapReadOnlyView(Node->Mapping);
-    if (Node->View != nullptr)
-        return 0;
-    return -1;
+    const auto File = static_cast<unsigned long>(Handle);
+    const unsigned long Bytes = Fs->GetSize(File, 0);
+    bool Complete = Bytes % RecordBytes == 0 &&
+                    Bytes / RecordBytes <= (std::numeric_limits<int>::max)();
+    if (Complete && Bytes != 0)
+    {
+        std::unique_ptr<unsigned char[]> Data(new (std::nothrow) unsigned char[Bytes]);
+        unsigned long Got = 0;
+        Complete = Data && Fs->Read(File, Data.get(), Bytes, &Got, 0) != 0 && Got == Bytes;
+        if (Complete)
+        {
+            Buffer = std::move(Data);
+            Count = static_cast<int>(Bytes / RecordBytes);
+        }
+    }
+    Fs->CloseFile(File);
+    return Complete;
 }
 
 // FUN_065f7760 (thiscall on the mesh, RET 4: Fs), 065f7760..7c68, 0x425c-byte frame.
@@ -1317,89 +1330,54 @@ static bool LoadFaceGroups(FMeshArchetype* Arch, IFileSystem* Fs)
             }
             else
             {
-                FMappedFileNode MaterialNode;
-                HoldFileSystem(&MaterialNode.Fs, Child);
-                MaterialNode.Handle = -1;
-                MaterialNode.Size = 0;
-                MaterialNode.View = nullptr;
-                OpenMappedFileNode(&MaterialNode, "Material_name");
-                const char* MaterialName = (const char*)MaterialNode.View;
-                if (MaterialName == nullptr)
+                const FScopedDfmNode Material(Child, "Material_name");
+                if (Material.Node.View != nullptr)
                 {
-                    CloseMappedFileNode(&MaterialNode);
-                    DropFileSystem(&MaterialNode.Fs);
-                    DropFileSystem(&Child);
-                }
-                else
-                {
-                    Group->MaterialCrc = DACOM_CRC::GetCRC32(MaterialName);
-                    const FMaterialCrcQuery Query{MaterialName, DACOM_CRC::GetCRC32(MaterialName)};
-                    if (G_MaterialLibrary
-                            ->FindMaterialByCrc(&Query, &Group->Material) < 0)
+                    const std::string Name(static_cast<const char*>(Material.Node.View),
+                                           Material.Node.Size);
+                    Group->MaterialCrc = DACOM_CRC::GetCRC32(Name.c_str());
+                    const FMaterialCrcQuery Query{Name.c_str(), Group->MaterialCrc};
+                    if (G_MaterialLibrary->FindMaterialByCrc(&Query, &Group->Material) < 0)
                     {
                         char Message[0x2000];
                         FDUMP(0x100002, "%s(%d) : WARNING:General:%s",
                               G_FdumpFileDeformablePartArchetype, 0x45,
                               FormatDeformMessage(Message, "couldnt find material %s for %s", "???",
                                                   ""));
-                        CloseMappedFileNode(&MaterialNode);
-                        DropFileSystem(&MaterialNode.Fs);
-                        DropFileSystem(&Child);
                     }
                     else
                     {
-                        FMappedFileNode IndexNode;
-                        HoldFileSystem(&IndexNode.Fs, Child);
-                        IndexNode.Handle = -1;
-                        IndexNode.Size = 0;
-                        IndexNode.View = nullptr;
-                        OpenMappedFileNode(&IndexNode, "Tristrip_indices");
-                        if (IndexNode.Size != 0)
+                        const FScopedDfmNode Strip(Child, "Tristrip_indices");
+                        const auto StripCount = Strip.Node.Size / sizeof(std::uint16_t);
+                        if (Strip.Node.Size == 0)
                         {
-                            const int StripCount = (int)(IndexNode.Size >> 1);
-                            if (IndexNode.View != nullptr && StripCount >= 3)
+                            std::unique_ptr<unsigned char[]> Data;
+                            int IndexCount = 0;
+                            if (ReadDfmRecords(Child, "Face_indices", sizeof(std::uint16_t),
+                                               Data, IndexCount))
                             {
-                                const size_t MaxIndices = static_cast<size_t>(StripCount - 2) * 3;
-                                Group->Indices = reinterpret_cast<unsigned short*>(
-                                    new unsigned char[MaxIndices * sizeof(unsigned short)]);
-                                int IndexCount = 0;
-                                ExpandTristrip(static_cast<const unsigned short*>(IndexNode.View),
-                                               StripCount, Group->Indices, &IndexCount);
                                 Group->IndexCount = IndexCount;
+                                Group->Indices = reinterpret_cast<unsigned short*>(Data.release());
                             }
                         }
-                        else
+                        else if (Strip.Node.View != nullptr &&
+                                 Strip.Node.Size % sizeof(std::uint16_t) == 0 &&
+                                 StripCount >= 3 && StripCount - 2 <=
+                                     (std::numeric_limits<int>::max)() / (3 * sizeof(std::uint16_t)))
                         {
-                            FFileSystemDesc FaceDesc;
-                            FillFileDesc(&FaceDesc, "Face_indices");
-                            const int FaceHandle = Child->OpenByDesc(&FaceDesc);
-                            if (FaceHandle != -1)
-                            {
-                                const unsigned long FaceBytes =
-                                    Child->GetSize((unsigned long)FaceHandle, 0);
-                                const unsigned long FaceCount = FaceBytes >> 1;
-                                unsigned short* Buffer = (unsigned short*)new unsigned char[(size_t)FaceCount * 2];
-                                unsigned long Got = 0;
-                                if (Child->Read((unsigned long)FaceHandle, Buffer,
-                                                FaceBytes, &Got, 0) != 0)
-                                {
-                                    Group->IndexCount = FaceCount;
-                                    Group->Indices = Buffer;
-                                }
-                                else
-                                {
-                                    delete[] (unsigned char*)Buffer;
-                                }
-                                Child->CloseFile((unsigned long)FaceHandle);
-                            }
+                            const size_t MaxIndices = static_cast<size_t>(StripCount - 2) * 3;
+                            Group->Indices = reinterpret_cast<unsigned short*>(
+                                new unsigned char[MaxIndices * sizeof(std::uint16_t)]);
+                            int IndexCount = 0;
+                            ExpandTristrip(static_cast<const unsigned short*>(Strip.Node.View),
+                                           static_cast<int>(StripCount), Group->Indices, &IndexCount);
+                            Group->IndexCount = IndexCount;
                         }
                         Group->Kind = 4;
                         RebaseFaceIndices(Group);
-                        CloseMappedFileNode(&IndexNode);
-                        CloseMappedFileNode(&MaterialNode);
-                        DropFileSystem(&Child);
                     }
                 }
+                DropFileSystem(&Child);
             }
 
             Arch->FaceGroupCount += 1;
@@ -1425,246 +1403,155 @@ static T ReadDfmValue(const void* Stream, size_t Index)
     return Value;
 }
 
-// FUN_065f7e80 (thiscall on the mesh, RET 4: Fs), 065f7e80..835b, 0x7c-byte frame.
-static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
+static bool LoadDfmSkin(FMeshArchetype* Arch, const FLodHolder* Holder, IFileSystem* Fs)
 {
-    if (Fs->OpenNode("Geometry") == 0)
+    const FScopedDfmNode Counts(Fs, "Point_bone_count");
+    const FScopedDfmNode Ids(Fs, "Bone_id_chain");
+    const FScopedDfmNode Weights(Fs, "Bone_weight_chain");
+
+    constexpr size_t WordBytes = sizeof(std::uint32_t);
+    const auto VertexCount = static_cast<size_t>(Arch->VertexCount);
+    if (Counts.Node.View == nullptr || Ids.Node.View == nullptr || Weights.Node.View == nullptr ||
+        Counts.Node.Size != VertexCount * WordBytes ||
+        Ids.Node.Size != Weights.Node.Size || Ids.Node.Size % WordBytes != 0)
         return false;
 
-    FFileSystemDesc Desc;
-    FillFileDesc(&Desc, "Point_indices");
-    const int IndexHandle = Fs->OpenByDesc(&Desc);
-    if (IndexHandle != -1)
+    const size_t PairCount = Ids.Node.Size / WordBytes;
+    if (PairCount < VertexCount || PairCount > VertexCount * 4)
+        return false;
+
+    Arch->SkinPairs = new FSkinPair[PairCount];
+    Arch->SkinTable = new FSkinVertex[VertexCount];
+    size_t Pair = 0;
+    for (size_t Index = 0; Index < VertexCount; ++Index)
     {
-        const unsigned long IndexBytes = Fs->GetSize((unsigned long)IndexHandle, 0);
-        const unsigned long IndexCount = IndexBytes >> 2;
-        unsigned char* Indices = new unsigned char[(size_t)IndexCount * 4];
-        unsigned long Got = 0;
-        if (Fs->Read((unsigned long)IndexHandle, Indices, IndexBytes, &Got, 0) != 0)
+        const auto Influence = ReadDfmValue<std::int32_t>(Counts.Node.View, Index);
+        if (Influence < 1 || Influence > 4 || static_cast<size_t>(Influence) > PairCount - Pair)
+            return false;
+        Arch->SkinTable[Index] = {Influence, Arch->SkinPairs + Pair};
+        const size_t End = Pair + Influence;
+        for (; Pair < End; ++Pair)
         {
-            Arch->PointIndexCount = (int)IndexCount;
-            Arch->PointIndices = (FRpVertexIndex*)Indices;
+            const auto BoneId = ReadDfmValue<std::int32_t>(Ids.Node.View, Pair);
+            if (BoneId < 0 || BoneId >= Holder->BindCursor)
+                return false;
+            Arch->SkinPairs[Pair] = {BoneId, ReadDfmValue<float>(Weights.Node.View, Pair)};
         }
-        else
-        {
-            delete[] Indices;
-        }
-        Fs->CloseFile((unsigned long)IndexHandle);
+    }
+    return Pair == PairCount;
+}
+
+static bool LoadGeometry(FMeshArchetype* Arch, const FLodHolder* Holder, IFileSystem* Fs)
+{
+    const FScopedDfmNode Points(Fs, "Points");
+    const FScopedDfmNode Normals(Fs, "Vertex_normals");
+    constexpr size_t VectorBytes = 3 * sizeof(float);
+    const size_t VertexCount = Points.Node.Size / VectorBytes;
+    if (Points.Node.View == nullptr || Normals.Node.View == nullptr ||
+        Points.Node.Size != Normals.Node.Size || Points.Node.Size % VectorBytes != 0 ||
+        VertexCount > static_cast<size_t>((std::numeric_limits<std::uint16_t>::max)()) + 1)
+        return false;
+
+    std::unique_ptr<unsigned char[]> IndexData, UvIndexData, Uvs;
+    int IndexCount = 0, UvIndexCount = 0, UvCount = 0;
+    constexpr size_t IndexBytes = sizeof(FRpVertexIndex);
+    static_assert(IndexBytes == 4);
+    if (!ReadDfmRecords(Fs, "Point_indices", IndexBytes, IndexData, IndexCount) ||
+        !ReadDfmRecords(Fs, "UV0_indices", IndexBytes, UvIndexData, UvIndexCount) ||
+        !ReadDfmRecords(Fs, "UV0", 2 * sizeof(float), Uvs, UvCount) ||
+        IndexCount == 0 ||
+        (UvIndexCount != 0 && (UvCount == 0 || UvIndexCount != IndexCount)) ||
+        (UvCount != 0 && UvIndexCount == 0 && UvCount < IndexCount))
+        return false;
+
+    for (int Index = 0; Index < IndexCount; ++Index)
+    {
+        if (ReadDfmValue<FRpVertexIndex>(IndexData.get(), Index) >= VertexCount ||
+            (UvIndexCount != 0 &&
+             ReadDfmValue<FRpVertexIndex>(UvIndexData.get(), Index) >=
+                 static_cast<FRpVertexIndex>(UvCount)))
+            return false;
     }
 
-    FMappedFileNode PointNode;
-    HoldFileSystem(&PointNode.Fs, Fs);
-    PointNode.Handle = -1;
-    PointNode.Size = 0;
-    PointNode.View = nullptr;
-    OpenMappedFileNode(&PointNode, "Points");
-    const auto* PointView = static_cast<const unsigned char*>(PointNode.View);
-
-    FMappedFileNode NormalNode;
-    HoldFileSystem(&NormalNode.Fs, Fs);
-    NormalNode.Handle = -1;
-    NormalNode.Size = 0;
-    NormalNode.View = nullptr;
-    OpenMappedFileNode(&NormalNode, "Vertex_normals");
-    const auto* NormalView = static_cast<const unsigned char*>(NormalNode.View);
-
-    constexpr size_t VectorBytes = 3 * sizeof(float);
-    const size_t VertexCount = PointNode.Size / VectorBytes;
+    Arch->PointIndexCount = IndexCount;
+    Arch->PointIndices = reinterpret_cast<FRpVertexIndex*>(IndexData.release());
+    Arch->UvCount = UvCount;
+    Arch->UvIndices = reinterpret_cast<FRpVertexIndex*>(UvIndexData.release());
+    Arch->UvData = Uvs.release();
     Arch->VertexCount = static_cast<int>(VertexCount);
     Arch->Vertices = new float[VertexCount * 6];
+
+    const auto* PointView = static_cast<const unsigned char*>(Points.Node.View);
+    const auto* NormalView = static_cast<const unsigned char*>(Normals.Node.View);
     for (size_t Index = 0; Index < VertexCount; ++Index)
     {
         float* const Out = Arch->Vertices + Index * 6;
         std::memcpy(Out, PointView + Index * VectorBytes, VectorBytes);
         std::memcpy(Out + 3, NormalView + Index * VectorBytes, VectorBytes);
     }
-    CloseMappedFileNode(&NormalNode);
-    DropFileSystem(&NormalNode.Fs);
-    CloseMappedFileNode(&PointNode);
-    DropFileSystem(&PointNode.Fs);
-
-    FillFileDesc(&Desc, "UV0_indices");
-    const int UvIndexHandle = Fs->OpenByDesc(&Desc);
-    if (UvIndexHandle != -1)
-    {
-        const unsigned long UvIndexBytes =
-            Fs->GetSize((unsigned long)UvIndexHandle, 0);
-        unsigned char* UvIndices = new unsigned char[(size_t)((UvIndexBytes >> 2) << 2)];
-        unsigned long Got = 0;
-        if (Fs->Read((unsigned long)UvIndexHandle, UvIndices, UvIndexBytes, &Got,
-                     0) != 0)
-            Arch->UvIndices = (FRpVertexIndex*)UvIndices;
-        else
-            delete[] UvIndices;
-        Fs->CloseFile((unsigned long)UvIndexHandle);
-    }
-
-    FillFileDesc(&Desc, "UV0");
-    const int UvHandle = Fs->OpenByDesc(&Desc);
-    if (UvHandle != -1)
-    {
-        const unsigned long UvBytes = Fs->GetSize((unsigned long)UvHandle, 0);
-        const unsigned long UvCount = UvBytes >> 3;
-        unsigned char* UvData = new unsigned char[(size_t)UvCount * 8];
-        unsigned long Got = 0;
-        if (Fs->Read((unsigned long)UvHandle, UvData, UvBytes, &Got, 0) != 0)
-        {
-            Arch->UvCount = (int)UvCount;
-            Arch->UvData = UvData;
-        }
-        else
-        {
-            delete[] UvData;
-        }
-        Fs->CloseFile((unsigned long)UvHandle);
-    }
-
-    FMappedFileNode CountNode;
-    InitMappedFileNode(&CountNode, Fs);
-    MapFileNode(&CountNode, "Point_bone_count", 0xFFFFFFFF);
-
-    FMappedFileNode IdNode;
-    InitMappedFileNode(&IdNode, Fs);
-    MapFileNode(&IdNode, "Bone_id_chain", 0xFFFFFFFF);
-
-    FMappedFileNode WeightNode;
-    InitMappedFileNode(&WeightNode, Fs);
-    MapFileNode(&WeightNode, "Bone_weight_chain", 0xFFFFFFFF);
-
-    const size_t PairCount = IdNode.Size / sizeof(std::uint32_t);
-    Arch->SkinPairs = new FSkinPair[PairCount];
-    for (size_t Index = 0; Index < PairCount; ++Index)
-    {
-        Arch->SkinPairs[Index] = {ReadDfmValue<std::int32_t>(IdNode.View, Index),
-                                  ReadDfmValue<float>(WeightNode.View, Index)};
-    }
-
-    FSkinPair* Cursor = Arch->SkinPairs;
-    Arch->SkinTable = new FSkinVertex[VertexCount];
-    for (size_t Index = 0; Index < VertexCount; ++Index)
-    {
-        const auto Influence = ReadDfmValue<std::int32_t>(CountNode.View, Index);
-        Arch->SkinTable[Index] = {Influence, Cursor};
-        Cursor += Influence;
-    }
-
-    CloseMappedFileNode(&WeightNode);
-    CloseMappedFileNode(&IdNode);
-    CloseMappedFileNode(&CountNode);
-    Fs->OpenNode(G_ParentNode); // 065f8349
-    return true;
+    return LoadDfmSkin(Arch, Holder, Fs);
 }
 
-// FUN_065f8480 (thiscall on the mesh, RET 4: Fs), 065f8480..89d5, 0x108-byte frame.
-static bool LoadUvDeformTables(FMeshArchetype* Arch, IFileSystem* Fs)
+static void LoadUvDeformTables(FMeshArchetype* Arch, IFileSystem* Fs)
 {
-    if (Fs->OpenNode("Geometry") == 0)
-        return false;
+    const FScopedDfmNode BoneId(Fs, "UV_bone_id");
+    const unsigned long Bytes = BoneId.Node.Size;
+    if (BoneId.Node.View == nullptr || Bytes % sizeof(std::uint32_t) != 0)
+        return;
 
-    FMappedFileNode BoneIdNode;
-    HoldFileSystem(&BoneIdNode.Fs, Fs);
-    BoneIdNode.Size = 0;
-    BoneIdNode.View = nullptr;
-    OpenMappedFileNode(&BoneIdNode, "UV_bone_id");
-
-    FMappedFileNode VertexCountNode;
-    HoldFileSystem(&VertexCountNode.Fs, Fs);
-    VertexCountNode.Handle = -1;
-    VertexCountNode.Size = 0;
-    VertexCountNode.View = nullptr;
-    OpenMappedFileNode(&VertexCountNode, "UV_vertex_count");
-
-    FMappedFileNode PlaneNode;
-    HoldFileSystem(&PlaneNode.Fs, Fs);
-    PlaneNode.Handle = -1;
-    PlaneNode.Size = 0;
-    PlaneNode.View = nullptr;
-    OpenMappedFileNode(&PlaneNode, "UV_plane_distance");
-
-    FMappedFileNode XToUNode;
-    HoldFileSystem(&XToUNode.Fs, Fs);
-    XToUNode.Handle = -1;
-    XToUNode.Size = 0;
-    XToUNode.View = nullptr;
-    OpenMappedFileNode(&XToUNode, "Bone_X_to_U_scale");
-
-    FMappedFileNode YToVNode;
-    HoldFileSystem(&YToVNode.Fs, Fs);
-    YToVNode.Handle = -1;
-    YToVNode.Size = 0;
-    YToVNode.View = nullptr;
-    MapFileNode(&YToVNode, "Bone_Y_to_V_scale", 0xFFFFFFFF);
-
-    FMappedFileNode MinDuNode;
-    HoldFileSystem(&MinDuNode.Fs, Fs);
-    MinDuNode.Handle = -1;
-    MinDuNode.Size = 0;
-    MinDuNode.View = nullptr;
-    MapFileNode(&MinDuNode, "Min_du", 0xFFFFFFFF);
-
-    FMappedFileNode MaxDuNode;
-    HoldFileSystem(&MaxDuNode.Fs, Fs);
-    MaxDuNode.Handle = -1;
-    MaxDuNode.Size = 0;
-    MaxDuNode.View = nullptr;
-    MapFileNode(&MaxDuNode, "Max_du", 0xFFFFFFFF);
-
-    FMappedFileNode MinDvNode;
-    HoldFileSystem(&MinDvNode.Fs, Fs);
-    MinDvNode.Handle = -1;
-    MinDvNode.Size = 0;
-    MinDvNode.View = nullptr;
-    MapFileNode(&MinDvNode, "Min_dv", 0xFFFFFFFF);
-
-    FMappedFileNode MaxDvNode;
-    InitMappedFileNode(&MaxDvNode, Fs);
-    MapFileNode(&MaxDvNode, "Max_dv", 0xFFFFFFFF);
-
-    Arch->UvDeformCount = static_cast<int>(BoneIdNode.Size / sizeof(std::uint32_t));
-    if (Arch->UvDeformCount > 0)
+    const FScopedDfmNode VertexCount(Fs, "UV_vertex_count");
+    const FScopedDfmNode Plane(Fs, "UV_plane_distance");
+    const FScopedDfmNode XToU(Fs, "Bone_X_to_U_scale");
+    const FScopedDfmNode YToV(Fs, "Bone_Y_to_V_scale");
+    const FScopedDfmNode MinDu(Fs, "Min_du");
+    const FScopedDfmNode MaxDu(Fs, "Max_du");
+    const FScopedDfmNode MinDv(Fs, "Min_dv");
+    const FScopedDfmNode MaxDv(Fs, "Max_dv");
+    for (const FScopedDfmNode* Column : {&VertexCount, &Plane, &XToU, &YToV,
+                                         &MinDu, &MaxDu, &MinDv, &MaxDv})
     {
-        Arch->UvDeform = new FUvDeformRecord[Arch->UvDeformCount];
-        for (int Index = 0; Index < Arch->UvDeformCount; ++Index)
-        {
-            Arch->UvDeform[Index] = {
-                ReadDfmValue<std::int32_t>(BoneIdNode.View, Index),
-                ReadDfmValue<std::int32_t>(VertexCountNode.View, Index),
-                ReadDfmValue<float>(PlaneNode.View, Index),
-                ReadDfmValue<float>(XToUNode.View, Index),
-                ReadDfmValue<float>(YToVNode.View, Index),
-                ReadDfmValue<float>(MinDuNode.View, Index),
-                ReadDfmValue<float>(MaxDuNode.View, Index),
-                ReadDfmValue<float>(MinDvNode.View, Index),
-                ReadDfmValue<float>(MaxDvNode.View, Index),
-            };
-        }
+        if (Column->Node.View == nullptr || Column->Node.Size != Bytes)
+            return;
     }
 
-    CloseMappedFileNode(&MaxDvNode);
-    CloseMappedFileNode(&MinDvNode);
-    CloseMappedFileNode(&MaxDuNode);
-    CloseMappedFileNode(&MinDuNode);
-    CloseMappedFileNode(&YToVNode);
-    CloseMappedFileNode(&XToUNode);
-    CloseMappedFileNode(&PlaneNode);
-    CloseMappedFileNode(&VertexCountNode);
-    CloseMappedFileNode(&BoneIdNode);
-    Fs->OpenNode(G_ParentNode); // 065f89c0
-    return true;
+    const auto Count = Bytes / sizeof(std::uint32_t);
+    if (Count > (std::numeric_limits<int>::max)() ||
+        Count > (std::numeric_limits<size_t>::max)() / sizeof(FUvDeformRecord))
+        return;
+
+    Arch->UvDeformCount = static_cast<int>(Count);
+    Arch->UvDeform = new FUvDeformRecord[Count];
+    for (size_t Index = 0; Index < Count; ++Index)
+    {
+        Arch->UvDeform[Index] = {
+            ReadDfmValue<std::int32_t>(BoneId.Node.View, Index),
+            ReadDfmValue<std::int32_t>(VertexCount.Node.View, Index),
+            ReadDfmValue<float>(Plane.Node.View, Index),
+            ReadDfmValue<float>(XToU.Node.View, Index),
+            ReadDfmValue<float>(YToV.Node.View, Index),
+            ReadDfmValue<float>(MinDu.Node.View, Index),
+            ReadDfmValue<float>(MaxDu.Node.View, Index),
+            ReadDfmValue<float>(MinDv.Node.View, Index),
+            ReadDfmValue<float>(MaxDv.Node.View, Index),
+        };
+    }
 }
 
 // FUN_065f89e0 (thiscall on the mesh, RET 8: Holder, Fs), 065f89e0..8af9. Each loader in turn,
 static bool LoadMeshTables(FMeshArchetype* Mesh, FLodHolder* Holder, IFileSystem* Fs)
 {
-    if (!LoadFaceGroups(Mesh, Fs))
+    if (!LoadFaceGroups(Mesh, Fs) || Fs->OpenNode("Geometry") == 0)
         return false;
-    if (!LoadGeometry(Mesh, Fs))
+    const bool Loaded = LoadGeometry(Mesh, Holder, Fs);
+    if (Loaded)
+        LoadUvDeformTables(Mesh, Fs);
+    Fs->OpenNode(G_ParentNode);
+    if (!Loaded)
         return false;
-    if (!LoadUvDeformTables(Mesh, Fs))
-        return false;
+
     BindUvBoneIdsToFaceGroups(Mesh);
     BuildVertexRemap(Mesh);
-    BuildBoneVertexLists(Mesh, Holder, Fs);
+    BuildBoneVertexLists(Mesh, Holder);
 
     Mesh->FaceFlagCount = Mesh->VertexCount;
     Mesh->FaceFlags = new unsigned char[(size_t)Mesh->FaceFlagCount];
@@ -4620,7 +4507,7 @@ static void ReleaseComponentCaches()
 static char G_DeformRateValue[0x400];
 
 // FUN_065f1900's value parse, 065f19cd..1b11: the 36-character charset (.data:06602138) is
-static unsigned long ParseDeformRateValue(char* Text)
+static std::uint32_t ParseDeformRateValue(char* Text)
 {
     const size_t Span = strspn(Text, G_RateCharset);
     if (Span != 0)
@@ -4636,14 +4523,13 @@ static unsigned long ParseDeformRateValue(char* Text)
         return 0;
 
     if (strchr(Text, 'x') != nullptr || strchr(Text, 'X') != nullptr)
-        return strtoul(Text, nullptr, 16);
+        return static_cast<std::uint32_t>(strtoull(Text, nullptr, 16));
 
-    strspn(Text, "0123456789+-");
-    return (unsigned long)(MsvcrtAtoi(Text));
+    return static_cast<std::uint32_t>(MsvcrtAtoi(Text));
 }
 
 // Widen the unsigned rate before dividing, then round the result to float.
-static void ApplyParsedRate(unsigned long Rate)
+static void ApplyParsedRate(std::uint32_t Rate)
 {
     if (Rate == 0)
         G_DeformRate = 0.0f;
@@ -4663,34 +4549,16 @@ static GENRESULT ApplyCreateInstanceInit(FDeformableObject* Object, FEngineCompo
     IProfileParser* First = nullptr;
     if (Dacom->QueryInterface(Iids::ProfileParser, (void**)(&First)) >= 0)
     {
-        IProfileParser* Parser = nullptr; // the holder at entry+4
+        std::uint32_t Rate = 0;
         if (First != nullptr)
         {
-            Parser = First;
-            Parser->AddRef();
-        }
-        unsigned long Rate = 0;
-        bool bParse = true;
-        if (Parser == nullptr &&
-            Dacom->QueryInterface(Iids::ProfileParser, (void**)(&Parser)) != 0)
-        {
-            Rate = (unsigned long)((ptrdiff_t)Parser); // 065f1b23
-            bParse = false;
-        }
-        if (bParse)
-        {
-            void* const Section = Parser->OpenSection(G_DeformableSection, 3);
+            void* const Section = First->OpenSection(G_DeformableSection, 3);
             if (Section != nullptr)
             {
-                if (Parser->GetString(Section, G_DeformRateKey, G_DeformRateValue, 0x400) != 0)
+                if (First->GetString(Section, G_DeformRateKey, G_DeformRateValue, 0x400) != 0)
                     Rate = ParseDeformRateValue(G_DeformRateValue);
-                Parser->CloseSection(Section);
+                First->CloseSection(Section);
             }
-        }
-        if (Parser != nullptr) // FUN_065f9170
-        {
-            Parser->Release();
-            Parser = nullptr;
         }
         ApplyParsedRate(Rate);
     }
@@ -4945,6 +4813,9 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, FDeformPartTable con
         std::unique_ptr<IFileSystem, void (*)(IFileSystem*)> Archive;
         std::unique_ptr<FSkeleton, decltype(&ReleaseSkeleton)> Skeleton;
         std::string Stem;
+        float Fractions[8]{};
+        unsigned int FractionCount = 0;
+        bool MultiLevel = false;
     };
     std::vector<PartSource> Sources;
     Sources.reserve(PartCount);
@@ -4994,21 +4865,35 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, FDeformPartTable con
         // be attached. Reject incomplete sources before constructing parts.
         if (Entry.LodCount <= 0 || Entry.Lods == nullptr)
             return false;
-        if (RootFs->OpenNode("MultiLevel") != 0)
+        Source.MultiLevel = RootFs->OpenNode("MultiLevel") != 0;
+        if (Source.MultiLevel)
         {
             FFileSystemDesc FractionDesc;
             FillFileDesc(&FractionDesc, "Fractions");
             const int Handle = RootFs->OpenByDesc(&FractionDesc);
-            const bool HasFraction = Handle != -1 &&
-                RootFs->GetSize((unsigned long)Handle, 0) >= sizeof(float);
             if (Handle != -1)
-                RootFs->CloseFile((unsigned long)Handle);
+            {
+                const auto File = static_cast<unsigned long>(Handle);
+                const unsigned long Size = RootFs->GetSize(File, 0);
+                const unsigned long Bytes =
+                    Size < sizeof(Source.Fractions) ? Size : sizeof(Source.Fractions);
+                unsigned long Got = 0;
+                if (Bytes != 0 && Size % sizeof(float) == 0 &&
+                    RootFs->Read(File, Source.Fractions, Bytes, &Got, 0) != 0 && Got == Bytes)
+                    Source.FractionCount = static_cast<unsigned int>(Got / sizeof(float));
+                RootFs->CloseFile(File);
+            }
             RootFs->OpenNode(G_ParentNode);
-            if (!HasFraction)
+            if (Source.FractionCount == 0)
             {
                 LogDeformError(0xB0, Path);
                 return false;
             }
+        }
+        else
+        {
+            Source.FractionCount = 1;
+            Source.Fractions[0] = 1.0f;
         }
         Sources.push_back(std::move(Source));
     }
@@ -5039,32 +4924,9 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, FDeformPartTable con
             }
             else
             {
-                float Fractions[8];
-                int LodCap = 0;
-                if (RootFs->OpenNode("MultiLevel") != 0)
-                {
-                    unsigned int Wanted = 8;
-                    FFileSystemDesc FractionDesc;
-                    FillFileDesc(&FractionDesc, "Fractions");
-                    const int Handle = RootFs->OpenByDesc(&FractionDesc);
-                    if (Handle != -1)
-                    {
-                        const unsigned int Available =
-                            RootFs->GetSize((unsigned long)Handle, 0) >> 2;
-                        if (Available < Wanted)
-                            Wanted = Available;
-                        unsigned long Got = 0;
-                        RootFs->Read((unsigned long)Handle, Fractions, Wanted * 4, &Got,
-                                     0);
-                        LodCap = (int)Wanted;
-                        RootFs->CloseFile((unsigned long)Handle);
-                    }
-                }
-                else
-                {
-                    LodCap = 1;
-                    Fractions[0] = 1.0f;
-                }
+                int LodCap = static_cast<int>(Source.FractionCount);
+                if (Source.MultiLevel)
+                    RootFs->OpenNode("MultiLevel");
                 if (LodCap > Entry->LodCount)
                     LodCap = Entry->LodCount;
 
@@ -5084,7 +4946,7 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, FDeformPartTable con
                     if (Finder != -1)
                     {
                         unsigned int LodIndex = 0;
-                        for (;;)
+                        while (LodIndex < Source.FractionCount)
                         {
                             bool bSkip = false;
                             if (LodIndex == 0)
@@ -5109,7 +4971,7 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, FDeformPartTable con
                                     if (Mesh != nullptr)
                                     {
                                         Loaded[LoadedCount] = Mesh;
-                                        Entry->Lods[LoadedCount].Fraction = Fractions[LodIndex];
+                                        Entry->Lods[LoadedCount].Fraction = Source.Fractions[LodIndex];
                                         LoadedCount += 1;
                                         bFull = LoadedCount >= LodCap;
                                     }
@@ -5120,8 +4982,6 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, FDeformPartTable con
                                     break;
                             }
                             LodIndex += 1;
-                            if (LodIndex == 0)
-                                break;
                             if (FsFindNext(RootFs, Finder, &FindData) == 0)
                                 break;
                         }

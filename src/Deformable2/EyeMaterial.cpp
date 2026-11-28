@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <cmath>
+#include <limits>
 #include <new>
 
 // .data:06602ad0, read from the PE bytes (the listing truncates it): the __FILE__ of the one
@@ -204,8 +205,7 @@ static GENRESULT MaterialFsReadFloats(IFileSystem* Fs, const char* Key, unsigned
     return MaterialFsResult(bOk);
 }
 
-static GENRESULT MaterialFsReadBlock(IFileSystem* Fs, const char* Key, unsigned long Size,
-                                     char** Out)
+static GENRESULT MaterialFsReadString(IFileSystem* Fs, const char* Key, char** Out)
 {
     FFileSystemDesc Desc;
     FillFileDesc(&Desc, Key);
@@ -213,15 +213,22 @@ static GENRESULT MaterialFsReadBlock(IFileSystem* Fs, const char* Key, unsigned 
     const int Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
-        if (Size == 0)
-            Size = Fs->GetSize((unsigned long)(Handle), 0);
-        char* const Block = new (std::nothrow) char[Size];
+        const unsigned long Size = Fs->GetSize(static_cast<unsigned long>(Handle), 0);
+        char* const Block = Size < (std::numeric_limits<size_t>::max)()
+                                ? new (std::nothrow) char[static_cast<size_t>(Size) + 1] : nullptr;
         if (Block != nullptr)
         {
-            *Out = Block;
-            unsigned long Got;
-            bOk = Fs->Read((unsigned long)(Handle), Block, Size, &Got, 0) != 0 &&
-                  Got == Size;
+            unsigned long Got = 0;
+            bOk = Size == 0 ||
+                  (Fs->Read(static_cast<unsigned long>(Handle), Block, Size, &Got, 0) != 0 &&
+                   Got == Size);
+            if (bOk)
+            {
+                Block[Size] = '\0';
+                *Out = Block;
+            }
+            else
+                delete[] Block;
         }
         Fs->CloseFile((unsigned long)(Handle));
     }
@@ -536,8 +543,8 @@ GENRESULT DACOM_API FEyeMaterialImpl::LoadFromFileSystem(void* FileSystem)
             case 5:
             case 7:
             {
-                char* Text;
-                Result = MaterialFsReadBlock(Fs, Entry->Key, 0, &Text);
+                char* Text = nullptr;
+                Result = MaterialFsReadString(Fs, Entry->Key, &Text);
                 if (Result >= 0)
                 {
                     Cell.Assign(Cell.Type, Text);
@@ -614,7 +621,9 @@ GENRESULT DACOM_API FEyeMaterialImpl::SaveProperties(void* FileSystem)
                 case 5:
                 case 7:
                 {
-                    const char* const Text = (const char*)(DwordToPointer(Cell.Payload0));
+                    const char* Text = static_cast<const char*>(DwordToPointer(Cell.Payload0));
+                    if (Text == nullptr)
+                        Text = "";
                     WriteResult = MaterialFsWriteBlock(
                         Fs, Entry->Key, (unsigned long)(std::strlen(Text) + 1), Text);
                     break;
