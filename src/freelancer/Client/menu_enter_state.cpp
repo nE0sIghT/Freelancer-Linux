@@ -322,8 +322,16 @@ namespace
             // width 0.25, height = the caption box height (ESI), Arg6 1.0, no ids, +0x358 = 1,
             // +0x344 = 0, +0x378 = 0) -- the text comes from slot 42 below.
             NnTextControl* const VersionText = static_cast<NnTextControl*>(VersionWin);
-            float const VersionPos[3] = {kVersionPosX, kVersionPosY, kVersionPosZ};
-            VersionText->Init("Normal", VersionPos, nullptr, kMainColumnBoxWidth, BoxHeight, 1.0f,
+#ifdef __linux__
+            // Give the longer caption room on both sides of the original center.
+            float const VersionWidth = 0.45f;
+#else
+            float const VersionWidth = kMainColumnBoxWidth;
+#endif
+            float const VersionPos[3] = {
+                kVersionPosX + (kMainColumnBoxWidth - VersionWidth) * 0.5f,
+                kVersionPosY, kVersionPosZ};
+            VersionText->Init("Normal", VersionPos, nullptr, VersionWidth, BoxHeight, 1.0f,
                               0u, 1, 0, 0);
 
             wchar_t Format[0x100];
@@ -332,10 +340,16 @@ namespace
             // DAT_0067ecb8, g_client.packed_version), its high byte then its low byte.
             unsigned const VersionWord =
                 (static_cast<unsigned>(g_client.packed_version) >> 16) & 0xffffu;
-            wchar_t Text[0x100];
-            swprintf(Text, 0x100, Format, (VersionWord >> 8) & 0xffu, VersionWord & 0xffu);
-            // slot 42 (+0xa8) with property 0x1d: set the text. TODO(UI_CTRL): the port's
-            // WinControl::SetProperty handles 1..11 only, so the text is not shown yet.
+            wchar_t Text[0x100] = {};
+            int const Length =
+                swprintf(Text, 0x100, Format, (VersionWord >> 8) & 0xffu, VersionWord & 0xffu);
+#ifdef __linux__
+            if (Length >= 0 && Length < 0x100)
+                swprintf(Text + Length, 0x100 - Length, L" | Linux 0.9 (%u-bit)",
+                         static_cast<unsigned>(sizeof(void*) * 8));
+#else
+            (void)Length;
+#endif
             VersionText->SetProperty(0x1d, reinterpret_cast<uintptr_t>(Text), 0);
         }
 
