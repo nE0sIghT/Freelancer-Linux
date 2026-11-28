@@ -10,9 +10,11 @@
 #include "font_imp.h"
 #include "common_text.h"
 #include "perf_options.h"
+#include "pixel_format.h"
 #include "render/shading.h"
 #include "linux_port/client_audio.h"
 #include "widescreen.h"
+#include "ximage.h"
 #include <SDL3/SDL.h>
 #include <cmath>
 #include <cstdio>
@@ -23,6 +25,27 @@
 static void require(bool ok, const char* message)
 {
     if (!ok) { std::fprintf(stderr, "client display mode: %s\n", message); std::exit(1); }
+}
+
+static void check_big_image_results()
+{
+    std::uint32_t pixels[6]{};
+    unsigned long format = 0;
+    PixelFormatFind(&format, 32, 8, 8, 8, 0);
+    FBigImageDesc desc{sizeof(FBigImageDesc), "BigImage", DALib::Pipeline, nullptr,
+                       &format, &format, pixels, 3, 2, 3 * sizeof(pixels[0]), nullptr};
+    IBigImage2* image = nullptr;
+    require(DALib::Dacom->CreateInstance(reinterpret_cast<AGGDESC*>(&desc),
+                    reinterpret_cast<void**>(&image)) == GR_OK && image,
+            "create tiled image with the actual render pipeline");
+    std::uint32_t width[]{0, 0xface}, height[]{0, 0xbeef};
+    require(image->GetSize(width, height) == 2 && width[0] == 3 && height[0] == 2
+                && width[1] == 0xface && height[1] == 0xbeef,
+            "tiled image size writes one word per dimension");
+    const float color[]{1.f, 0.5f, 0.f};
+    require(image->SetColor(color) == image, "image color setter returns the full interface pointer");
+    require(image->GetTileCount() == 1, "image fits on one tile");
+    image->Release();
 }
 
 static void check_main_menu_caption_picking()
@@ -133,6 +156,7 @@ int main(int argc, char** argv)
     require(g_display.width == 1024 && g_display.height == 768 && g_display.color_bpp == 32,
         "unknown native memory must select a 32-bit 1024x768 initial surface");
     require(WidescreenHorPlusScale(1024) == 1.0, "4:3 keeps the original camera angle");
+    check_big_image_results();
 
     for (const auto [width, height] : {std::pair{1280, 720}, std::pair{1512, 648}})
     {

@@ -10,6 +10,7 @@
 
 #include <windows.h>
 #include <cstddef>
+#include <cstdint>
 
 // Tiled image interface and creation descriptor.
 
@@ -55,10 +56,10 @@ struct IBigImage2 : IDAComponent
     virtual GENRESULT DACOM_API NoOp(void* A, void* B) = 0;
 
     virtual GENRESULT DACOM_API Draw(const RECT* Src, const RECT* Dest) = 0; // +0x10
-    virtual GENRESULT DACOM_API GetSize(unsigned long* Width, unsigned long* Height) = 0; // +0x14
+    virtual GENRESULT DACOM_API GetSize(std::uint32_t* Width, std::uint32_t* Height) = 0; // +0x14
     virtual GENRESULT DACOM_API SetAlpha(float Alpha) = 0;                   // +0x18
-    virtual GENRESULT DACOM_API SetColor(const float* Rgb) = 0;              // +0x1C three floats
-    virtual unsigned long DACOM_API GetTileCount() = 0;                      // +0x20
+    virtual IBigImage2* DACOM_API SetColor(const float* Rgb) = 0;             // +0x1C three floats; returns this
+    virtual std::uint32_t DACOM_API GetTileCount() = 0;                      // +0x20
     virtual GENRESULT DACOM_API GetTile(int Index, void** OutHandle, RECT* OutRect) = 0; // +0x24
     virtual GENRESULT DACOM_API SetFromBuffer(const void* Pixels, unsigned long* Format,
                                               unsigned long Width, unsigned long Height,

@@ -439,10 +439,10 @@ namespace
         }
 
         // LAB_06f82650: RET 0xC with EAX = Height.
-        GENRESULT DACOM_API GetSize(unsigned long* Width, unsigned long* Height) override
+        GENRESULT DACOM_API GetSize(std::uint32_t* Width, std::uint32_t* Height) override
         {
-            *Width = Width_;
-            *Height = Height_;
+            *Width = static_cast<std::uint32_t>(Width_);
+            *Height = static_cast<std::uint32_t>(Height_);
             return (GENRESULT)(Height_);
         }
 
@@ -456,7 +456,7 @@ namespace
 
         // FUN_06f82690: G, R, B through _ftol*255 with OR 0xFFFFFF00 / SHL chain -> 0xFFRRGGBB.
         // RET 8 with EAX = this.
-        GENRESULT DACOM_API SetColor(const float* Rgb) override
+        IBigImage2* DACOM_API SetColor(const float* Rgb) override
         {
             std::uint32_t Packed = static_cast<std::uint32_t>(FtolLow((double)Rgb[1] * 255.0)) & 0xFFu;
             std::uint32_t Red = static_cast<std::uint32_t>(FtolLow((double)Rgb[0] * 255.0));
@@ -467,13 +467,13 @@ namespace
             const auto Blue = static_cast<std::uint32_t>(FtolLow((double)Rgb[2] * 255.0)) & 0xFFu;
             Packed = Packed | Blue;
             PackedRgb_ = Packed;
-            return (GENRESULT)((intptr_t)((IBigImage2*)(this)));
+            return this;
         }
 
         // LAB_06f826f0.
-        unsigned long DACOM_API GetTileCount() override
+        std::uint32_t DACOM_API GetTileCount() override
         {
-            return TileCount_;
+            return static_cast<std::uint32_t>(TileCount_);
         }
 
         // LAB_06f82700: signed range check against TileCount, then handle + SetRect(0,0,W,H).
