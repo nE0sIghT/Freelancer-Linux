@@ -8,6 +8,7 @@
 #include "TriMesh.h"         // the TriMesh archetype (FTriMeshArch)
 #include "msvcrt_compat.h" // MsvcrtAtoi: retail MSVCRT.DLL wraps mod 2^32, the UCRT saturates
 #include "common_misc.h"     // ICamera (the sphere draw reads the camera)
+#include "portable_integer_conversion.h"
 #include "render/shading.h" // IMaterialLibrary, FShadingPropertyValue (the sphere archetype)
 
 #include <cmath>
@@ -271,9 +272,9 @@ static GENRESULT TriMeshPluginReadProfile(int* Flag, const FRenderPluginDesc* De
 }
 
 // MSVCRT _ftol: truncation towards zero into a 64-bit integer; the callers keep EAX.
-static unsigned long TriMeshFtol(double Value)
+static std::uint32_t TriMeshFtol(double Value)
 {
-    return (unsigned long)((long long)Value);
+    return static_cast<std::uint32_t>(PortableIntegerConversion::ToInt64Bits(&Value));
 }
 
 // Animated TriMesh instance with material and UV-animation facets.
@@ -358,8 +359,9 @@ public:
             if (Sum >= (double)Uv->Period)
                 Anim->Clock = (float)(Sum - (double)Uv->Period);
             const double Position = (double)Anim->Clock * (double)Uv->Fps;
-            const unsigned long Frame = TriMeshFtol(Position) % (Uv->FrameCount - 1);
-            const float T = (float)(Position - (double)((long)Frame));
+            const auto FrameSpan = static_cast<std::uint32_t>(Uv->FrameCount) - 1;
+            const std::uint32_t Frame = TriMeshFtol(Position) % FrameSpan;
+            const float T = static_cast<float>(Position - static_cast<std::int32_t>(Frame));
             const unsigned long Count = Uv->LookupCount;
             if (Uv->Interpolate != 0)
             {
@@ -379,7 +381,7 @@ public:
                 }
                 return;
             }
-            const unsigned long Previous = TriMeshFtol(
+            const std::uint32_t Previous = TriMeshFtol(
                 ((double)Anim->Clock - (double)Dt) * (double)Uv->Fps);
             if (Frame == Previous)
                 return;
