@@ -1,4 +1,5 @@
 #include "linux_port/native_com.h"
+#include <dplay8.h>
 #include <map>
 #include <mutex>
 #include <new>
@@ -11,6 +12,8 @@ std::map<GUID, fl_port::NativeComFactory> factories;
 constexpr HRESULT ClassNotRegistered = static_cast<HRESULT>(0x80040154u);
 }
 namespace fl_port {
+HRESULT create_directplay_address(REFIID iid, void** output);
+
 bool register_com_class(REFCLSID clsid, NativeComFactory factory)
 {
     if (!factory) { SetLastError(87); return false; }
@@ -35,9 +38,11 @@ HRESULT WINAPI CoCreateInstance(REFCLSID clsid, void* outer, DWORD context, REFI
     if (!(context & 1)) return static_cast<HRESULT>(0x80004001u); // in-process servers only
     std::lock_guard<std::recursive_mutex> lock(factoryMutex);
     const auto it = factories.find(clsid);
-    if (it == factories.end()) return ClassNotRegistered;
     // Copy before invocation: a reentrant registration can change the map.
-    const auto factory = it->second;
+    auto factory = it != factories.end() ? it->second : nullptr;
+    if (!factory && clsid == CLSID_DirectPlay8Address)
+        factory = fl_port::create_directplay_address;
+    if (!factory) return ClassNotRegistered;
     try {
         const HRESULT result = factory(iid,output);
         if (result >= 0 && !*output) return static_cast<HRESULT>(0x8000ffffu);

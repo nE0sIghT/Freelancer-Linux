@@ -11,6 +11,9 @@
 #include "dalib_net.h"
 #include "CDPNetCodec.h"
 
+#include <limits>
+#include <memory>
+
 // .data:065ca120 is seeded at DLL load by the static initializer LAB_065c19c0 (__xc table entry
 // .data:065ca004): CALL timeGetTime; MOV [065ca120],EAX.
 unsigned long CDPClient::m_dwLastMsgReceivedTime = timeGetTime();
@@ -36,6 +39,35 @@ namespace
     // Retail DAT_065ca1c8 -- the live CDPClient (set by the ctor, read by GetSendQueueSize).
     // A module global, not a class member: retail exports no such name.
     CDPClient* GActiveClient = nullptr;
+
+    struct ReleaseAddress
+    {
+        void operator()(IDirectPlay8Address* address) const { address->Release(); }
+    };
+    using Address = std::unique_ptr<IDirectPlay8Address, ReleaseAddress>;
+
+    Address MakeTcpAddress(DWORD context, const wchar_t* url = nullptr)
+    {
+        IDirectPlay8Address* raw = nullptr;
+        if (FAILED(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, context,
+                IID_IDirectPlay8Address, reinterpret_cast<void**>(&raw))) || !raw)
+            return {};
+        Address address(raw);
+        if ((url && FAILED(address->BuildFromURLW(const_cast<wchar_t*>(url)))) ||
+            FAILED(address->SetSP(&CLSID_DP8SP_TCPIP)))
+            return {};
+        return address;
+    }
+
+    bool AddAddressPort(IDirectPlay8Address& address, unsigned long port)
+    {
+        if (port == 0)
+            return true;
+        if (port > (std::numeric_limits<unsigned short>::max)())
+            return false;
+        const DWORD value = static_cast<DWORD>(port);
+        return SUCCEEDED(address.AddComponent(L"port", &value, sizeof(value), DPNA_DATATYPE_DWORD));
+    }
 }
 
 // Retail DALib.dll.c CDPClient::CDPClient(void) @ 0x2090.
@@ -183,34 +215,22 @@ bool CDPClient::ConnectToServer(const wchar_t* Host, const wchar_t* /*Port*/)
     m_dwPingReceiveCount = 0;
     m_dwPingLastTime = 0;
 
-    IDirectPlay8Address* HostAddr = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER,
-                                 IID_IDirectPlay8Address, (void**)(&HostAddr))))
+    if (!Host)
         return false;
-
-    IDirectPlay8Address* DeviceAddr = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER,
-                                 IID_IDirectPlay8Address, (void**)(&DeviceAddr))))
-    {
-        HostAddr->Release();
+    const auto HostAddr = MakeTcpAddress(CLSCTX_INPROC_SERVER, Host);
+    if (!HostAddr || !AddAddressPort(*HostAddr, m_dwSourcePort))
         return false;
-    }
-
-    HostAddr->BuildFromURLW((WCHAR*)Host);
-    HostAddr->SetSP(&CLSID_DP8SP_TCPIP);
-    DeviceAddr->SetSP(&CLSID_DP8SP_TCPIP);
-    if (m_dwSourcePort != 0)
-        HostAddr->AddComponent(L"port", &m_dwSourcePort, sizeof(m_dwSourcePort), 2 /*DPNA_DATATYPE_DWORD*/);
+    const auto DeviceAddr = MakeTcpAddress(CLSCTX_INPROC_SERVER);
+    if (!DeviceAddr)
+        return false;
 
     DPN_APPLICATION_DESC AppDesc{};
     AppDesc.dwSize = sizeof(AppDesc);
     AppDesc.guidApplication = ApplicationGuid;
 
     ConnectResult = DPNSUCCESS_PENDING;
-    const HRESULT Hr = Client->Connect(&AppDesc, HostAddr, DeviceAddr, nullptr, nullptr, nullptr, 0,
+    const HRESULT Hr = Client->Connect(&AppDesc, HostAddr.get(), DeviceAddr.get(), nullptr, nullptr, nullptr, 0,
                                         nullptr, &PendingConnectHandle, 0);
-    HostAddr->Release();
-    DeviceAddr->Release();
     return Hr == S_OK || Hr == DPNSUCCESS_PENDING;
 }
 
@@ -262,85 +282,51 @@ bool CDPClient::EnumerateHosts()
     // (vs. 1 = CLSCTX_INPROC_SERVER alone in ConnectToServer/EnumerateHost).
     constexpr DWORD kEnumHostsClsCtx = CLSCTX_INPROC_SERVER | CLSCTX_INPROC_HANDLER | CLSCTX_LOCAL_SERVER;
 
-    IDirectPlay8Address* HostAddr = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, kEnumHostsClsCtx,
-                                 IID_IDirectPlay8Address, (void**)(&HostAddr))))
+    const auto HostAddr = MakeTcpAddress(kEnumHostsClsCtx);
+    if (!HostAddr)
         return false;
-
-    IDirectPlay8Address* DeviceAddr = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, kEnumHostsClsCtx,
-                                 IID_IDirectPlay8Address, (void**)(&DeviceAddr))))
-    {
-        HostAddr->Release();
+    const auto DeviceAddr = MakeTcpAddress(kEnumHostsClsCtx);
+    if (!DeviceAddr)
         return false;
-    }
-
-    if (FAILED(HostAddr->SetSP(&CLSID_DP8SP_TCPIP)))
-    {
-        DeviceAddr->Release();
-        HostAddr->Release();
-        return false;
-    }
-    if (FAILED(DeviceAddr->SetSP(&CLSID_DP8SP_TCPIP)))
-    {
-        DeviceAddr->Release();
-        HostAddr->Release();
-        return false;
-    }
 
     DPN_APPLICATION_DESC AppDesc{};
     AppDesc.dwSize = sizeof(AppDesc);
     AppDesc.guidApplication = ApplicationGuid;
 
-    const HRESULT Hr = Client->EnumHosts(&AppDesc, HostAddr, DeviceAddr, nullptr, 0, 0xffffffff, 0, 0,
+    const HRESULT Hr = Client->EnumHosts(&AppDesc, HostAddr.get(), DeviceAddr.get(), nullptr, 0, 0xffffffff, 0, 0,
                                           this, &PendingConnectHandle, 0);
-    DeviceAddr->Release();
-    HostAddr->Release();
     return Hr == S_OK || Hr == DPNSUCCESS_PENDING;
 }
 
-// Failure after address creation retains the addresses; this API does not unwind them.
 bool CDPClient::EnumerateHost(const wchar_t* HostAddress, unsigned long Port, unsigned long EnumCount,
                                unsigned long RetryInterval, unsigned long TimeOut)
 {
 #if !defined(_WIN32)
     if (!EnsureNativeClient(true)) return false;
 #endif
-    if (Client == nullptr)
+    if (Client == nullptr || !HostAddress || !*HostAddress)
+        return false;
+
+    const std::size_t length = std::wcslen(HostAddress);
+    if (length >= (std::numeric_limits<DWORD>::max)() / sizeof(wchar_t))
+        return false;
+    const DWORD size = static_cast<DWORD>((length + 1) * sizeof(wchar_t));
+    const auto HostAddr = MakeTcpAddress(CLSCTX_INPROC_SERVER);
+    if (!HostAddr ||
+        FAILED(HostAddr->AddComponent(L"hostname", HostAddress, size, DPNA_DATATYPE_STRING)) ||
+        !AddAddressPort(*HostAddr, Port))
+        return false;
+    const auto DeviceAddr = MakeTcpAddress(CLSCTX_INPROC_SERVER);
+    if (!DeviceAddr)
         return false;
 
     DPN_APPLICATION_DESC AppDesc{}; // 0x12 dwords zeroed, .text:065c29ee
     AppDesc.dwSize = sizeof(AppDesc);
     AppDesc.guidApplication = ApplicationGuid; // this+0x68
     DPNHANDLE AsyncHandle = 0;
-    IDirectPlay8Address* HostAddr = nullptr;
-    IDirectPlay8Address* DeviceAddr = nullptr;
-
-    if (CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Address,
-                         (void**)(&HostAddr)) != S_OK)
-        return false;
-    if (CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Address,
-                         (void**)(&DeviceAddr)) != S_OK)
-        return false;
-
-    wchar_t Url[0x400];
-    _swprintf(Url, L"x-directplay:/hostname=%s", HostAddress);
-    if (HostAddr->BuildFromURLW(Url) != S_OK)
-        return false;
-    if (HostAddr->SetSP(&CLSID_DP8SP_TCPIP) != S_OK)
-        return false;
-    if (DeviceAddr->SetSP(&CLSID_DP8SP_TCPIP) != S_OK)
-        return false;
-    if (Port != 0 && HostAddr->AddComponent(L"port", &Port, 4, 2 /*DPNA_DATATYPE_DWORD*/) != S_OK)
-        return false;
-
-    const HRESULT Hr = Client->EnumHosts(&AppDesc, HostAddr, DeviceAddr, nullptr, 0, EnumCount, RetryInterval,
+    const HRESULT Hr = Client->EnumHosts(&AppDesc, HostAddr.get(), DeviceAddr.get(), nullptr, 0, EnumCount, RetryInterval,
                                           TimeOut, this, &AsyncHandle, 2);
-    if (Hr != S_OK && Hr != DPNSUCCESS_PENDING)
-        return false;
-    HostAddr->Release();
-    DeviceAddr->Release();
-    return true;
+    return Hr == S_OK || Hr == DPNSUCCESS_PENDING;
 }
 
 // Retail .text:065c2bc0: MOV EAX,[m_dwLastMsgReceivedTime]; RET.

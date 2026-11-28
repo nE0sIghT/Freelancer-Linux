@@ -103,8 +103,10 @@ the test account stays separate from your saves.
 
 Build the server-side RPC module separately with
 `cmake --build --preset linux-core --target RemoteClient`. This produces
-`libRemoteClient.so`. Network hosting also needs the native DirectPlay
-provider and a dedicated headless executable.
+`libRemoteClient.so`. The Linux COM layer provides the DirectPlay address
+objects used by DALib for client discovery, connection and server hosting.
+Multiplayer still requires a native transport provider, and dedicated
+hosting requires a headless server executable.
 
 To check character transform lifetime with installed game data, run the
 component fixture with the optional character directory. It checks twelve

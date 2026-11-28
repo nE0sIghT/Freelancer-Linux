@@ -12,6 +12,7 @@ add_library(fl-linux-platform SHARED
   src/platform.cpp
   src/module_loader.cpp
   src/native_com.cpp
+  src/native_dp_address.cpp
   src/win32_file_shim.cpp
   src/win32_user.cpp
   src/win32_dialog.cpp
