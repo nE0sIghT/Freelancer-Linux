@@ -138,7 +138,6 @@ public:
     void SetKeepScrolledToEnd(bool bKeep);
     // FUN_00579a60 (RET 4)
     void SetAlignMode(int Mode);
-    void SetCenterCaptionInk();
     // FUN_00579a90 (RET 4)
     void SetSkipUpload(bool bSkip);
     // FUN_00579aa0 -- build the "ScrollV_%d" UIScroll beside the text.
@@ -190,7 +189,7 @@ public:
     unsigned char bToolTipEnabled;      // +0x470
     unsigned char bNeverHit;            // +0x471
     unsigned char bSkipUpload;          // +0x472
-    bool bCenterCaptionInk;             // +0x473
+    unsigned char Pad473;               // +0x473
     float Alpha;                        // +0x474
     unsigned char bKeepScrolledToEnd;   // +0x478
     unsigned char Pad479[3];            // +0x479
