@@ -6,6 +6,7 @@
 // Waypoint naming adapted from BC46/FLSharp; MIT license: third_party/flsharp/LICENSE.
 
 #include "hud_target.h"
+#include "ui_improvements.h"
 
 #include "character_select_equip.h" // GetPlayerBaseIdRetail (DAT_00673358)
 #include "client_gameobj.h"         // FClientGameobj : IObjInspectImpl
@@ -822,6 +823,9 @@ unsigned GetShipPilotName(CObject const* Object, FHudWideText* Out)
 
 unsigned GetFullShipPilotName(CObject const* Object, FHudWideText* Out)
 {
+    if (!ui_improvements::enabled<ui_improvements::FullPilotNames>())
+        return GetShipPilotName(Object, Out);
+
     // FLSharp pilot_names_fix: get_pilot_name exposes Vibe's 23-character
     // display-name copy; the caption builder can format the complete NPC name.
     bool Built = false;
@@ -1034,7 +1038,8 @@ bool HudBuildObjectCaption(CSimple const* Object, FHudWideText* Out, int Mode,
     // byte (+0xa8) of the object's client gameobj when TypeBits & 0xfdff.
     unsigned const TypeBits = Object->TypeBits;
     unsigned Name = GetObjectIdsName(Object); // FUN_005472a0
-    if (Name == kWaypointNameIds && ((TypeBits >> 9) & 1u) != 0)
+    if (ui_improvements::enabled<ui_improvements::WaypointLabels>() &&
+        Name == kWaypointNameIds && ((TypeBits >> 9) & 1u) != 0)
     {
         unsigned char bUserWaypoint = 0;
         int WaypointIndex = 0;

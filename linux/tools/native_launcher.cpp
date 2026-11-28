@@ -2,6 +2,7 @@
 #include <gtk/gtk.h>
 #include <SDL3/SDL.h>
 #include "display_modes.h"
+#include "ui_improvements.h"
 #include <unistd.h>
 #include <signal.h>
 #include <cerrno>
@@ -374,6 +375,43 @@ void select_packs(GtkButton*, gpointer opaque) {
     g_strfreev(groups);
     g_key_file_free(index);
 }
+void select_flsharp(GtkButton*, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    auto* dialog = gtk_dialog_new_with_buttons("FLSharp", GTK_WINDOW(app.window),
+        GTK_DIALOG_MODAL, "Cancel", GTK_RESPONSE_CANCEL, "Apply", GTK_RESPONSE_ACCEPT, nullptr);
+    auto* panel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_container_set_border_width(GTK_CONTAINER(panel), 12);
+    gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(dialog))), panel);
+
+    auto* credits = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    auto* project = gtk_link_button_new_with_label("https://github.com/BC46/FLSharp", "FLSharp");
+    gtk_box_pack_start(GTK_BOX(credits), project, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(credits), gtk_label_new("by BC46 (MIT)"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(panel), credits, FALSE, FALSE, 0);
+
+    GtkWidget* toggles[ui_improvements::Count];
+    for (int i = 0; i < ui_improvements::Count; ++i) {
+        const auto& option = ui_improvements::options[i];
+        const char* overrideValue = std::getenv(option.environment);
+        auto* toggle = gtk_check_button_new_with_label(option.label);
+        const bool enabled = overrideValue ? ui_improvements::is_on(overrideValue)
+                                           : app.get(option.key, "0") == "1";
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(toggle), enabled);
+        gtk_widget_set_sensitive(toggle, overrideValue == nullptr);
+        if (overrideValue) gtk_widget_set_tooltip_text(toggle, option.environment);
+        gtk_box_pack_start(GTK_BOX(panel), toggle, FALSE, FALSE, 0);
+        toggles[i] = toggle;
+    }
+    gtk_widget_show_all(dialog);
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        for (int i = 0; i < ui_improvements::Count; ++i) {
+            if (gtk_widget_get_sensitive(toggles[i]))
+                app.set(ui_improvements::options[i].key,
+                    gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(toggles[i])) ? "1" : "0");
+        }
+    }
+    gtk_widget_destroy(dialog);
+}
 std::filesystem::path shader_root() {
     return std::filesystem::absolute(std::filesystem::path(g_get_user_data_dir()) /
         "freelancer/graphics/hd-45145d95");
@@ -533,6 +571,8 @@ int play_saved(Launcher& app) {
         setenv("FREELANCER_MSAA", app.get("multisample", "0").c_str(), 1);
     if (!std::getenv("FREELANCER_ANISOTROPY"))
         setenv("FREELANCER_ANISOTROPY", saved_anisotropy(app).c_str(), 1);
+    for (const auto& option : ui_improvements::options)
+        setenv(option.environment, app.get(option.key, "0").c_str(), 0);
     configure_presentation(app);
     if (!configure_postprocessing(app)) return 1;
     g_key_file_free(app.config);
@@ -721,6 +761,9 @@ int main(int argc, char** argv) {
         gtk_box_pack_start(GTK_BOX(box), app.packsButton, FALSE, FALSE, 0);
         g_signal_connect(app.packsButton, "clicked", G_CALLBACK(select_packs), &app);
     }
+    auto* flsharp = gtk_button_new_with_label("FLSharp…");
+    gtk_box_pack_start(GTK_BOX(box), flsharp, FALSE, FALSE, 0);
+    g_signal_connect(flsharp, "clicked", G_CALLBACK(select_flsharp), &app);
     auto* buttons = gtk_button_box_new(GTK_ORIENTATION_HORIZONTAL);
     gtk_button_box_set_layout(GTK_BUTTON_BOX(buttons), GTK_BUTTONBOX_END);
     auto* cancelButton = gtk_button_new_with_label("Cancel");

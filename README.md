@@ -15,7 +15,8 @@ Building on [Freelancer Decomp][original], this fork adds:
 - **Native Linux client and engine:** ELF binaries, SDL3 window/input and
   Vulkan rendering through native DXVK, without Wine or retail game DLLs.
 - **A launcher for everyday setup:** language, resolution, window/fullscreen,
-  MSAA, anisotropic filtering, VSync, frame limit and postprocessing settings.
+  MSAA, anisotropic filtering, VSync, frame limit, postprocessing and optional
+  FLSharp interface features.
 - **Widescreen and ultrawide support:** aspect-aware camera/HUD adjustments
   and resolution changes without restarting the game.
 - **Optional HD components:** download textures, character models, interiors,

@@ -1,0 +1,45 @@
+#pragma once
+
+#include <cstdlib>
+
+namespace ui_improvements
+{
+enum Feature
+{
+    WaypointLabels,
+    BaseInfoLayout,
+    MissionSolarCards,
+    ReputationRequirements,
+    ClipboardShortcuts,
+    FullPilotNames,
+    Count
+};
+
+struct Option
+{
+    const char* key;
+    const char* environment;
+    const char* label;
+};
+
+inline constexpr Option options[Count] = {
+    {"waypoint_labels", "FREELANCER_WAYPOINT_LABELS", "Waypoint names and numbers"},
+    {"base_info_layout", "FREELANCER_BASE_INFO_LAYOUT", "Align entries in base information"},
+    {"mission_solar_cards", "FREELANCER_MISSION_SOLAR_CARDS", "Information for mission objects"},
+    {"reputation_requirements", "FREELANCER_REPUTATION_REQUIREMENTS", "Show required reputation as a percentage"},
+    {"clipboard_shortcuts", "FREELANCER_CLIPBOARD_SHORTCUTS", "Copy and paste shortcuts"},
+    {"full_pilot_names", "FREELANCER_FULL_PILOT_NAMES", "Full pilot names"},
+};
+
+inline bool is_on(const char* value)
+{
+    return value && value[0] == '1' && value[1] == '\0';
+}
+
+template <Feature feature>
+inline bool enabled()
+{
+    static const bool active = is_on(std::getenv(options[feature].environment));
+    return active;
+}
+}

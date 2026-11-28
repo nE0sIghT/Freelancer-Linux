@@ -6,6 +6,7 @@
 // Waypoint naming adapted from BC46/FLSharp; MIT license: third_party/flsharp/LICENSE.
 
 #include "nn_help.h"
+#include "ui_improvements.h"
 
 #include "best_path.h"              // BestPathGetWaypoint (FUN_004c4ff0), FBestPathWaypoint
 #include "character_select_equip.h" // GetPlayerStarSystemIdRetail (FUN_004c4830),
@@ -113,6 +114,15 @@ namespace
     // and style 0x9ca4.
     void AppendSectionTitle(RenderDisplayList& Card, unsigned TitleIds)
     {
+        if (!ui_improvements::enabled<ui_improvements::BaseInfoLayout>())
+        {
+            AppendStyle(Card, 0xf64);
+            AppendText(Card, kLineBreak);
+            LoadIdsIntoRdl(TitleIds, Card);
+            AppendText(Card, L"\n    ");
+            AppendStyle(Card, 0x9ca4);
+            return;
+        }
         // Keep bold on the title only; every item starts with normal-width spaces.
         AppendStyle(Card, 0x9ca4);
         AppendText(Card, kLineBreak);
@@ -622,7 +632,8 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
 
     // 0x004755b7..0x004755c7
     unsigned char Visit = HudObjectVisitFlags(Target); // [ESP+0x17]
-    if (((TypeBits >> 9) & 1u) != 0)
+    const bool improveWaypointLabels = ui_improvements::enabled<ui_improvements::WaypointLabels>();
+    if (improveWaypointLabels && ((TypeBits >> 9) & 1u) != 0)
         Visit = static_cast<unsigned char>(Visit | 1u);
     G_NnTextScratchB[0] = L'\0';
     wchar_t Name[0x80]; // [ESP+0x48]
@@ -643,7 +654,7 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
         int const Capacity = G_NnTextScratchCapacity;
 
         unsigned NameIds = GetObjectIdsName(Target); // FUN_005472a0
-        if (NameIds == kWaypointNameIds && ((TypeBits >> 9) & 1u) != 0)
+        if (improveWaypointLabels && NameIds == kWaypointNameIds && ((TypeBits >> 9) & 1u) != 0)
         {
             unsigned char bUserWaypoint = 0;
             int WaypointIndex = 0;
@@ -770,17 +781,22 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
                 {
                     GetIdsStringWWithRawFallback(0x465, G_NnTextScratchA, Capacity);
                     wcscat(G_NnTextScratchB, G_NnTextScratchA);
-                    int WaypointNumber = WaypointIndex + 1;
-                    if (FPlayerWaypointRecord const* const Record =
-                            GetPlayerWaypointRetail(WaypointIndex))
-                        WaypointNumber = Record->AutoId;
-                    _swprintf(G_NnTextScratchA, L" %d\n", WaypointNumber);
+                    if (improveWaypointLabels)
+                    {
+                        int WaypointNumber = WaypointIndex + 1;
+                        if (FPlayerWaypointRecord const* const Record =
+                                GetPlayerWaypointRetail(WaypointIndex))
+                            WaypointNumber = Record->AutoId;
+                        _swprintf(G_NnTextScratchA, L" %d\n", WaypointNumber);
+                    }
+                    else
+                        FormatPercentLine(G_NnTextScratchA, WaypointIndex + 1);
                     wcscat(G_NnTextScratchB, G_NnTextScratchA);
                 }
                 else
                 {
-                    FBestPathWaypoint* Waypoint = nullptr;
-                    for (int Probe = 0;; ++Probe)
+                    FBestPathWaypoint* Waypoint = BestPathGetWaypoint(WaypointIndex);
+                    for (int Probe = 0; improveWaypointLabels; ++Probe)
                     {
                         FBestPathWaypoint* const Candidate = BestPathGetWaypoint(Probe);
                         if (Candidate == nullptr)
@@ -791,8 +807,6 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
                             break;
                         }
                     }
-                    if (Waypoint == nullptr)
-                        Waypoint = BestPathGetWaypoint(WaypointIndex);
                     if (Waypoint != nullptr)
                     {
                         FmtStrSprintf(&Waypoint->Marker, G_NnTextScratchA, Capacity);
@@ -838,7 +852,8 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
             CEqObj const* const EqObj = static_cast<CEqObj const*>(Owner);
             int const Vibe = static_cast<int>(EqObj->VibeId); // [ESP+0x34]
             unsigned Infocard = 0;                            // [ESP+0x10]
-            if ((static_cast<unsigned>(Owner->ObjectClass) & CObject::ClassSolar) ==
+            if (ui_improvements::enabled<ui_improvements::MissionSolarCards>() &&
+                (static_cast<unsigned>(Owner->ObjectClass) & CObject::ClassSolar) ==
                 CObject::ClassSolar)
             {
                 CSolar const* const Solar = static_cast<CSolar const*>(Owner);

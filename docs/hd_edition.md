@@ -233,6 +233,17 @@ The actual pinned source corpus was installed into a temporary real-resource
 copy, parsed by native resource/RDL readers, and removed with original hashes
 restored.
 
+### FLSharp
+
+Open **FLSharp…** in the launcher to enable waypoint labels, alignment of base
+information, mission object cards, reputation percentages, copy and paste,
+or full pilot names.
+Each option starts off and is saved when you select **Play**. Subsequent
+launches with `--no-launcher` use the saved options.
+
+These features are adapted from [FLSharp by BC46](https://github.com/BC46/FLSharp).
+The project uses the MIT license. See the notices in `third_party/flsharp`.
+
 ### Navigation and maneuver-panel fixes
 
 Native adaptations of FLSharp at

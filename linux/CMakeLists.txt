@@ -237,6 +237,7 @@ if(FL_BUILD_LINUX_CORE)
   add_executable(freelancer src/client_entry.cpp src/client_startup.cpp)
   pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0)
   add_executable(freelancer-launcher tools/native_launcher.cpp)
+  target_include_directories(freelancer-launcher PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
   # Display enumeration for the resolution list (no windows are created; the
   # video subsystem is queried and released before GTK init).
   target_link_libraries(freelancer-launcher PRIVATE PkgConfig::GTK3 PkgConfig::SDL3)

@@ -6,6 +6,7 @@
 // Reputation display adapted from BC46/FLSharp; see third_party/flsharp/LICENSE.
 
 #include "nn_ship_trader.h"
+#include "ui_improvements.h"
 
 #include "character_select_equip.h" // GetPlayerShipArchetypeIdRetail, GetPlayerCreditsRetail,
                                     // GetPlayerEquipDescListRetail, GetPlayerRankLevelRetail
@@ -903,7 +904,9 @@ void NnShipTrader::SelectRow(int Row)
     {
         // Re-read the selected good after sorting rather than extending the row layout.
         FClientMarket const* const Market =
-            GetClientLocationBaseMarket(GetClientLocationCurrentBase());
+            ui_improvements::enabled<ui_improvements::ReputationRequirements>()
+                ? GetClientLocationBaseMarket(GetClientLocationCurrentBase())
+                : nullptr;
         if (Market != nullptr)
         {
             GetIdsStringWWithRawFallback(0x61c, G_NnTextScratchA, G_NnTextScratchCapacity); // FUN_004347e0

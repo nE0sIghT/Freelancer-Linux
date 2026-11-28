@@ -8,6 +8,7 @@
 // Retail NN_Dealer -- see nn_dealer.h for the class, its vftable and layout.
 
 #include "nn_dealer.h"
+#include "ui_improvements.h"
 
 #include "client_base_market.h"     // GetClientLocationBaseMarket (FUN_0043a510), the market
                                     // queries FUN_00438060 / 00438160 / 004381c0 / 00438220
@@ -881,7 +882,10 @@ void NnDealer::Update()
                 case 4: ShowErrorText(0x490, 0); break;
                 case 5: ShowErrorText(0x61b, static_cast<int>(RankRequired)); break; // ftol
                 case 6:
-                    ShowErrorText(0x61c, static_cast<int>(RepRequired * 100.0f), true);
+                    if (ui_improvements::enabled<ui_improvements::ReputationRequirements>())
+                        ShowErrorText(0x61c, static_cast<int>(RepRequired * 100.0f), true);
+                    else
+                        ShowErrorText(0x61c, 0);
                     break;
                 case 7: ShowErrorText(0x637, 0); break;
                 case 8: ShowErrorText(0x63f, 0); break;

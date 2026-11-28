@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "rich_text_win.h"
+#include "ui_improvements.h"
 
 #include "fl_ime_input_box.h"
 #include "globals.h"
@@ -1344,7 +1345,8 @@ bool RichTextEditWin::OnKeyDown(FHudCmdRecord const* Record)
 #if defined(__linux__)
     // Native copy/paste counterpart of FLSharp's shared input-box feature.
     // Clipboard text is UTF-8; the edit cells and OnChar use UTF-16 code units.
-    if ((Record->Modifiers & 0xc) != 0 && Record->Key == 'C')
+    if (ui_improvements::enabled<ui_improvements::ClipboardShortcuts>() &&
+        (Record->Modifiers & 0xc) != 0 && Record->Key == 'C')
     {
         if (!Cells.empty())
         {
@@ -1374,7 +1376,8 @@ bool RichTextEditWin::OnKeyDown(FHudCmdRecord const* Record)
         }
         return true;
     }
-    if ((Record->Modifiers & 0xc) != 0 && Record->Key == 'V')
+    if (ui_improvements::enabled<ui_improvements::ClipboardShortcuts>() &&
+        (Record->Modifiers & 0xc) != 0 && Record->Key == 'V')
     {
         if (bEditable != 0)
         {

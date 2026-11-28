@@ -14,6 +14,7 @@
 // run shows the press arriving.
 
 #include "hud_target.h"
+#include "ui_improvements.h"
 
 #include "character_select_equip.h" // GetPlayerStarSystemIdRetail (FUN_004c4830)
 #include "chat_init.h"              // ChatFindPlayerName (FUN_0046b400), ChatAcquireEntry, ...
@@ -860,7 +861,9 @@ void HudTarget::Slot15()
     wchar_t IdsText[0x80];    // [ESP+0x28]
     wchar_t SubName[0x100];   // [ESP+0x128]
 
-    if (HudIsUnvisitedSolar(Simple) && ((Simple->TypeBits >> 9) & 1u) == 0) // FUN_004d4c70
+    if (HudIsUnvisitedSolar(Simple) &&
+        (!ui_improvements::enabled<ui_improvements::WaypointLabels>() ||
+         ((Simple->TypeBits >> 9) & 1u) == 0)) // FUN_004d4c70
     {
         SubName[0] = 0;
         if (GetIdsStringWWithRawFallback(HudObjectTypeIds(Simple), IdsText, 0x80) == 0) // FUN_004d4d50
