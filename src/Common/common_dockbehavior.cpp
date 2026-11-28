@@ -400,10 +400,7 @@ bool DockBehavior::SetContext(void* Param1, void* Param2, void* Param3)
     Vector HpPos;   // [ESP+0x18], left uninitialised by retail
     if (ObjInspectOf(OwnerContext)->get_hardpoint("hpmount", &HpPos, nullptr) != 0)
     {
-        unsigned int* const Offset430 = reinterpret_cast<unsigned int*>(Opaque430);
-        Offset430[0] = 0;                                            // 062c3355
-        Offset430[1] = 0;                                            // 062c335b
-        Offset430[2] = 0;                                            // 062c3361
+        MountOffset = Vector{};
         return bOk;
     }
 
@@ -417,26 +414,16 @@ bool DockBehavior::SetContext(void* Param1, void* Param2, void* Param3)
                                                               Sys->SelfTarget.CachedPos);
     }
 
-    // 062c32bd-062c32fa: Delta = hardpoint - cached centre (each FSTP float), stored to
-    // +0x430 and kept in a local.
-    Vector Delta;
-    Delta.x = HpPos.x - Sys->SelfTarget.CachedPos.x;
-    Delta.y = HpPos.y - Sys->SelfTarget.CachedPos.y;
-    Delta.z = HpPos.z - Sys->SelfTarget.CachedPos.z;
-    std::memcpy(Opaque430, &Delta, sizeof(Delta));
-
-    // 062c32fd-062c3345: Matrix = ExternalIface->get_transform() (+0xc, rotation at offset 0);
-    // I3DMathEngine (lazily cached DAT_063fc528 via FUN_06391cf0)->TransposeTransform(
-    // &Delta, Matrix, +0x430) -- Dst is the local, Source is +0x430 -- then the local is
-    // copied back into +0x430.
+    Vector const Delta{
+        HpPos.x - Sys->SelfTarget.CachedPos.x,
+        HpPos.y - Sys->SelfTarget.CachedPos.y,
+        HpPos.z - Sys->SelfTarget.CachedPos.z,
+    };
     Transform const& OwnerXform = Sys->SelfTarget.Iface->get_transform();
-    I3DMathEngine* const Math = Acquire3DMathEngine();
-    Vector Source;
-    std::memcpy(&Source, Opaque430, sizeof(Source));
-    Math->TransposeTransform(reinterpret_cast<FVector&>(Delta),
-                             reinterpret_cast<FMatrix const&>(OwnerXform.Rotation),
-                             reinterpret_cast<FVector const&>(Source));
-    std::memcpy(Opaque430, &Delta, sizeof(Delta));                   // 062c3330-062c3345
+    Acquire3DMathEngine()->TransposeTransform(
+        reinterpret_cast<FVector&>(MountOffset),
+        reinterpret_cast<FMatrix const&>(OwnerXform.Rotation),
+        reinterpret_cast<FVector const&>(Delta));
     return bOk;                                                      // AL = saved byte
 }
 
@@ -1085,13 +1072,13 @@ void DockBehavior::EnterState(int NewState)
         MaxApproachSpeed46c = 18.0f;                   // .data:DAT_063ebdb8 == 0x41900000
         // FUN_062d5a80 copies three dwords into receiver+0x4c == MoveIdea::Offset4c
         // (.text:062d5a80-062d5a97); it is NOT one of the tagged target setters.
-        SubObjectA.Offset4c = *static_cast<Vector const*>(RawAt(0x430)); // 062c427f FUN_062d5a80
+        SubObjectA.Offset4c = MountOffset; // 062c427f FUN_062d5a80
         return;
     case 7:
         // caseD_7 at 062c4291.
         SetCruiseLock(0, 3);
         SubObjectA.SetField44(2);                           // 062c42a2 FUN_062d88b0
-        SubObjectA.Offset4c = *static_cast<Vector const*>(RawAt(0x430)); // 062c42b0 FUN_062d5a80
+        SubObjectA.Offset4c = MountOffset; // 062c42b0 FUN_062d5a80
         if (CombatFlag344 != 0)
         {
             SubObjectB.SetPosition(SavedPosition3fc);       // 062c42cc FUN_062d7560
@@ -1119,7 +1106,7 @@ void DockBehavior::EnterState(int NewState)
         // caseD_9 at 062c4370.
         SetCruiseLock(0, 3);
         SubObjectA.SetPosition(SavedPosition3fc);           // 062c4386 FUN_062d5840
-        SubObjectA.Offset4c = *static_cast<Vector const*>(RawAt(0x430)); // 062c4394 FUN_062d5a80
+        SubObjectA.Offset4c = MountOffset; // 062c4394 FUN_062d5a80
         // 062c4399-062c43a8: FLD float Field408, FMUL double DAT_0639f518 (0.6), FSTP dword as
         // the bind_to_dc argument -- one rounding of the double product (the old port
         // multiplied two floats).
@@ -1158,9 +1145,7 @@ void DockBehavior::EnterState(int NewState)
             SubObjectA.SetMode(0);                          // 062c4453 FUN_062d5980
             return;
         }
-        // LAB_062c4465. +0x40c's width is unproven, same as +0x3a8 -- raw reach,
-        // but FUN_062d75c0 copies nine dwords, so the span is a 3x3 Matrix.
-        SubObjectB.SetBasis(*static_cast<Matrix const*>(RawAt(0x40c))); // 062c446c FUN_062d75c0
+        SubObjectB.SetBasis(Orient40c);                     // 062c446c FUN_062d75c0
         SubObjectA.SetMode(1);                              // 062c4474 FUN_062d5980
         MaxApproachSpeed46c = 18.0f;                   // .data:DAT_063ebdb8
         if ((StateFlags32c & 0x20) != 0)
