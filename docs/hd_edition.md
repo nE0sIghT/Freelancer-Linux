@@ -39,9 +39,8 @@ See the BSD license in `third_party/flplusplus`.
 ## Native postprocessing runtime
 
 Open **Postprocessing** in the launcher to select **HD Edition preset**,
-**CAS only**, or **Off**. The HD preset includes native CAS sharpening and
-leaves **Bloom** off when selected. Switch individual effects with the
-checkboxes. The dialog links to the original HD Edition release.
+**CAS only**, or **Off**. Individual changes are shown as **Custom**. The
+dialog links to the original HD Edition release.
 
 The i686 AppImage bundles the Vulkan layer
 [vkBasalt at 4f97f09ffe91900e6ca136cc26cf7966f8f6970d](https://github.com/DadSchoorse/vkBasalt/tree/4f97f09ffe91900e6ca136cc26cf7966f8f6970d).

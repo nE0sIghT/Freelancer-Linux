@@ -606,8 +606,9 @@ using EffectSelection = std::array<bool, std::size(postprocessingEffects)>;
 using EffectControls = std::array<GtkWidget*, std::size(postprocessingEffects)>;
 
 EffectSelection preset_effects(const std::string& preset) {
-    const bool hd = preset == "hd" || preset == "hd-bloom";
-    return {hd, hd, preset == "hd-bloom", hd, hd || preset == "cas", hd};
+    if (preset == "hd")
+        return {true, true, true, true, true, true};
+    return {false, false, false, false, preset == "cas", false};
 }
 constexpr std::pair<const char*, const char*> postprocessingPresets[] = {
     {"HD Edition preset", "hd"},
@@ -623,7 +624,10 @@ EffectSelection selected_effects(Launcher& app) {
             selection[i] = saved.find(std::string(":") + postprocessingEffects[i].id + ":") != std::string::npos;
         return selection;
     }
-    return preset_effects(app.get("postprocessing", "off"));
+    const auto legacy = app.get("postprocessing", "off");
+    if (legacy == "hd")
+        return {true, true, false, true, true, true};
+    return preset_effects(legacy == "hd-bloom" ? "hd" : legacy);
 }
 std::string effect_list(const EffectSelection& selection) {
     std::string effects;
@@ -636,8 +640,7 @@ std::string effect_list(const EffectSelection& selection) {
 }
 const std::pair<const char*, const char*>* matching_preset(const EffectSelection& selection) {
     for (const auto& preset : postprocessingPresets) {
-        if (selection == preset_effects(preset.second) ||
-            (std::strcmp(preset.second, "hd") == 0 && selection == preset_effects("hd-bloom")))
+        if (selection == preset_effects(preset.second))
             return &preset;
     }
     return nullptr;
