@@ -161,7 +161,7 @@ using FArchetypeName = FEngineName;
 struct FArchetypeChild
 {
     char Name[0x40];
-    unsigned long Crc;
+    std::uint32_t Crc;
     struct FArchetypeHandle* Handle;
 };
 
@@ -178,7 +178,7 @@ struct FConstraintRecord
 struct FArchetypeHandle
 {
     std::string Name;                          // +0x00
-    unsigned long Crc;                         // +0x10
+    std::uint32_t Crc;                          // +0x10
     unsigned long RefCount;                    // +0x14
     std::vector<FArchetypeChild> Children;     // +0x18
     std::vector<FConstraintRecord> Constraints; // +0x28
@@ -187,7 +187,7 @@ struct FArchetypeHandle
 };
 
 // Archetype handles indexed by name CRC.
-typedef std::map<unsigned long, FArchetypeHandle*> FArchetypeMap;
+typedef std::map<std::uint32_t, FArchetypeHandle*> FArchetypeMap;
 
 // Cached blocks are uninitialized; the first word links free entries.
 struct FEngBaseFreeList

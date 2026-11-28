@@ -5090,7 +5090,7 @@ static unsigned long JointUtfRecordSize(unsigned long Type)
 
 // FUN_0661eb30 (thiscall on the handle, RET 4): the first child whose +0x40 equals the CRC
 // (+4) of the caller's {text, crc} wrapper, or 0. No tests.
-static FArchetypeChild* FindArchetypeChildByCrc(FArchetypeHandle* Handle, unsigned long Crc)
+static FArchetypeChild* FindArchetypeChildByCrc(FArchetypeHandle* Handle, std::uint32_t Crc)
 {
     for (std::vector<FArchetypeChild>::iterator Child = Handle->Children.begin();
          Child != Handle->Children.end(); ++Child)
@@ -5841,7 +5841,7 @@ static FEngineInstance* EngineCreateInstanceTree(FEngineObject* This, FArchetype
     if (Handle == G_InvalidArchetype || Handle == nullptr)
         return G_InvalidInstance;
 
-    std::map<unsigned long, FEngineInstance*> Parts; // 0662289e FUN_06623730, dtor 06622ac2..
+    std::map<std::uint32_t, FEngineInstance*> Parts; // 0662289e FUN_06623730, dtor 06622ac2..
 
     // 066228a9 / 066228bd / 06622908: the caller's transform (EBP) goes to every child
     // until the first one is created successfully; EBP is then zeroed, so every later part
@@ -5874,7 +5874,7 @@ static FEngineInstance* EngineCreateInstanceTree(FEngineObject* This, FArchetype
         // 06622930..0662293f: a record with a null child or parent part is skipped silently.
         if (Constraint->ChildPart != nullptr && Constraint->ParentPart != nullptr)
         {
-            std::map<unsigned long, FEngineInstance*>::iterator ChildIt =
+            const auto ChildIt =
                 Parts.find(Constraint->ChildPart->Crc); // 06622952
             if (ChildIt == Parts.end())
             {
@@ -5892,7 +5892,7 @@ static FEngineInstance* EngineCreateInstanceTree(FEngineObject* This, FArchetype
             else
             {
                 FEngineInstance* ChildInst = ChildIt->second; // 066229bd
-                std::map<unsigned long, FEngineInstance*>::iterator ParentIt =
+                const auto ParentIt =
                     Parts.find(Constraint->ParentPart->Crc); // 066229cd
                 if (ParentIt == Parts.end())
                 {

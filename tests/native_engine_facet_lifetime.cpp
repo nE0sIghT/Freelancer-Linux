@@ -22,6 +22,32 @@ static void require(bool ok, const char* reason) {
     if (!ok) { std::fprintf(stderr, "engine aggregation: %s\n", reason); std::abort(); }
 }
 
+static void check_archetype_crc_width(IEngine* engine)
+{
+    constexpr char text[] = "archetype_crc_fixture";
+    constexpr std::uint32_t crc = 0x93b6e518;
+    constexpr auto crc_offset = offsetof(FEngineName, Crc);
+    FEngineName name{text, 0};
+    auto* bytes = reinterpret_cast<unsigned char*>(&name);
+    std::memset(bytes + crc_offset, 0, sizeof(name) - crc_offset);
+    std::memcpy(bytes + crc_offset, &crc, sizeof(crc));
+    void* archetype = engine->CreateCompoundArchetype(&name);
+    require(archetype && archetype != G_InvalidEngineHandle, "create named archetype");
+
+    constexpr unsigned char guard = 0xa5;
+    std::memset(bytes + crc_offset + sizeof(crc), guard, sizeof(name) - crc_offset - sizeof(crc));
+    void* found = engine->FindArchetype(&name);
+    require(found == archetype, "archetype lookup reads only the four CRC bytes");
+    engine->ReleaseHandle(found);
+
+    require(engine->GetArchetypeName(&name, archetype) == &name &&
+                name.Text && std::strcmp(name.Text, text) == 0 && name.Crc == crc,
+            "archetype name returns text and CRC");
+    for (auto i = crc_offset + sizeof(crc); i < sizeof(name); ++i)
+        require(bytes[i] == guard, "archetype name leaves the bytes after the CRC intact");
+    engine->ReleaseHandle(archetype);
+}
+
 static void check_hardpoint_crc_width(IEngine* engine, IHardpoint* hardpoints)
 {
     FEngineName name{"hardpoint_crc_fixture", 0x1c34};
@@ -376,6 +402,7 @@ int main(int argc, char** argv) {
             require(added > 1 && held[i]->Release() == added - 1, "balanced delegated facet reference");
         }
         if (iteration == 0) {
+            check_archetype_crc_width(engine);
             check_hardpoint_crc_width(engine, static_cast<IHardpoint*>(held[0]));
             check_renderer_result_width(engine, static_cast<IRenderer2*>(held[2]),
                                         static_cast<IFLAppearance*>(held[3]));

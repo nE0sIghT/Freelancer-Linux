@@ -15,12 +15,13 @@
 #include <cstring>
 
 
-// CreateCompound / FindArchetype name wrapper (handle+0 / CRC+4).
+// Name pointer and 32-bit CRC used to register and find engine archetypes.
 struct FEngineName
 {
     const char* Text;
-    unsigned long Crc;
+    std::uint32_t Crc;
 };
+static_assert(offsetof(FEngineName, Crc) == sizeof(const char*));
 
 // Both Engine IIDs share one interface; invalid handles use the -1 pointer sentinel.
 static void* const G_InvalidEngineHandle = (void*)((ptrdiff_t)-1);
