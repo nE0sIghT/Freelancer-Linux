@@ -358,7 +358,7 @@ struct IRPIndexBuffer : IDAComponent
     // slot 3 FUN_06d12d4e RET 0x10 -- THREE explicit dwords, not two. The body reads only
     // the first two; the trailing one mirrors CreateVb's Flags and is ignored on the index
     // path. Every caller in this tree used to push two and leave the callee popping four.
-    virtual GENRESULT DACOM_API CreateIb(unsigned int Count, unsigned int** Out,
+    virtual GENRESULT DACOM_API CreateIb(unsigned int Count, void** Out,
                                          unsigned int Flags) = 0;
     // slot 4 FUN_06d13002 RET 0x8 (the vtable entry is 06d13002; 06d13070 is an instruction
     // inside it, not the function start). The argument is a POINTER TO the caller's handle:
@@ -395,7 +395,7 @@ struct IRPIndexBuffer : IDAComponent
 struct IRPVertexBuffer : IDAComponent
 {
     // slot 3 FUN_06d118c8 RET 0x14
-    virtual GENRESULT DACOM_API CreateVb(unsigned int Fvf, unsigned int Count, unsigned int** Out,
+    virtual GENRESULT DACOM_API CreateVb(unsigned int Fvf, unsigned int Count, void** Out,
                                          unsigned int Flags) = 0;
     // slot 4 FUN_06d11db3 -- same shape as DestroyIb: a POINTER TO the caller's handle.
     // 06d11e24 reads [Handle], 06d11e38 writes 0 back through it.

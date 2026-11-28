@@ -256,17 +256,24 @@ int FVMeshPart::Claim(IFileSystem* File)
     Desc.Size = kFileSystemDescExtendedSize;
     Desc.Field30 = 0xFFFFFFFF;
     const int Handle = File->OpenByDesc(&Desc);
-    if (Handle != -1)
+    if (Handle == -1)
+        return -1;
+    const auto Size = File->GetSize((unsigned long)Handle, 0);
+    unsigned char* Buffer = nullptr;
+    if (Size >= sizeof(FVmeshRef))
     {
-        const unsigned long Size = File->GetSize((unsigned long)Handle, 0);
-        FVmeshRef* Buffer = (FVmeshRef*)new unsigned char[(Size / sizeof(FVmeshRef)) * sizeof(FVmeshRef)];
+        Buffer = new unsigned char[Size];
         unsigned long ReadCount = 0;
-        if (File->Read((unsigned long)Handle, Buffer, Size, &ReadCount, 0) != 0)
-            Ref = Buffer;
-        else
-            delete[] (const unsigned char*)Buffer;
-        File->CloseFile((unsigned long)Handle);
+        if (!File->Read((unsigned long)Handle, Buffer, Size, &ReadCount, 0) || ReadCount != Size)
+        {
+            delete[] Buffer;
+            Buffer = nullptr;
+        }
     }
+    File->CloseFile((unsigned long)Handle);
+    if (Buffer == nullptr)
+        return -1;
+    Ref = reinterpret_cast<FVmeshRef*>(Buffer);
     Hook.HookUpMaterials();
     return 0;
 }
@@ -280,20 +287,27 @@ int FVMeshPart::HookUp()
         Key.Name = nullptr;
         Key.Crc = Ref->Crc;
         FVmeshData* Found = VMeshDataFind(&Key);
-        if (Data != Found)
-        {
-            if (Data != nullptr)
-            {
-                VMeshDataRelease(Data);
-                Data = nullptr;
-            }
-            Data = Found;
-            if (Found != nullptr)
-                VMeshDataAddRef(Found);
-        }
-        if (Data == nullptr)
+        if (Found == nullptr)
             return -1;
-        VMeshBuildVertexDesc(Data->Header, Ref->VertexStart, Ref->VertexCount, &VertexDesc);
+        const auto* Header = Found->Header;
+        if (Ref->VertexStart + Ref->VertexCount > Header->Vertices ||
+            Ref->FacegroupStart + Ref->FacegroupCount > Header->FaceGroups)
+            return -1;
+        const auto* Groups = reinterpret_cast<const FVmeshFacegroup*>(Header + 1);
+        unsigned int GroupIndices = 0;
+        for (unsigned int Index = 0; Index < Ref->FacegroupCount; ++Index)
+            GroupIndices += Groups[Ref->FacegroupStart + Index].IndexCount;
+        const unsigned int End = Ref->IndexStart + GroupIndices;
+        if (End > Header->Indices)
+            return -1;
+        // Some widescreen HUD meshes store the end offset in the count field.
+        if (Ref->IndexCount == End)
+            Ref->IndexCount = static_cast<std::uint16_t>(GroupIndices);
+        if (Ref->IndexStart + Ref->IndexCount > Header->Indices)
+            return -1;
+        Data = Found;
+        VMeshDataAddRef(Data);
+        VMeshBuildVertexDesc(Header, Ref->VertexStart, Ref->VertexCount, &VertexDesc);
     }
     if (G_MaterialLibrary == nullptr)
         return -1;
@@ -672,22 +686,23 @@ int DACOM_API FVMeshPartMesh::SetFaceGroupData(int /*Channel*/, void* /*A*/, voi
     return (int)0xFFFFFFF9;
 }
 
-// LAB_06c30d90: *Count = the selected facegroup's IndexCount; *Indices = header + 0x10 + 12 * FaceGroups
-// + 6 * (FacegroupStart + Cursor) -- retail scales the facegroup index by 6 bytes here.
-// formerly Slot24
 int DACOM_API FVMeshPartMesh::GetFaceGroupIndices(int /*Channel*/, std::uint16_t** Indices, std::uint32_t* Count)
 {
-    if (Owner->Cursor < 0)
+    if (Owner->Cursor < 0 || Owner->Data == nullptr)
         return -1;
-    const unsigned int GroupIndex =
-        Owner->Ref->FacegroupStart + (unsigned int)Owner->Cursor;
+    const unsigned int GroupIndex = Owner->Ref->FacegroupStart + Owner->Cursor;
+    const auto* Groups = Owner->Facegroups();
+    unsigned int FirstIndex = Owner->Ref->IndexStart;
+    for (unsigned int Group = Owner->Ref->FacegroupStart; Group < GroupIndex; ++Group)
+        FirstIndex += Groups[Group].IndexCount;
     FVmeshDataHeader* const Header = Owner->Data->Header;
-    *Count = Owner->Facegroups()[GroupIndex].IndexCount;
-    const unsigned int Scaled =
-        Owner->Ref->FacegroupStart + (unsigned int)Header->FaceGroups * 2 +
-        (unsigned int)Owner->Cursor;
-    *Indices = reinterpret_cast<std::uint16_t*>(
-        reinterpret_cast<unsigned char*>(Header) + 0x10 + Scaled * 6);
+    const auto IndexCount = Groups[GroupIndex].IndexCount;
+    if (FirstIndex + IndexCount > Header->Indices)
+        return -1;
+    auto* AllIndices = reinterpret_cast<std::uint16_t*>(
+        reinterpret_cast<unsigned char*>(Header + 1) + Header->FaceGroups * sizeof(FVmeshFacegroup));
+    *Indices = AllIndices + FirstIndex;
+    *Count = IndexCount;
     return 0;
 }
 
@@ -823,13 +838,12 @@ int DACOM_API FVMeshPartRenderable::GetIndexCount(int* Out)
 int DACOM_API FVMeshPartRenderable::CopyIndices(unsigned short** Dest, int Count)
 {
     const unsigned int Expected = Owner->Ref->IndexCount;
-    if ((unsigned int)Count != Expected)
+    if ((unsigned int)Count != Expected || Owner->Data == nullptr)
         return -1;
     const FVmeshDataHeader* Header = Owner->Data->Header;
-    const unsigned int Scaled =
-        Owner->Ref->FacegroupStart + (unsigned int)Header->FaceGroups * 2;
-    const unsigned char* Source = (const unsigned char*)Header + 0x10 + Scaled * 6;
-    std::memcpy(*Dest, Source, (size_t)Expected * 2);
+    const auto* AllIndices = reinterpret_cast<const std::uint16_t*>(
+        reinterpret_cast<const unsigned char*>(Header + 1) + Header->FaceGroups * sizeof(FVmeshFacegroup));
+    std::memcpy(*Dest, AllIndices + Owner->Ref->IndexStart, Expected * sizeof(*AllIndices));
     return 0;
 }
 
@@ -930,13 +944,8 @@ public:
         FVMeshPart* Part = (FVMeshPart*)Handle;
         Part->UseCount += 1;
         Part->AddRef();
-        // Retail passes the Handle argument's own stack slot as the radius out-parameter
-        // (LEA EDX,[ESP+0x24] @ 06c2d958) and reads it back with FLD; the start value is the
-        // handle's bits.
-        float Radius;
-        const uint32_t HandleBits = (uint32_t)((uintptr_t)Handle);
-        std::memcpy(&Radius, &HandleBits, sizeof(Radius));
-        float Center[3];
+        float Radius = 0.0f;
+        float Center[3]{};
         G_Engine->GetInstanceExtent(InstId, 1, &Radius, Center);
         if (Radius <= 0.0f)
         {

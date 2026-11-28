@@ -710,11 +710,7 @@ static GENRESULT TriMeshAnimQueryInterface(FTriMeshAnim* Anim, const char* Iid, 
 // The IRenderComponent tick argument is a float passed in a dword stack slot.
 static float TickArgAsFloat(void* Arg)
 {
-    const unsigned long Bits =
-        (unsigned long)((uintptr_t)Arg);
-    float Value = 0.0f;
-    std::memcpy(&Value, &Bits, sizeof(Value));
-    return Value;
+    return FloatFromOpaqueDword(Arg);
 }
 
 // FUN_06c25730 (thiscall on the archetype, RET 8; InstId, out): *Out = 0; operator new(0x20) +
@@ -831,8 +827,7 @@ public:
         for (; Walk != InstanceMap.end(); ++Walk)
         {
             char Line[0x2000];
-            _snprintf(Line, sizeof(Line), "TriMesh: dtor: instance %d dangling\n",
-                      (int)((intptr_t)Walk->first));
+            _snprintf(Line, sizeof(Line), "TriMesh: dtor: instance %p dangling\n", Walk->first);
             RendCompFdumpAt(kFdumpNotice, G_FileTriMesh, 0x86, Line); // file = 06c37048
         }
     }
@@ -966,8 +961,7 @@ public:
         if (IrcHandleOk(Handle) == 0)
             return 0;
         FTriMeshArch* Mesh = (FTriMeshArch*)Handle;
-        float PlaneD = 0.0f;
-        std::memcpy(&PlaneD, &B, sizeof(PlaneD));
+        const float PlaneD = FloatFromOpaqueDword(B);
         const unsigned char SplitFlags = (unsigned char)((uintptr_t)E);
         FTriMeshArch* Front = nullptr;
         FTriMeshArch* Back = nullptr;
@@ -1106,9 +1100,9 @@ public:
         Handle = File->OpenByDesc(&Desc);
         if (Handle != -1)
         {
-            unsigned long Value = 0;
-            if (File->Read((unsigned long)Handle, &Value, 4, &ReadCount, 0) != 0 &&
-                ReadCount == 4)
+            std::uint32_t Value = 0;
+            if (File->Read((unsigned long)Handle, &Value, sizeof(Value), &ReadCount, 0) != 0 &&
+                ReadCount == sizeof(Value))
             {
                 bRead = true;
                 Sides = Value;

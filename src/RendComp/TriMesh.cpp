@@ -462,34 +462,36 @@ static GENRESULT TriMeshReadFloat(IFileSystem* File, const char* Name, float* Ou
     return (bOk != 0) ? GR_OK : kTriMeshReadFailed;
 }
 
-// FUN_06c27450 (2-byte elements) / FUN_06c27530 (4) / FUN_06c272b0 (8): Count = Size / element,
-// a Count * element buffer, one read of the whole leaf size. A non-zero read result stores the
-// count and the buffer (the read length is not checked); a zero result deletes the buffer.
+// FUN_06c27450 (2-byte elements) / FUN_06c27530 (4) / FUN_06c272b0 (8).
+// Read whole elements, leaving the outputs untouched on failure.
 template<typename ElementType>
 static GENRESULT TriMeshReadArray(IFileSystem* File, const char* Name, unsigned int Shift,
                                   unsigned long* OutCount, ElementType** OutData)
 {
     FFileSystemDesc Desc;
     FileDescInit(&Desc, Name, "FileSystem");
-    int Result = 0;
     const int Handle = File->OpenByDesc(&Desc);
-    if (Handle != -1)
+    if (Handle == -1)
+        return kTriMeshReadFailed;
+    const unsigned long Size = File->GetSize((unsigned long)Handle, 0);
+    const unsigned long ElementSize = 1ul << Shift;
+    unsigned char* Buffer = nullptr;
+    if (Size % ElementSize == 0)
     {
-        const unsigned long Size = File->GetSize((unsigned long)Handle, 0);
-        const unsigned long Count = Size >> Shift;
-        unsigned char* Buffer = new unsigned char[Count << Shift];
+        Buffer = new unsigned char[Size];
         unsigned long ReadCount = 0;
-        Result = File->Read((unsigned long)Handle, Buffer, Size, &ReadCount, 0);
-        if (Result != 0)
+        if (!File->Read((unsigned long)Handle, Buffer, Size, &ReadCount, 0) || ReadCount != Size)
         {
-            *OutCount = Count;
-            *OutData = (ElementType*)Buffer;
-        }
-        else
             delete[] Buffer;
-        File->CloseFile((unsigned long)Handle);
+            Buffer = nullptr;
+        }
     }
-    return (Result != 0) ? GR_OK : kTriMeshReadFailed;
+    File->CloseFile((unsigned long)Handle);
+    if (Buffer == nullptr)
+        return kTriMeshReadFailed;
+    *OutCount = Size / ElementSize;
+    *OutData = reinterpret_cast<ElementType*>(Buffer);
+    return GR_OK;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1444,19 +1446,19 @@ static bool TriMeshReadPool(IFileSystem* File, const char* Name, unsigned long E
     if (Handle == -1)
         return false;
     const unsigned long Size = File->GetSize((unsigned long)Handle, 0);
-    const unsigned long Count = Size / ElementSize;
-    unsigned char* Buffer = new unsigned char[Count * ElementSize];
-    *OutBuffer = (ElementType*)Buffer;
-    unsigned long ReadCount = 0;
-    if (File->Read((unsigned long)Handle, Buffer, Size, &ReadCount, 0) != 0)
+    *bOutRead = false;
+    if (Size != 0 && Size % ElementSize == 0)
     {
-        *OutCount = Count;
-        *bOutRead = true;
-    }
-    else
-    {
-        delete[] Buffer;
-        *bOutRead = false;
+        auto* Buffer = new unsigned char[Size];
+        unsigned long ReadCount = 0;
+        if (File->Read((unsigned long)Handle, Buffer, Size, &ReadCount, 0) && ReadCount == Size)
+        {
+            *OutBuffer = reinterpret_cast<ElementType*>(Buffer);
+            *OutCount = Size / ElementSize;
+            *bOutRead = true;
+        }
+        else
+            delete[] Buffer;
     }
     File->CloseFile((unsigned long)Handle);
     return true;
@@ -1577,10 +1579,21 @@ int FTriMeshArch::Load(IFileSystem* File, IRenderPipeline* InPipeline, IVertexBu
             TriMeshReadArray(File, "UV0_anim", 3, &FrameEntries, &UvAnim.Frames);
             TriMeshReadFloat(File, "UV0_fps", &UvAnim.Fps);
             TriMeshReadInt(File, "UV0_interpolate", &UvAnim.Interpolate);
-            // FILD of the zero-extended FrameCount - 1 (an unsigned 32-bit value), FDIV, FSTP.
-            UvAnim.Period = (float)(
-                (double)((unsigned long)(UvAnim.FrameCount - 1)) /
-                (double)UvAnim.Fps);
+            const bool ValidFrames = UvAnim.FrameCount > 1 && UvAnim.Fps > 0.0f &&
+                std::isfinite(UvAnim.Fps) && FrameEntries / UvAnim.LookupCount >= UvAnim.FrameCount;
+            const bool ValidLookup = std::all_of(UvAnim.Lookup, UvAnim.Lookup + UvAnim.LookupCount,
+                [this](std::int32_t Slot)
+                {
+                    return Slot == -1 || (Slot >= 0 && static_cast<unsigned int>(Slot) < Vertices.Tex[0].Count);
+                });
+            if (ValidFrames && ValidLookup)
+                UvAnim.Period = static_cast<float>((UvAnim.FrameCount - 1) / static_cast<double>(UvAnim.Fps));
+            if (!std::isfinite(UvAnim.Period) || UvAnim.Period <= 0.0f)
+            {
+                delete[] reinterpret_cast<const unsigned char*>(UvAnim.Lookup);
+                delete[] reinterpret_cast<const unsigned char*>(UvAnim.Frames);
+                UvAnim = {};
+            }
         }
         File->OpenNode("..");
     }

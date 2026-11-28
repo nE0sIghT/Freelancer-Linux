@@ -5821,7 +5821,7 @@ GENRESULT DACOM_API FDirectX8::CopyVertexData(void* Destination, unsigned int Ds
     return GR_OK;
 }
 
-GENRESULT DACOM_API FDirectX8::CreateIb(unsigned int Count, unsigned int** Out,
+GENRESULT DACOM_API FDirectX8::CreateIb(unsigned int Count, void** Out,
                                         unsigned int Flags)
 {
     // FUN_06d12d4e RET 0x10 (sub = object+0xC).
@@ -5863,7 +5863,7 @@ GENRESULT DACOM_API FDirectX8::CreateIb(unsigned int Count, unsigned int** Out,
     if ((HRESULT)Hr < 0)
         FdumpHr("create_ib: %s", (HRESULT)Hr, 4363);
     // 06d12ff1: *Out = node even when resize failed (the node stays in the list).
-    *Out = (unsigned int*)(Wrapper);
+    *Out = Wrapper;
     return Hr;
 }
 // FUN_06d13002 RET 0x8 -- pointer to the caller's handle variable.
@@ -6076,7 +6076,7 @@ GENRESULT DACOM_API FDirectX8::IsIbValid(void* A)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FDirectX8::CreateVb(unsigned int Fvf, unsigned int Count, unsigned int** Out,
+GENRESULT DACOM_API FDirectX8::CreateVb(unsigned int Fvf, unsigned int Count, void** Out,
                                         unsigned int Flags)
 {
     IDirect3DDevice8* Device = Device_;
@@ -6093,7 +6093,7 @@ GENRESULT DACOM_API FDirectX8::CreateVb(unsigned int Fvf, unsigned int Count, un
         FRp8Vb* Wrapper = FindOrInsertPoolVb(Fvf);
         GrowPoolVb(Wrapper, Fvf, Count);
         StreamCache_.SelectVertexStream(Wrapper, 0);
-        *Out = (unsigned int*)(Wrapper);
+        *Out = Wrapper;
         return GR_OK;
     }
     // 06d11bfc: usage = (flags&2 ? 0x10 : 0); operator new(0x24); Flags = usage|8
@@ -6126,7 +6126,7 @@ GENRESULT DACOM_API FDirectX8::CreateVb(unsigned int Fvf, unsigned int Count, un
     // hr >= 0 -> *Out = node. No hr text here.
     const GENRESULT Hr = ResizeVb(Wrapper, Fvf, Count);
     if ((HRESULT)Hr >= 0)
-        *Out = (unsigned int*)(Wrapper);
+        *Out = Wrapper;
     return Hr;
 }
 // FUN_06d11db3. The argument is a pointer to the caller's handle variable: retail reads it,
@@ -6245,7 +6245,9 @@ GENRESULT DACOM_API FDirectX8::CopyVertices(void* Handle, unsigned int* OutOffse
     }
     else
     {
-        Hr = (HRESULT)(LockVb(Wrapper, &Offset, (void**)(&Bits), Count));
+        void* LockedBits = nullptr;
+        Hr = LockVb(Wrapper, &Offset, &LockedBits, Count);
+        Bits = static_cast<unsigned char*>(LockedBits);
     }
     if (Hr < 0)
         return (GENRESULT)Hr;

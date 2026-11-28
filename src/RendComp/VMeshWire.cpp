@@ -318,31 +318,37 @@ int DACOM_API FVMeshWire::CreateArchetype(void* Archetype, void* FileSystem)
     Desc.Path = "VWireData";
     Desc.Size = kFileSystemDescExtendedSize;
     Desc.Field30 = 0xFFFFFFFF;
-    void* Blob = nullptr;
-    int bRead = 0;
+    FVwireDataHeader* Blob = nullptr;
     const int Handle = File->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         const unsigned long Size = File->GetSize((unsigned long)Handle, 0);
-        unsigned char* Buffer = new unsigned char[Size];
-        unsigned long ReadCount = 0;
-        bRead = File->Read((unsigned long)Handle, Buffer, Size, &ReadCount, 0);
-        if (bRead != 0)
-            Blob = Buffer;
-        else
-            delete[] Buffer;
+        if (Size >= sizeof(FVwireDataHeader))
+        {
+            auto* Buffer = new unsigned char[Size];
+            unsigned long ReadCount = 0;
+            if (File->Read((unsigned long)Handle, Buffer, Size, &ReadCount, 0) && ReadCount == Size)
+            {
+                auto* Header = reinterpret_cast<FVwireDataHeader*>(Buffer);
+                if (sizeof(*Header) + Header->Count * sizeof(std::uint16_t) <= Size)
+                    Blob = Header;
+            }
+            if (Blob == nullptr)
+                delete[] Buffer;
+        }
         File->CloseFile((unsigned long)Handle);
     }
-    if (bRead == 0)
+    if (Blob == nullptr)
     {
         RendCompFdumpAt(kFdumpError, G_FileVMeshWire, 0x87,
                         "couldnt load vmeshwire persistant wire_data; bad version?");
+        File->OpenNode("..");
         return 0;
     }
 
     FVmeshWireInstance* Wire = new FVmeshWireInstance();
     Wire->RefCount = 1;
-    Wire->Blob = (FVwireDataHeader*)Blob;
+    Wire->Blob = Blob;
     if (Result >= 0)
     {
         const auto Key = reinterpret_cast<std::intptr_t>(Archetype);

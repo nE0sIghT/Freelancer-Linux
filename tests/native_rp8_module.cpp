@@ -343,8 +343,8 @@ int main(int argc, char** argv)
                     reinterpret_cast<void**>(&vertices)) == GR_OK &&
                 pipeline->QueryInterface(Iids::RPIndexBuffer,
                     reinterpret_cast<void**>(&indices)) == GR_OK, "query indexed draw interfaces");
-        unsigned int* vertex_buffer = nullptr;
-        unsigned int* index_buffer = nullptr;
+        void* vertex_buffer = nullptr;
+        void* index_buffer = nullptr;
         require(vertices->CreateVb(D3DFVF_XYZRHW | D3DFVF_DIFFUSE, 3, &vertex_buffer, 0) == GR_OK &&
                 indices->CreateIb(3, &index_buffer, 0) == GR_OK, "create synthetic draw buffers");
         void* bits = nullptr;
@@ -362,10 +362,8 @@ int main(int argc, char** argv)
         require(draw->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 3, index_offset, 3) == GR_OK,
                 "draw synthetic indexed geometry through actual RP8");
         require(pipeline->EndScene() == GR_OK, "actual RP8 EndScene");
-        void* vertex_handle = vertex_buffer;
-        void* index_handle = index_buffer;
-        require(indices->DestroyIb(&index_handle) == GR_OK &&
-                vertices->DestroyVb(&vertex_handle) == GR_OK, "free synthetic draw buffers");
+        require(indices->DestroyIb(&index_buffer) == GR_OK && !index_buffer &&
+                vertices->DestroyVb(&vertex_buffer) == GR_OK && !vertex_buffer, "free synthetic draw buffers");
         indices->Release();
         vertices->Release();
         draw->Release();

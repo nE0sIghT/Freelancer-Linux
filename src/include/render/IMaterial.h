@@ -83,7 +83,7 @@ inline GENRESULT GetMaterialBlock(IRenderPipeline* Pipeline, float* Block)
 struct FIbScratch
 {
     void* IndexBuffer;          // IRPIndexBuffer handle
-    unsigned long Bias;         // RendComp: VMeshData+0x1C + VMeshRef.IndexStart;
+    std::uint32_t Bias;        // RendComp: VMeshData+0x1C + VMeshRef.IndexStart;
 };
 
 // Borrowed context for Bind, Teardown and Submit.
@@ -100,6 +100,7 @@ struct FMaterialSubmitContext
     void* Field20; // Material-specific context; meaning remains unknown.
 };
 
+static_assert(sizeof(FIbScratch::Bias) == 4);
 static_assert(offsetof(FIbScratch, Bias) == sizeof(void*));
 static_assert(sizeof(FIbScratch) == 2 * sizeof(void*));
 static_assert(offsetof(FMaterialSubmitContext, SourceVertices) == 3 * sizeof(void*));

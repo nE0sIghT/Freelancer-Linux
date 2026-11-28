@@ -1114,15 +1114,6 @@ namespace
         VbMgr->UnlockVertexMemory(Out);
     }
 
-    GENRESULT RpDrawIndexed(IRPDraw* RpDraw, unsigned long Prim, unsigned long Start, unsigned long Count,
-                            const void* Indices, unsigned long IndexSpan)
-    {
-        return RpDraw->DrawIndexedPrimitive(
-            Prim, (unsigned int)(Start), (unsigned int)(Count),
-            (unsigned int)((unsigned long)(Indices)),
-            (unsigned int)(IndexSpan));
-    }
-
     // The manager copies mesh channels into the destination using the requested FVF.
     void VbMgrFillVertexMemory(IVertexBufferManager* VbMgr, void* Dest, unsigned long Fvf, const FRpVertexSrcDesc* Mesh,
                                unsigned long Start, unsigned long Count)
@@ -1425,8 +1416,8 @@ namespace
         if ((Flags & 0x100) != 0)
         {
             const auto IbBase = Submit->IbScratch->Bias;
-            const GENRESULT Result = RpDrawIndexed(RpDraw, Prim, Start, Count,
-                reinterpret_cast<const void*>(IbBase + IbStart), IndexSpan);
+            const GENRESULT Result = RpDraw->DrawIndexedPrimitive(Prim, Start, Count,
+                IbBase + IbStart, IndexSpan);
             if (Result >= 0)
                 return Result;
         }

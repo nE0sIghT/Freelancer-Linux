@@ -531,7 +531,7 @@ public:
                                              unsigned int NumVertices, unsigned int StartIndex,
                                              unsigned int Count) override;
 
-    GENRESULT DACOM_API CreateIb(unsigned int Count, unsigned int** Out,
+    GENRESULT DACOM_API CreateIb(unsigned int Count, void** Out,
                                  unsigned int Flags) override;
     GENRESULT DACOM_API DestroyIb(void** Handle) override;
     GENRESULT DACOM_API ResizeIb(void* Handle, unsigned int Count) override;
@@ -544,7 +544,7 @@ public:
     GENRESULT DACOM_API GetIbCapacity(void* A, unsigned int* OutCapacity) override;
     GENRESULT DACOM_API IsIbValid(void* A) override;
 
-    GENRESULT DACOM_API CreateVb(unsigned int Fvf, unsigned int Count, unsigned int** Out,
+    GENRESULT DACOM_API CreateVb(unsigned int Fvf, unsigned int Count, void** Out,
                                  unsigned int Flags) override;
     GENRESULT DACOM_API DestroyVb(void** A) override;
     GENRESULT DACOM_API ResizeVb(void* Handle, unsigned int Fvf, unsigned int Count) override;

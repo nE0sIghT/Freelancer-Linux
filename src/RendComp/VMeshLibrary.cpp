@@ -126,9 +126,10 @@ unsigned int VMeshFvfStride(unsigned long Fvf)
     unsigned int Textures = 0;
     const int TexCount = (int)((Fvf >> 8) & 0xF);
     unsigned int Shift = 0x10;
+    const auto FvfBits = static_cast<std::uint32_t>(Fvf);
     for (int TexIndex = 0; TexIndex < TexCount; ++TexIndex)
     {
-        switch ((Fvf >> Shift) & 3)
+        switch ((FvfBits >> (Shift & 31)) & 3)
         {
         case 0:
             Textures += 8;
@@ -314,7 +315,7 @@ int VMeshGroupEnsureVb(FVmeshGroup* Group)
         return Result;
     G_VertexBuffer->DestroyVb(&Group->VertexBuffer);
     Result = G_VertexBuffer->CreateVb(Group->Fvf, Group->VertexTotal,
-                                      (unsigned int**)(&Group->VertexBuffer), 0);
+                                      &Group->VertexBuffer, 0);
     if (Result < 0)
         return Result;
     unsigned int LockOffset = 0;
@@ -354,7 +355,7 @@ int VMeshGroupEnsureIb(FVmeshGroup* Group, unsigned long BaseVertex)
         return Result;
     G_IndexBuffer->DestroyIb(&Group->IndexBuffer);
     Result = G_IndexBuffer->CreateIb(Group->IndexTotal,
-                                     (unsigned int**)(&Group->IndexBuffer), 0);
+                                     &Group->IndexBuffer, 0);
     if (Result < 0)
         return Result;
     unsigned int LockOffset = 0;
@@ -484,46 +485,63 @@ FVmeshData* VMeshDataLoad(IFileSystem* File, const char* Name)
 
     unsigned long Size = 0;
     unsigned char* Bytes = nullptr;
-    int bRead = 0;
     FFileSystemDesc Desc;
     FileDescInit(&Desc, "VMeshData", "FileSystem");
     const int Handle = File->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         const unsigned long LeafSize = File->GetSize((unsigned long)Handle, 0);
-        unsigned char* Buffer = new unsigned char[LeafSize];
-        unsigned long ReadCount = 0;
-        bRead = File->Read((unsigned long)Handle, Buffer, LeafSize, &ReadCount, 0);
-        if (bRead != 0)
+        if (LeafSize >= sizeof(FVmeshDataHeader))
         {
-            Size = LeafSize;
-            Bytes = Buffer;
+            auto* Buffer = new unsigned char[LeafSize];
+            unsigned long ReadCount = 0;
+            if (File->Read((unsigned long)Handle, Buffer, LeafSize, &ReadCount, 0) &&
+                ReadCount == LeafSize)
+            {
+                Size = LeafSize;
+                Bytes = Buffer;
+            }
+            else
+                delete[] Buffer;
         }
-        else
-            delete[] Buffer;
         File->CloseFile((unsigned long)Handle);
     }
-    if (bRead == 0)
+    if (Bytes == nullptr)
     {
         RendCompFdumpAt(kFdumpError, G_FileVMeshData, 0x2A,
                         "couldnt load vmesh persistant data; bad version?");
         return nullptr;
     }
 
-    FVmeshData* Data = VMeshDataConstruct(new FVmeshData,
-                                          Name, Size);
-    Data->Header = (FVmeshDataHeader*)Bytes;
-    if ((Data->Header->Flags & 1) == 0)
+    auto* Header = reinterpret_cast<FVmeshDataHeader*>(Bytes);
+    if ((Header->Flags & 1) == 0)
     {
         char Message[0x2000];
         std::sprintf(Message, "mesh in old format: %s", Name);
         RendCompFdumpAt(kFdumpWarning, G_FileVMeshData, 0x3A, Message);
-        VMeshDataDestruct(Data);
-        delete Data;
+        delete[] Bytes;
         return nullptr;
     }
 
-    const unsigned int FaceGroups = Data->Header->FaceGroups;
+    const unsigned int FaceGroups = Header->FaceGroups;
+    const std::size_t Required = sizeof(*Header) + FaceGroups * sizeof(FVmeshFacegroup) +
+        Header->Indices * sizeof(std::uint16_t) + Header->Vertices * VMeshFvfStride(Header->Fvf);
+    unsigned int GroupIndices = 0;
+    if (Required <= Size)
+    {
+        const auto* Groups = reinterpret_cast<const FVmeshFacegroup*>(Bytes + sizeof(*Header));
+        for (unsigned int Index = 0; Index < FaceGroups; ++Index)
+            GroupIndices += Groups[Index].IndexCount;
+    }
+    if (Required > Size || GroupIndices > Header->Indices)
+    {
+        RendCompFdumpAt(kFdumpError, G_FileVMeshData, 0x2A,
+                        "incomplete vmesh persistent data");
+        delete[] Bytes;
+        return nullptr;
+    }
+    FVmeshData* Data = VMeshDataConstruct(new FVmeshData, Name, Size);
+    Data->Header = Header;
     IMaterial** Materials =
         new IMaterial*[FaceGroups];
     for (unsigned int Index = 0; Index < FaceGroups; ++Index)

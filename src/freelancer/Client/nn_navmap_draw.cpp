@@ -218,7 +218,7 @@ namespace
             Vb->DestroyVb(Handle); // +0x10
             *Handle = nullptr;
         }
-        if (Vb->CreateVb(Fvf, static_cast<unsigned>(Count), reinterpret_cast<unsigned**>(Handle),
+        if (Vb->CreateVb(Fvf, static_cast<unsigned>(Count), Handle,
                          0) != 0) // +0x0c
             return false;
         *OutOffset = 0;

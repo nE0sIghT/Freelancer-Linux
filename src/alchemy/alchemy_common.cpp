@@ -1187,7 +1187,7 @@ namespace AlchemyImpl
         if (Vb == nullptr || Out == nullptr)
             return GR_GENERIC;
         return static_cast<IRPVertexBuffer*>(Vb)->CreateVb(
-            Fvf, Count, reinterpret_cast<unsigned int**>(Out), Flags);
+            Fvf, Count, Out, Flags);
     }
 
     GENRESULT CallDestroyVb(IDAComponent* Vb, void** Handle)

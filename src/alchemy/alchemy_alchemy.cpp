@@ -381,7 +381,7 @@ namespace AlchemyImpl
             G_VbHandle = nullptr;
         }
         const GENRESULT Result = VertexBuffer->CreateVb(
-            kAlchemyVbFvf, G_MaxVertices, reinterpret_cast<unsigned int**>(&G_VbHandle), 1);
+            kAlchemyVbFvf, G_MaxVertices, &G_VbHandle, 1);
         if (Result < 0)
         {
             FdumpAlchemyError(0x43, kMsgCreateVb);
@@ -701,7 +701,7 @@ namespace AlchemyImpl
             }
             if (static_cast<IRPVertexBuffer*>(G_RpVertexBuffer)->CreateVb(
                     kAlchemyVbFvf, G_MaxVertices,
-                    reinterpret_cast<unsigned int**>(&G_VbHandle), 1) < 0)
+                    &G_VbHandle, 1) < 0)
             {
                 FdumpAlchemyError(0x43, kMsgCreateVb);
                 if (G_RpVertexBuffer != nullptr)

@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <new>
 #include <utility>
@@ -482,28 +483,27 @@ int FRenderManager::MultiLevel(std::intptr_t Id, void* FileArg)
 
     FFileSystemDesc SwitchDesc;
     FileDescInit(&SwitchDesc, "Switch2", "FileSystem");
-    unsigned long SwitchCount = 0;
-    float* SwitchData = nullptr;
+    std::vector<float> SwitchData;
     const int SwitchHandle = Child->OpenByDesc(&SwitchDesc);
     if (SwitchHandle != -1)
     {
         const unsigned long Bytes = Child->GetSize((unsigned long)SwitchHandle, 0);
-        SwitchCount = Bytes >> 2;
-        // Retail allocates Bytes / 4 * 4 and reads Bytes (06c33d74..06c33d9d).
-        SwitchData = (float*)new unsigned char[SwitchCount * sizeof(float)];
-        unsigned long ReadOut = 0;
-        if (Child->Read((unsigned long)SwitchHandle, SwitchData, Bytes, &ReadOut, 0) == 0)
+        const auto Count = Bytes / sizeof(float);
+        if (Count >= 2 && Count - 1 <= std::numeric_limits<int>::max() &&
+            Bytes % sizeof(float) == 0)
         {
-            delete[] (const unsigned char*)SwitchData;
-            SwitchCount = 0;
+            SwitchData.resize(Count);
+            unsigned long ReadOut = 0;
+            if (!Child->Read((unsigned long)SwitchHandle, SwitchData.data(), Bytes, &ReadOut, 0) ||
+                ReadOut != Bytes)
+                SwitchData.clear();
         }
         Child->CloseFile((unsigned long)SwitchHandle);
     }
-    if (SwitchCount > 0)
+    if (!SwitchData.empty())
     {
-        LodSetResize(Set, (int)(SwitchCount - 1));
-        std::memcpy(Set.Switch.data(), SwitchData, SwitchCount * sizeof(float));
-        delete[] (const unsigned char*)SwitchData;
+        LodSetResize(Set, static_cast<int>(SwitchData.size() - 1));
+        Set.Switch.swap(SwitchData);
     }
     else
     {

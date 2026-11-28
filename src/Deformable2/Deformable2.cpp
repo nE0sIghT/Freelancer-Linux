@@ -767,7 +767,7 @@ static unsigned char EnsurePartVertexBuffer(FDeformVbDesc* Vb, IRPVertexBuffer* 
     VertexBuffer->DestroyVb(&Vb->Listing.VertexBuffer);
     return VertexBuffer->CreateVb((unsigned int)(Vb->Listing.Fvf),
                                   (unsigned int)Vb->Capacity,
-                                  (unsigned int**)(&Vb->Listing.VertexBuffer),
+                                  &Vb->Listing.VertexBuffer,
                                   0) >= 0
                ? 1
                : 0;
@@ -823,24 +823,25 @@ unsigned char FMeshArchetype::Skin(FLodHolder* Holder, FDeformVbDesc* Vb, unsign
 
     const int Stride = ComputeFvfStride(ParseTag);
     const FVertexRemapList* const Remap = RemapStart;
-    unsigned char* Locked = nullptr;
+    void* LockedBits = nullptr;
     const int Capacity = GetVertexCapacity();
     IRPVertexBuffer* const VertexBuffer = G_VertexBuffer;
     if (EnsurePartVertexBuffer(Vb, VertexBuffer, ParseTag, Capacity) == 0)
         return 0;
     Vb->Listing.BaseVertex = 0;
     if (VertexBuffer->LockVb(Vb->Listing.VertexBuffer,
-                             (unsigned int*)(&Vb->Listing.BaseVertex),
-                             (void**)(&Locked),
+                             &Vb->Listing.BaseVertex,
+                             &LockedBits,
                              (unsigned int)Capacity) < 0)
         return 0;
+    auto* Locked = static_cast<unsigned char*>(LockedBits);
 
     if (bForce != 0)
     {
         FRpVertexSrcDesc StreamDesc;
         FillMeshStreamDesc(this, &StreamDesc);
         if (G_VertexBuffer->CopyVertices(
-                Vb->Listing.VertexBuffer, (unsigned int*)&Vb->Listing.BaseVertex, &StreamDesc, 0,
+                Vb->Listing.VertexBuffer, &Vb->Listing.BaseVertex, &StreamDesc, 0,
                 (unsigned int)PointIndexCount) < 0)
         {
             FDUMP(0x100002, "%s(%d) : WARNING:General:%s", G_FdumpFileDeformablePart, 0x134,
@@ -1015,21 +1016,22 @@ unsigned char FMeshArchetype::FillIndexBuffer(FDeformIbDesc* Ib)
 {
     const int IndexCount = GetIndexCount();
     IRPIndexBuffer* const IndexBuffer = G_IndexBuffer;
-    unsigned short* Locked = nullptr;
+    void* LockedBits = nullptr;
     if (IndexBuffer->IsIbValid(Ib->Scratch.IndexBuffer) == 0)
     {
         IndexBuffer->DestroyIb(&Ib->Scratch.IndexBuffer);
         if (IndexBuffer->CreateIb((unsigned int)Ib->Capacity,
-                                  (unsigned int**)(&Ib->Scratch.IndexBuffer),
+                                  &Ib->Scratch.IndexBuffer,
                                   0) < 0)
             return 0;
     }
     Ib->Scratch.Bias = 0;
     if (IndexBuffer->LockIb(Ib->Scratch.IndexBuffer,
-                            (unsigned int*)(&Ib->Scratch.Bias),
-                            (void**)(&Locked),
+                            &Ib->Scratch.Bias,
+                            &LockedBits,
                             (unsigned int)IndexCount) < 0)
         return 0;
+    auto* Locked = static_cast<unsigned short*>(LockedBits);
     int GroupIndex = 0;
     while (GroupIndex < FaceGroupCount)
     {
