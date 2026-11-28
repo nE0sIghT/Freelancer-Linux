@@ -3344,25 +3344,14 @@ float FThornEvent::EvaluateControlBackedCurve(float Scale, int TimeMs)
 
 namespace
 {
-    int GetIkDescriptorType(const FThornIkEventDesc* Descriptor)
-    {
-        return Descriptor->Desc[0];
-    }
-
-    int GetIkDescriptorType(const FThornStartIkDesc* Descriptor)
-    {
-        return Descriptor->Common.Type;
-    }
-
-    template <typename FDescriptor>
-    void ApplyIkPayload(FThornEvent* Event, const FDescriptor* Descriptor)
+    void ApplyIkPayload(FThornEvent* Event, const FThornStartIkDesc* Descriptor)
     {
         Event->Desc.Type = kThornTypeStartIk;
         Event->bIkStorageActive = true;
         // 43f76/43f79 precede the type gate and either string assignment.
         Event->EndEffector = nullptr;
         Event->TargetPart = nullptr;
-        if (GetIkDescriptorType(Descriptor) == kThornTypeStartIk)
+        if (Descriptor->Common.Type == kThornTypeStartIk)
         {
             Event->CountToRoot = Descriptor->CountToRoot;
             Event->LookAtUpAxis = Descriptor->LookAtUpAxis;
@@ -3398,16 +3387,9 @@ namespace
     }
 }
 
-void FThornEvent::ApplyIkExtendedDesc(const FThornIkEventDesc* DescIn)
-{
-    ApplyCommonDesc(DescIn->Desc);
-    ApplyIkPayload(this, DescIn);
-}
-
 void FThornEvent::ApplyStartIkDesc(const void* DescIn)
 {
-    // The canonical native packet has Key before CountToRoot. Read its payload
-    // after the common callback; the parser's private aggregate has no Key.
+    // Read the native payload after the common descriptor callbacks.
     const FThornStartIkDesc* Descriptor = static_cast<const FThornStartIkDesc*>(DescIn);
     ApplyCommonDesc(&Descriptor->Common);
     ApplyIkPayload(this, Descriptor);
@@ -6365,18 +6347,17 @@ GENRESULT FThornScene::SetUserProp(int Index, const char* Key, const char* Value
     return GR_OK;
 }
 
-GENRESULT FThornScene::AddEntityFromDesc(void* Desc, int* OutIndex)
+GENRESULT FThornScene::AddEntityFromDesc(const FThornEntitySnap* Desc, int* OutIndex)
 {
     // LAB_06f3a3f0: write -1, construct completely, bind axes, publish, then
     // write the current index and increment the bound count (3a766..3a77e).
     *OutIndex = -1;
-    const FThornEntitySnap* Snap = static_cast<const FThornEntitySnap*>(Desc);
-    const int Type = Snap->Type;
+    const int Type = Desc->Type;
     if (Type < 1 || Type > 13 || Type == 12)
         return GR_GENERIC;
     // Use the required current throwing allocator. The retail import's obsolete
     // null result and subsequent null payload/AV paths are not a modern CRT ABI.
-    FThornEntity* Entity = new FThornEntity(Type, Snap, this);
+    FThornEntity* Entity = new FThornEntity(Type, Desc, this);
     // 3a455/3a5ef/3a643..3a689: append after the typed constructor,
     // before owner bindings and before main entity-map publication.
     RegisterFrameEntity(Entity);
@@ -6428,26 +6409,26 @@ GENRESULT FThornScene::RemoveEntityAt(int Index)
     return GR_OK;
 }
 
-GENRESULT FThornScene::UpdateEntityFromDesc(int Index, void* Desc)
+GENRESULT FThornScene::UpdateEntityFromDesc(int Index, const FThornEntitySnap* Desc)
 {
     // LAB_06f38bd0: lookup; inner vtable+0x08 apply-desc.
     if (!EntityExists(Index))
         return GR_GENERIC;
-    ApplyEntitySnap(EntityAt(Index), static_cast<const FThornEntitySnap*>(Desc));
+    ApplyEntitySnap(EntityAt(Index), Desc);
     return GR_OK;
 }
 
-GENRESULT FThornScene::AddEventFromDesc(const void* Desc, int* OutId)
+GENRESULT FThornScene::AddEventFromDesc(const FThornEventDesc* Desc, int* OutId)
 {
     // LAB_06f39b50: *out=-1; primary in map; secondary in map unless <0 and table allows.
     *OutId = -1;
-    const int Primary = ReadEventWord(Desc, 7);
+    const int Primary = Desc->PrimaryIndex;
     if (!EntityExists(Primary))
         return GR_GENERIC;
-    const int Secondary = ReadEventWord(Desc, 8);
+    const int Secondary = Desc->SecondaryIndex;
     if (Secondary < 0)
     {
-        if (!EventAllowsMissingSecondary(ReadEventWord(Desc, 0)))
+        if (!EventAllowsMissingSecondary(Desc->Type))
             return GR_GENERIC;
     }
     else if (!EntityExists(Secondary))
@@ -6455,7 +6436,7 @@ GENRESULT FThornScene::AddEventFromDesc(const void* Desc, int* OutId)
 
     // 39c5a rereads the type after validation. An unknown type returns
     // success with the initial -1 output; allocation uses our throwing CRT.
-    const int Type = ReadEventWord(Desc, 0);
+    const int Type = Desc->Type;
     if (Type < kThornEventTypeMin || Type > kThornEventTypeMax)
         return GR_OK;
     FThornEvent* Event = new FThornEvent(Type, Desc);

@@ -333,7 +333,7 @@ static_assert(sizeof(void*) != 4 || sizeof(FThornMotionEventDesc) == 0x54,
 // START_IK's descriptor as the event hands it out (retail: event +0x28, filled by FUN_06f43f40
 // from the loader's input, whose Lua reads are 0x06f2a5ca..0x06f2a8d6). This is what IIKControl
 // slots 3 / 4 / 5 receive and what IScriptEngine slots 15 / 16 hand out for an IK event. It is
-// NOT the loader's input record (ThornScene.h FThornIkEventDesc): FUN_06f43f40 drops the input's
+// distinct from the retail loader's input record. FUN_06f43f40 drops the input's
 // "ik_id" (+0x2c) and puts the event object's own address there, 0x06f43f73
 // `MOV [EBP+0x54],EBP` -- the key freelancer's Thorn_Deformable matches a stop or an update
 // against (LAB_004523a0 is the motion twin; FUN_00452a30 / LAB_00452680 read +0x2c).
@@ -580,10 +580,10 @@ struct IScriptEngine : IDAComponent
                                                char** Out) = 0;                  // 33 RET 0x10
     virtual GENRESULT DACOM_API Slot34SetUserProp(int Index, const char* Key,
                                                   const char* Value) = 0;        // 34 RET 0x10
-    virtual GENRESULT DACOM_API Slot35AddEntity(void* Desc, int* OutIndex) = 0;  // 35 RET 0xC
+    virtual GENRESULT DACOM_API Slot35AddEntity(const FThornEntitySnap* Desc, int* OutIndex) = 0;  // 35 RET 0xC
     virtual GENRESULT DACOM_API Slot36RemoveEntity(int Index) = 0;                // 36 RET 0x8
-    virtual GENRESULT DACOM_API Slot37UpdateEntity(int Index, void* Desc) = 0;    // 37 RET 0xC
-    virtual GENRESULT DACOM_API Slot38AddEvent(const void* Desc, int* OutId) = 0;  // 38 RET 0xC
+    virtual GENRESULT DACOM_API Slot37UpdateEntity(int Index, const FThornEntitySnap* Desc) = 0;    // 37 RET 0xC
+    virtual GENRESULT DACOM_API Slot38AddEvent(const FThornEventDesc* Desc, int* OutId) = 0;  // 38 RET 0xC
     virtual GENRESULT DACOM_API Slot39RemoveEvent(int Id) = 0;                    // 39 RET 0x8
     virtual GENRESULT DACOM_API Slot40SetCom(IThornComContext* Com) = 0;              // 40 RET 0x8 this+0x1c
     virtual GENRESULT DACOM_API Slot41SetLoadParser(IThornLoadParser* Parser) = 0;            // 41 RET 0x8 this+0x100

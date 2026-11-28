@@ -538,7 +538,7 @@ namespace
             return Scene_.SetUserProp(Index, Key, Value);
         }
 
-        GENRESULT DACOM_API Slot35AddEntity(void* Desc, int* OutIndex) override
+        GENRESULT DACOM_API Slot35AddEntity(const FThornEntitySnap* Desc, int* OutIndex) override
         {
             return Scene_.AddEntityFromDesc(Desc, OutIndex);
         }
@@ -548,12 +548,12 @@ namespace
             return Scene_.RemoveEntityAt(Index);
         }
 
-        GENRESULT DACOM_API Slot37UpdateEntity(int Index, void* Desc) override
+        GENRESULT DACOM_API Slot37UpdateEntity(int Index, const FThornEntitySnap* Desc) override
         {
             return Scene_.UpdateEntityFromDesc(Index, Desc);
         }
 
-        GENRESULT DACOM_API Slot38AddEvent(const void* Desc, int* OutId) override
+        GENRESULT DACOM_API Slot38AddEvent(const FThornEventDesc* Desc, int* OutId) override
         {
             return Scene_.AddEventFromDesc(Desc, OutId);
         }

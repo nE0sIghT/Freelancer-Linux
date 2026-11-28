@@ -1384,7 +1384,7 @@ namespace
             {
                 FThornUserEventDesc* Descriptor = &Temporary->UserEventDesc;
                 int ResultId;
-                G_LoadScriptEngine->Slot38AddEvent(Descriptor, &ResultId);
+                G_LoadScriptEngine->Slot38AddEvent(&Descriptor->Common, &ResultId);
                 // 25fc8 changes only the temporary packet after the published copy.
                 Temporary->UserEventDesc.Common.UniqueId = ResultId;
                 const char* String = lua_getstring(StringObject);
@@ -1419,7 +1419,7 @@ namespace
         FThornPsysPropEventDesc* Descriptor = &Temporary->PsysPropDesc;
         int ResultId;
         // 27b39 reads the module engine AFTER all property callbacks.
-        G_LoadScriptEngine->Slot38AddEvent(Descriptor, &ResultId);
+        G_LoadScriptEngine->Slot38AddEvent(&Descriptor->Common, &ResultId);
         // 27b51 modifies only this temporary packet AFTER the factory copy.
         Descriptor->Common.UniqueId = ResultId;
         FThornEvent::DestroyNative(Temporary);
@@ -1430,7 +1430,7 @@ namespace
     }
 
     // Ordinary terminal27b35..27b6b, shared by independently traced AUDIO/FOG.
-    void RegisterParsedEvent(FThornEvent* Temporary, void* Descriptor,
+    void RegisterParsedEvent(FThornEvent* Temporary, FThornEventDesc* Descriptor,
                              FThornEventDesc& Common)
     {
         if (Descriptor != nullptr)
@@ -1438,7 +1438,7 @@ namespace
             int ResultId;
             G_LoadScriptEngine->Slot38AddEvent(Descriptor, &ResultId);
             // Exact common object, not a spanning array view; word5 at +14.
-            static_cast<FThornEventDesc*>(Descriptor)->UniqueId = ResultId;
+            Descriptor->UniqueId = ResultId;
         }
         FThornEvent::DestroyNative(Temporary);
         if (Common.ParamCurve != nullptr)
@@ -1559,7 +1559,7 @@ namespace
                 }
             }
         }
-        void* Descriptor = &Temporary->CameraDesc.Common;
+        FThornEventDesc* Descriptor = &Temporary->CameraDesc.Common;
         RegisterParsedEvent(Temporary, Descriptor, Common);
     }
 
@@ -1618,7 +1618,7 @@ namespace
             Descriptor->TargetPart = Temporary->IkTargetPartStorage.GetPublishedData();
         }
         // Keep this exact packet: GetDesc would repack and replace transient ik_id.
-        RegisterParsedEvent(Temporary, Descriptor, Common);
+        RegisterParsedEvent(Temporary, &Descriptor->Common, Common);
     }
 
     // Each ordinary family owns one unpublished typed packet through Slot38.
@@ -1659,7 +1659,7 @@ namespace
             else
                 ReadRetailFloatField(Props, "heading", &Descriptor->Heading);
         }
-        RegisterParsedEvent(Temporary, Descriptor, Common);
+        RegisterParsedEvent(Temporary, &Descriptor->Common, Common);
     }
 
     void ParseSoundEvent(lua_Object Props, FThornEventDesc& Common)
@@ -1669,7 +1669,7 @@ namespace
         Descriptor->SoundStartTime = 0; // 25ebd, after the typed constructor.
         if (lua_istable(Props) != 0)
             ReadRetailIntField(Props, "start_time", &Descriptor->SoundStartTime);
-        RegisterParsedEvent(Temporary, Descriptor, Common);
+        RegisterParsedEvent(Temporary, &Descriptor->Common, Common);
     }
 
     void ParseSubtitleEvent(lua_Object Props, FThornEventDesc& Common)
@@ -1685,7 +1685,7 @@ namespace
             if (lua_isnil(Strid) == 0)
                 Descriptor->Strid = static_cast<unsigned int>(LuaNumberToRetailInt(Strid));
         }
-        RegisterParsedEvent(Temporary, Descriptor, Common);
+        RegisterParsedEvent(Temporary, &Descriptor->Common, Common);
     }
 
     void ParsePathEvent(lua_Object Props, FThornEventDesc& Common)
@@ -1709,7 +1709,7 @@ namespace
             if (lua_isnil(Offset) == 0)
                 ReadSpatialEventVector(Offset, Descriptor->Offset, 3);
         }
-        RegisterParsedEvent(Temporary, Descriptor, Common);
+        RegisterParsedEvent(Temporary, &Descriptor->Common, Common);
     }
 
     void ParseAttachEvent(lua_Object Props, FThornEventDesc& Common)
@@ -1735,7 +1735,7 @@ namespace
             ReadRetailIntField(Props, "front", &FrontAxis);
             Descriptor->FrontAxis = FrontAxis;
         }
-        RegisterParsedEvent(Temporary, Descriptor, Common);
+        RegisterParsedEvent(Temporary, &Descriptor->Common, Common);
     }
 
     void ParseConnectEvent(lua_Object Props, FThornEventDesc& Common)
@@ -1752,7 +1752,7 @@ namespace
             if (lua_isnil(ParentHardpoint) == 0)
                 Descriptor->ParentHardpoint = lua_getstring(ParentHardpoint);
         }
-        RegisterParsedEvent(Temporary, Descriptor, Common);
+        RegisterParsedEvent(Temporary, &Descriptor->Common, Common);
     }
 
     void ParseSpatialEvent(lua_Object Props, FThornEventDesc& Common)
@@ -1761,7 +1761,7 @@ namespace
         FThornSpatialEventDesc* Descriptor = static_cast<FThornSpatialEventDesc*>(Temporary->GetDesc());
         if (lua_istable(Props) != 0)
             LoadSpatialPropAnim(Props, Temporary, Descriptor);
-        RegisterParsedEvent(Temporary, Descriptor, Common);
+        RegisterParsedEvent(Temporary, &Descriptor->Common, Common);
     }
 
     void ParseSubSceneEvent(lua_Object Props, FThornEventDesc& Common)
@@ -1774,13 +1774,13 @@ namespace
         Descriptor->StartTime = 0.0f; // 2734c, after the constructor.
         if (lua_istable(Props) != 0)
             ReadRetailFloatField(Props, "start_time", &Descriptor->StartTime);
-        RegisterParsedEvent(Temporary, Descriptor, Common);
+        RegisterParsedEvent(Temporary, &Descriptor->Common, Common);
     }
 
     void ParseStartPsysEvent(FThornEventDesc& Common)
     {
         FThornEvent* Temporary = new FThornEvent(kThornTypeStartPsys, &Common);
-        void* Descriptor = Temporary->GetDesc();
+        auto* Descriptor = static_cast<FThornEventDesc*>(Temporary->GetDesc());
         RegisterParsedEvent(Temporary, Descriptor, Common);
     }
 

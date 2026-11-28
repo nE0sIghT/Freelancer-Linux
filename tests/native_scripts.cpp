@@ -35,7 +35,9 @@ int main(int argc,char** argv)
         std::ofstream scene(scene_path);
         scene << "duration = 1\n"
               << "entities = { camera = { type = CAMERA }, monitor = { type = MONITOR } }\n"
-              << "events = {}\n";
+              << "events = { { 0.25, START_IK, { 'monitor', 'camera' },"
+                 " { end_effector = 'HpHand', target_part = 'HpTarget',"
+                 " count_to_root = 2, ik_id = 7, pcurve_period = 13 } } }\n";
     }
     FFileSystemDesc file{};
     file.Size = kFileSystemDescExtendedSize;
@@ -55,8 +57,8 @@ int main(int argc,char** argv)
     IScriptEngine* engine = nullptr;
     require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&script_desc),
                 reinterpret_cast<void**>(&engine)) == GR_OK && engine, "real Thorn engine");
-    require(engine->Slot4Load(filesystem) == GR_OK && engine->Slot14EventCount() == 1,
-            "scene with one camera and monitor gets a default event");
+    require(engine->Slot4Load(filesystem) == GR_OK && engine->Slot14EventCount() == 2,
+            "scene has the scripted IK and default camera events");
     const auto* event = static_cast<const FThornEventDesc*>(engine->Slot15EventByIndex(0));
     require(event && event->Type == kThornTypeSetCamera && event->StartMs == 0 && event->ParamCurve == nullptr &&
                 event->Field28 == 0, "default camera event uses a complete native descriptor");
@@ -64,6 +66,14 @@ int main(int argc,char** argv)
     const auto* camera = static_cast<const FThornEntitySnap*>(engine->Slot9Entity(event->SecondaryIndex));
     require(monitor && monitor->Type == kThornEntityMonitor &&
                 camera && camera->Type == kThornEntityCamera, "default event connects monitor to camera");
+    const auto* ik = static_cast<const FThornStartIkDesc*>(engine->Slot15EventByIndex(1));
+    require(ik && ik->Common.Type == kThornTypeStartIk && ik->Common.StartMs == 250 &&
+                ik->Common.Field28 == 13 && ik->CountToRoot == 2 &&
+                ik->Key && ik->Key != reinterpret_cast<void*>(7),
+            "IK event publishes its native common fields and event key");
+    require(ik->EndEffector && std::strcmp(ik->EndEffector, "HpHand") == 0 &&
+                ik->TargetPart && std::strcmp(ik->TargetPart, "HpTarget") == 0,
+            "IK event owns both name strings after parsing");
     engine->Release();
     filesystem->Release();
 

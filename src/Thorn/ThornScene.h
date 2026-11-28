@@ -79,26 +79,6 @@ struct FThornUserPropLess
 
 typedef std::map<std::string, std::string, FThornUserPropLess> FThornUserProps;
 
-// Native replacement for the retail START_IK constructor payload.  The retail
-// object also carried VC6 string/vector state around this data; this descriptor
-// keeps only the observed game fields and deliberately has no retail ABI.
-struct FThornIkEventDesc
-{
-    int Desc[11];
-    int CountToRoot;
-    int LookAtUpAxis;
-    int LookAtFrontAxis;
-    float Damping;
-    unsigned char bPointAt;
-    unsigned char bMoveTo;
-    unsigned char Pad[2];
-    float TransitionDuration;
-    const char* EndEffector;
-    const char* TargetPart;
-    int TargetType;
-    int IkId;
-};
-
 class FThornEntity;
 
 // Private typed circular owner. Node identity survives append/other-node erase;
@@ -377,7 +357,6 @@ public:
     unsigned char StartFloorHeightAnim(FThornScene* Scene);
     unsigned char TickFloorHeightAnim(int TimeMs, FThornScene* Scene);
 
-    void ApplyIkExtendedDesc(const FThornIkEventDesc* Desc);
     void ApplyStartIkDesc(const void* Desc);
     void SetIkEndEffector(const char* Name);
     void SetIkTargetPart(const char* Name);
@@ -667,10 +646,10 @@ public:
     void PushBoundGeoFromScene(const FTransform& OldInverse, bool bOrient);
     GENRESULT UserProp(void* Handle, const char* Key, char** Out);
     GENRESULT SetUserProp(int Index, const char* Key, const char* Value);
-    GENRESULT AddEntityFromDesc(void* Desc, int* OutIndex);
+    GENRESULT AddEntityFromDesc(const FThornEntitySnap* Desc, int* OutIndex);
     GENRESULT RemoveEntityAt(int Index);
-    GENRESULT UpdateEntityFromDesc(int Index, void* Desc);
-    GENRESULT AddEventFromDesc(const void* Desc, int* OutId);
+    GENRESULT UpdateEntityFromDesc(int Index, const FThornEntitySnap* Desc);
+    GENRESULT AddEventFromDesc(const FThornEventDesc* Desc, int* OutId);
     GENRESULT RemoveEventById(int Id);
     GENRESULT SaveToFileSystem(void* FileSystem, IThornComContext* ComContext,
                                unsigned int SavedDurationMs);
