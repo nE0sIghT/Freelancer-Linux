@@ -105,6 +105,13 @@ namespace
     // FUN_00489b50 (thiscall on DAT_00671f50, RET 8).
     void NnVoiceQueuePush(unsigned MsgId, unsigned char bKeyBit2)
     {
+        // Docking approval is requested even when the NNVoice data has no
+        // matching line. Leave it silent unless the active profile supplies it.
+        static const unsigned DockGrantedId = CreateID("dock_granted");
+        if (MsgId == DockGrantedId &&
+            (G_NnVoiceProfile == nullptr || G_NnVoiceProfile->FindMessage(MsgId) == nullptr))
+            return;
+
         int const CountBefore = static_cast<int>(G_NnVoiceQueue.size());
         if (CountBefore >= kNnVoiceQueueCapacity)
         {
