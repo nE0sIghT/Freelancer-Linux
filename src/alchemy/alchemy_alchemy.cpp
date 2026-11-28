@@ -207,10 +207,13 @@ namespace AlchemyImpl
         // FUN_06201190: submit the InitNode child chain before releasing
         // the node or node-library storage. SubmitNodeChain preserves the
         // cached sibling, child-first tagging, global callback and detach.
-        SubmitNodeChain(AsFxNode(InitNode_)->GetFirstChild());
+        if (InitNode_ != nullptr)
+            SubmitNodeChain(AsFxNode(InitNode_)->GetFirstChild());
         InitNodeOwner.Release();
         ClearAttaches();
         NodeRegistry_.Destroy();
+        if (G_InitializedAlchemy == this)
+            G_InitializedAlchemy = nullptr;
     }
 
     GENRESULT DACOM_API FAlchemy::FInnerUnknown::QueryInterface(const char* Iid, void** Out)
@@ -775,13 +778,13 @@ namespace AlchemyImpl
         if (Qi != GR_OK)
             return Qi;
         BindInitFxNode();
+        G_InitializedAlchemy = this;
         return GR_OK;
     }
 
     GENRESULT FAlchemy::AcquirePipelineInterfaces(AGGDESC* Desc)
     {
         G_PipelineOuter = reinterpret_cast<FAGGDESC14*>(Desc)->OuterUnknown;
-        G_InitializedAlchemy = this;
         GENRESULT Result = G_PipelineOuter->QueryInterface(
             Iids::RenderPipeline8B, reinterpret_cast<void**>(&G_RenderPipeline));
         if (Result < 0)
