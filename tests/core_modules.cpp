@@ -350,6 +350,33 @@ int main(int argc, char** argv)
     file->Release();
     file->Release();
     file->Release();
+    const auto large_path = std::filesystem::path(temp) / "Large.bin";
+    {
+        std::ofstream output(large_path, std::ios::binary);
+        output.seekp(std::streamoff{1} << 32);
+        output.put('F');
+        require(output.good(), "write the DOS file tail above 4 GiB");
+    }
+    const std::string large_filename = large_path.string();
+    FFileSystemDesc large_desc = file_desc;
+    large_desc.Path = large_filename.c_str();
+    IFileSystem* large_file = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&large_desc),
+                                    reinterpret_cast<void**>(&large_file)) == GR_OK &&
+            large_file, "open a DOS file larger than 4 GiB");
+    unsigned long high = 0;
+    require(large_file->GetSize(0, &high) == 1 && high == 1, "get the complete DOS file size");
+    require(large_file->SeekFile(0, 0, &high, FILE_BEGIN) == 0 && high == 1 &&
+            large_file->GetFilePosition(0, &high) == 0 && high == 1,
+            "seek to a DOS file position above 4 GiB");
+    char tail = 0;
+    require(large_file->Read(0, &tail, 1, &read, 0) == 1 && read == 1 && tail == 'F' &&
+            large_file->GetFilePosition(0, &high) == 1 && high == 1,
+            "read the DOS file tail and retain the high position word");
+    high = 0;
+    require(large_file->SeekFile(0, 1, &high, FILE_END) == 0 && high == 1,
+            "seek back one byte from the DOS file end");
+    require(large_file->Release() == 0, "release the large DOS file");
     check_utf_paths(manager, temp, file_desc, false);
     check_utf_paths(manager, temp, file_desc, true);
     file_desc.Path = temp;

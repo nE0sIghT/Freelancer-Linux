@@ -389,7 +389,7 @@ namespace
         HANDLE Mapping;
         void* View;
         unsigned long Size;
-        unsigned long Pos;
+        std::uint64_t Pos;
     };
 
     struct FDosMapToken
@@ -1173,12 +1173,27 @@ namespace
             const auto NewHigh = static_cast<std::uint32_t>(Target >> 32);
 
             FDosOpenFile* Open = FindOpenFile(Handle);
-            if (Open == nullptr || Open->View == nullptr)
+            if (Open == nullptr || (NewHigh & 0x80000000u) != 0)
             {
                 LastError = 0xFFFFFFFF;
                 return -1;
             }
-            Open->Pos = NewLow;
+            if (Open->View != nullptr)
+            {
+                Open->Pos = Target;
+            }
+            else
+            {
+                LONG FileHigh = static_cast<LONG>(static_cast<std::int32_t>(NewHigh));
+                const DWORD FileLow = SetFilePointer(
+                    Open->File, static_cast<LONG>(static_cast<std::int32_t>(NewLow)),
+                    &FileHigh, FILE_BEGIN);
+                if (FileLow == 0xFFFFFFFFu && GetLastError() != 0)
+                {
+                    LastError = GetLastError();
+                    return -1;
+                }
+            }
             if (NewLow == 0xFFFFFFFFu)
             {
                 LastError = 0xFFFFFFFF;
@@ -1502,12 +1517,27 @@ namespace
             if (HighOut != 0)
                 *HighOut = 0;
             FDosOpenFile* Open = FindOpenFile(Handle);
-            if (Open == nullptr || Open->View == nullptr)
+            if (Open == nullptr)
             {
                 LastError = 0xFFFFFFFF;
                 return -1;
             }
-            return (int)(Open->Pos);
+            if (Open->View != nullptr)
+            {
+                if (HighOut != nullptr)
+                    *HighOut = static_cast<std::uint32_t>(Open->Pos >> 32);
+                return static_cast<int>(static_cast<std::uint32_t>(Open->Pos));
+            }
+            LONG FileHigh = 0;
+            const DWORD FileLow = SetFilePointer(Open->File, 0, &FileHigh, FILE_CURRENT);
+            if (FileLow == 0xFFFFFFFFu && GetLastError() != 0)
+            {
+                LastError = GetLastError();
+                return -1;
+            }
+            if (HighOut != nullptr)
+                *HighOut = static_cast<std::uint32_t>(FileHigh);
+            return static_cast<int>(FileLow);
         }
 
         void DACOM_API GetFileSysPath(char* Out, unsigned long MaxChars) override
@@ -1630,12 +1660,18 @@ namespace
             OpenFiles[Key] = Open;
             if (File != nullptr)
             {
-                Open->Mapping = CreateFileMappingA(File, nullptr, PAGE_READONLY, 0, 0, nullptr);
-                if (Open->Mapping != nullptr)
+                DWORD SizeHigh = 0;
+                const DWORD SizeLow = GetFileSize(File, &SizeHigh);
+                // Use the descriptor for files beyond the 32-bit mapped reader's range.
+                if (SizeHigh == 0 && SizeLow != 0 &&
+                    (SizeLow != 0xFFFFFFFFu || GetLastError() == 0))
                 {
-                    Open->Size = GetFileSize(File, nullptr);
-                    Open->View = MapViewOfFile(Open->Mapping, FILE_MAP_READ, 0, 0, Open->Size);
-                    Open->Pos = 0;
+                    Open->Mapping = CreateFileMappingA(File, nullptr, PAGE_READONLY, 0, 0, nullptr);
+                    if (Open->Mapping != nullptr)
+                    {
+                        Open->Size = SizeLow;
+                        Open->View = MapViewOfFile(Open->Mapping, FILE_MAP_READ, 0, 0, Open->Size);
+                    }
                 }
             }
             return File;
