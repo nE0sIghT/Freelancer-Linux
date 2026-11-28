@@ -13,6 +13,8 @@
 
 // ===== shared SERVER helpers =====
 #include "common_text.h"
+#include <iterator>
+#include <memory>
 #include <new>
 
 // RS-P2: the 127-scale attitude quantizer and its inverse (CREATEGUIDED 0x37: RC
@@ -3218,29 +3220,19 @@ static void RpcServerSendCommExpand(unsigned char Encoded, float* Value) {
 
 // RC 06b4cd10 / RS 06be7910.
 FRpcServerSendCommPacket::FRpcServerSendCommPacket()
-    : FPacketBase(0x2004fu), Field_0x64(nullptr), Field_0x74(1) {
-    Body.PartIds[0] = 0;
-    Body.PartIds[1] = 0;
-    Body.PartIds[2] = 0;
-    Body.PartIds[3] = 0;
-    Body.AccessoryCount = 0;
-}
+    : FPacketBase(0x2004fu), Field_0x20(0), Field_0x24(0), Field_0x28(0), Body{},
+      Field_0x60(0), Field_0x64(nullptr), Field_0x68(0), Field_0x6c(0), Field_0x70(0),
+      Field_0x74(1) {}
 
-// RC 06b4cd70 / RS 06be7970: operator delete of a held array, then the pointer cleared.
 FRpcServerSendCommPacket::~FRpcServerSendCommPacket() {
-    if (Field_0x64 != nullptr) ::operator delete(Field_0x64);
-    Field_0x64 = nullptr;
+    delete[] Field_0x64;
 }
 
-// RC 06b63190 / RS 06bf9370 (they differ only in the constant addresses). Part ids 2 and 3
-// are not sent. The accessory loop is bounded by the signed count alone, re-read each pass:
-// counts above 8 read on past AccessoryIds into the fields that follow and, from 15 on, past
-// the packet (as retail does). The extra-array loop is bounded by the signed byte. The
-// quantized byte is computed before its reservation. Every failure returns 0x16 (EAX=0x16
-// from 06b631cb, re-set 06b6333f after each accessory store, into the epilogue
-// 06b6349f; literals at 06b63432 / 06b63459).
+// Only the first two part IDs are carried on the wire.
 unsigned int FRpcServerSendCommPacket::Encode(unsigned char** BufferHolder,
     unsigned int Capacity, unsigned int* OutLength) {
+    if ((Field_0x74 != 0 && Body.AccessoryCount > std::size(Body.AccessoryIds)) ||
+        (Field_0x68 > 0 && Field_0x64 == nullptr)) return 0x16u;
     FRpcWireStream Stream(*this, BufferHolder, Capacity);
     Stream.PutHeader();
     if (!Stream.Put(&Field_0x20, 4u)) return 0x16u;
@@ -3252,9 +3244,8 @@ unsigned int FRpcServerSendCommPacket::Encode(unsigned char** BufferHolder,
         if (!Stream.Put(&Body.PartIds[1], 4u)) return 0x16u;
         const unsigned char CountByte = static_cast<unsigned char>(Body.AccessoryCount);
         if (!Stream.Put(&CountByte, 1u)) return 0x16u;
-        const unsigned int* Ids = &Body.AccessoryIds[0];
-        for (int Index = 0; Index < static_cast<int>(Body.AccessoryCount); ++Index) {
-            if (!Stream.Put(&Ids[Index], 4u)) return 0x16u;
+        for (unsigned int Index = 0; Index < Body.AccessoryCount; ++Index) {
+            if (!Stream.Put(&Body.AccessoryIds[Index], 4u)) return 0x16u;
         }
     }
     if (!Stream.Put(&Field_0x60, 4u)) return 0x16u;
@@ -3269,16 +3260,6 @@ unsigned int FRpcServerSendCommPacket::Encode(unsigned char** BufferHolder,
     return Stream.FinishEncodeSuccess(OutLength);                      // 06b6344a
 }
 
-// RC 06b634b0 / RS 06bf9690. With the costume byte set: part ids 0 and 1, ids 2 and 3
-// zeroed, the count byte zero-extended into AccessoryCount, and the accessory loop bounded by
-// AccessoryCount re-read each pass -- counts 9..255 write on past AccessoryIds (the ninth id
-// lands on AccessoryCount itself and becomes the new bound), reproduced on purpose. Without
-// it the four part ids and the count are zeroed. A held extra array is deleted and replaced
-// by operator new((signed) count * 4). The two DLLs differ there:
-// - RC checks (signed) count * 4 against the limit without committing it (0x17) and returns
-//   5 when operator new fails;
-// - RS does neither (a failed allocation with a positive count faults in the loop).
-// The last byte is expanded through the x87 into +0x70.
 unsigned int FRpcServerSendCommPacket::Decode(const unsigned char* Buffer,
     unsigned int Size, unsigned int* OutLength) {
     FRpcWireStream Stream(*this, const_cast<unsigned char*>(Buffer), Size);
@@ -3286,39 +3267,31 @@ unsigned int FRpcServerSendCommPacket::Decode(const unsigned char* Buffer,
     if (!Stream.Get(&Field_0x24, 4u)) return MarshalError;
     if (!Stream.Get(&Field_0x28, 4u)) return MarshalError;
     if (!Stream.Get(&Field_0x74, 1u)) return MarshalError;
+    Body = {};
     if (Field_0x74 != 0) {
         if (!Stream.Get(&Body.PartIds[0], 4u)) return MarshalError;
         if (!Stream.Get(&Body.PartIds[1], 4u)) return MarshalError;
-        Body.PartIds[2] = 0;
-        Body.PartIds[3] = 0;
-        unsigned char CountByte = 0;
+        unsigned char CountByte;
         if (!Stream.Get(&CountByte, 1u)) return MarshalError;
+        if (CountByte > std::size(Body.AccessoryIds)) return MarshalError = 0x17u;
         Body.AccessoryCount = CountByte;
-        unsigned int* Ids = &Body.AccessoryIds[0];
-        for (int Index = 0; Index < static_cast<int>(Body.AccessoryCount); ++Index) {
-            if (!Stream.Get(&Ids[Index], 4u)) return MarshalError;
+        for (unsigned int Index = 0; Index < Body.AccessoryCount; ++Index) {
+            if (!Stream.Get(&Body.AccessoryIds[Index], 4u)) return MarshalError;
         }
-    } else {
-        Body.PartIds[0] = 0;
-        Body.PartIds[1] = 0;
-        Body.PartIds[2] = 0;
-        Body.PartIds[3] = 0;
-        Body.AccessoryCount = 0;
     }
     if (!Stream.Get(&Field_0x60, 4u)) return MarshalError;
-    if (!Stream.Get(&Field_0x68, 1u)) return MarshalError;
-    const unsigned int ExtraBytes = static_cast<unsigned int>(static_cast<int>(Field_0x68)) * 4u;
-#if defined(REMOTECLIENT_EXPORTS)
-    if (MarshalCursor + ExtraBytes > MarshalLimit) MarshalError = 0x17u;
-    if (MarshalError != 0) return MarshalError;
-#endif
-    if (Field_0x64 != nullptr) ::operator delete(Field_0x64);
-    Field_0x64 = static_cast<unsigned int*>(::operator new(ExtraBytes, std::nothrow));
-#if defined(REMOTECLIENT_EXPORTS)
-    if (Field_0x64 == nullptr) return 5u;
-#endif
-    for (int Index = 0; Index < static_cast<int>(Field_0x68); ++Index) {
-        if (!Stream.Get(&Field_0x64[Index], 4u)) return MarshalError;
+    signed char TextCount;
+    if (!Stream.Get(&TextCount, 1u)) return MarshalError;
+
+    // As in local RPC, a nonpositive signed wire count carries no IDs.
+    std::unique_ptr<unsigned int[]> TextIds;
+    if (TextCount > 0) {
+        const auto Bytes = static_cast<unsigned int>(TextCount) * sizeof(unsigned int);
+        if (!Stream.Reserve(Bytes, 0x17u)) return MarshalError;
+        TextIds.reset(new (std::nothrow) unsigned int[TextCount]);
+        if (!TextIds) return 5u;
+        std::memcpy(TextIds.get(), reinterpret_cast<const void*>(MarshalPtr), Bytes);
+        Stream.CommitReadPointer(Bytes);
     }
     unsigned short LowWord = 0;
     if (!Stream.Get(&LowWord, 2u)) return MarshalError;
@@ -3326,6 +3299,9 @@ unsigned int FRpcServerSendCommPacket::Decode(const unsigned char* Buffer,
     unsigned char Quantized = 0;
     if (!Stream.Get(&Quantized, 1u)) return MarshalError;
     RpcServerSendCommExpand(Quantized, &Field_0x70);
+    delete[] Field_0x64;
+    Field_0x64 = TextIds.release();
+    Field_0x68 = TextCount;
     return Stream.Finish(OutLength, false);
 }
 

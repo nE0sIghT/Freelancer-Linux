@@ -14,9 +14,12 @@
 #include "server_sysdb.h"        // FMineExplosion (SendServerExplodeAsteroidMine)
 #include "common_reputation.h"   // RS-P1: Reputation::Vibe (SendServerCreateShip)
 #include "common_text.h"         // RS-P1: FmtStr (SendServerCreateShip)
+#include <algorithm>
+#include <climits>
 #include <cstdint>
 #include <cstring>
 #include <cwchar>
+#include <iterator>
 
 void CClientImpl::SendServerLoginResponse(unsigned int ClientId, const unsigned char& Status) {
     FPacketBase* Packet = nullptr;
@@ -1335,66 +1338,35 @@ void CClientImpl::SendServerSetCollisionGroups(unsigned int ClientId, const std:
     }
 }
 
-// RS-P9: RC 06b34a80, 0x4f SENDCOMM, by value (RET 0x5c = 23 dwords). CommCostume is a
-// Costume passed by value (13 dwords); retail copies it to a stack local (REP MOVSD) and the
-// accessory loop reads that local: Ids[i] = local[4 + i] for i < the count (stored to +0x5c
-// first and re-read each pass, signed). Past the 13-dword local lies retail's own frame --
-// the return address, then the 23 argument dwords -- so Frame reproduces that memory for
-// counts up to 33: i = 8 rewrites the count with itself, i = 9 writes the return-address slot
-// into +0x60 (overwritten by CommType below, so its value is unobservable and 0 here), i = 10
-// puts ClientId into +0x64, which is then handed to operator delete, as retail does. Counts
-// above 33 read past Frame as retail reads past its caller's arguments (undefined; writes past
-// the 0x78-byte packet already start at i = 15 in both). Then: +0x60 = CommType; a held array
-// is deleted; operator new(TextCount * 4) with no null test; the low byte of TextCount;
-// TextCount dwords copied from TextIds (signed bound, not re-read); +0x6c = Mood; Duration
-// through FLD/FSTP; the low byte of bReceiverIsOwnShip.
+// RC 06b34a80, packet 0x4f SENDCOMM.
 void CClientImpl::SendServerSendComm(unsigned int ClientId, unsigned int SenderId, unsigned int ReceiverId,
                                      unsigned int VoiceId, Costume CommCostume, unsigned int CommType,
                                      const unsigned int* TextIds, int TextCount, unsigned int Mood,
                                      float Duration, bool bReceiverIsOwnShip) {
+    if (CommCostume.AccessoryCount > std::size(CommCostume.AccessoryIds) ||
+        TextCount < 0 || TextCount > SCHAR_MAX ||
+        (TextCount != 0 && TextIds == nullptr)) return;
+
     FPacketBase* Packet = nullptr;
     if (Serializer->Allocate(2, 0x4f, &Packet) == 0) {
-        FRpcServerSendCommPacket* Typed = static_cast<FRpcServerSendCommPacket*>(Packet);
+        auto* Typed = static_cast<FRpcServerSendCommPacket*>(Packet);
+        if (TextCount != 0) {
+            Typed->Field_0x64 = new (std::nothrow) unsigned int[TextCount];
+            if (Typed->Field_0x64 == nullptr) {
+                Packet->Release();
+                return;
+            }
+            std::copy_n(TextIds, TextCount, Typed->Field_0x64);
+        }
         Typed->Field_0x20 = SenderId;
         Typed->Field_0x24 = ReceiverId;
         Typed->Field_0x28 = VoiceId;
-        // The retail frame image as raw dwords: the costume local, the return-address slot,
-        // then the 23 argument dwords (the costume a second time among them). The pointer,
-        // float and bool arguments enter as their stack-slot bits; the bool's slot holds 0/1
-        // here where retail's upper three bytes are whatever its caller pushed (Frame[36] is
-        // read only at a count of 33).
-        static_assert(sizeof(Costume) == 13 * sizeof(unsigned int), "Costume is 13 dwords");
-        unsigned int Frame[37];
-        std::memcpy(&Frame[0], &CommCostume, sizeof(Costume));
-        Frame[13] = 0u;
-        Frame[14] = ClientId;
-        Frame[15] = SenderId;
-        Frame[16] = ReceiverId;
-        Frame[17] = VoiceId;
-        std::memcpy(&Frame[18], &CommCostume, sizeof(Costume));
-        Frame[31] = CommType;
-        Frame[32] = static_cast<unsigned int>(reinterpret_cast<uintptr_t>(TextIds));
-        Frame[33] = static_cast<unsigned int>(TextCount);
-        Frame[34] = Mood;
-        std::memcpy(&Frame[35], &Duration, sizeof(float));
-        Frame[36] = static_cast<unsigned int>(bReceiverIsOwnShip);
-        Typed->Body.PartIds[0] = CommCostume.PartIds[0];
-        Typed->Body.PartIds[1] = CommCostume.PartIds[1];
-        Typed->Body.PartIds[2] = CommCostume.PartIds[2];
-        Typed->Body.PartIds[3] = CommCostume.PartIds[3];
+        std::copy_n(CommCostume.PartIds, 2, Typed->Body.PartIds);
+        std::copy_n(CommCostume.AccessoryIds, CommCostume.AccessoryCount,
+                    Typed->Body.AccessoryIds);
         Typed->Body.AccessoryCount = CommCostume.AccessoryCount;
-        unsigned int* Ids = &Typed->Body.AccessoryIds[0];
-        for (int Index = 0; Index < static_cast<int>(Typed->Body.AccessoryCount); ++Index) {
-            Ids[Index] = Frame[4 + Index];
-        }
         Typed->Field_0x60 = CommType;
-        if (Typed->Field_0x64 != nullptr) ::operator delete(Typed->Field_0x64);
-        Typed->Field_0x64 = static_cast<unsigned int*>(
-            ::operator new(static_cast<unsigned int>(TextCount) * 4u, std::nothrow));
         Typed->Field_0x68 = static_cast<signed char>(TextCount);
-        for (int Index = 0; Index < TextCount; ++Index) {
-            Typed->Field_0x64[Index] = TextIds[Index];
-        }
         Typed->Field_0x6c = Mood;
         RpcServerX87CopyFloat(&Typed->Field_0x70, &Duration);
         Typed->Field_0x74 = static_cast<unsigned char>(bReceiverIsOwnShip);

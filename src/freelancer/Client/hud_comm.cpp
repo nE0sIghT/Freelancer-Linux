@@ -56,6 +56,7 @@
 #include <string.h>
 #include <wchar.h>
 
+#include <iterator>
 #include <list>
 #include <string>
 
@@ -179,15 +180,9 @@ namespace
         return &static_cast<CSimple*>(Object)->SelfWatchable;
     }
 
-    // The dword at +0x40 + TextCount * 4: the last text id (the caption ids when there are
-    // none). Read as retail does, byte offset from the record.
     unsigned LastTextId(FCommMessage const* Msg)
     {
-        unsigned Value = 0;
-        memcpy(&Value, reinterpret_cast<char const*>(Msg) + offsetof(FCommMessage, CaptionIds) +
-                           static_cast<ptrdiff_t>(Msg->TextCount) * 4,
-               sizeof(Value));
-        return Value;
+        return Msg->TextCount > 0 ? Msg->TextIds[Msg->TextCount - 1] : Msg->CaptionIds;
     }
 
     // FUN_00428680 on a VoiceMsg archetype (0x004cb188 / 0x004cc01b): retail passes the
@@ -315,6 +310,13 @@ void ClientSendComm(unsigned PlayerId, unsigned Sender, unsigned Receiver, unsig
     (void)PlayerId;
     (void)bUnused;
     FCommMessage Record;
+    if (SenderCostume.AccessoryCount > std::size(Record.SenderCostume.AccessoryIds) ||
+        TextCount < 0 || static_cast<size_t>(TextCount) > std::size(Record.TextIds) ||
+        (TextCount != 0 && TextIds == nullptr))
+    {
+        return;
+    }
+
     Record.Sender = Sender;
     Record.Receiver = Receiver;
     Record.SenderCostume.PartIds[0] = SenderCostume.PartIds[0];

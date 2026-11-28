@@ -1220,7 +1220,7 @@ public:
     unsigned int Field_0x28;      // +0x28
     Costume Body;                 // +0x2c  SendServerSendComm CommCostume (13 dwords by value)
     unsigned int Field_0x60;      // +0x60  SendServerSendComm CommType. TODO: meaning
-    unsigned int* Field_0x64;     // +0x64  owned array (operator new / operator delete), TextIds
+    unsigned int* Field_0x64;     // +0x64  owned array (new[] / delete[]), TextIds
     signed char Field_0x68;       // +0x68  its count, signed (MOVSX everywhere), TextCount
     unsigned int Field_0x6c;      // +0x6c  Mood; the wire carries the low word
     float Field_0x70;             // +0x70  Duration; one quantized byte on the wire
