@@ -316,6 +316,68 @@ void install(GtkButton*, gpointer opaque) {
     gtk_widget_destroy(dialog);
     run_jobs(app, {std::move(args)}, "Game data installed. You can now play.");
 }
+void open_project_finished(GObject* source, GAsyncResult* result, gpointer data) {
+    auto* status = GTK_LABEL(data);
+    GError* error = nullptr;
+    if (!g_subprocess_wait_check_finish(G_SUBPROCESS(source), result, &error)) {
+        const std::string message = std::string("Could not open the browser. ") + error->message;
+        gtk_label_set_text(status, message.c_str());
+        g_clear_error(&error);
+    }
+    g_object_unref(status);
+}
+gboolean open_project_link(GtkLinkButton* button, gpointer data) {
+    auto* status = GTK_LABEL(data);
+    gtk_label_set_text(status, "");
+    auto* launcher = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_NONE);
+    if (g_getenv("FREELANCER_APPIMAGE_ENV")) {
+        const char* const keys[] = {"LD_LIBRARY_PATH", "GTK_PATH", "GIO_EXTRA_MODULES",
+            "LIBDECOR_PLUGIN_DIR", "FONTCONFIG_PATH", "FONTCONFIG_FILE", "XLOCALEDIR",
+            "DXVK_WSI_DRIVER"};
+        for (const char* key : keys) {
+            const std::string saved = std::string("FREELANCER_HOST_") + key;
+            const char* value = g_getenv(saved.c_str());
+            if (value && *value)
+                g_subprocess_launcher_setenv(launcher, key, value, TRUE);
+            else
+                g_subprocess_launcher_unsetenv(launcher, key);
+            g_subprocess_launcher_unsetenv(launcher, saved.c_str());
+        }
+        g_subprocess_launcher_unsetenv(launcher, "FREELANCER_APPIMAGE_ENV");
+    }
+
+    const char* uri = gtk_link_button_get_uri(button);
+    gchar* opener = g_find_program_in_path("xdg-open");
+    const char* const desktop[] = {opener, uri, nullptr};
+    const char* const gio[] = {"gio", "open", uri, nullptr};
+    GError* error = nullptr;
+    auto* process = g_subprocess_launcher_spawnv(launcher, opener ? desktop : gio, &error);
+    g_free(opener);
+    g_object_unref(launcher);
+    if (process) {
+        g_subprocess_wait_check_async(process, nullptr, open_project_finished, g_object_ref(status));
+        g_object_unref(process);
+    } else {
+        const std::string message = std::string("Could not open the browser. ") + error->message;
+        gtk_label_set_text(status, message.c_str());
+        g_clear_error(&error);
+    }
+    return TRUE;
+}
+void add_project_link(GtkWidget* panel, const char* url, const char* name, const char* author) {
+    auto* credits = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    auto* project = gtk_link_button_new_with_label(url, name);
+    gtk_box_pack_start(GTK_BOX(credits), project, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(credits), gtk_label_new(author), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(panel), credits, FALSE, FALSE, 0);
+
+    auto* status = gtk_label_new(nullptr);
+    gtk_label_set_line_wrap(GTK_LABEL(status), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(status), 0);
+    gtk_box_pack_start(GTK_BOX(panel), status, FALSE, FALSE, 0);
+    g_signal_connect_object(project, "activate-link", G_CALLBACK(open_project_link), status,
+                            G_CONNECT_DEFAULT);
+}
 void select_packs(GtkButton*, gpointer opaque) {
     auto& app = *static_cast<Launcher*>(opaque);
     const auto payload = std::filesystem::path(app.executable).parent_path().parent_path();
@@ -334,6 +396,8 @@ void select_packs(GtkButton*, gpointer opaque) {
     gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
     auto* content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
     gtk_container_set_border_width(GTK_CONTAINER(content), 16);
+    add_project_link(content, "https://github.com/FLHDE/freelancer-hd-edition",
+                     "Freelancer: HD Edition", "by the HD Edition team");
     auto* description = gtk_label_new("Checked components will be installed. Uncheck a component to restore original files.");
     gtk_label_set_line_wrap(GTK_LABEL(description), TRUE);
     gtk_box_pack_start(GTK_BOX(content), description, FALSE, FALSE, 8);
@@ -383,11 +447,7 @@ void select_flsharp(GtkButton*, gpointer opaque) {
     gtk_container_set_border_width(GTK_CONTAINER(panel), 12);
     gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(dialog))), panel);
 
-    auto* credits = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
-    auto* project = gtk_link_button_new_with_label("https://github.com/BC46/FLSharp", "FLSharp");
-    gtk_box_pack_start(GTK_BOX(credits), project, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(credits), gtk_label_new("by BC46 (MIT)"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(panel), credits, FALSE, FALSE, 0);
+    add_project_link(panel, "https://github.com/BC46/FLSharp", "FLSharp", "by BC46 (MIT)");
 
     GtkWidget* toggles[ui_improvements::Count];
     for (int i = 0; i < ui_improvements::Count; ++i) {

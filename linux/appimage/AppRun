@@ -10,6 +10,17 @@ if [ "${1-}" = "--install-data" ]; then
     exec python3 "$payload/tools/install_game_data.py" "$@" --importer "$bin/import-game-resources"
 fi
 
+# Keep the desktop environment for external programs opened by the launcher.
+export FREELANCER_APPIMAGE_ENV=1
+export FREELANCER_HOST_LD_LIBRARY_PATH="${LD_LIBRARY_PATH-}"
+export FREELANCER_HOST_GTK_PATH="${GTK_PATH-}"
+export FREELANCER_HOST_GIO_EXTRA_MODULES="${GIO_EXTRA_MODULES-}"
+export FREELANCER_HOST_LIBDECOR_PLUGIN_DIR="${LIBDECOR_PLUGIN_DIR-}"
+export FREELANCER_HOST_FONTCONFIG_PATH="${FONTCONFIG_PATH-}"
+export FREELANCER_HOST_FONTCONFIG_FILE="${FONTCONFIG_FILE-}"
+export FREELANCER_HOST_XLOCALEDIR="${XLOCALEDIR-}"
+export FREELANCER_HOST_DXVK_WSI_DRIVER="${DXVK_WSI_DRIVER-}"
+
 export DXVK_WSI_DRIVER=SDL3
 if [ -d "$payload/libdecor-plugins" ]; then
     export LIBDECOR_PLUGIN_DIR="$payload/libdecor-plugins"
