@@ -84,8 +84,8 @@ native code, not a reconstructed retail interface or an imported HD plugin.
 ## Optional pack installer
 
 `linux/tools/install_hd_pack.py` implements pinned downloads, original-file
-backups, receipts and restoration. The launcher catalog includes all five
-explicitly reusable packs, HQ Music and HD Movies. Shared visual/music assets
+backups, receipts and restoration. The launcher offers HD Edition graphics,
+HQ Music, HD Movies, draw-distance data and English text corrections. Shared visual/music assets
 also update installed language DATA trees; the English text revision overlays
 only root native `.flres` resources, preserving other languages and non-text
 entries. Movies retain localized intro audio through native remuxing and keep
@@ -94,8 +94,9 @@ the New Disc publisher bumper.
 **HD Edition 0.7.1 graphics** downloads the pinned upstream archive and
 installs its texture, model, material and effect files. This includes
 starfields, planets, nebulae, bases, ships, cockpits, characters and interface
-textures. The launcher saves the standalone base, character and icon packs
-as disabled copies before switching to the full graphics set. The new option
+textures. Previously installed or downloaded standalone base, character and
+icon packs appear under **Earlier texture packs**. The launcher keeps these
+downloads when switching to the full graphics set. This option
 uses graphics files under DATA. Windows programs, plugins, rule and mission
 configuration, music and movies stay outside this option. See the
 [HD Edition 0.7.1 release and credits](https://github.com/FLHDE/freelancer-hd-edition/releases/tag/0.7.1).

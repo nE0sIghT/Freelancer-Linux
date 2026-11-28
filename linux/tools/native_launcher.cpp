@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <algorithm>
+#include <memory>
 #include <array>
 #include <cerrno>
 #include <cmath>
@@ -401,6 +402,77 @@ std::string hd_installer(const Launcher& app) {
     return (std::filesystem::path(app.executable).parent_path().parent_path() /
             "tools/install_hd_pack.py").string();
 }
+struct HdCacheAction {
+    GtkWidget* dialog;
+    GtkWidget* list;
+    GtkWidget* status;
+    GtkWidget* row;
+    GtkWidget* toggle;
+    GtkWidget* remove;
+    bool earlierPack;
+    std::string label;
+    std::string installer;
+    std::string game;
+    std::string id;
+};
+void hd_cache_finished(GObject* process, GAsyncResult* result, gpointer opaque) {
+    std::unique_ptr<HdCacheAction> action(static_cast<HdCacheAction*>(opaque));
+    GError* error = nullptr;
+    gchar* diagnostic = nullptr;
+    auto* job = G_SUBPROCESS(process);
+    const bool communicated = g_subprocess_communicate_utf8_finish(job, result, nullptr, &diagnostic, &error);
+    const bool removed = communicated && g_subprocess_get_successful(job);
+    if (gtk_widget_get_visible(action->dialog)) {
+        g_object_set_data(G_OBJECT(action->dialog), "deleting-hd-cache", nullptr);
+        gtk_dialog_set_response_sensitive(GTK_DIALOG(action->dialog), GTK_RESPONSE_ACCEPT, TRUE);
+        gtk_dialog_set_response_sensitive(GTK_DIALOG(action->dialog), GTK_RESPONSE_CANCEL, TRUE);
+        gtk_widget_set_sensitive(action->list, TRUE);
+        const char* message = removed ? "Cached files deleted." :
+            error ? error->message : diagnostic && *diagnostic ? diagnostic : "Could not delete cached files.";
+        gtk_label_set_text(GTK_LABEL(action->status), message);
+        if (removed) {
+            if (action->earlierPack) {
+                auto* packList = gtk_widget_get_parent(action->row);
+                gtk_widget_hide(action->row);
+                GList* rows = gtk_container_get_children(GTK_CONTAINER(packList));
+                bool remaining = false;
+                for (GList* row = rows; row; row = row->next)
+                    remaining |= gtk_widget_get_visible(GTK_WIDGET(row->data));
+                g_list_free(rows);
+                if (!remaining) gtk_widget_hide(gtk_widget_get_parent(packList));
+            } else {
+                gtk_button_set_label(GTK_BUTTON(action->toggle), action->label.c_str());
+                gtk_widget_hide(action->remove);
+            }
+        }
+    }
+    g_clear_error(&error);
+    g_free(diagnostic);
+    g_object_unref(action->dialog);
+}
+void delete_hd_cache(GtkButton*, gpointer opaque) {
+    const auto& action = *static_cast<HdCacheAction*>(opaque);
+    const gchar* args[] = {"python3", action.installer.c_str(), "--game", action.game.c_str(),
+                           "--delete-cache", action.id.c_str(), nullptr};
+    GError* error = nullptr;
+    auto* job = g_subprocess_newv(args, static_cast<GSubprocessFlags>(
+        G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_PIPE), &error);
+    if (!job) {
+        gtk_label_set_text(GTK_LABEL(action.status), error->message);
+        gtk_widget_show(action.status);
+        g_clear_error(&error);
+        return;
+    }
+    gtk_label_set_text(GTK_LABEL(action.status), "Deleting cached files…");
+    gtk_widget_show(action.status);
+    gtk_dialog_set_response_sensitive(GTK_DIALOG(action.dialog), GTK_RESPONSE_ACCEPT, FALSE);
+    gtk_dialog_set_response_sensitive(GTK_DIALOG(action.dialog), GTK_RESPONSE_CANCEL, FALSE);
+    gtk_widget_set_sensitive(action.list, FALSE);
+    g_object_set_data(G_OBJECT(action.dialog), "deleting-hd-cache", GINT_TO_POINTER(1));
+    g_object_ref(action.dialog);
+    g_subprocess_communicate_utf8_async(job, nullptr, nullptr, hd_cache_finished, new HdCacheAction(action));
+    g_object_unref(job);
+}
 void select_packs(GtkButton*, gpointer opaque) {
     auto& app = *static_cast<Launcher*>(opaque);
     const auto payload = std::filesystem::path(app.executable).parent_path().parent_path();
@@ -412,10 +484,14 @@ void select_packs(GtkButton*, gpointer opaque) {
         g_clear_error(&error); g_key_file_free(index); return;
     }
     const auto game = hd_game_path(gtk_entry_get_text(GTK_ENTRY(app.data)));
+    const auto installer = hd_installer(app);
     auto* dialog = gtk_dialog_new_with_buttons("HD components", GTK_WINDOW(app.window),
         GTK_DIALOG_MODAL, "Cancel", GTK_RESPONSE_CANCEL, "Apply", GTK_RESPONSE_ACCEPT, nullptr);
     gtk_window_set_default_size(GTK_WINDOW(dialog), 560, -1);
     gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
+    g_signal_connect(dialog, "delete-event", G_CALLBACK(+[](GtkWidget* widget, GdkEvent*, gpointer) -> gboolean {
+        return g_object_get_data(G_OBJECT(widget), "deleting-hd-cache") != nullptr;
+    }), nullptr);
     auto* content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
     gtk_container_set_border_width(GTK_CONTAINER(content), 16);
     add_project_link(content, "https://github.com/FLHDE/freelancer-hd-edition",
@@ -426,29 +502,47 @@ void select_packs(GtkButton*, gpointer opaque) {
     gtk_box_pack_start(GTK_BOX(content), description, FALSE, FALSE, 8);
     auto* list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_box_pack_start(GTK_BOX(content), list, FALSE, FALSE, 0);
-    gsize count = 0;
-    gchar** groups = g_key_file_get_groups(index, &count);
-    constexpr int deleteResponse = 1000;
+    auto* status = gtk_label_new(nullptr);
+    gtk_label_set_line_wrap(GTK_LABEL(status), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(status), 0.0f);
+    gtk_widget_set_no_show_all(status, TRUE);
+    gtk_box_pack_start(GTK_BOX(content), status, FALSE, FALSE, 8);
+
+    constexpr const char* graphicsId = "hd-edition-graphics";
+    gsize replacedCount = 0;
+    gchar** replaced = g_key_file_get_string_list(index, graphicsId, "supersedes", &replacedCount, nullptr);
+    std::vector<std::string> earlierIds;
+    for (gsize i = 0; i < replacedCount; ++i)
+        earlierIds.emplace_back(replaced[i]);
+    g_strfreev(replaced);
+    auto* earlier = gtk_expander_new("Earlier texture packs");
+    auto* earlierList = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    gtk_container_add(GTK_CONTAINER(earlier), earlierList);
+    GtkWidget* graphics = nullptr;
     struct Choice {
         std::string id;
         GtkWidget* toggle;
         bool enabled;
-        std::vector<std::string> supersedes;
+        bool earlierPack;
     };
     const auto state = game / ".freelancer-hd";
     std::vector<Choice> choices;
+    gsize count = 0;
+    gchar** groups = g_key_file_get_groups(index, &count);
     for (gsize n = 0; n < count; ++n) {
+        const std::string id = groups[n];
+        const bool earlierPack = std::find(earlierIds.begin(), earlierIds.end(), id) != earlierIds.end();
+        const bool disabling = std::filesystem::is_directory(state / (".disabling-" + id));
+        const bool enabled = !disabling && std::filesystem::is_regular_file(state / id / "receipt.json");
+        const bool cached = !enabled && (disabling || std::filesystem::is_directory(state / (".cached-" + id)));
+        if (earlierPack && !enabled && !cached) continue;
         gchar* title = g_key_file_get_string(index, groups[n], "title", nullptr);
         if (!title) continue;
         const guint64 bytes = g_key_file_get_uint64(index, groups[n], "total_bytes", nullptr);
         gchar* size = g_format_size(bytes);
-        const std::string id = groups[n];
-        const bool disabling = std::filesystem::is_directory(state / (".disabling-" + id));
-        const bool enabled = !disabling && std::filesystem::is_regular_file(state / id / "receipt.json");
-        const bool cached = !enabled && (disabling ||
-            std::filesystem::is_directory(state / (".cached-" + id)));
-        const std::string label = std::string(title) + " — " + size + (cached ? " (cached)" : "");
-        auto* toggle = gtk_check_button_new_with_label(label.c_str());
+        const std::string label = std::string(title) + " — " + size;
+        const std::string activeLabel = label + (cached ? " (cached)" : "");
+        auto* toggle = gtk_check_button_new_with_label(activeLabel.c_str());
         gchar* details = g_key_file_get_string(index, groups[n], "description", nullptr);
         if (details) gtk_widget_set_tooltip_text(toggle, details);
         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(toggle), enabled);
@@ -456,63 +550,56 @@ void select_packs(GtkButton*, gpointer opaque) {
         gtk_box_pack_start(GTK_BOX(option), toggle, TRUE, TRUE, 0);
         if (cached) {
             auto* remove = gtk_button_new_with_label("Delete cached files");
-            g_object_set_data(G_OBJECT(remove), "pack-response",
-                              GINT_TO_POINTER(deleteResponse + static_cast<int>(choices.size())));
-            g_signal_connect(remove, "clicked", G_CALLBACK(+[](GtkButton* button, gpointer dialog) {
-                const int response = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button), "pack-response"));
-                gtk_dialog_response(GTK_DIALOG(dialog), response);
-            }), dialog);
+            auto* action = new HdCacheAction{dialog, list, status, option, toggle, remove, earlierPack,
+                                             label, installer, game.string(), id};
+            g_object_set_data_full(G_OBJECT(remove), "hd-cache-action", action,
+                                   +[](gpointer data) { delete static_cast<HdCacheAction*>(data); });
+            g_signal_connect(remove, "clicked", G_CALLBACK(delete_hd_cache), action);
+            g_signal_connect_object(toggle, "toggled", G_CALLBACK(+[](GtkToggleButton* selected, GtkWidget* button) {
+                gtk_widget_set_sensitive(button, !gtk_toggle_button_get_active(selected));
+            }), remove, G_CONNECT_DEFAULT);
             gtk_box_pack_start(GTK_BOX(option), remove, FALSE, FALSE, 0);
         }
-        gtk_box_pack_start(GTK_BOX(list), option, FALSE, FALSE, 0);
-        Choice choice{id, toggle, enabled, {}};
-        gsize replacedCount = 0;
-        gchar** replaced = g_key_file_get_string_list(index, groups[n], "supersedes",
-                                                       &replacedCount, nullptr);
-        for (gsize i = 0; i < replacedCount; ++i)
-            choice.supersedes.emplace_back(replaced[i]);
-        g_strfreev(replaced);
-        choices.push_back(std::move(choice));
+        gtk_box_pack_start(GTK_BOX(earlierPack ? earlierList : list), option, FALSE, FALSE, 0);
+        if (id == graphicsId) graphics = toggle;
+        choices.push_back({id, toggle, enabled, earlierPack});
         g_free(title); g_free(size); g_free(details);
     }
-    for (const auto& choice : choices) {
-        g_signal_connect(choice.toggle, "toggled", G_CALLBACK(+[](GtkToggleButton* toggle, gpointer data) {
-            if (!gtk_toggle_button_get_active(toggle))
-                return;
-            const auto& packChoices = *static_cast<const std::vector<Choice>*>(data);
-            const auto current = std::find_if(packChoices.begin(), packChoices.end(),
-                [toggle](const Choice& item) { return item.toggle == GTK_WIDGET(toggle); });
-            if (current == packChoices.end())
-                return;
-            for (const auto& item : packChoices) {
-                const auto replaces = [](const Choice& a, const Choice& b) {
-                    return std::find(a.supersedes.begin(), a.supersedes.end(), b.id) != a.supersedes.end();
-                };
-                if (replaces(*current, item) || replaces(item, *current))
-                    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(item.toggle), FALSE);
-            }
-        }), &choices);
+    const auto updateEarlier = +[](GtkToggleButton* toggle, gpointer opaque) {
+        const auto& options = *static_cast<const std::vector<Choice>*>(opaque);
+        const bool fullGraphics = gtk_toggle_button_get_active(toggle);
+        for (const auto& option : options) {
+            if (option.earlierPack)
+                gtk_widget_set_sensitive(option.toggle, !fullGraphics);
+        }
+    };
+    if (std::any_of(choices.begin(), choices.end(), [](const Choice& choice) { return choice.earlierPack; })) {
+        gtk_box_pack_start(GTK_BOX(list), earlier, FALSE, FALSE, 0);
+        if (graphics) {
+            g_signal_connect(graphics, "toggled", G_CALLBACK(updateEarlier), &choices);
+            updateEarlier(GTK_TOGGLE_BUTTON(graphics), &choices);
+        }
+    } else {
+        g_object_ref_sink(earlier);
+        gtk_widget_destroy(earlier);
+        g_object_unref(earlier);
     }
     gtk_widget_show_all(dialog);
     const int response = gtk_dialog_run(GTK_DIALOG(dialog));
-    const auto installer = hd_installer(app);
     if (response == GTK_RESPONSE_ACCEPT) {
         std::vector<std::vector<std::string>> jobs;
-        // Restore overlapping standalone packs before installing their replacement.
+        const bool fullGraphics = graphics && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(graphics));
         for (bool enabling : {false, true}) {
             for (const auto& choice : choices) {
-                const bool selected = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(choice.toggle));
+                const bool selected = !(fullGraphics && choice.earlierPack) &&
+                    gtk_widget_get_visible(gtk_widget_get_parent(choice.toggle)) &&
+                    gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(choice.toggle));
                 if (selected == enabling && selected != choice.enabled)
                     jobs.push_back({"python3", installer, "--game", game.string(),
                         enabling ? "--install" : "--disable", choice.id});
             }
         }
         if (!jobs.empty()) run_jobs(app, std::move(jobs), "Selected HD components applied.");
-    } else if (response >= deleteResponse &&
-               static_cast<std::size_t>(response - deleteResponse) < choices.size()) {
-        const auto& choice = choices[response - deleteResponse];
-        run_jobs(app, {{"python3", installer, "--game", game.string(),
-                       "--delete-cache", choice.id}}, "Cached files deleted.");
     }
     gtk_widget_destroy(dialog);
     g_strfreev(groups);
