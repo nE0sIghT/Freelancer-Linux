@@ -5297,32 +5297,15 @@ SERVER_API int __cdecl SetMissionObjectives(const unsigned int& player_id, const
     Payload.Field_0x3c = type;                                            // .text:06d55a6c
     Payload.TextB = desc;                                                 // .text:06d55a70
 
-    FServerMissionObjectiveEntry* Entries = nullptr;
-    if (count != 0) {
-        unsigned char* const Block = static_cast<unsigned char*>(
-            operator new(count * sizeof(FServerMissionObjectiveEntry) + 4)); // .text:06d55a7f
-        if (Block != nullptr) {
-            *reinterpret_cast<unsigned int*>(Block) = count;              // .text:06d55aa5
-            Entries = reinterpret_cast<FServerMissionObjectiveEntry*>(Block + 4);
-            for (unsigned int I = 0; I < count; ++I)
-                new (&Entries[I]) FServerMissionObjectiveEntry;           // .text:06d55aa7
-        }
-        for (unsigned int I = 0; I < count; ++I) {                        // .text:06d55ac5
-            Entries[I].Text = objs[I].Description;                        // .text:06d55ad0
-            Entries[I].State = objs[I].Type;                              // .text:06d55add
-        }
+    // The entries contain FmtStr, whose alignment follows the host ABI.
+    std::vector<FServerMissionObjectiveEntry> Entries(count);
+    for (unsigned int I = 0; I < count; ++I) {
+        Entries[I].Text = objs[I].Description;                            // .text:06d55ad0
+        Entries[I].State = objs[I].Type;                                  // .text:06d55add
     }
-    Payload.Entries = Entries;                                            // .text:06d55ab6
+    Payload.Entries = Entries.empty() ? nullptr : Entries.data();        // .text:06d55ab6
 
-    ::g_pClientInterface->SendServerSetMissionObjectives(player_id, Payload);   // .text:06d55b00
-
-    if (Entries != nullptr) {
-        unsigned char* const Block = reinterpret_cast<unsigned char*>(Entries) - 4;
-        unsigned int const Cookie = *reinterpret_cast<unsigned int*>(Block); // .text:06d55b0f
-        for (unsigned int I = Cookie; I != 0; --I)
-            Entries[I - 1].~FServerMissionObjectiveEntry();               // .text:06d55b1e
-        operator delete(Block);                                           // .text:06d55b24
-    }
+    ::g_pClientInterface->SendServerSetMissionObjectives(player_id, Payload); // .text:06d55b00
     return 0;
 }
 
