@@ -19,14 +19,16 @@ You need your own copy of Freelancer for the game data.
   and resolution changes without restarting the game.
 - **Optional HD components.** Download the HD Edition 0.7.1 graphics pack from
   the launcher. HQ music, HD movies, draw-distance data and English text
-  corrections are separate choices. Disabled components stay cached for
-  reuse. Game assets are stored outside the AppImage.
+  corrections are separate choices. Disabled components stay cached for reuse
+  and can be deleted from the launcher. Game assets live outside the AppImage.
 - **Native postprocessing.** Apply the adapted HD Edition shader preset with
-  vkBasalt or choose individual effects, including CAS sharpening.
+  vkBasalt and adjust individual effects, including bloom and CAS sharpening.
 - **Draw distance and detail.** The launcher exposes separate flplusplus-based
   controls for draw distance and level of detail.
-- **Optional FLSharp improvements.** Enable named waypoints, reputation
-  requirements, clipboard shortcuts and music or ambience previews.
+- **Optional FLSharp improvements.** Enable waypoint labels, reputation
+  requirements, clipboard shortcuts, group and trade-request cursor colors,
+  improved audio previews, and multi-barrel muzzle flashes and firing sounds.
+  [All FLSharp options](docs/hd_edition.md#flsharp).
 - **English and Russian data:** resource text is loaded as data; the optional
   HD main intro retains the original Russian audio for Russian installations.
 - **Engine and usability fixes.** Frame-time-aware camera motion and fixes to
@@ -34,8 +36,9 @@ You need your own copy of Freelancer for the game data.
 - **LAN multiplayer and dedicated Linux server.** Join a server from the game
   or host one without a graphical interface using `flserverd`.
   [Dedicated server guide](docs/building-linux.md#dedicated-server).
-- **AppImage distribution:** bundled game runtime dependencies, window
-  decorations on GNOME Wayland and separate debug symbols for diagnostics.
+- **AppImage distribution.** Includes game runtime dependencies and window
+  decorations on GNOME Wayland. The build also produces matching debug symbols
+  and a source archive.
 
 See the [HD feature guide](docs/hd_edition.md) for sources and attribution.
 
