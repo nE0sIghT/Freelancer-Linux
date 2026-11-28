@@ -20,6 +20,7 @@
 
 #include "linux_port/win32_compat.h"
 #include "linux_port/win32_dinput_glue.h"
+#include "linux_port/win32_registry.h"
 #include "linux_port/text_input.h"
 
 #include <SDL3/SDL.h>
@@ -1534,10 +1535,16 @@ HICON WINAPI LoadIconA(HINSTANCE hInstance, LPCSTR lpIconName) {
 
 
 LONG WINAPI RegDeleteKeyA(HKEY hKey, LPCSTR lpSubKey) {
-  (void)hKey;
-  (void)lpSubKey;
-  SetLastError(32);
-  return 0;
+  using namespace fl_port_registry_detail;
+  const std::string subkey = normalize_subkey(lpSubKey);
+  std::string parent;
+  if (subkey.empty() || !lookup_handle(hKey, parent)) return ERROR_INVALID_PARAMETER;
+  switch (xdg().reg_delete_key(join_path(parent, subkey))) {
+    case fl_port::RegistryKeyDeletion::Removed: return ERROR_SUCCESS;
+    case fl_port::RegistryKeyDeletion::Missing: return ERROR_FILE_NOT_FOUND;
+    case fl_port::RegistryKeyDeletion::Failed: return ERROR_ACCESS_DENIED;
+  }
+  return ERROR_ACCESS_DENIED;
 }
 DWORD WINAPI FormatMessageA(DWORD dwFlags, LPCVOID lpSource, DWORD dwMessageId,
                             DWORD dwLanguageId, LPSTR lpBuffer, DWORD nSize,

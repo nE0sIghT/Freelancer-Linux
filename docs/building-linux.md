@@ -114,7 +114,14 @@ The server listens on IPv4 UDP port 14041 by default. Use `--help` for
 options including the port, player limit, description and password. Stop the
 server with Ctrl+C or SIGTERM. The server uses the build's bundled
 `freelancer.ini` by default. Use `--ini FILE` for a different configuration.
-The game client’s multiplayer integration is in progress.
+
+In the client, open **Multiplayer** and choose the LAN server list. To add a
+specific server to the list, pass its address and port when starting the client.
+For a dedicated server on the same machine, use the following command.
+
+```sh
+./Freelancer-Linux-i686.AppImage +S127.0.0.1:14041
+```
 
 ## Component checks
 

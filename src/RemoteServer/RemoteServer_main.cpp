@@ -27,13 +27,20 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>
+#if defined(__linux__)
+#include "linux_port/module_loader.h"
+#include <charconv>
+#include <string_view>
+#endif
 
 #include "../include/rpc_iclient_args.h"
 
 namespace
 {
+#if !defined(__linux__)
     IClient* GGameClient = static_cast<IClient*>(&Client);
     IChatClient* GGameChatClient = static_cast<IChatClient*>(&Client);
+#endif
 
     HMODULE GClientModule = nullptr;
     IClient* GLoadedClient = nullptr;
@@ -46,12 +53,19 @@ namespace
     // FUN_06bd1000: the caller's SStartupInfo owns the client-module path.
     IClient* LoadClientModule(const char* ModulePath)
     {
+#if defined(__linux__)
+        const auto module = fl_port::load_module(ModulePath, {"GetClientInterface", "GetChatClientInterface"});
+        GClientModule = module ? module->native : nullptr;
+#else
         GClientModule = LoadLibraryA(ModulePath);
-        if (GClientModule != nullptr) {
-            FGetClientInterface ClientGetter = reinterpret_cast<FGetClientInterface>(GetProcAddress(GClientModule, "GetClientInterface"));
-            GLoadedClient = ClientGetter();
-            FGetChatClientInterface ChatGetter = reinterpret_cast<FGetChatClientInterface>(GetProcAddress(GClientModule, "GetChatClientInterface"));
-            GLoadedChatClient = ChatGetter();
+#endif
+        if (GClientModule) {
+            const auto client = reinterpret_cast<FGetClientInterface>(GetProcAddress(GClientModule, "GetClientInterface"));
+            const auto chat = reinterpret_cast<FGetChatClientInterface>(GetProcAddress(GClientModule, "GetChatClientInterface"));
+            if (client && chat) {
+                GLoadedClient = client();
+                GLoadedChatClient = chat();
+            }
         }
         return GLoadedClient;
     }
@@ -85,12 +99,17 @@ struct FRemoteServerImpl final : IServerImpl
 
     FRemoteServerClient* Transport = nullptr;
     CRITICAL_SECTION CriticalSection;
+    bool Started = false;
     bool bConnected = false;
     EFLConnection ActiveConnection = static_cast<EFLConnection>(0);
 };
 
+#if defined(__linux__)
+static FRemoteServerImpl Server;
+#else
 extern "C" __declspec(dllexport) FRemoteServerImpl Server;
 FRemoteServerImpl Server;
+#endif
 
 class FRemoteServerClient final : public CDPClient
 {
@@ -107,48 +126,59 @@ extern int RegisterChannel3Packets(FPacketSerializer* Serializer);
 // LAB_06bd9930. Keep the actual network object separate from exported base no-ops.
 bool FRemoteServerImpl::Startup(const SStartupInfo& Info)
 {
-    bool bResult = false;
+    if (Started)
+        return false;
     GStartupClient = LoadClientModule(Info.ModulePath);
-    if (GStartupClient != nullptr) {
-        bResult = GStartupClient->Startup(Info.MaxPlayers, Info.Port);
-        Transport = new (std::nothrow) FRemoteServerClient;
-        if (bResult) {
-            Serializer = RpcGetRemotePacketSerializer();
-            if (Serializer != nullptr &&
-                RegisterChannel3Packets(Serializer) == 0 &&
-                RegisterChannel1Packets(Serializer) == 0 &&
-                RegisterChannel2Packets(Serializer) == 0) {
-                bResult = true;
-            }
-        }
+    if (!GStartupClient || !GLoadedChatClient || !GStartupClient->Startup(Info.MaxPlayers, Info.Port)) {
+        GStartupClient = nullptr;
+        UnloadClientModule();
+        return false;
     }
+
     InitializeCriticalSection(&CriticalSection);
-    return bResult;
+    Started = true;
+    Transport = new (std::nothrow) FRemoteServerClient;
+    if (Transport)
+        Serializer = RpcGetRemotePacketSerializer();
+    if (Serializer && RegisterChannel3Packets(Serializer) == 0 &&
+        RegisterChannel1Packets(Serializer) == 0 && RegisterChannel2Packets(Serializer) == 0)
+        return true;
+
+    Shutdown();
+    return false;
 }
 
 // FUN_06bd9a70: the client facade shuts down before its DirectPlay transport.
 void FRemoteServerImpl::Shutdown()
 {
-    if (GStartupClient != nullptr) {
-        GStartupClient->Shutdown();
-    }
-    if (Transport != nullptr) {
-        delete Transport;
-        Transport = nullptr;
-    }
-    if (Serializer != nullptr) {
+    if (!Started)
+        return;
+    Started = false;
+    bConnected = false;
+    GStartupClient->Shutdown();
+    delete Transport;
+    Transport = nullptr;
+    if (Serializer) {
         Serializer->Release();
+        Serializer = nullptr;
     }
     DeleteCriticalSection(&CriticalSection);
+    GStartupClient = nullptr;
     UnloadClientModule();
 }
 
 // FUN_06bd9c90.
 int FRemoteServerImpl::Update()
 {
+    if (!Transport)
+        return 0;
+#if !defined(__linux__)
     GiveServerRunPermission();
+#endif
     Transport->DispatchMsgs(100);
+#if !defined(__linux__)
     WaitForClientRunPermission();
+#endif
     return 1;
 }
 
@@ -159,7 +189,7 @@ void FRemoteServerImpl::PushToServer(CDAPacket* Packet)
     unsigned char* BufferStart = Buffer;
     unsigned int Length;
     FPacketBase* TypedPacket = reinterpret_cast<FPacketBase*>(Packet);
-    if (TypedPacket->Encode(&BufferStart, sizeof(Buffer), &Length) == 0) {
+    if (Transport && TypedPacket->Encode(&BufferStart, sizeof(Buffer), &Length) == 0) {
         Transport->Send(Buffer, Length);
     }
     TypedPacket->Release();
@@ -186,8 +216,9 @@ void FRemoteServerClient::OnConnect(long Result)
 {
     if (Result != 0) {
         typedef void (__cdecl* FHandleConnectError)(long);
-        FHandleConnectError Handler = reinterpret_cast<FHandleConnectError>(GetProcAddress(GetModuleHandleA(nullptr), "HandleConnectError"));
-        Handler(Result);
+        const auto handler = reinterpret_cast<FHandleConnectError>(GetProcAddress(GClientModule, "HandleConnectError"));
+        if (handler)
+            handler(Result);
     }
 }
 
@@ -209,6 +240,10 @@ void FRemoteServerImpl::SetActiveConnection(EFLConnection Connection)
 void FRemoteServerImpl::DisConnect(unsigned int SessionId, EFLConnection Type)
 {
     bConnected = false;
+#if defined(__linux__)
+    if (Transport)
+        Transport->Close();
+#endif
     GStartupClient->DisconnectClient(0);
 }
 
@@ -216,7 +251,33 @@ void FRemoteServerImpl::DisConnect(unsigned int SessionId, EFLConnection Type)
 void FRemoteServerImpl::Connect(const char* ServerName, unsigned short* Password)
 {
     GUID ApplicationGuid = {0xa690f026, 0x26f0, 0x4e57, {0xac, 0xa0, 0xec, 0xf8, 0x68, 0xe4, 0x8d, 0x21}};
+    if (!Transport || !ServerName)
+        return;
     Transport->SetGUID(ApplicationGuid);
+#if defined(__linux__)
+    constexpr std::string_view prefix = "tcpip, ";
+    const std::string_view serverName(ServerName);
+    const auto separator = serverName.rfind(':');
+    if (separator == std::string_view::npos || separator <= prefix.size() ||
+        serverName.substr(0, prefix.size()) != prefix)
+        return;
+    const auto host = serverName.substr(prefix.size(), separator - prefix.size());
+    auto ports = serverName.substr(separator + 1);
+    const std::wstring address = L"x-directplay:/hostname=" + std::wstring(host.begin(), host.end());
+    while (!ports.empty()) {
+        const auto comma = ports.rfind(',');
+        const auto text = comma == std::string_view::npos ? ports : ports.substr(comma + 1);
+        unsigned port = 0;
+        const auto end = text.data() + text.size();
+        const auto result = std::from_chars(text.data(), end, port);
+        if (result.ec == std::errc{} && result.ptr == end && port && port <= 65535) {
+            const auto url = address + L";port=" + std::to_wstring(port);
+            Transport->AddConnectAttempt(url.c_str(), reinterpret_cast<wchar_t*>(Password));
+        }
+        ports = comma == std::string_view::npos ? std::string_view{} : ports.substr(0, comma);
+    }
+    Transport->ProcessConnectAttempt();
+#else
     char* Copy = _strdup(ServerName);
     char* Host = Copy;
     char* Separator = std::strrchr(Copy, ':');
@@ -239,6 +300,7 @@ void FRemoteServerImpl::Connect(const char* ServerName, unsigned short* Password
     }
     Transport->ProcessConnectAttempt();
     std::free(Copy);
+#endif
 }
 
 extern "C" __declspec(dllexport) IServer* __cdecl GetServerInterface()
@@ -258,7 +320,15 @@ IClient& IClient::operator=(const IClient& Other) { return *this; }
 
 void HandlePacket(unsigned int ClientId, CDAPacket* Packet)
 {
+#if defined(__linux__)
+    IClient* Client = GLoadedClient;
+    IChatClient* ChatClient = GLoadedChatClient;
+#else
     IClient* Client = GGameClient;
+    IChatClient* ChatClient = GGameChatClient;
+#endif
+    if (!Client || !ChatClient)
+        return;
 
     unsigned int Channel = Packet->GetChannel();
     unsigned int Opcode = Packet->GetOpcode();
@@ -307,7 +377,7 @@ void HandlePacket(unsigned int ClientId, CDAPacket* Packet)
             case 0x05:
             {
                 const FRpcChatMsgPacket* Wire = reinterpret_cast<const FRpcChatMsgPacket*>(Packet);
-                GGameChatClient->SendCommonChatMsg(CHAT_ID(1u), CHAT_ID(Wire->Field_0x04), Wire->DataSize,
+                ChatClient->SendCommonChatMsg(CHAT_ID(1u), CHAT_ID(Wire->Field_0x04), Wire->DataSize,
                     Wire->Data);
                 break;
             }

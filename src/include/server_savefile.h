@@ -299,6 +299,11 @@ void Server_FLS1Transform(char* Data, int Length);
 // Retail FUN_06d460f0: GetUserDataPath + "Accts" / "Accts\MultiPlayer" into the
 // global 0x104 buffer DAT_06d90158, whose address it returns.
 char const* Server_GetAccountsRoot();
+#if defined(__linux__)
+inline constexpr char ServerMultiplayerAccountsPath[] = "Accts/MultiPlayer";
+#else
+inline constexpr char ServerMultiplayerAccountsPath[] = "Accts\\MultiPlayer";
+#endif
 
 // Retail FUN_06d46370: the MP account directory name, "%02x-%08x".
 void Server_AccountDirName(char* Out, wchar_t const* AccountName);

@@ -199,6 +199,14 @@ if(FL_BUILD_LINUX_CORE)
   target_link_libraries(RemoteClient PRIVATE Common DALib dacom Server)
   target_link_options(RemoteClient PRIVATE -Wl,--no-undefined)
   set_target_properties(RemoteClient PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
+  fl_msbuild_sources(remoteserver_sources "${PROJECT_SOURCE_DIR}/src/RemoteServer/RemoteServer.vcxproj")
+  add_library(RemoteServer SHARED ${remoteserver_sources})
+  target_include_directories(RemoteServer PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
+  target_compile_definitions(RemoteServer PRIVATE FL_CLIENT REMOTESERVER_EXPORTS)
+  target_compile_options(RemoteServer PRIVATE -fms-extensions -fdeclspec)
+  target_link_libraries(RemoteServer PRIVATE Common DALib dacom)
+  target_link_options(RemoteServer PRIVATE -Wl,--no-undefined)
+  set_target_properties(RemoteServer PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
   add_executable(flserverd EXCLUDE_FROM_ALL src/dedicated_entry.cpp)
   target_compile_options(flserverd PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(flserverd PRIVATE RemoteClient Server DALib dacom Common Threads::Threads)
@@ -278,7 +286,7 @@ if(FL_BUILD_LINUX_CORE)
   target_link_options(freelancer PRIVATE -Wl,--no-undefined -Wl,--wrap=rand -Wl,--wrap=srand)
   set_target_properties(freelancer PROPERTIES ENABLE_EXPORTS ON
     RUNTIME_OUTPUT_DIRECTORY "${FL_BIN_DIR}")
-  add_dependencies(freelancer fl-resource-data)
+  add_dependencies(freelancer fl-resource-data RemoteServer)
   # Stage only our source-controlled runtime configuration/data. No retail
   # executable components or game DATA are copied into the build tree.
   set(fl_runtime_config)
@@ -318,7 +326,7 @@ if(FL_BUILD_LINUX_CORE)
     set(fl_appimage_targets
       freelancer freelancer-launcher import-game-resources remux-intro
       fl-linux-platform fl-native-audio fl-native-acm movie ContentAPI fl-zlib
-      dacom DALib Common Server Content rpclocal
+      dacom DALib Common Server Content rpclocal RemoteServer
       SoundManager SoundStreamer ReadFile x86math EngBase system
       RendComp Shading flmaterials alchemy ximage Deformable2
       imeui luaprofile Thorn RP8)

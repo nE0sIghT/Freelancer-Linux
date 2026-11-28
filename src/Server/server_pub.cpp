@@ -807,7 +807,7 @@ char const* Server_GetAccountsRoot() {
     char UserDataPath[260];
     GetUserDataPath(UserDataPath);                                          // .text:06d460fe
     _makepath(GAccountsRoot, nullptr, UserDataPath,
-              IsMPServer() ? "Accts\\MultiPlayer" : "Accts", nullptr);
+              IsMPServer() ? ServerMultiplayerAccountsPath : "Accts", nullptr);
     return GAccountsRoot;
 }
 

@@ -4,10 +4,13 @@
 #include "linux_port/platform.h"
 
 #include <algorithm>
+#include <cerrno>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <sys/stat.h>
@@ -155,6 +158,8 @@ bool XdgConfig::write_key(const std::string& file, const std::string& section,
 }
 
 namespace {
+std::mutex registry_writes;
+
 std::string registry_section(std::string path) {
   path = fl_port::normalize_path_separators(path);
   while (!path.empty() && path.front() == '/') path.erase(path.begin());
@@ -162,29 +167,34 @@ std::string registry_section(std::string path) {
   for (char& c : path) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
   return path;
 }
+
+std::string registry_section_from_line(const std::string& line) {
+  const auto first = line.find_first_not_of(" \t\r");
+  if (first == std::string::npos || line[first] != '[') return {};
+  const auto last = line.find(']', first + 1);
+  if (last == std::string::npos) return {};
+  return registry_section(line.substr(first + 1, last - first - 1));
+}
 }
 
 bool XdgConfig::reg_key_exists(const std::string& hive_path) const {
   const std::string wanted = registry_section(hive_path);
   if (wanted.empty()) return false;
   std::ifstream input(config_file_path("registry.ini"));
+  const std::string child_prefix = wanted + '/';
   std::string line;
   while (std::getline(input, line)) {
-    const auto first = line.find_first_not_of(" \t\r");
-    if (first == std::string::npos || line[first] != '[') continue;
-    const auto last = line.find(']', first + 1);
-    if (last == std::string::npos) continue;
-    const std::string section = registry_section(line.substr(first + 1, last - first - 1));
+    const std::string section = registry_section_from_line(line);
     // Existing child sections imply their ancestors, including legacy files
     // that contain values but no explicit empty-key records.
-    if (section == wanted || (section.size() > wanted.size() &&
-        section.compare(0, wanted.size(), wanted) == 0 && section[wanted.size()] == '/'))
+    if (section == wanted || section.compare(0, child_prefix.size(), child_prefix) == 0)
       return true;
   }
   return false;
 }
 
 bool XdgConfig::reg_create_key(const std::string& hive_path) const {
+  std::lock_guard lock(registry_writes);
   const std::string section = registry_section(hive_path);
   if (section.empty() || section.find_first_of("[]\r\n") != std::string::npos) return false;
   if (reg_key_exists(section)) return true;
@@ -195,6 +205,48 @@ bool XdgConfig::reg_create_key(const std::string& hive_path) const {
   output << "\n[" << section << "]\n";
   output.flush();
   return output.good();
+}
+
+RegistryKeyDeletion XdgConfig::reg_delete_key(const std::string& hive_path) const {
+  const std::string wanted = registry_section(hive_path);
+  if (wanted.empty()) return RegistryKeyDeletion::Missing;
+  const std::string child_prefix = wanted + '/';
+  const std::string path = config_file_path("registry.ini");
+  std::lock_guard lock(registry_writes);
+  std::ifstream input(path);
+  if (!input) return errno == ENOENT ? RegistryKeyDeletion::Missing : RegistryKeyDeletion::Failed;
+
+  std::string line, retained;
+  bool skipping = false;
+  bool found = false;
+  while (std::getline(input, line)) {
+    const std::string section = registry_section_from_line(line);
+    if (section.compare(0, child_prefix.size(), child_prefix) == 0) return RegistryKeyDeletion::Failed;
+    if (!section.empty()) {
+      skipping = section == wanted;
+      found |= skipping;
+    }
+    if (!skipping) {
+      retained += line;
+      if (!input.eof()) retained += '\n';
+    }
+  }
+  if (!input.eof() || input.bad()) return RegistryKeyDeletion::Failed;
+  if (!found) return RegistryKeyDeletion::Missing;
+
+  std::string temporary = path + ".XXXXXX";
+  const int fd = mkstemp(temporary.data());
+  if (fd < 0) return RegistryKeyDeletion::Failed;
+  if (auto* output = fdopen(fd, "w")) {
+    const bool written = std::fwrite(retained.data(), 1, retained.size(), output) == retained.size();
+    const bool closed = std::fclose(output) == 0;
+    if (written && closed && std::rename(temporary.c_str(), path.c_str()) == 0)
+      return RegistryKeyDeletion::Removed;
+  } else {
+    close(fd);
+  }
+  unlink(temporary.c_str());
+  return RegistryKeyDeletion::Failed;
 }
 
 bool XdgConfig::reg_read(const std::string& hive_path, const std::string& value_name,
@@ -208,6 +260,7 @@ bool XdgConfig::reg_read(const std::string& hive_path, const std::string& value_
 
 bool XdgConfig::reg_write(const std::string& hive_path, const std::string& value_name,
                           const std::string& value) const {
+  std::lock_guard lock(registry_writes);
   std::string section = fl_port::normalize_path_separators(hive_path);
   while (!section.empty() && (section.front()=='/' || section.front()=='\\')) section.erase(section.begin());
   while (!section.empty() && (section.back()=='/' || section.back()=='\\')) section.pop_back();

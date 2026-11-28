@@ -1,4 +1,5 @@
 #include "linux_port/win32_registry.h"
+#include "linux_port/win32_user.h"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -43,6 +44,13 @@ int main() {
     HKEY absent = reinterpret_cast<HKEY>(1);
     check(RegOpenKeyExA(key, "MP\\Logins\\Login1", 0, 0, &absent) == ERROR_FILE_NOT_FOUND &&
           absent == nullptr, "login history terminates at absent record");
+    check(RegDeleteKeyA(HKEY_CURRENT_USER, "Software\\Freelancer") == ERROR_ACCESS_DENIED,
+          "delete refuses a key with children");
+    check(RegDeleteKeyA(key, "eMPTY") == ERROR_SUCCESS, "delete a leaf key by name");
+    check(RegDeleteKeyA(key, "Empty") == ERROR_FILE_NOT_FOUND,
+          "login history deletion terminates at absent record");
+    check(RegOpenKeyExA(key, "Empty", 0, 0, &absent) == ERROR_FILE_NOT_FOUND,
+          "deleted key and its values are no longer visible");
     RegCloseKey(key);
     check(RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Free", 0, 0, &absent) ==
           ERROR_FILE_NOT_FOUND, "sibling prefix is not ancestor");

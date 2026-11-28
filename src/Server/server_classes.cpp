@@ -396,7 +396,7 @@ static char GAccountRootDir[260] = { 0 };
 static void InitServerAccount(CPlayerAccount& ServerAccount, unsigned int& OutServerID) {
     char UserDataPath[260];
     GetUserDataPath(UserDataPath);
-    const char* SubDir = IsMPServer() ? "Accts\\MultiPlayer" : "Accts";
+    const char* SubDir = IsMPServer() ? ServerMultiplayerAccountsPath : "Accts";
     _makepath_s(GAccountRootDir, sizeof(GAccountRootDir), nullptr, UserDataPath, SubDir, nullptr);
 
     if (!IsMPServer()) {
@@ -712,7 +712,7 @@ void PlayerData_ReportCheat(PlayerData& Slot, int Reason) {
 
     char AcctDir[260] = {0};
     _makepath(AcctDir, nullptr, UserDataPath,
-              IsMPServer() ? "Accts\\MultiPlayer" : "Accts", nullptr);
+              IsMPServer() ? ServerMultiplayerAccountsPath : "Accts", nullptr);
 
     char LogPath[260] = {0};
     _makepath(LogPath, nullptr, AcctDir, "cheaters.log", nullptr);
@@ -3277,7 +3277,7 @@ static std::string ComputeHashedCharacterID(const CiWString& CharName) {
 static void BuildAccountFolderPath(char* OutPath, unsigned int OutPathSize) {
     char UserDataPath[260];
     GetUserDataPath(UserDataPath);
-    const char* SubDir = SinglePlayer() ? "Accts" : "Accts\\MultiPlayer";
+    const char* SubDir = SinglePlayer() ? "Accts" : ServerMultiplayerAccountsPath;
     _makepath_s(OutPath, OutPathSize, nullptr, UserDataPath, SubDir, nullptr);
 }
 
@@ -4167,7 +4167,7 @@ static void BuildAccountDir(char* OutPath, const wchar_t* AccountName) {
             reinterpret_cast<const unsigned char*>(bytes.data()), static_cast<unsigned int>(bytes.size()));
         char HashedName[64];
         sprintf_s(HashedName, sizeof(HashedName), "%02x-%08x", (unsigned int)NameLen, Hash);
-        _makepath(AcctsDir, nullptr, BaseDir, "Accts\\MultiPlayer", nullptr);
+        _makepath(AcctsDir, nullptr, BaseDir, ServerMultiplayerAccountsPath, nullptr);
         _makepath(OutPath, nullptr, AcctsDir, HashedName, nullptr);
     } else {
         // Single player: use account name directly
@@ -4183,7 +4183,7 @@ static void GetAccountsBaseDir(char* OutPath) {
     char BaseDir[260];
     GetUserDataPath(BaseDir);
     if (!SinglePlayer()) {
-        _makepath(OutPath, nullptr, BaseDir, "Accts\\MultiPlayer", nullptr);
+        _makepath(OutPath, nullptr, BaseDir, ServerMultiplayerAccountsPath, nullptr);
     } else {
         _makepath(OutPath, nullptr, BaseDir, "Accts", nullptr);
     }

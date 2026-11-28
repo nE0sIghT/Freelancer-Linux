@@ -31,12 +31,12 @@ You need your own copy of Freelancer for the game data.
   HD main intro retains the original Russian audio for Russian installations.
 - **Engine and usability fixes.** Frame-time-aware camera motion and fixes to
   HUD and navigation behavior.
-- **Dedicated Linux server.** Host a game without a graphical interface using
-  `flserverd`. See the [dedicated server guide](docs/building-linux.md#dedicated-server).
+- **LAN multiplayer and dedicated Linux server.** Join a server from the game
+  or host one without a graphical interface using `flserverd`.
+  [Dedicated server guide](docs/building-linux.md#dedicated-server).
 - **AppImage distribution:** bundled game runtime dependencies, window
   decorations on GNOME Wayland and separate debug symbols for diagnostics.
 
-The main focus is single-player. Multiplayer integration is in progress.
 See the [HD feature guide](docs/hd_edition.md) for sources and attribution.
 
 ## Run with AppImage

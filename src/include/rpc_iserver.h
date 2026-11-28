@@ -53,9 +53,12 @@ class FPacketSerializer;
 // static initializer LAB_06d8f1a0 writes exactly those three dwords.
 // ===========================================================================
 #if defined(__linux__)
-// Server and rpclocal export different concrete classes with the same retail
-// name. ELF shares one C++ symbol namespace, unlike PE module imports.
+// Keep the native local and remote RPC implementations in their own modules.
+#if defined(REMOTESERVER_EXPORTS)
+namespace FlRemoteRpc {
+#else
 namespace FlLocalRpc {
+#endif
 #endif
 struct RPCLOCAL_API IServerImpl : public IServer, public IChatServer {
     // Retail exports ??0IServerImpl@@QAE@XZ (0x1110), ??0IServerImpl@@QAE@ABU0@@Z (0x1130)
@@ -187,8 +190,12 @@ struct RPCLOCAL_API IServerImpl : public IServer, public IChatServer {
     FPacketSerializer* Serializer;
 };
 #if defined(__linux__)
-} // namespace FlLocalRpc
+}
+#if defined(REMOTESERVER_EXPORTS)
+using IServerImpl = FlRemoteRpc::IServerImpl;
+#else
 using IServerImpl = FlLocalRpc::IServerImpl;
+#endif
 #endif
 
 #pragma warning(pop)
@@ -204,7 +211,7 @@ using IServerImpl = FlLocalRpc::IServerImpl;
 // ===========================================================================
 // RemoteServer defines its concrete network subclass in its owning translation unit.
 // Other consumers need only the IServerImpl prefix of this C data export.
-#if !defined(REMOTESERVER_INSTANCE_DEFINITION)
+#if !defined(REMOTESERVER_INSTANCE_DEFINITION) && (!defined(__linux__) || !defined(REMOTESERVER_EXPORTS))
 #if defined(__linux__)
 namespace FlLocalRpc { extern RPCLOCAL_API IServerImpl Server; }
 using FlLocalRpc::Server;

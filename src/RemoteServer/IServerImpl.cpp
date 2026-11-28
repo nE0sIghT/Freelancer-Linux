@@ -43,9 +43,9 @@ IServerImpl::IServerImpl() : Serializer(nullptr) {}
 IServerImpl::IServerImpl(const IServerImpl& Other) { Serializer = Other.Serializer; }
 IServerImpl& IServerImpl::operator=(const IServerImpl& Other) { Serializer = Other.Serializer; return *this; }
 void IServerImpl::GetServerStats(ServerStats& Stats) {}
+void HandlePacket(unsigned int, CDAPacket*);
 void IServerImpl::HandlePacket(CDAPacket* Packet) {
-    extern void HandlePacket(unsigned int, CDAPacket*);
-    HandlePacket(1, Packet);
+    ::HandlePacket(1, Packet);
     reinterpret_cast<FPacketBase*>(Packet)->Release();
 }
 
@@ -64,6 +64,8 @@ FPacketSerializer::FPacketSerializer()
     RpcServerBuildHardpointDictionary();
 }
 FPacketSerializer::~FPacketSerializer() {
+    if (GRemotePacketSerializer == this)
+        GRemotePacketSerializer = nullptr;
     for (std::map<unsigned int, FPacketTypeInfo*>::iterator It = Types.begin(); It != Types.end(); ++It) {
         delete It->second;
     }
