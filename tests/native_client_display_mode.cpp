@@ -2,6 +2,9 @@
 #include "globals.h"
 #include "type_select.h"
 #include "space_camera.h"
+#include "client_gameobj.h"
+#include "common_behavior.h"
+#include "common_cobject.h"
 #include "client_frame_tick.h"
 #include "DALib.h"
 #include "font_imp.h"
@@ -45,8 +48,56 @@ static void check_main_menu_caption_picking()
     camera->YScale = savedScale;
 }
 
+static void check_behavior_direction_reset()
+{
+    struct RecordingBehavior : Behavior
+    {
+        int Slot7() override { return 0; }
+        void set_direction(const Vector& value) override
+        {
+            direction = value;
+            ++calls;
+        }
+
+        Vector direction{1.f, 2.f, 3.f};
+        int calls = 0;
+    };
+
+    struct OwnerWithoutModel : FClientLootGameobj
+    {
+        int get_hardpoint(const char*, Vector*, Matrix*) const override { return -2; }
+    } owner;
+    owner.Object = new CLoot;
+    owner.Object->AddRef();
+    IBehaviorManager manager(&owner);
+    auto* behavior = new RecordingBehavior;
+    delete manager.BehaviorDispatchTable[1];
+    manager.BehaviorDispatchTable[1] = behavior;
+
+    manager.CurrentBehaviorIndex = 1;
+    manager.LastCommandedDirection = {1.f, 2.f, 3.f};
+    manager.reset_current_behavior_direction();
+    require(behavior->calls == 1, "only the active behavior receives a direction reset");
+    require(behavior->direction.x == 0.f && behavior->direction.y == 0.f
+            && behavior->direction.z == 0.f, "active behavior receives a zero direction");
+    require(manager.BehaviorDirty == 1 && manager.LastCommandedDirection.x == 0.f
+            && manager.LastCommandedDirection.y == 0.f && manager.LastCommandedDirection.z == 0.f,
+            "direction reset clears the cached direction and marks it dirty");
+
+    manager.CurrentBehaviorIndex = -1;
+    manager.TickSuppressedFlag = 1;
+    manager.BehaviorDirty = 0;
+    manager.LastCommandedDirection = {4.f, 5.f, 6.f};
+    manager.reset_current_behavior_direction();
+    require(behavior->calls == 1, "only the active behavior receives a direction reset");
+    require(manager.BehaviorDirty == 1 && manager.LastCommandedDirection.x == 0.f
+            && manager.LastCommandedDirection.y == 0.f && manager.LastCommandedDirection.z == 0.f,
+            "direction reset clears the cached direction and marks it dirty");
+}
+
 int main(int argc, char** argv)
 {
+    check_behavior_direction_reset();
     check_main_menu_caption_picking();
     require(argc == 2, "module directory");
     std::filesystem::current_path(std::filesystem::absolute(argv[1]));

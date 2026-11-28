@@ -69,6 +69,7 @@ namespace
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <iterator>
 #include <new>
 
 // Behavior::Slot5 used to be declared `int Slot5(void* Arg)`, so this file carried a
@@ -493,17 +494,12 @@ void IBehaviorManager::refresh_state_graph()
 
 void IBehaviorManager::reset_current_behavior_direction()
 {
-    // Ghidra @ 0x73B10: reset behavior direction
-    // Lines 213214-213235:
-    //   MOV EAX, [ESI+0xc0]; BehaviorDirty = 1
-    //   MOV ECX, [ESI+EAX*4+0x174] (behavior ptr)
-    //   If non-null: create zero vector {0,0,0}, vcall+0x30(behavior, &zeroVec)
-    //   Zero [ESI+0x124], [ESI+0x128], [ESI+0x12c]
     BehaviorDirty = 1;
-    // 062d3b16-062d3b2c: no -1 test here, unlike every sibling -- with no current behavior
-    // retail reads the dword at +0x170 (TickSuppressedFlag and its padding) as the entry.
-    // Очень странно, but that is retail's read; only the loaded pointer is null-tested.
-    Behavior* const BehaviorObj = *(Behavior* const*)((char const*)BehaviorDispatchTable + CurrentBehaviorIndex * 4);
+    // The table holds native pointers. An index of -1 means no behavior is active.
+    Behavior* const BehaviorObj =
+        static_cast<unsigned>(CurrentBehaviorIndex) < std::size(BehaviorDispatchTable)
+            ? BehaviorDispatchTable[CurrentBehaviorIndex]
+            : nullptr;
     if (BehaviorObj != nullptr)
     {
         Vector ZeroDir = {0.0f, 0.0f, 0.0f};
