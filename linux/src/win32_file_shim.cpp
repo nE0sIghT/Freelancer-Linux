@@ -14,6 +14,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <filesystem>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <sys/mman.h>
@@ -45,7 +46,7 @@ struct FindHandleState {
 
 struct MappingHandleState {
   int fd = -1;
-  size_t size = 0;
+  std::uint64_t size = 0;
   bool writable = false;
 };
 
@@ -443,23 +444,17 @@ BOOL FindClose(HANDLE hFindFile) {
 HANDLE CreateFileMappingA(HANDLE hFile, void* /*lpFileMappingAttributes*/, DWORD flProtect,
                           DWORD dwMaximumSizeHigh, DWORD dwMaximumSizeLow, const char* /*lpName*/) {
   int dupfd = -1;
-  size_t size = 0;
+  auto size = (std::uint64_t{dwMaximumSizeHigh} << 32) | dwMaximumSizeLow;
   if (hFile == INVALID_HANDLE_VALUE || hFile == reinterpret_cast<HANDLE>(static_cast<intptr_t>(-1))) {
     // Pagefile-backed (anonymous) mapping.
-    const unsigned long long sz = (static_cast<unsigned long long>(dwMaximumSizeHigh) << 32) |
-                                  static_cast<unsigned long long>(dwMaximumSizeLow);
-    if (sz == 0) { SetLastError(87); return nullptr; }
-    size = static_cast<size_t>(sz);
+    if (size == 0) { SetLastError(87); return nullptr; }
   } else {
     HandleState* fs = get_handle(hFile, HandleKind::File);
     if (!fs || fs->file.fd < 0) { SetLastError(6); return nullptr; }
-    if (dwMaximumSizeLow == 0 && dwMaximumSizeHigh == 0) {
+    if (size == 0) {
       struct stat sb {};
-      if (::fstat(fs->file.fd, &sb) == 0 && sb.st_size > 0) size = static_cast<size_t>(sb.st_size);
-    } else {
-      const unsigned long long sz = (static_cast<unsigned long long>(dwMaximumSizeHigh) << 32) |
-                                    static_cast<unsigned long long>(dwMaximumSizeLow);
-      size = static_cast<size_t>(sz);
+      if (::fstat(fs->file.fd, &sb) != 0) { SetLastError(errno_to_win32(errno)); return nullptr; }
+      if (sb.st_size > 0) size = static_cast<std::uint64_t>(sb.st_size);
     }
     dupfd = ::dup(fs->file.fd);
     if (dupfd < 0) { SetLastError(errno_to_win32(errno)); return nullptr; }
@@ -477,10 +472,20 @@ void* MapViewOfFile(HANDLE hFileMappingObject, DWORD dwDesiredAccess, DWORD dwFi
                     DWORD dwFileOffsetLow, size_t dwNumberOfBytesToMap) {
   HandleState* ms = get_handle(hFileMappingObject, HandleKind::Mapping);
   if (!ms) { SetLastError(6); return nullptr; }
-  const unsigned long long off64 = (static_cast<unsigned long long>(dwFileOffsetHigh) << 32) | dwFileOffsetLow;
-  const off_t offset = static_cast<off_t>(off64);
-  size_t len = dwNumberOfBytesToMap ? dwNumberOfBytesToMap : (ms->mapping.size > static_cast<size_t>(off64) ? ms->mapping.size - static_cast<size_t>(off64) : 0);
-  if (len == 0) { SetLastError(87); return nullptr; }
+  const auto fileOffset = (std::uint64_t{dwFileOffsetHigh} << 32) | dwFileOffsetLow;
+  if (fileOffset >= ms->mapping.size ||
+      fileOffset > static_cast<std::uint64_t>(std::numeric_limits<off_t>::max())) {
+    SetLastError(87);
+    return nullptr;
+  }
+  const std::uint64_t remaining = ms->mapping.size - fileOffset;
+  const std::uint64_t viewSize = dwNumberOfBytesToMap ? dwNumberOfBytesToMap : remaining;
+  if (viewSize > remaining || viewSize > std::numeric_limits<size_t>::max()) {
+    SetLastError(87);
+    return nullptr;
+  }
+  const auto offset = static_cast<off_t>(fileOffset);
+  const auto len = static_cast<size_t>(viewSize);
   const bool want_write = (dwDesiredAccess & 0x0002u /* FILE_MAP_WRITE */) != 0 ||
                           (dwDesiredAccess & 0x000Fu /* FILE_MAP_ALL_ACCESS mask-ish */) == 0x000Fu;
   int prot = PROT_READ;

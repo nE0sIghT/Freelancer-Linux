@@ -181,6 +181,41 @@ namespace
         HANDLE truncated = CreateFileA(file.c_str(), GENERIC_WRITE, 3, nullptr, 5, 0, nullptr);
         Check(truncated != INVALID_HANDLE_VALUE && GetFileSize(truncated, nullptr) == 0, "TRUNCATE_EXISTING clears file");
         CloseHandle(truncated);
+        const auto sparsePath = std::filesystem::path(directory) / "large.bin";
+        HANDLE sparse = CreateFileA(sparsePath.c_str(), GENERIC_READ | GENERIC_WRITE, 0,
+                                    nullptr, CREATE_NEW, 0, nullptr);
+        Check(sparse != INVALID_HANDLE_VALUE, "create sparse file");
+        if (sparse != INVALID_HANDLE_VALUE)
+        {
+            LONG offsetHigh = 1;
+            Check(SetFilePointer(sparse, 0, &offsetHigh, FILE_BEGIN) == 0 && offsetHigh == 1,
+                  "seek preserves an offset at 4 GiB");
+            const char marker = 'F';
+            Check(WriteFile(sparse, &marker, 1, &written, nullptr) && written == 1,
+                  "write sparse file tail");
+            DWORD sizeHigh = 0;
+            Check(GetFileSize(sparse, &sizeHigh) == 1 && sizeHigh == 1,
+                  "file size preserves both words");
+            HANDLE mapping = CreateFileMappingA(sparse, nullptr, PAGE_READONLY, 0, 0, nullptr);
+            Check(mapping != nullptr, "create mapping for large file");
+            if (mapping != nullptr)
+            {
+                const auto* tail = static_cast<const char*>(MapViewOfFile(mapping, FILE_MAP_READ, 1, 0, 0));
+                Check(tail != nullptr && *tail == marker, "map the one-byte tail above 4 GiB");
+                if (tail != nullptr) UnmapViewOfFile(tail);
+                void* pastEnd = MapViewOfFile(mapping, FILE_MAP_READ, 1, 0, 2);
+                Check(pastEnd == nullptr, "reject a view crossing the mapping end");
+                if (pastEnd != nullptr) UnmapViewOfFile(pastEnd);
+                if (sizeof(size_t) == sizeof(DWORD))
+                {
+                    void* tooLarge = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
+                    Check(tooLarge == nullptr, "reject a complete view larger than size_t");
+                    if (tooLarge != nullptr) UnmapViewOfFile(tooLarge);
+                }
+                CloseHandle(mapping);
+            }
+            CloseHandle(sparse);
+        }
         std::filesystem::create_directory(std::filesystem::path(directory) / "Mixed");
         const std::string crtPath = std::string(directory) + "\\mixed\\New.DAT";
         FILE* crt = nullptr;
