@@ -50,6 +50,8 @@
 #include "win3d_render.h"       // Win3DApplyCamera (FUN_00422950)
 
 #include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <math.h>
 #include <new>
 #include <string.h>
@@ -65,6 +67,12 @@ const float kGameCameraDefaultHalfFovXDeg = 35.0f;   // the literal 0x420c0000
 
 namespace
 {
+    bool TraceHudFire()
+    {
+        static const bool Enabled = std::getenv("FREELANCER_TRACE_FIRE") != nullptr;
+        return Enabled;
+    }
+
     // .rdata 0x005dbfe8, the source path FUN_0051b4b0 / FUN_0051b500 hand FUN_00422610.
     const char kGamecamCpp[] = "E:\\FL\\Scratch\\Source\\Client\\space\\Gamecam.cpp";
 
@@ -453,7 +461,17 @@ void HudCameraDraw(FGameCamera* Cam)
 bool HudCameraOnEvent(FHudCamera* Cam, unsigned MsgId)
 {
     // FUN_0051d7f0 (thiscall on the face, RET 4). 0x0051d7f6: FUN_0045a740 -> false.
-    if (HudIsMousePickBlocked())
+    const bool PickBlocked = HudIsMousePickBlocked();
+    if (MsgId == 0xc7u && HudCommandRecord()->Byte18 != 0 && TraceHudFire())
+    {
+        int X = 0;
+        int Y = 0;
+        GetClientSoftwareCursor(&X, &Y, nullptr);
+        const auto* Hover = Win3DGetHover();
+        std::fprintf(stderr, "fire: press x=%d y=%d blocked=%d arrow=%d hover=%s\n",
+                     X, Y, PickBlocked, MouseIsArrowCursor(), Hover ? Hover->GetName() : "-");
+    }
+    if (PickBlocked)
         return false;
 
     // 0x0051d804..0x0051d821: a zeroed 0x28-byte record on the stack, byte +0x26 = 1. Only

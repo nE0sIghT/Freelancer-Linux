@@ -49,6 +49,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <new>
@@ -1283,6 +1284,13 @@ unsigned CliShipFireWeapons(void* AdjustorThis, unsigned short const* HardpointI
         {
             static_cast<IServer*>(GetLocalServerInterface())
                 ->FireWeapon(GetPlayerConnectionId(), Info);
+        }
+        if (HardpointCount == 0 && PlayerId != -1 && TargetPos != nullptr)
+        {
+            static const bool TraceFire = std::getenv("FREELANCER_TRACE_FIRE") != nullptr;
+            if (TraceFire)
+                std::fprintf(stderr, "fire: %u launchers fired at %.2f %.2f %.2f\n",
+                             FiredCount, TargetPos->x, TargetPos->y, TargetPos->z);
         }
     }
     else
