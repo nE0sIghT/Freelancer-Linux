@@ -95,47 +95,39 @@ FRpcTradeResponsePacket::~FRpcTradeResponsePacket() {
     Data = nullptr;
 }
 
-void FRpcTradeResponsePacket::CopyData(const unsigned char* Source, unsigned int Size) {
-    Data = static_cast<unsigned char*>(::operator new(Size, std::nothrow));
-    if (Size != 0) std::memcpy(Data, Source, Size);
+bool FRpcTradeResponsePacket::CopyData(const unsigned char* Source, unsigned int Size) {
+    unsigned char* Copy = nullptr;
+    if (Size != 0) {
+        if (Source == nullptr) return false;
+        Copy = static_cast<unsigned char*>(::operator new(Size, std::nothrow));
+        if (Copy == nullptr) return false;
+        std::memcpy(Copy, Source, Size);
+    }
+    ::operator delete(Data);
+    Data = Copy;
     DataSize = Size;
+    return true;
 }
 
 unsigned int FRpcTradeResponsePacket::Encode(unsigned char** BufferHolder,
     unsigned int Capacity, unsigned int* OutLength) {
-    // RC06b54510 / RS06be3660.
+    // The length-prefixed payload is shared with the local RPC trade response.
     FRpcWireStream Stream(*this, BufferHolder, Capacity);
     Stream.PutHeader();
-    if (!Stream.Put(&DataSize, 4u)) return 0x16u;
-    // Literal native wire pointer DWORD, not the pointed-to buffer's bytes
-    // (RC06b5458c..06b545bf: reserve, cached destination, load +0x24, commit).
-    if (!Stream.Put(&Data, 4u)) return 0x16u;
+    if (!Stream.Put(&DataSize, sizeof(DataSize)) || !Stream.Put(Data, DataSize))
+        return 0x16u;
     return Stream.FinishEncodeSuccess(OutLength);
 }
 
 unsigned int FRpcTradeResponsePacket::Decode(const unsigned char* Buffer,
     unsigned int Size, unsigned int* OutLength) {
     FRpcWireStream Stream(*this, const_cast<unsigned char*>(Buffer), Size);
-#if defined(REMOTECLIENT_EXPORTS)
     unsigned int Count;
-    if (!Stream.Get(&Count, 4u)) return MarshalError;
-    DataSize = Count;
-    if (MarshalCursor + DataSize > MarshalLimit) {
-        MarshalError = 0x17u;
-        return MarshalError;
-    }
-    Data = static_cast<unsigned char*>(::operator new(DataSize, std::nothrow));
-    if (!Stream.Get(Data, DataSize)) return MarshalError;
-#else
-    if (!Stream.Get(&DataSize, 4u)) return MarshalError;
-    Data = static_cast<unsigned char*>(::operator new(DataSize, std::nothrow));
-    if (!Stream.Reserve(4u, 0x17u)) return MarshalError;
-    unsigned int PointerBits;
-    std::memcpy(&PointerBits, reinterpret_cast<const void*>(MarshalPtr), 4u);
-    // Native overwrites and leaks the fresh allocation with the wire DWORD.
-    Data = reinterpret_cast<unsigned char*>(PointerBits);
-    Stream.CommitReadPointer(4u);
-#endif
+    if (!Stream.Get(&Count, sizeof(Count))) return MarshalError;
+    if (Count > Size - sizeof(Count)) return MarshalError = 0x17u;
+    if (!Stream.Reserve(Count, 0x17u)) return MarshalError;
+    if (!CopyData(reinterpret_cast<const unsigned char*>(MarshalPtr), Count)) return 5u;
+    Stream.CommitReadPointer(Count);
     return Stream.Finish(OutLength, false);
 }
 
@@ -154,7 +146,7 @@ unsigned int FRpcMissionResponsePacket::Encode(unsigned char** BufferHolder,
     FRpcWireStream Stream(*this, BufferHolder, Capacity);
     Stream.PutHeader();
     if (!Stream.Put(&Field_0x00, 4u)) return 0x16u;
-    if (!Stream.Put(&MissionId, 4u)) return 0x16u;
+    if (!Stream.Put(&MissionId, sizeof(MissionId))) return 0x16u;
     if (!Stream.Put(&bAccepted, 1u)) return 0x16u;
     return Stream.FinishEncodeSuccess(OutLength);
 }
@@ -165,9 +157,7 @@ unsigned int FRpcMissionResponsePacket::Decode(const unsigned char* Buffer,
     unsigned int First;
     if (!Stream.Get(&First, 4u)) return MarshalError;
     Field_0x00 = First;
-    unsigned long Second;
-    if (!Stream.Get(&Second, 4u)) return MarshalError;
-    MissionId = Second;
+    if (!Stream.Get(&MissionId, sizeof(MissionId))) return MarshalError;
     if (!Stream.Get(&bAccepted, 1u)) return MarshalError;
     return Stream.Finish(OutLength, false);
 }

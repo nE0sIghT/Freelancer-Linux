@@ -343,7 +343,7 @@ public:
         unsigned int* OutLength) override;
     unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
         unsigned int* OutLength) override;
-    void CopyData(const unsigned char* Source, unsigned int Size);
+    bool CopyData(const unsigned char* Source, unsigned int Size);
     static int Factory(FPacketBase** OutPacket) {
         return RpcWirePacketFactory<FRpcTradeResponsePacket>(OutPacket);
     }
@@ -363,7 +363,7 @@ public:
     }
     // TODO: recover the semantic name of the first native DWORD argument.
     unsigned int Field_0x00;
-    unsigned long MissionId;
+    std::uint32_t MissionId;
     unsigned char bAccepted;
 };
 

@@ -572,18 +572,21 @@ void IServerImpl::MissionResponse(unsigned int Arg0, unsigned long MissionId, un
     if (Serializer->Allocate(3, FLPACKET_CLIENT_MISSIONRESPONSE, &Packet) == 0) {
         FRpcMissionResponsePacket* TypedPacket = static_cast<FRpcMissionResponsePacket*>(Packet);
         TypedPacket->Field_0x00 = Arg0; // TODO: first argument's game meaning.
-        TypedPacket->MissionId = MissionId;
+        TypedPacket->MissionId = static_cast<std::uint32_t>(MissionId);
         TypedPacket->bAccepted = bAccepted;
         this->PushToServer(Packet->AsRaw());
     }
 }
 
 void IServerImpl::TradeResponse(const unsigned char* Data, int Size, unsigned int SessionId) {
+    if (Size < 0) return;
     FPacketBase* Packet = nullptr;
     if (Serializer->Allocate(3, FLPACKET_CLIENT_TRADERESPONSE, &Packet) == 0) {
         FRpcTradeResponsePacket* TypedPacket = static_cast<FRpcTradeResponsePacket*>(Packet);
-        TypedPacket->CopyData(Data, static_cast<unsigned int>(Size));
-        this->PushToServer(Packet->AsRaw());
+        if (TypedPacket->CopyData(Data, static_cast<unsigned int>(Size)))
+            this->PushToServer(Packet->AsRaw());
+        else
+            Packet->Release();
     }
 }
 
