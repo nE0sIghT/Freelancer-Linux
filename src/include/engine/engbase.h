@@ -485,7 +485,8 @@ struct IDeformable : IDAComponent
                                           void* ArgC, void* ArgD, void* ArgE, void* ArgF,
                                           void* ArgG, void* ArgH, void* Script) = 0;    // 8
     virtual GENRESULT DACOM_API DestroyAll(void* Instance) = 0;                          // 9
-    virtual GENRESULT DACOM_API DestroyHandle(void* Instance, int Handle) = 0;         // 10
+    // List handles carry a playback ID or the address of an IK event.
+    virtual GENRESULT DACOM_API DestroyHandle(void* Instance, std::intptr_t Handle) = 0;         // 10
     // amd64: the aim descriptor travels typed (FDeformAimDesc), matching the producer
     // (FThornDeformable::StartIk); Arg3 is AsOpaqueDword(TransitionDuration).
     virtual GENRESULT DACOM_API StartAim(void* Instance, void** Out, const FDeformAimDesc* AimDesc,
@@ -498,7 +499,8 @@ struct IDeformable : IDAComponent
     virtual GENRESULT DACOM_API Draw(void* Instance, void* Camera, void* UnusedB, void* RenderArg,
                                        int* OutLod, unsigned int Flags) = 0;            // 16
     virtual GENRESULT DACOM_API Unused17(void* A, void* B, void* C, void* D) = 0;         // 17
-    virtual GENRESULT DACOM_API GetFirstBone(void* Instance, int* Out) = 0;             // 18
+    // Returns an IEngine instance handle, or G_InvalidEngineHandle.
+    virtual GENRESULT DACOM_API GetFirstBone(void* Instance, void** Out) = 0;             // 18
     virtual GENRESULT DACOM_API SetPosePos(void* Instance, float* Pos3) = 0;           // 19
     virtual GENRESULT DACOM_API SetPoseOri(void* Instance, void* Ori) = 0;               // 20
     virtual GENRESULT DACOM_API Unused21(void* A, void* B) = 0;                        // 21
@@ -507,7 +509,7 @@ struct IDeformable : IDAComponent
     virtual GENRESULT DACOM_API SetHeight(void* Instance, float Height) = 0;             // 24
     virtual GENRESULT DACOM_API Unused25(void* A, void* B, void* C, void* D) = 0;      // 25
     virtual GENRESULT DACOM_API GetListCount(void* Instance, int* Out) = 0;             // 26
-    virtual GENRESULT DACOM_API CopyList(void* Instance, int* Out) = 0;                   // 27
+    virtual GENRESULT DACOM_API CopyList(void* Instance, std::intptr_t* Out) = 0;                   // 27
     virtual GENRESULT DACOM_API Unused28(void* A, void* B) = 0;                        // 28
     virtual GENRESULT DACOM_API Unused29(void* A, void* B, void* C, void* D, void* E, void* F,
                                           void* G, void* H, void* I) = 0;                // 29

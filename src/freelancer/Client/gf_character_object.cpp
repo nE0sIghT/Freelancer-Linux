@@ -491,16 +491,16 @@ void FCharacterObject::Load(FCharacterDesc const& Desc)
 
     // 0x004444c3..0x00444527: with a root bone, the pose (IDeformable slots 19 / 20) and the
     // height (slot 3, with the position's y).
-    int Bone = -1;
+    void* Bone = G_InvalidEngineHandle;
     DALib::Deform->GetFirstBone(Lod.Instance, &Bone);
-    if (Bone != -1)
+    if (Bone != G_InvalidEngineHandle)
     {
         DALib::Deform->SetPosePos(Lod.Instance, const_cast<float*>(&Desc.Pos.x));
         SetFloat1C(Desc.Pos.y);
         DALib::Deform->SetPoseOri(Lod.Instance, const_cast<Matrix*>(&Desc.Orient));
     }
     // 0x0044452a..0x0044453b.
-    Hardpoints.analyze_instance(Bone);
+    Hardpoints.analyze_instance(reinterpret_cast<long>(Bone));
     RefreshLoadingProgress();
 
     // 0x00444541..0x0044474a: each accessory with a mesh: its material libraries as {name, -1}
@@ -626,10 +626,10 @@ void FCharacterObject::Load(FCharacterDesc const& Desc)
 
 void* FCharacterObject::GetEngineInstance()
 {
-    // LAB_00444970: IDeformable slot 18 into an int that starts at -1.
-    int Bone = -1;
+    // LAB_00444970: IDeformable slot 18 returns the engine root bone.
+    void* Bone = G_InvalidEngineHandle;
     DALib::Deform->GetFirstBone(Lod.Instance, &Bone);
-    return reinterpret_cast<void*>(static_cast<intptr_t>(Bone));
+    return Bone;
 }
 
 void FCharacterObject::SetFloat1C(float Value)

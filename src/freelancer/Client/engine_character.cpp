@@ -269,14 +269,14 @@ FEngineCharacterAccessoryLink::~FEngineCharacterAccessoryLink()
     MaterialPaths.Capacity = nullptr;
 }
 
-void* FEngineCharacterAccessoryLink::Connect(long Bone)
+void* FEngineCharacterAccessoryLink::Connect(void* Bone)
 {
     // FUN_004c9e20.
     void* const Instance = MiscUtilLoadEngineInstance(Mesh.Data, DALib::Data, nullptr, nullptr,
                                                       &MaterialPaths, nullptr, nullptr);
     long Hardpoint = -1;
     bool bFailed = true;
-    if (FindHardpoint(Bone, CharacterHardpoint.Data, Hardpoint))
+    if (FindHardpoint(reinterpret_cast<long>(Bone), CharacterHardpoint.Data, Hardpoint))
     {
         // 0x004c9e75..0x004c9ebd: the two keys, CRC'd, then IHardpoint slot 6.
         FHardpointKey AccessoryKey;
@@ -359,10 +359,10 @@ void FEngineCharacterBody::Reset()
     }
 }
 
-long FEngineCharacterBody::GetRootBone() const
+void* FEngineCharacterBody::GetRootBone() const
 {
     // FUN_004ca480.
-    int Bone = -1;
+    void* Bone = G_InvalidEngineHandle;
     if (Deformable != nullptr)
         DALib::Deform->GetFirstBone(Deformable, &Bone);
     return Bone;
@@ -371,10 +371,7 @@ long FEngineCharacterBody::GetRootBone() const
 FTransform* FEngineCharacterBody::GetRootTransform(FTransform* Out) const
 {
     // FUN_004cba10. The bone lookup is inlined (the same body as FUN_004ca480).
-    int Bone = -1;
-    if (Deformable != nullptr)
-        DALib::Deform->GetFirstBone(Deformable, &Bone);
-    float const* const Source = DALib::Engine->GetInstanceTransform(reinterpret_cast<void*>(Bone));
+    float const* const Source = DALib::Engine->GetInstanceTransform(GetRootBone());
     memcpy(Out, Source, sizeof(FTransform));
     return Out;
 }
@@ -386,18 +383,16 @@ void FEngineCharacterBody::Advance(float Dt)
         return;
     float const Scaled = Dt * AnimRate;
 
-    int Bone = -1;
+    void* Bone = G_InvalidEngineHandle;
     DALib::Deform->GetFirstBone(Deformable, &Bone);
-    DALib::Anim->MixerWalk(static_cast<unsigned long>(Bone), Scaled);
+    DALib::Anim->MixerWalk(reinterpret_cast<unsigned long>(Bone), Scaled);
 
     // 0x004cbaaf..0x004cbadf: the bone read again (the same test on +0 as FUN_004ca480), then
     // IEngine slot 27 with the scaled time as its third argument.
-    int Root = -1;
-    if (Deformable != nullptr)
-        DALib::Deform->GetFirstBone(Deformable, &Root);
+    void* const Root = GetRootBone();
     void* TimeArg = nullptr;
     memcpy(&TimeArg, &Scaled, sizeof(Scaled));
-    DALib::Engine->UpdateInstance(reinterpret_cast<void*>(Root), 0, TimeArg);
+    DALib::Engine->UpdateInstance(Root, 0, TimeArg);
 
     // 0x004cbae2..0x004cbb30: IDeformable slot 26 into a zeroed int; none left -> every slot
     // emptied (no id test here, unlike StopAnimations).

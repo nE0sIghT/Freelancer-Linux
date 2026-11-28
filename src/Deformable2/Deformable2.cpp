@@ -3467,13 +3467,13 @@ static void DestroyAllList(FDeformInstance* Instance)
 
 // FUN_065f4d30 (thiscall, RET 4: Handle), 065f4d30..4dd8: the first node whose +4 equals
 // Handle gets the payload teardown, unlink and delete; then return. No match -> nothing.
-static void DestroyListByHandle(FDeformInstance* Instance, int Handle)
+static void DestroyListByHandle(FDeformInstance* Instance, std::intptr_t Handle)
 {
     FIkListNode* Node = Instance->ListHead;
     while (Node != nullptr)
     {
         FIkListNode* Next = Node->Next;
-        const int Stored = (int)((ptrdiff_t)Node->Event);
+        const auto Stored = reinterpret_cast<std::intptr_t>(Node->Event);
         if (Stored == Handle)
         {
             DeleteListNode(Instance, Node);
@@ -3597,15 +3597,12 @@ static int PlayInstanceAnim(FDeformInstance* Instance, void* Name, void* Extra, 
                             void* ArgE, void* ArgF, void* ArgG, void* ArgH, void* ScriptOrNull)
 {
     SweepExpiredList(Instance);
-    int BoneHandle = -1;
-    if (Instance->PartArray != nullptr)
-        BoneHandle = (int)(
-            (ptrdiff_t)(Instance->PartArray[0].Lod->BoneSlots[0].Instance));
+    void* const BoneInstance = FirstBoneInstance(Instance);
     void* Script = ScriptOrNull;
     if (Script == nullptr)
         Script = Instance->UserAt1C;
     const int Handle = (int)(G_Animation->PlayScript(
-        Name, AsOpaqueDword(BoneHandle), (const char*)Extra,
+        Name, BoneInstance, (const char*)Extra,
         (IChannelSink*)Instance, Script));
     if (Handle == -1)
         return -1;
@@ -3677,11 +3674,11 @@ static int PlayInstanceAnim(FDeformInstance* Instance, void* Name, void* Extra, 
     Xform[9] = Pos[0];
     Xform[10] = Pos[1];
     Xform[11] = Pos[2];
-    const long Applied = (long)(G_Animation->EvalPlayback(
+    const unsigned long Applied = G_Animation->EvalPlayback(
         (unsigned long)Handle,
         (unsigned long)((ptrdiff_t)ArgG), ArgCFloat,
-        FloatFromOpaqueDword(ArgE), ArgD, ArgF, AsOpaqueDword(1.0f), (void*)Xform));
-    if (Applied < 0)
+        FloatFromOpaqueDword(ArgE), ArgD, ArgF, AsOpaqueDword(1.0f), Xform);
+    if (static_cast<std::int32_t>(Applied) < 0)
     {
         G_Animation->DestroyScript((void*)((ptrdiff_t)Handle));
         return -1;
@@ -3732,17 +3729,14 @@ static int PlayInstanceAnimChain(FDeformInstance* Instance, void* Name, void* Ex
 
     const int PlayHandle =
         PlayInstanceAnim(Instance, Name, Extra, ArgC, ArgD, ArgE, ArgF, ArgG, ArgH, nullptr);
+    if (PlayHandle == -1)
+        return -1;
     const unsigned long Play = (unsigned long)PlayHandle;
     const float Time = FloatFromOpaqueDword(ArgC);
 
     void* const Stop = FirstBoneInstance(Instance);
 
-    // EngBase FAnimBindOut {Kind, Extra, Typed, Instance}; +0x10 of the frame is outside it.
-    unsigned long Query[4];
-    Query[0] = 0;
-    Query[1] = 0;
-    Query[2] = 0;
-    Query[3] = 0xFFFFFFFF;
+    FAnimBindOut Query{};
 
     std::vector<const unsigned char*> Relatives;
     std::vector<FQuaternion> ChainQuats;
@@ -3752,8 +3746,8 @@ static int PlayInstanceAnimChain(FDeformInstance* Instance, void* Name, void* Ex
         void* const Parent = G_Engine->GetInstanceParent(Cursor);
         Relatives.push_back(
             (const unsigned char*)(G_Engine->GetInstanceRelative(Cursor)));
-        Query[3] = (unsigned long)((ptrdiff_t)Cursor);
-        const unsigned long Channel = G_Animation->FindObject(Play, Query);
+        Query.Instance = static_cast<FEngineInstance*>(Cursor);
+        const unsigned long Channel = G_Animation->FindObject(Play, &Query);
         IChannelArchetype* Archetype = nullptr;
         G_Channel->GetObject(Channel, (void**)(&Archetype));
         unsigned long Flags = 0;
@@ -3771,9 +3765,9 @@ static int PlayInstanceAnimChain(FDeformInstance* Instance, void* Name, void* Ex
     }
     const int ChainCount = (int)(ChainQuats.size());
 
-    Query[3] = (unsigned long)((ptrdiff_t)Stop);
-    Query[0] = 1;
-    const unsigned long RootChannel = G_Animation->FindObject(Play, Query);
+    Query.Instance = static_cast<FEngineInstance*>(Stop);
+    Query.Kind = 1;
+    const unsigned long RootChannel = G_Animation->FindObject(Play, &Query);
     IChannelArchetype* RootArchetype = nullptr;
     G_Channel->GetObject(RootChannel, (void**)(&RootArchetype));
     unsigned long RootFlags = 0;
@@ -4775,7 +4769,7 @@ void DACOM_API FDeformInstance::OnKeys(unsigned long ChannelKey, void* Context,
         {
             const unsigned long Handle =
                 (unsigned long)((ptrdiff_t)Node->Event);
-            if (G_Animation->HasObject(Handle, AsOpaqueDword(ChannelKey)) != 0)
+            if (G_Animation->HasObject(Handle, reinterpret_cast<void*>(ChannelKey)) != 0)
             {
                 G_Animation->GetFirstInstanceField(Handle, &Cookie);
                 break;
@@ -4809,7 +4803,7 @@ void DACOM_API FDeformInstance::OnLoop(unsigned long ChannelKey, float* Transfor
         {
             const unsigned long Stored =
                 (unsigned long)((ptrdiff_t)Node->Event);
-            if (G_Animation->HasObject(Stored, AsOpaqueDword(ChannelKey)) != 0)
+            if (G_Animation->HasObject(Stored, reinterpret_cast<void*>(ChannelKey)) != 0)
             {
                 Handle = (int)Stored;
                 break;
@@ -5689,7 +5683,7 @@ GENRESULT DACOM_API FDeformable::DestroyAll(void* Instance) // formerly Deformab
     return GR_OK;
 }
 
-GENRESULT DACOM_API FDeformable::DestroyHandle(void* Instance, int Handle) // formerly DeformableSlot10
+GENRESULT DACOM_API FDeformable::DestroyHandle(void* Instance, std::intptr_t Handle) // formerly DeformableSlot10
 {
     FDeformInstance* DeformInstance = (FDeformInstance*)Instance;
     // LAB_065f1fc0 → FUN_065f4d30.
@@ -5786,7 +5780,7 @@ GENRESULT DACOM_API FDeformable::Unused17(void* A, void* B, void* C, void* D)
     return StubRet14(this, A, B, C, D);
 }
 
-GENRESULT DACOM_API FDeformable::GetFirstBone(void* Instance, int* Out) // formerly DeformableSlot18
+GENRESULT DACOM_API FDeformable::GetFirstBone(void* Instance, void** Out) // formerly DeformableSlot18
 {
     FDeformInstance* DeformInstance = (FDeformInstance*)Instance;
     // LAB_065f20b0 (RET 0xC), 065f20b0..20ed: null DeformInstance -> *Out = -1, return -1;
@@ -5794,16 +5788,10 @@ GENRESULT DACOM_API FDeformable::GetFirstBone(void* Instance, int* Out) // forme
     // .Instance ([[[+8]]+4]+4, no further tests), return 0. *Out is never tested.
     if (DeformInstance == nullptr)
     {
-        *Out = -1;
+        *Out = G_InvalidEngineHandle;
         return GR_GENERIC;
     }
-    if (DeformInstance->PartArray == nullptr)
-    {
-        *Out = -1;
-        return GR_OK;
-    }
-    *Out = (int)(
-        (ptrdiff_t)(DeformInstance->PartArray[0].Lod->BoneSlots[0].Instance));
+    *Out = FirstBoneInstance(DeformInstance);
     return GR_OK;
 }
 
@@ -5972,17 +5960,17 @@ GENRESULT DACOM_API FDeformable::GetListCount(void* Instance, int* Out) // forme
     return GR_OK;
 }
 
-GENRESULT DACOM_API FDeformable::CopyList(void* Instance, int* Out) // formerly DeformableSlot27
+GENRESULT DACOM_API FDeformable::CopyList(void* Instance, std::intptr_t* Out) // formerly DeformableSlot27
 {
     FDeformInstance* DeformInstance = (FDeformInstance*)Instance;
     // LAB_065f21a0 → FUN_065f51e0 copy node+4.
     if (DeformInstance == nullptr || Out == nullptr)
         return GR_GENERIC;
     FIkListNode* Node = DeformInstance->ListHead;
-    int* Cursor = Out;
+    auto* Cursor = Out;
     while (Node != nullptr)
     {
-        *Cursor = (int)((ptrdiff_t)Node->Event);
+        *Cursor = reinterpret_cast<std::intptr_t>(Node->Event);
         Cursor += 1;
         Node = Node->Next;
     }

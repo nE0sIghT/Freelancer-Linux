@@ -270,7 +270,7 @@ struct FDeformable : IDeformable, IEngineComponent
                                   void* ArgD, void* ArgE, void* ArgF, void* ArgG, void* ArgH,
                                   void* Script) override;
     GENRESULT DACOM_API DestroyAll(void* Instance) override;
-    GENRESULT DACOM_API DestroyHandle(void* Instance, int Handle) override;
+    GENRESULT DACOM_API DestroyHandle(void* Instance, std::intptr_t Handle) override;
     GENRESULT DACOM_API StartAim(void* Instance, void** Out, const FDeformAimDesc* AimDesc,
                                   void* Arg3) override;
     GENRESULT DACOM_API StopAim(void* Instance, void* Node) override;
@@ -280,7 +280,7 @@ struct FDeformable : IDeformable, IEngineComponent
     GENRESULT DACOM_API Draw(void* Instance, void* Camera, void* UnusedB, void* RenderArg,
                               int* OutLod, unsigned int Flags) override;
     GENRESULT DACOM_API Unused17(void* A, void* B, void* C, void* D) override;
-    GENRESULT DACOM_API GetFirstBone(void* Instance, int* Out) override;
+    GENRESULT DACOM_API GetFirstBone(void* Instance, void** Out) override;
     GENRESULT DACOM_API SetPosePos(void* Instance, float* Pos3) override;
     GENRESULT DACOM_API SetPoseOri(void* Instance, void* Ori) override;
     GENRESULT DACOM_API Unused21(void* A, void* B) override;
@@ -289,7 +289,7 @@ struct FDeformable : IDeformable, IEngineComponent
     GENRESULT DACOM_API SetHeight(void* Instance, float Height) override;
     GENRESULT DACOM_API Unused25(void* A, void* B, void* C, void* D) override;
     GENRESULT DACOM_API GetListCount(void* Instance, int* Out) override;
-    GENRESULT DACOM_API CopyList(void* Instance, int* Out) override;
+    GENRESULT DACOM_API CopyList(void* Instance, std::intptr_t* Out) override;
     GENRESULT DACOM_API Unused28(void* A, void* B) override;
     GENRESULT DACOM_API Unused29(void* A, void* B, void* C, void* D, void* E, void* F, void* G,
                                   void* H, void* I) override;

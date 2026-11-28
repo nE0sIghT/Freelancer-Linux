@@ -1,6 +1,7 @@
 // Independent component lifetime acceptance; character DATA checks are opt-in.
 #include "dacom.h"
 #include "engine/engbase.h"
+#include "render/shading.h"
 #include "system.h"
 #include "linux_port/module_loader.h"
 #include <cstdio>
@@ -120,9 +121,9 @@ static void check_character_transform_lifetime(IEngine* engine, IDeformable* def
         return actor;
     };
     auto update = [&](void* actor) {
-        int bone = -1;
-        require(deform->GetFirstBone(actor, &bone) == GR_OK && bone != -1, "root bone");
-        auto* root_instance = reinterpret_cast<void*>(static_cast<intptr_t>(bone));
+        void* root_instance = G_InvalidEngineHandle;
+        require(deform->GetFirstBone(actor, &root_instance) == GR_OK &&
+                    root_instance != G_InvalidEngineHandle, "root bone");
         require(engine->UpdateInstance(root_instance, 0, nullptr) == GR_OK,
                 "recompose live bone hierarchy");
     };
@@ -140,9 +141,12 @@ static void check_character_transform_lifetime(IEngine* engine, IDeformable* def
     std::puts("twelve paired skeleton creation and teardown rounds passed");
 
     void* actor = make_character("BODIES/pl_trent_body.dfm", "HEADS/pi_pirate5_head.dfm");
-    int bone = -1;
-    require(deform->GetFirstBone(actor, &bone) == GR_OK && bone != -1, "actor root");
-    auto* actor_root = reinterpret_cast<void*>(static_cast<intptr_t>(bone));
+    void* actor_root = G_InvalidEngineHandle;
+    require(deform->GetFirstBone(actor, &actor_root) == GR_OK &&
+                actor_root != G_InvalidEngineHandle, "actor root");
+    void* const actor_archetype = engine->GetInstanceArchetype(actor_root);
+    require(actor_archetype != G_InvalidEngineHandle, "actor root archetype");
+    engine->ReleaseHandle(actor_archetype);
     void* child = engine->GetRelatedInstance(actor_root, 0, G_InvalidEngineHandle);
     require(child != G_InvalidEngineHandle, "compound actor has a child");
     FEngineName name{"external", 0x1234};
@@ -227,6 +231,15 @@ int main(int argc, char** argv) {
             require(added > 1 && held[i]->Release() == added - 1, "balanced delegated facet reference");
         }
         if (iteration == 0) {
+            IMaterialLibrary* library = nullptr;
+            require(system->QueryInterface(Iids::MaterialLibrary,
+                        reinterpret_cast<void**>(&library)) == GR_OK && library,
+                    "material library");
+            IMaterial* eye = nullptr;
+            require(library->FindOrCreate("eye_amd64_test", "EyeMaterial", nullptr, &eye) ==
+                        GR_OK && eye, "create EyeMaterial through the material library");
+            eye->Release();
+            library->Release();
             check_part_load_recovery(static_cast<IDeformable*>(held[1]));
             check_character_transform_lifetime(engine, static_cast<IDeformable*>(held[1]));
         }

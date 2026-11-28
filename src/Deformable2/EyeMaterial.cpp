@@ -1556,8 +1556,8 @@ namespace
 GENRESULT DACOM_API FEyeMaterialFactory::CreateInstance(AGGDESC* Desc, void** Out)
 {
     // LAB_065fe070 (RET 0xC), 065fe070..e1a8. The desc is {0x14, name, outer, inner-out}.
-    FAGGDESC14* const Aggregate = (FAGGDESC14*)(Desc);
-    if (Aggregate->Size != 0x14 || std::strcmp(Aggregate->NameAt4, Name) != 0)
+    if (Desc->size != sizeof(FMaterialAggregateDesc) ||
+        std::strcmp(Desc->interface_name, Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -1568,10 +1568,11 @@ GENRESULT DACOM_API FEyeMaterialFactory::CreateInstance(AGGDESC* Desc, void** Ou
         *Out = nullptr;
         return GR_OUT_OF_MEMORY;
     }
-    IDAComponent* const Outer = Aggregate->OuterUnknown;
+    auto* const Aggregate = reinterpret_cast<FMaterialAggregateDesc*>(Desc);
+    IDAComponent* const Outer = Aggregate->OuterAt8;
     Object->Controlling = Outer;
     if (Outer != nullptr)
-        *Aggregate->InnerUnknown = &Object->Inner;
+        *Aggregate->InnerOutAtC = &Object->Inner;
     else
         Object->Controlling = &Object->Inner;
 
@@ -1581,8 +1582,8 @@ GENRESULT DACOM_API FEyeMaterialFactory::CreateInstance(AGGDESC* Desc, void** Ou
         *Out = (IMaterial*)(Object);
         return GR_OK;
     }
-    if (Aggregate->InnerUnknown != nullptr)
-        *Aggregate->InnerUnknown = nullptr;
+    if (Aggregate->InnerOutAtC != nullptr)
+        *Aggregate->InnerOutAtC = nullptr;
     Object->ScalarDeletingDestructor(1); // +0x54
     *Out = nullptr;
     return Result;
