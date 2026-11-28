@@ -267,7 +267,7 @@ struct IAnimation2 : IDAComponent
     virtual unsigned long DACOM_API EnumFsScripts(void* Callback, void* FileSystem,
                                                   void* Context) = 0;                  // 32
     virtual unsigned long DACOM_API HasScriptName(void* Script, const char* Name) = 0; // 33
-    virtual unsigned long DACOM_API GetScriptNameCount(void* Script, unsigned long* Out) = 0; // 34
+    virtual unsigned long DACOM_API GetScriptNameCount(void* Script, std::uint32_t* Out) = 0; // 34
     virtual unsigned long DACOM_API EnumObjects(void* Callback, unsigned long PlaybackId,
                                                  void* Context) = 0;                    // 35
     virtual unsigned long DACOM_API RegisterHandle(unsigned long Key) = 0;              // 36
@@ -305,7 +305,7 @@ struct FChannelEventKey
 struct FChannelKeyBatch
 {
     FChannelEventKey Keys[0x40];
-    unsigned long Count;
+    std::uint32_t Count;
 };
 // Key batches and loop transforms borrow context from the bind descriptor.
 struct IChannelSink
@@ -413,7 +413,7 @@ struct IChannelArchetype : IDAComponent
 {
     virtual GENRESULT DACOM_API Load(void* FileSystem) = 0;                             // 3
     virtual GENRESULT DACOM_API GetDuration(float* Out) = 0;                             // 4
-    virtual GENRESULT DACOM_API GetFlags(unsigned long* Out) = 0;                         // 5
+    virtual GENRESULT DACOM_API GetFlags(std::uint32_t* Out) = 0;                         // 5
     virtual GENRESULT DACOM_API Sample(float Time, const unsigned char** OutA,
                                         const unsigned char** OutB, float* Alpha) = 0; // 6
     virtual GENRESULT DACOM_API SamplePair(float Time, const unsigned char** OutLo,
@@ -421,9 +421,9 @@ struct IChannelArchetype : IDAComponent
                                             float* TimeHi, float* Alpha) = 0;           // 7
     virtual GENRESULT DACOM_API GetFrame(unsigned char bLast, const unsigned char** Out) = 0; // 8
     virtual GENRESULT DACOM_API CollectRange(float Time0, float Time1, FChannelEventKey* OutKeys,
-                                                unsigned long Capacity, unsigned long* Count) = 0; // 9
-    virtual GENRESULT DACOM_API CollectAt(float Time, FChannelEventKey* OutKeys, unsigned long Capacity,
-                                             unsigned long* Count) = 0;                // 10
+                                                std::uint32_t Capacity, std::uint32_t* Count) = 0; // 9
+    virtual GENRESULT DACOM_API CollectAt(float Time, FChannelEventKey* OutKeys, std::uint32_t Capacity,
+                                             std::uint32_t* Count) = 0;                // 10
 };
 
 // Aim event parameters; target pointers are borrowed.

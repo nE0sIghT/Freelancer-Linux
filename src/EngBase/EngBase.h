@@ -767,7 +767,7 @@ struct FAnimationObject : FAnimation2Facet, IAggregateComponent, FAnimationChann
     unsigned long DACOM_API RemoveScriptNames(void* Script, const char** Names, int Count) override;
     unsigned long DACOM_API EnumFsScripts(void* Callback, void* FileSystem, void* Context) override;
     unsigned long DACOM_API HasScriptName(void* Script, const char* Name) override;
-    unsigned long DACOM_API GetScriptNameCount(void* Script, unsigned long* Out) override;
+    unsigned long DACOM_API GetScriptNameCount(void* Script, std::uint32_t* Out) override;
     unsigned long DACOM_API EnumObjects(void* Callback, unsigned long PlaybackId,
                                          void* Context) override;
     unsigned long DACOM_API RegisterHandle(unsigned long Key) override;
@@ -841,7 +841,7 @@ struct FChannelArchetypeObject : IChannelArchetype
 {
     unsigned long FrameCount;
     float SampleRate;
-    unsigned long Flags;
+    std::uint32_t Flags;
     unsigned char* Frames;
     unsigned long Stride;
     float Duration;
@@ -852,7 +852,7 @@ struct FChannelArchetypeObject : IChannelArchetype
     unsigned long DACOM_API Release() override;
     GENRESULT DACOM_API Load(void* FileSystem) override;
     GENRESULT DACOM_API GetDuration(float* Out) override;
-    GENRESULT DACOM_API GetFlags(unsigned long* Out) override;
+    GENRESULT DACOM_API GetFlags(std::uint32_t* Out) override;
     GENRESULT DACOM_API Sample(float Time, const unsigned char** OutA, const unsigned char** OutB,
                                 float* Alpha) override;
     GENRESULT DACOM_API SamplePair(float Time, const unsigned char** OutLo,
@@ -860,9 +860,9 @@ struct FChannelArchetypeObject : IChannelArchetype
                                     float* Alpha) override;
     GENRESULT DACOM_API GetFrame(unsigned char bLast, const unsigned char** Out) override;
     GENRESULT DACOM_API CollectRange(float Time0, float Time1, FChannelEventKey* OutKeys,
-                                        unsigned long Capacity, unsigned long* Count) override;
-    GENRESULT DACOM_API CollectAt(float Time, FChannelEventKey* OutKeys, unsigned long Capacity,
-                                     unsigned long* Count) override;
+                                        std::uint32_t Capacity, std::uint32_t* Count) override;
+    GENRESULT DACOM_API CollectAt(float Time, FChannelEventKey* OutKeys, std::uint32_t Capacity,
+                                     std::uint32_t* Count) override;
 };
 
 void EngBaseFdump(int Flags, const char* File, int Line, const char* Kind, const char* Message);

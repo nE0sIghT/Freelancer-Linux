@@ -3746,7 +3746,7 @@ static int PlayInstanceAnimChain(FDeformInstance* Instance, void* Name, void* Ex
         const unsigned long Channel = G_Animation->FindObject(Play, &Query);
         IChannelArchetype* Archetype = nullptr;
         G_Channel->GetObject(Channel, (void**)(&Archetype));
-        unsigned long Flags = 0;
+        std::uint32_t Flags = 0;
         Archetype->GetFlags(&Flags);
         const unsigned char* KeyA = nullptr;
         const unsigned char* KeyB = nullptr;
@@ -3766,7 +3766,7 @@ static int PlayInstanceAnimChain(FDeformInstance* Instance, void* Name, void* Ex
     const unsigned long RootChannel = G_Animation->FindObject(Play, &Query);
     IChannelArchetype* RootArchetype = nullptr;
     G_Channel->GetObject(RootChannel, (void**)(&RootArchetype));
-    unsigned long RootFlags = 0;
+    std::uint32_t RootFlags = 0;
     RootArchetype->GetFlags(&RootFlags);
     const unsigned char* RootA = nullptr;
     const unsigned char* RootB = nullptr;

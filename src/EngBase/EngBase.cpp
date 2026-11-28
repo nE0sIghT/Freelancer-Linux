@@ -109,10 +109,10 @@ static_assert(sizeof(FAnimationObject) == (sizeof(void*) == 4 ? 0x68 : 0xA0));
 #else
 static_assert(sizeof(FAnimationObject) == (sizeof(void*) == 4 ? 0x60 : 0x90), "Animation object size");
 #endif
-static_assert(offsetof(FChannelArchetypeObject, RefCount) == (sizeof(void*) == 4 ? 0x1C : 0x38), "ChannelArchetype.RefCount");
+static_assert(offsetof(FChannelArchetypeObject, RefCount) == (sizeof(void*) == 4 ? 0x1C : 0x30), "ChannelArchetype.RefCount");
 static_assert(offsetof(FChannelArchetypeObject, FrameCount) == (sizeof(void*) == 4 ? 0x04 : 0x08), "ChannelArchetype.FrameCount");
-static_assert(offsetof(FChannelArchetypeObject, Duration) == (sizeof(void*) == 4 ? 0x18 : 0x30), "ChannelArchetype.Duration");
-static_assert(sizeof(FChannelArchetypeObject) == (sizeof(void*) == 4 ? 0x20 : 0x40),
+static_assert(offsetof(FChannelArchetypeObject, Duration) == (sizeof(void*) == 4 ? 0x18 : 0x28), "ChannelArchetype.Duration");
+static_assert(sizeof(FChannelArchetypeObject) == (sizeof(void*) == 4 ? 0x20 : 0x38),
               "ChannelArchetype object size");
 static_assert(sizeof(FEngineInstance) == (sizeof(void*) == 4 ? 0xEC : 0x120), "instance size");
 static_assert(offsetof(FEngineInstance, Archetype) == (sizeof(void*) == 4 ? 0x08 : 0x10), "instance.Archetype");
@@ -585,7 +585,7 @@ static FAnimHandleNode* G_AnimHandleHead = nullptr;
 static GENRESULT DACOM_API ChannelArchetypeLoad(FChannelArchetypeObject* This, void* FileSystem);
 static GENRESULT DACOM_API ChannelArchetypeGetDuration(FChannelArchetypeObject* This, float* Out);
 static GENRESULT DACOM_API ChannelArchetypeGetFlags(FChannelArchetypeObject* This,
-                                                   unsigned long* Out);
+                                                   std::uint32_t* Out);
 static GENRESULT DACOM_API ChannelArchetypeSample(FChannelArchetypeObject* This, float Time,
                                                  const unsigned char** OutA,
                                                  const unsigned char** OutB, float* Alpha);
@@ -597,10 +597,10 @@ static GENRESULT DACOM_API ChannelArchetypeGetFrame(FChannelArchetypeObject* Thi
                                                    unsigned char bLast, const unsigned char** Out);
 static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject* This, float Time0,
                                                        float Time1, FChannelEventKey* OutKeys,
-                                                       unsigned long Capacity, unsigned long* Count);
+                                                       std::uint32_t Capacity, std::uint32_t* Count);
 static GENRESULT DACOM_API ChannelArchetypeCollectAt(FChannelArchetypeObject* This, float Time,
-                                                    FChannelEventKey* OutKeys, unsigned long Capacity,
-                                                    unsigned long* Count);
+                                                    FChannelEventKey* OutKeys, std::uint32_t Capacity,
+                                                    std::uint32_t* Count);
 static void ChannelDecompressFrames(FChannelArchetypeObject* Channel);
 static void FillFileSystemDesc(FFileSystemDesc* Desc, const char* Path, const char* Backend);
 static unsigned long DACOM_API ChannelArchetypeAddRef(FChannelArchetypeObject* This);
@@ -988,13 +988,13 @@ static unsigned long DACOM_API AnimationHasScriptName(FAnimationObject* This, FA
 
 static unsigned long DACOM_API AnimationGetScriptNameCount(FAnimationObject* This,
                                                          FAnimScript* Script,
-                                                         unsigned long* Out)
+                                                         std::uint32_t* Out)
 {
 
     (void)This;
     if (!IsValidAnimScript(Script))
         return 0xFFFFFFFF;
-    *Out = (unsigned long)(Script->Names.size());
+    *Out = static_cast<std::uint32_t>(Script->Names.size());
     return 0;
 }
 
@@ -1430,7 +1430,7 @@ static unsigned long DACOM_API TypedBindMap(FTypedChannel* This, const FAnimBind
     This->Bind = Bind;
     if (This->Owner != nullptr)
         return 1;
-    unsigned long Flags = 0;
+    std::uint32_t Flags = 0;
     This->Archetype->GetFlags(&Flags);
     const unsigned long Bytes = ChannelPayloadBytesFromFlags(Flags);
     if (This->Binding.Kind == 0 && G_AnimEngine != nullptr)
@@ -1699,7 +1699,7 @@ void TypedApplyFromArchetype(FTypedChannel* This)
     This->PlayFlags |= 1;                                        // 0661b076..81
     if (This->Archetype == nullptr)                              // 0661b07f..84
         return;
-    unsigned long Flags = 0;
+    std::uint32_t Flags = 0;
     This->Archetype->GetFlags(&Flags);                           // 0661b08a..92 vtbl+0x14
     if (Flags == 8)                                              // 0661b095..9a
         return;
@@ -1728,11 +1728,11 @@ void TypedApplyFromArchetype(FTypedChannel* This)
 
 // FUN_0661b120 thiscall RET 0x18 (T0, T1, Mode, Buf, Cap, Count): gather the keys an event
 static unsigned long TypedCollect(FTypedChannel* This, float T0, float T1, unsigned long Mode,
-                                  FChannelEventKey* Buf, unsigned long Cap, unsigned long* Count)
+                                  FChannelEventKey* Buf, std::uint32_t Cap, std::uint32_t* Count)
 {
     float Duration = 0.0f;
     This->Archetype->GetDuration(&Duration);                     // 0661b12d..36 vtbl+0x10
-    unsigned long Found = 0;                                     // frame +0x10
+    std::uint32_t Found = 0;                                      // frame +0x10
 
     // 0661b139..5c / 0661b228..37. Weight: FCOMP qword 0.0; TEST AH,5; JP -- taken for >= 0
     unsigned char bWrap = 0;
@@ -1848,7 +1848,7 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
             &This->Binding, NewTime));                       // 0661b466..7e
     }
 
-    unsigned long Flags = 0;
+    std::uint32_t Flags = 0;
     This->Archetype->GetFlags(&Flags);                           // 0661b490..9b vtbl+0x14
     if (Flags == 8)                                              // 0661b49e..a3
     {
@@ -2625,7 +2625,7 @@ static void ClonePlaybackTypedChannels(FAnimPlayback* Playback, FAnimNameEntry* 
     std::vector<FAnimTrack>::iterator Cursor = Entry->Tracks.begin();
     while (Cursor != Entry->Tracks.end())
     {
-        unsigned long Type = 0;
+        std::uint32_t Type = 0;
         Cursor->Channel->GetFlags(&Type);
         FTypedChannel* Typed = NewTypedChannelWithArchetype(Type, Cursor->Channel);
         Typed->PlayState &= 0xFE;
@@ -2735,7 +2735,7 @@ static unsigned long DACOM_API ChannelCreateFromObject(void* ChannelThis, void* 
         return 0xFFFFFFFF;
     FChannelArchetypeObject* Archetype =
         (FChannelArchetypeObject*)((IChannelArchetype*)Object);
-    unsigned long Type = 0;
+    std::uint32_t Type = 0;
     Archetype->GetFlags(&Type);
     if (!IsTypedChannelType(Type))
     {
@@ -4077,7 +4077,7 @@ static GENRESULT DACOM_API ChannelArchetypeGetDuration(FChannelArchetypeObject* 
 
 // LAB_0661d7e0, IChannelArchetype slot 5, RET 0x8: *Out = Flags (+0xC), EAX = 0. No checks
 // (the port used to test Out and This).
-static GENRESULT DACOM_API ChannelArchetypeGetFlags(FChannelArchetypeObject* This, unsigned long* Out)
+static GENRESULT DACOM_API ChannelArchetypeGetFlags(FChannelArchetypeObject* This, std::uint32_t* Out)
 {
     *Out = This->Flags;
     return GR_OK;
@@ -4180,7 +4180,7 @@ static const unsigned char* ChannelRelocatedKey(const FChannelArchetypeObject* C
 // LAB_0661e400, IChannelArchetype slot 9, RET 0x18 (Time0, Time1, OutKeys, Capacity, Count),
 static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject* This, float Time0,
                                                        float Time1, FChannelEventKey* OutKeys,
-                                                       unsigned long Capacity, unsigned long* Count)
+                                                       std::uint32_t Capacity, std::uint32_t* Count)
 {
     *Count = 0;
     if (This->Flags != G_ChannelFlagScalarOnly)
@@ -4248,8 +4248,8 @@ static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject*
 
 // LAB_0661e310, IChannelArchetype slot 10, RET 0x14 (Time, OutKeys, Capacity, Count),
 static GENRESULT DACOM_API ChannelArchetypeCollectAt(FChannelArchetypeObject* This, float Time,
-                                                    FChannelEventKey* OutKeys, unsigned long Capacity,
-                                                    unsigned long* Count)
+                                                    FChannelEventKey* OutKeys, std::uint32_t Capacity,
+                                                    std::uint32_t* Count)
 {
     *Count = 0;
     if (This->Flags != G_ChannelFlagScalarOnly)
@@ -7923,7 +7923,7 @@ unsigned long DACOM_API FAnimationObject::HasScriptName(void* Script, const char
 {
     return AnimationHasScriptName(this, (FAnimScript*)Script, Name);
 }
-unsigned long DACOM_API FAnimationObject::GetScriptNameCount(void* Script, unsigned long* Out)
+unsigned long DACOM_API FAnimationObject::GetScriptNameCount(void* Script, std::uint32_t* Out)
 {
     return AnimationGetScriptNameCount(this, (FAnimScript*)Script, Out);
 }
@@ -8067,7 +8067,7 @@ GENRESULT DACOM_API FChannelArchetypeObject::GetDuration(float* Out)
 {
     return ChannelArchetypeGetDuration(this, Out);
 }
-GENRESULT DACOM_API FChannelArchetypeObject::GetFlags(unsigned long* Out)
+GENRESULT DACOM_API FChannelArchetypeObject::GetFlags(std::uint32_t* Out)
 {
     return ChannelArchetypeGetFlags(this, Out);
 }
@@ -8087,12 +8087,12 @@ GENRESULT DACOM_API FChannelArchetypeObject::GetFrame(unsigned char bLast, const
     return ChannelArchetypeGetFrame(this, bLast, Out);
 }
 GENRESULT DACOM_API FChannelArchetypeObject::CollectRange(float Time0, float Time1, FChannelEventKey* OutKeys,
-                                                          unsigned long Capacity, unsigned long* Count)
+                                                          std::uint32_t Capacity, std::uint32_t* Count)
 {
     return ChannelArchetypeCollectRange(this, Time0, Time1, OutKeys, Capacity, Count);
 }
 GENRESULT DACOM_API FChannelArchetypeObject::CollectAt(float Time, FChannelEventKey* OutKeys,
-                                                        unsigned long Capacity, unsigned long* Count)
+                                                        std::uint32_t Capacity, std::uint32_t* Count)
 {
     return ChannelArchetypeCollectAt(this, Time, OutKeys, Capacity, Count);
 }

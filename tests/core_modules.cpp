@@ -182,11 +182,12 @@ static void check_animation_channel(ICOManager* manager, FFileSystemDesc directo
     require(manager->CreateInstance(&channel_desc, reinterpret_cast<void**>(&channel)) ==
             GR_OK && channel, "create animation channel archetype");
     require(channel->Load(directory) == GR_OK, "load a three-word channel header");
-    unsigned long flags = 0;
+    constexpr std::uint32_t guard = 0xa5a5a5a5;
+    alignas(unsigned long) std::uint32_t flags[]{0, guard};
     float duration = 0.0f;
     const unsigned char* frame = nullptr;
-    require(channel->GetFlags(&flags) == GR_OK && flags == header[2],
-            "channel keeps its type for playback");
+    require(channel->GetFlags(flags) == GR_OK && flags[0] == header[2] && flags[1] == guard,
+            "channel flags occupy a single word");
     require(channel->GetDuration(&duration) == GR_OK && duration == (header[0] - 1) * 0.25f,
             "channel keeps its sample interval");
     require(channel->GetFrame(1, &frame) == GR_OK && frame, "channel locates the final key");
@@ -197,17 +198,20 @@ static void check_animation_channel(ICOManager* manager, FFileSystemDesc directo
             FChannelEventKey Key;
             std::uintptr_t Canary;
         } result{{}, 0xaabbccdd};
-        unsigned long count = 0;
-        require(channel->CollectAt(0.25f, &result.Key, 1, &count) == GR_OK && count == 1,
+        alignas(unsigned long) std::uint32_t count[]{0, guard};
+        require(channel->CollectAt(0.25f, &result.Key, 1, count) == GR_OK &&
+                count[0] == 1 && count[1] == guard,
                 "collect the exact event key");
         require(result.Key.Time == 0.25f && result.Key.Data == frame + 8 &&
                 std::memcmp(result.Key.Data, events + 4, sizeof(events[4])) == 0 &&
                 result.Canary == 0xaabbccdd, "event relocation preserves the address and output bounds");
-        require(channel->CollectRange(0.0f, 0.5f, &result.Key, 1, &count) == GR_OK &&
-                count == 1 && result.Key.Time == 0.25f && result.Key.Data == frame + 8 &&
+        require(channel->CollectRange(0.0f, 0.5f, &result.Key, 1, count) == GR_OK &&
+                count[0] == 1 && count[1] == guard &&
+                result.Key.Time == 0.25f && result.Key.Data == frame + 8 &&
                 result.Canary == 0xaabbccdd, "collect the interior event in a forward range");
-        require(channel->CollectRange(0.5f, 0.0f, &result.Key, 1, &count) == GR_OK &&
-                count == 1 && result.Key.Time == 0.25f && result.Key.Data == frame + 8 &&
+        require(channel->CollectRange(0.5f, 0.0f, &result.Key, 1, count) == GR_OK &&
+                count[0] == 1 && count[1] == guard &&
+                result.Key.Time == 0.25f && result.Key.Data == frame + 8 &&
                 result.Canary == 0xaabbccdd, "collect the interior event in a reverse range");
     }
     else
@@ -268,7 +272,17 @@ int main(int argc, char** argv)
                 "nested facet recovers the actual controlling object");
         recovered->Release();
         if (std::strcmp(factory, "Animation") == 0)
+        {
             check_channel_binding(static_cast<IChannel*>(nested));
+            auto* animation = static_cast<IAnimation2*>(object);
+            void* script = animation->CreateEmptyScript();
+            require(script && script != G_InvalidEngineHandle, "create empty animation script");
+            constexpr std::uint32_t guard = 0xa5a5a5a5;
+            alignas(unsigned long) std::uint32_t count[]{guard, guard};
+            require(animation->GetScriptNameCount(script, count) == 0 &&
+                    count[0] == 0 && count[1] == guard, "script name count occupies a single word");
+            require(animation->CloseScript(script) == GR_OK, "close empty animation script");
+        }
         nested->Release();
         require(object->Release() == 0, "facet references release the actual object");
     }
