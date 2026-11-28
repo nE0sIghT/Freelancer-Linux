@@ -342,170 +342,129 @@ Vector __cdecl PhySys::GetCenterOfMass(CObject const* Object)
 
 namespace
 {
-    // FUN_062842e0 (.text:062842e0..06284366, cdecl): the radius of Object's own body.
-    // False without a body. A body with a phantom controller (IVP_Object +0x1c) answers true
-    // and leaves *OutRadius alone. Otherwise *OutRadius = field_94 + the shape radius:
-    // object_type 2 asks the surface manager for the radius around its mass centre (slots 1
-    // and 2), object_type 3 takes |shift_core_f_object| (FUN_06347e60 on +0x30).
-    bool PhySys_GetBodyRadius(CObject const* Object, float* OutRadius)
+    // FUN_062842e0: radius of the object's own body. The children of a
+    // phantom-controlled body supply its extent.
+    float PhySys_GetBodyRadius(const CObject* Object)
     {
-        IVP_Real_Object* const Body = Object->BodyPtr;
-        if (Body == nullptr)
-            return false;
-        if (Body->first_child != nullptr)
-            return true;
+        const IVP_Real_Object* Body = Object->BodyPtr;
+        if (Body == nullptr || Body->first_child != nullptr)
+            return 0.0f;
 
         float ShapeRadius = 0.0f;
         if (Body->object_type == 2)
         {
-            // .text:06284322..06284343
+            if (Object->SurfaceManager == nullptr)
+                return Body->get_upper_limit_radius();
             float MassCenter[3];
             float RadiusDeviation;
             Object->SurfaceManager->get_mass_center(MassCenter);
-            Object->SurfaceManager->get_radius_and_radius_dev_to_given_center(MassCenter, &ShapeRadius,
-                                                                              &RadiusDeviation);
+            Object->SurfaceManager->get_radius_and_radius_dev_to_given_center(
+                MassCenter, &ShapeRadius, &RadiusDeviation);
         }
         else if (Body->object_type == 3)
         {
-            // .text:06284314..0628431c: FUN_06347e60 keeps sqrt((x*x + y*y) + z*z) on the x87
-            // stack; the FSTP into the radius slot rounds it.
-            IVP_U_Point const& Shift = Body->shift_core_f_object;
-            double const X = Shift.k[0];
-            double const Y = Shift.k[1];
-            double const Z = Shift.k[2];
-            ShapeRadius = (float)(sqrt((X * X + Y * Y) + Z * Z));
+            const IVP_U_Point& Shift = Body->shift_core_f_object;
+            const double X = Shift.k[0];
+            const double Y = Shift.k[1];
+            const double Z = Shift.k[2];
+            ShapeRadius = static_cast<float>(sqrt((X * X + Y * Y) + Z * Z));
         }
         else
         {
-            // .text:06284308: retail's `MOV dword ptr [0],0` -- a real store to address zero
-            // that traps in every build, then (only under a debugger that skips it)
-            // JMP 06284346 with the radius slot unwritten.
             IVP_CoreTrap();
         }
 
-        // .text:06284346..0628435a
-        *OutRadius = (float)((double)(Body->field_94) + ShapeRadius);
-        return true;
+        return static_cast<float>(static_cast<double>(Body->field_94) + ShapeRadius);
     }
 
-    float PhySys_GetChildrenRadius(Vector const& Center, CObject const* Owner, long Instance,
-                                   bool bIncludeChildren, uint32_t UseHullSlot);
+    float PhySys_GetChildrenRadius(const Vector& Center, const CObject* Owner, long Instance,
+                                   bool bIncludeChildren, bool bUseHull);
 
-    // FUN_06284390 (.text:06284390..0628447f, cdecl).
-    // Very strange, but retail: the radius is kept in the UseHull argument's own stack slot
-    // (param_3) and the hull flag in the low byte of the Object argument's slot (param_1).
-    // UseHullSlot is that whole argument dword (only its low byte is the bool). A path that
-    // writes neither -- GetBodyRadius without a body or for a phantom body, an unknown mode --
-    // keeps the argument bits: the radius is UseHullSlot read as a float (GetRadiusR pushes 1,
-    // i.e. 1.4e-45f), the flag the Object pointer's low byte. Reproduced; on the recursive
-    // calls those bits are an object address, so their value differs from retail's.
-    float PhySys_GetRadius(CObject const* Object, bool bIncludeChildren, uint32_t UseHullSlot, Vector& OutCenter)
+    float PhySys_GetRadius(const CObject* Object, bool bIncludeChildren, bool bUseHull,
+                          Vector& OutCenter)
     {
-        float Radius;                                       // param_3
-        memcpy(&Radius, &UseHullSlot, sizeof(Radius));
-        uint32_t ObjectSlot = (uint32_t)(uintptr_t)Object; // param_1, its low byte the flag
+        float Radius = 0.0f;
+        bool bUseChildHull = false;
+        if (Object->BodyPtr == nullptr)
+        {
+            if (Object->EngineInstanceId != -1)
+                return Object->get_physical_radius_r(OutCenter);
+            OutCenter = Object->get_position();
+            return Radius;
+        }
+
         switch (Object->PhysicsControlMode)
         {
         case 0:
-            // .text:06284406..0628441e: with phantoms attached the body radius, else the core's
-            // (FUN_06345ea0: core +0x04).
-            if (!Object->Phantoms.empty())
-            {
-                PhySys_GetBodyRadius(Object, &Radius);
-                ObjectSlot = (ObjectSlot & ~0xffu) | 1u;    // 0628441e
-            }
-            else
-            {
-                // .text:0628440e -> 062843f3..062843ff: FUN_06345ea0 on the body, FSTP float.
-                Radius = Object->BodyPtr->get_upper_limit_radius();
-                ObjectSlot &= ~0xffu;
-            }
+            bUseChildHull = !Object->Phantoms.empty();
+            Radius = bUseChildHull ? PhySys_GetBodyRadius(Object)
+                                  : Object->BodyPtr->get_upper_limit_radius();
             break;
         case 1:
-            // .text:062843ef..06284404 (the same CALL 06345ea0 at 062843f6); else 062843e0.
             if (bIncludeChildren)
                 Radius = Object->BodyPtr->get_upper_limit_radius();
-            else
-                Radius = 0.0f;
-            ObjectSlot &= ~0xffu;
             break;
         case 2:
-            // .text:062843d1..062843ed
-            if ((uint8_t)UseHullSlot != 0)
+            if (bUseHull)
             {
-                PhySys_GetBodyRadius(Object, &Radius);
-                ObjectSlot = (ObjectSlot & ~0xffu) | 1u;
-            }
-            else
-            {
-                Radius = 0.0f;                              // 062843e0
-                ObjectSlot &= ~0xffu;                       // 062843e8
+                Radius = PhySys_GetBodyRadius(Object);
+                bUseChildHull = true;
             }
             break;
         default:
-            // .text:062843ab..062843cf: neither slot is written.
             FDUMP(0x100001, "%s(%d) : *** ERROR: %s", kPhySysSource, 0xc8,
                   "PhySys::GetRadiusR(): Unknown anim_technique!");
             break;
         }
 
-        // .text:06284423..0628444a
         OutCenter = PhySys::GetCenterOfMass(Object);
 
-        // .text:0628444b..0628447a: with children or the flag byte, the farthest child sphere
-        // wins when it is strictly larger (TEST AH,0x41 + JZ); the whole param_1 dword is
-        // pushed as the callee's UseHull argument (06284455).
-        if (bIncludeChildren || (uint8_t)ObjectSlot != 0)
+        if ((bIncludeChildren || bUseChildHull) && Object->EngineInstanceId != -1)
         {
-            float const ChildRadius = PhySys_GetChildrenRadius(OutCenter, Object, Object->EngineInstanceId,
-                                                               bIncludeChildren, ObjectSlot);
+            const float ChildRadius = PhySys_GetChildrenRadius(
+                OutCenter, Object, Object->EngineInstanceId, bIncludeChildren, bUseChildHull);
             if (ChildRadius > Radius)
                 return ChildRadius;
         }
         return Radius;
     }
 
-    // FUN_06284480 (.text:06284480..0628456b, cdecl): the largest
-    // `child radius + distance(child centre, Center)` over Instance's children; instances of
-    // Owner itself are descended into.
-    float PhySys_GetChildrenRadius(Vector const& Center, CObject const* Owner, long Instance,
-                                   bool bIncludeChildren, uint32_t UseHullSlot)
+    // FUN_06284480: largest child radius plus distance from the parent centre.
+    float PhySys_GetChildrenRadius(const Vector& Center, const CObject* Owner, long Instance,
+                                   bool bIncludeChildren, bool bUseHull)
     {
         float Max = 0.0f;
         for (long Child = PhySys_RelatedInstance(Instance, 1, -1); Child != -1;
              Child = PhySys_RelatedInstance(Instance, 1, Child))
         {
-            CObject const* const ChildObject = PhySys_InstanceObject(Child);
+            const CObject* ChildObject = PhySys_InstanceObject(Child);
             double Candidate;
-            if (ChildObject == Owner)
+            if (ChildObject == nullptr || ChildObject == Owner)
             {
-                // .text:06284519..06284527
-                Candidate = PhySys_GetChildrenRadius(Center, Owner, Child, bIncludeChildren, UseHullSlot);
+                Candidate = PhySys_GetChildrenRadius(
+                    Center, Owner, Child, bIncludeChildren, bUseHull);
             }
             else
             {
-                // .text:062844d5..06284515: radius + |ChildCenter - Center|, the squares summed
-                // z, x, then y, all on the x87 stack.
                 Vector ChildCenter;
-                float const ChildRadius = PhySys_GetRadius(ChildObject, bIncludeChildren, UseHullSlot, ChildCenter);
-                double const Dx = (double)(ChildCenter.x) - Center.x;
-                double const Dy = (double)(ChildCenter.y) - Center.y;
-                double const Dz = (double)(ChildCenter.z) - Center.z;
+                const float ChildRadius = PhySys_GetRadius(
+                    ChildObject, bIncludeChildren, bUseHull, ChildCenter);
+                const double Dx = static_cast<double>(ChildCenter.x) - Center.x;
+                const double Dy = static_cast<double>(ChildCenter.y) - Center.y;
+                const double Dz = static_cast<double>(ChildCenter.z) - Center.z;
                 Candidate = ChildRadius + sqrt((Dz * Dz + Dx * Dx) + Dy * Dy);
             }
 
-            // .text:0628452a..0628453b: TEST AH,0x41 + JNZ keeps Max unless strictly greater.
             if (Candidate > Max)
-                Max = (float)(Candidate);
+                Max = static_cast<float>(Candidate);
         }
         return Max;
     }
 }
 
-// .text:06284370..06284389: FUN_06284390(Object, bIncludeChildren, true, OutCenter).
 float __cdecl PhySys::GetRadiusR(CObject const* Object, bool bIncludeChildren, Vector& OutCenter)
 {
-    return PhySys_GetRadius(Object, bIncludeChildren, 1u, OutCenter);   // 0628437d PUSH 0x1
+    return PhySys_GetRadius(Object, bIncludeChildren, true, OutCenter);
 }
 
 // ============================================================================
