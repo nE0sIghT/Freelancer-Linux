@@ -103,7 +103,12 @@ static_assert(offsetof(FAnimationObject, Playbacks) == (sizeof(void*) == 4 ? 0x1
 static_assert(offsetof(FAnimationObject, Channels) == (sizeof(void*) == 4 ? 0x28 : 0x40), "Animation.Channels");
 static_assert(offsetof(FAnimationObject, Controller) == (sizeof(void*) == 4 ? 0x50 : 0x70), "Animation.Controller");
 static_assert(offsetof(FAnimationObject, Inner) == (sizeof(void*) == 4 ? 0x54 : 0x78), "Animation.Inner");
+#if defined(__linux__)
+static_assert(offsetof(FAnimationObject, Mounted) == (sizeof(void*) == 4 ? 0x60 : 0x90));
+static_assert(sizeof(FAnimationObject) == (sizeof(void*) == 4 ? 0x68 : 0xA0));
+#else
 static_assert(sizeof(FAnimationObject) == (sizeof(void*) == 4 ? 0x60 : 0x90), "Animation object size");
+#endif
 static_assert(offsetof(FChannelArchetypeObject, RefCount) == (sizeof(void*) == 4 ? 0x1C : 0x38), "ChannelArchetype.RefCount");
 static_assert(offsetof(FChannelArchetypeObject, FrameCount) == (sizeof(void*) == 4 ? 0x04 : 0x08), "ChannelArchetype.FrameCount");
 static_assert(offsetof(FChannelArchetypeObject, Duration) == (sizeof(void*) == 4 ? 0x18 : 0x30), "ChannelArchetype.Duration");
@@ -467,6 +472,9 @@ static const FInnerIidEntry G_AnimationInnerIids[] = {
     {Iids::Channel, FL_FACET_OFFSET(0x08, FAnimationObject, FAnimationChannelFacet)},
     {Iids::RootData, FL_FACET_OFFSET(0x0C, FAnimationObject, IRootData)},
     {Iids::AggregateComponent, FL_FACET_OFFSET(0x04, FAnimationObject, IAggregateComponent)},
+#if defined(__linux__)
+    {Iids::MountedAnimation, offsetof(FAnimationObject, Mounted)},
+#endif
     {nullptr, 0},
 };
 
@@ -608,8 +616,6 @@ static void ClonePlaybackTypedChannels(FAnimPlayback* Playback, FAnimNameEntry* 
 static unsigned long PlaybackFilterTyped(FAnimPlayback* Playback, IChannel* Filter);
 static unsigned long PlaybackHasTyped(FAnimPlayback* Playback, void* Object);
 static unsigned long PlaybackTouchMappedTyped(FAnimPlayback* Playback, void* ArgA, void* ArgB);
-static void BindPlaybackTracks(FAnimPlayback* Playback, FEngineInstance* Root, void* ArgD,
-                               void* ArgE);
 static void PlaybackStopTyped(FAnimPlayback* Playback);
 static void PlaybackApplyTyped(FAnimPlayback* Playback);
 static unsigned long PlaybackEvalTyped(FAnimPlayback* Playback, unsigned long Flags, float Start,
@@ -619,9 +625,6 @@ static unsigned long PlaybackEvalStoredTyped(FAnimPlayback* Playback);
 static FTypedChannel* PlaybackFindTypedByHeader(FAnimPlayback* Playback, const FAnimBindOut* Header);
 static void PlaybackSetTypedTime(FAnimPlayback* Playback, float Time);
 static float PlaybackStoredDuration(FAnimPlayback* Playback);
-static unsigned long DACOM_API AnimationPlayScript(FAnimationObject* This, FAnimScript* Script,
-                                                  FEngineInstance* Root, const char* Name,
-                                                  void* ArgD, void* ArgE);
 static unsigned long DACOM_API AnimationEvalPlayback(FAnimationObject* This, unsigned long PlaybackId,
                                                     unsigned long Flags, float Time, float Scale,
                                                     void* UnusedA, void* UnusedB, void* UnusedC,
@@ -4367,10 +4370,10 @@ static unsigned char BindTrackTarget(FAnimBindOut* Out, FEngineInstance* Root, F
 }
 
 // FUN_066124e0 thiscall RET 0xC (Root, ArgD, ArgE), 066124e0..d6. record +4 = Root
-static void BindPlaybackTracks(FAnimPlayback* Playback, FEngineInstance* Root, void* ArgD,
-                               void* ArgE)
+static void BindPlaybackTracks(FAnimPlayback* Playback, FEngineInstance* Target,
+                               FEngineInstance* MixerRoot, void* ArgD, void* ArgE)
 {
-    Playback->Root = Root;
+    Playback->Root = MixerRoot;
     Playback->LongestTyped = nullptr;
     float BestDuration = -1.0f;
     if (Playback->Typed.empty())
@@ -4387,12 +4390,12 @@ static void BindPlaybackTracks(FAnimPlayback* Playback, FEngineInstance* Root, v
         Bind.Typed = nullptr;
         Bind.Instance = (FEngineInstance*)((ptrdiff_t)-1);
         unsigned char bAlready = 0;
-        unsigned char bBound = BindTrackTarget(&Bind, Root, Track, ArgD, ArgE, &bAlready);
+        unsigned char bBound = BindTrackTarget(&Bind, Target, Track, ArgD, ArgE, &bAlready);
         if (bBound != 0)
         {
             FTypedChannel* Typed = *Cursor;
             bBound = (unsigned char)(
-                Typed->BindMap(&Bind, Root));
+                Typed->BindMap(&Bind, MixerRoot));
         }
         if (bBound != 0)
         {
@@ -4716,9 +4719,9 @@ static void LoadAnimScriptMaps(FAnimNameEntry* Entry, const char* Name, void* Fi
 }
 
 // LAB_06614920 / IAnimation2+9 RET 0x18 (Script, Root, Name, ArgD, ArgE), 06614920..06614a4b.
-static unsigned long DACOM_API AnimationPlayScript(FAnimationObject* This, FAnimScript* Script,
-                                                  FEngineInstance* Root, const char* Name,
-                                                  void* ArgD, void* ArgE)
+static unsigned long AnimationPlayScript(FAnimationObject* This, FAnimScript* Script,
+                                         FEngineInstance* Target, FEngineInstance* MixerRoot,
+                                         const char* Name, void* ArgD, void* ArgE)
 {
     if (!IsValidAnimScript(Script))
         return 0xFFFFFFFF;
@@ -4732,7 +4735,7 @@ static unsigned long DACOM_API AnimationPlayScript(FAnimationObject* This, FAnim
     Record.Script = nullptr;
     ClonePlaybackTypedChannels(&Record, Entry);
     Record.Script = Script;
-    BindPlaybackTracks(&Record, Root, ArgD, ArgE);
+    BindPlaybackTracks(&Record, Target, MixerRoot, ArgD, ArgE);
     std::vector<FTypedChannel*>::iterator Cursor = Record.Typed.begin();
     while (Cursor != Record.Typed.end())
     {
@@ -7387,6 +7390,9 @@ GENRESULT DACOM_API AnimationFactoryCreateInstance(FDacomFactory* This, AGGDESC*
     // Inner unknown {table 0662946c (installed by the placement new above), 1, object}.
     Object->Inner.RefCount = 1;
     Object->Inner.Object = Object;
+#if defined(__linux__)
+    Object->Mounted.Object = Object;
+#endif
 
     auto* Agg = reinterpret_cast<FEngineComponentDesc*>(Desc);
     IDAComponent* const InnerUnknown = &Object->Inner;
@@ -7798,9 +7804,37 @@ GENRESULT DACOM_API FAnimationObject::FindScriptName(void* Callback, void* Scrip
 unsigned long DACOM_API FAnimationObject::PlayScript(void* Script, void* Root, const char* Name,
                                                       void* ArgD, void* ArgE)
 {
-    return AnimationPlayScript(this, (FAnimScript*)Script,
-                                 (FEngineInstance*)Root, Name, ArgD, ArgE);
+    auto* Instance = static_cast<FEngineInstance*>(Root);
+    return AnimationPlayScript(this, static_cast<FAnimScript*>(Script), Instance, Instance,
+                               Name, ArgD, ArgE);
 }
+#if defined(__linux__)
+GENRESULT DACOM_API FMountedAnimationFacet::QueryInterface(const char* Iid, void** Out)
+{
+    return AnimationQueryInterface(Object, Iid, Out);
+}
+
+unsigned long DACOM_API FMountedAnimationFacet::AddRef()
+{
+    return AnimationAddRef(Object);
+}
+
+unsigned long DACOM_API FMountedAnimationFacet::Release()
+{
+    return AnimationRelease(Object);
+}
+
+unsigned long DACOM_API FMountedAnimationFacet::PlayMountedScript(void* Script, void* Instance,
+                                                                 const char* Name)
+{
+    auto* Target = static_cast<FEngineInstance*>(Instance);
+    auto* MixerRoot = EngineGetInstanceRoot(G_AnimEngine, Target);
+    if (MixerRoot == G_InvalidInstance)
+        return 0xFFFFFFFF;
+    return AnimationPlayScript(Object, static_cast<FAnimScript*>(Script), Target, MixerRoot,
+                               Name, nullptr, nullptr);
+}
+#endif
 GENRESULT DACOM_API FAnimationObject::DestroyScript(void* Script)
 {
     return AnimationDestroyScript(this, (unsigned long)((size_t)Script));

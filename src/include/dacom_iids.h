@@ -127,4 +127,7 @@ namespace Iids
     // only (render/IRPTextureAniso.h). RP9.dll and the Windows baseline do not answer it;
     // a failed QueryInterface means "no live knob, the [RenderPipeline] ini value stands".
     static const char RPTextureAniso[] = "RP8_IRPTextureAniso";
+
+    // Linux extension for scripts bound to a mounted instance and ticked by its root.
+    static const char MountedAnimation[] = "EngBase_IMountedAnimation";
 }

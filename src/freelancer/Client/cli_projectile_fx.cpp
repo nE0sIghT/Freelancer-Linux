@@ -33,6 +33,7 @@
 
 #include "DALib.h"
 #include "dacom.h"
+#include "dacom_iids.h"
 #include "common_archetype.h"
 #include "common_csys.h"
 #include "common_iface.h"
@@ -2065,6 +2066,32 @@ namespace
     // DAT_00675448, seeded by the static initializer LAB_0052d550 (0x0052d55e).
     unsigned const G_MultiSparks02Id = CreateID("multi_sparks02");
 
+    unsigned long PlayWeaponAnimation(CELauncher* Launch, Archetype::Launcher const* Arch,
+                                      char const* Name)
+    {
+        auto* Instance = reinterpret_cast<void*>(Launch->GetRootIndex());
+        void* Script = Arch->get_script_handle();
+#if defined(__linux__)
+        IMountedAnimation* Mounted = nullptr;
+        if (ui_improvements::enabled<ui_improvements::WeaponAnimations>() &&
+            DALib::Anim->QueryInterface(Iids::MountedAnimation,
+                                        reinterpret_cast<void**>(&Mounted)) == GR_OK)
+        {
+            if (Name[0] == '_' && Launch->Owner != nullptr)
+            {
+                const auto* Hull = Launch->Owner;
+                Instance = reinterpret_cast<void*>(Hull->EngineInstanceId);
+                Script = Hull->get_archetype()->get_script_handle();
+                ++Name;
+            }
+            const auto Playback = Mounted->PlayMountedScript(Script, Instance, Name);
+            Mounted->Release();
+            return Playback;
+        }
+#endif
+        return DALib::Anim->PlayScript(Script, Instance, Name, nullptr, nullptr);
+    }
+
     // FUN_0052c830 (thiscall, RET 8) after the object's allocation; the port's default
     // constructor has already zeroed +0x10..+0x3c and set +0x10 to -1 (0x0052c863..0x0052c88c).
     void CliLauncherFxBaseFill(FCliLauncherFx* Wrapper, CEquip* Equip, void* Host)
@@ -2080,12 +2107,8 @@ namespace
             static_cast<Archetype::Launcher const*>(Launch->EquipArch());
         char const* const UseAnimation = LaunchArch->UseAnimation.Value;
         if (UseAnimation[0] != '\0')
-        {
-            long const RootIndex = Launch->GetRootIndex();
-            Wrapper->AnimJointIndex.Value = static_cast<int>(DALib::Anim->PlayScript(
-                LaunchArch->get_script_handle(), reinterpret_cast<void*>(RootIndex),
-                UseAnimation, nullptr, nullptr));
-        }
+            Wrapper->AnimJointIndex.Value = static_cast<int>(
+                PlayWeaponAnimation(Launch, LaunchArch, UseAnimation));
 
         // 0x0052c8cb..0x0052c91d: the launcher companion's dry_fire_sound (+0x80); non-empty ->
         // FUN_0042ae40 into +0x14, Acquired (slot 3, +0x0c) when found. Retail's companion

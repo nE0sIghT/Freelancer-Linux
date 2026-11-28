@@ -195,12 +195,16 @@ information, mission object cards, reputation percentages, copy and paste,
 full pilot names, group exclusions when targeting the closest enemy, the
 “No faction” caption, improved music and ambience previews, muzzle flashes on
 every barrel, group and trade-request cursor colors, multi-barrel firing
-sounds, or light sources mounted on the player ship.
+sounds, light sources mounted on the player ship, or mounted weapon animations.
 Each option starts off and is saved when you select **Play**. Subsequent
 launches with `--no-launcher` use the saved options.
 
 These features are adapted from [FLSharp by BC46](https://github.com/BC46/FLSharp).
 The project uses the MIT license. See the notices in `third_party/flsharp`.
+
+Mounted weapon animations play the weapon's `use_animation` on its own model.
+A name beginning with `_` selects an animation from the ship model and omits
+that prefix when looking up the clip.
 
 ### Navigation and maneuver-panel fixes
 

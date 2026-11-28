@@ -276,6 +276,15 @@ struct IAnimation2 : IDAComponent
 
 using IAnimation = IAnimation2;
 
+#if defined(__linux__)
+struct IMountedAnimation : IDAComponent
+{
+    // Resolve tracks under Instance. Use its owning root as the mixer key.
+    virtual unsigned long DACOM_API PlayMountedScript(void* Script, void* Instance,
+                                                      const char* Name) = 0;
+};
+#endif
+
 // Owner callbacks receive samples, channel key, bind descriptor and time.
 struct IChannelOwner
 {

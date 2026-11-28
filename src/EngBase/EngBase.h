@@ -697,6 +697,18 @@ struct FAnimationChannelFacet : IChannel
     GENRESULT DACOM_API GetMapped(unsigned long Key, unsigned char* Out) override;
 };
 
+#if defined(__linux__)
+struct FMountedAnimationFacet : IMountedAnimation
+{
+    FAnimationObject* Object;
+    GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override;
+    unsigned long DACOM_API AddRef() override;
+    unsigned long DACOM_API Release() override;
+    unsigned long DACOM_API PlayMountedScript(void* Script, void* Instance,
+                                              const char* Name) override;
+};
+#endif
+
 struct FAnimationObject : FAnimation2Facet, IAggregateComponent, FAnimationChannelFacet, IRootData
 {
     // Retail +0x10: the next playback id. FUN_06616c10 seeds it with 0xED (06616d32);
@@ -717,6 +729,9 @@ struct FAnimationObject : FAnimation2Facet, IAggregateComponent, FAnimationChann
     unsigned char Pad40[0x10];
     IDAComponent* Controller;    // +0x50: desc +8 (the aggregating outer) or &Inner
     FAnimationInner Inner;       // +0x54
+#if defined(__linux__)
+    FMountedAnimationFacet Mounted;
+#endif
 
     GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override;
     unsigned long DACOM_API AddRef() override;

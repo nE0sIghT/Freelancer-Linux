@@ -72,7 +72,8 @@ are pinned independently. See also the
 | Player ship and tradelane ring lights | [f58ed01][fsf58], `player_lights.cpp` and `trade_lane_lights.cpp` | Optional player ship ownership check in `FCliLightEquipFx::Activate`. `TradeLaneSolarLaneSwitch` restores existing lane equipment lights after disruption. |
 | Save fixes, hidden sub-target hotkeys and trade button | [f58ed01][fsf58], `save_crash.cpp`. [607fb19][fs607], `sub_target.cpp` and `target_trade.cpp`. | The native save parser/browser handle missing ship archetypes. The target HUD respects sub-target visibility and draws the trade button once. |
 | Equipment infocards | [607fb19][fs607], `equip_stats.cpp` | `NnInventory::RefreshItemList` derives the infocard from the settled selection. |
-| Weapon animation, shield capacity display and light cap | [f58ed01][fsf58], `weapon_anim.cpp`, `shield_capacity.cpp` and `light_limit.cpp` | Launcher FX and EngBase are the weapon animation consumers. The inventory and RP8 are the relevant display and lighting consumers. These upstream changes have no native launcher options. |
+| Mounted weapon animations | [f58ed01][fsf58], `weapon_anim.cpp` | Optional launcher FX opens `use_animation` on the mounted model, or on the ship for a name prefixed by `_`. EngBase resolves tracks on the selected instance and ticks them with the owning root. |
+| Shield capacity display and light cap | [f58ed01][fsf58], `shield_capacity.cpp` and `light_limit.cpp` | The inventory and RP8 are the relevant display and lighting consumers. These upstream changes have no native launcher options. |
 | Other Windows patch hooks | [f58ed01][fsf58] | The native client owns input, resolution selection and multiplayer transport. Synchronization, server filtering, UI animation and Windows-specific crash patches require separate behavior evidence before adaptation. |
 
 [hd]: https://github.com/FLHDE/freelancer-hd-edition/tree/45145d95bf1c675772373e510e1d535eedfdee37
