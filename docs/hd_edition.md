@@ -12,6 +12,7 @@ native engine source.
 | Anti-aliasing | Launcher MSAA selector; requested samples are clamped to color/depth support, with a fallback to no MSAA. |
 | Anisotropic filtering | Launcher AF selector; device limits are respected across material changes and display resets. |
 | Presentation | Launcher VSync and FPS-limit controls; explicit DXVK configuration takes precedence. |
+| Draw distance | **Draw distance…** in the launcher controls small objects and particle or beam detail independently. |
 | Postprocessing | Off, CAS sharpening or an adapted HD Edition shader preset through vkBasalt. |
 | Widescreen | Aspect-aware cameras/HUD and live resolution changes. Individual scene assets can have their own aspect-ratio limits. |
 | HD assets | Optional interiors, character models, icons/HUD backgrounds, draw-distance data, music, movies and English text revision. |
@@ -20,6 +21,20 @@ native engine source.
 These are selected enhancements, not the complete Windows HD Edition bundle.
 Each component retains its own license and attribution; upstream credits do not
 imply permission to redistribute every asset or plugin.
+
+## Draw distance
+
+Choose **Draw distance…** to increase either distance up to 200%. The default
+uses the original ranges. Small object distance expands the camera's draw
+list within the current view distance, including fog limits. The particle
+and beam setting scales the distance at which effects qualify for detail.
+The in-game detail slider, camera far plane and asteroid simulation keep
+their existing behavior. The launcher saves these options when you select
+**Play**.
+
+These controls are inspired by `lod_scale` and `pbubble_scale` in
+[flplusplus by Callum McGing and contributors](https://github.com/TheStarport/flplusplus/tree/e7a859301978e40fb915ac1d08384d437868e177).
+See the BSD license in `third_party/flplusplus`.
 
 ## Native postprocessing runtime
 

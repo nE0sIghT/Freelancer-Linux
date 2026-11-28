@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "space_scene_obj_draw.h"
+#include "render_distance_options.h"
 
 #include "alchemy.h"
 #include "beam_effect.h"
@@ -2517,6 +2518,10 @@ void SpaceObjDrawPass(FSpaceCamera* Cam, unsigned LayerFlags, unsigned Param2)
         {
             Geometry::Sphere Query;
             Query.Radius = kObjDbFillRange;
+            const float expandedRange = kObjDbFillRange *
+                render_distance_options::scale<render_distance_options::SmallObjects>();
+            if (Far > kObjDbFillRange)
+                Query.Radius = expandedRange < Far ? expandedRange : Far;
             float const* const CamPos = Camera->GetPosition();
             Query.Center.x = CamPos[0];
             Query.Center.y = CamPos[1];
@@ -2524,8 +2529,15 @@ void SpaceObjDrawPass(FSpaceCamera* Cam, unsigned LayerFlags, unsigned Param2)
             FSpatialQueryResult Result; // retail: [ESP+0x28], inside the 0x2020-byte frame
             Result.Capacity = 0x800;
             Result.Count = 0;
-            // 0x0051c485..0x0051c48f: JBE on Fill's result, then on the hit count.
-            if (SpatialFill(Bucket, &Query, &Result) != 0 && Result.Count != 0)
+            int hitCount = SpatialFill(Bucket, &Query, &Result);
+            if (Query.Radius > kObjDbFillRange && Result.Count == Result.Capacity)
+            {
+                // A saturated broad query could omit nearby objects. Restore the default query.
+                Query.Radius = kObjDbFillRange;
+                Result.Count = 0;
+                hitCount = SpatialFill(Bucket, &Query, &Result);
+            }
+            if (hitCount != 0 && Result.Count != 0)
             {
                 for (unsigned Index = 0; Index < Result.Count; ++Index)
                 {

@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "particle_effect.h"
+#include "render_distance_options.h"
 
 #include "alchemy_float_forward.h"
 
@@ -500,7 +501,8 @@ unsigned char FParticleEffect::UpdateVisibility(float Dt, FSpaceCamera* Cam)
         (static_cast<double>(TypeInfo->PbubbleFar) - TypeInfo->PbubbleNear) *
             (1.0 - static_cast<double>(GetPerfGenericEffectPerf())) +
         TypeInfo->PbubbleNear;
-    if (!(Threshold > NearDistance))
+    const float distanceScale = render_distance_options::scale<render_distance_options::Effects>();
+    if (!(Threshold * distanceScale > NearDistance))
         return static_cast<unsigned char>(This->Flags7C & 1u);
 
     // 0x004f8960..0x004f899f: ALCHEMY_LOD (option 0x40) -> FUN_0042dcd0 fills +0x80; a false

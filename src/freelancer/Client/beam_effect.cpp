@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "beam_effect.h"
+#include "render_distance_options.h"
 
 #include "effect_base.h"
 #include "effect_type_info.h"
@@ -308,7 +309,8 @@ unsigned char FBeamEffect::UpdateVisibility(float Dt, FSpaceCamera* Cam)
     float const Threshold = (TypeInfo->PbubbleFar - TypeInfo->PbubbleNear) *
                                 static_cast<float>(1.0 - static_cast<double>(Perf)) +
                             TypeInfo->PbubbleNear;
-    if (!(Threshold > NearDistance))
+    const float distanceScale = render_distance_options::scale<render_distance_options::Effects>();
+    if (!(Threshold * distanceScale > NearDistance))
         return static_cast<unsigned char>(This->Flags70 & 1u);
 
     // 0x004f9a56 / 0x004f9a79: the two side planes (camera +0x80/+0x88 and +0x90/+0x94).

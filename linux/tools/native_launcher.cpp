@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include "display_modes.h"
 #include "ui_improvements.h"
+#include "render_distance_options.h"
 #include <unistd.h>
 #include <signal.h>
 #include <cerrno>
@@ -470,6 +471,41 @@ void select_flsharp(GtkButton*, gpointer opaque) {
     }
     gtk_widget_destroy(dialog);
 }
+void select_draw_distance(GtkButton*, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    auto* dialog = gtk_dialog_new_with_buttons("Draw distance", GTK_WINDOW(app.window),
+        GTK_DIALOG_MODAL, "Cancel", GTK_RESPONSE_CANCEL, "Apply", GTK_RESPONSE_ACCEPT, nullptr);
+    auto* panel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_container_set_border_width(GTK_CONTAINER(panel), 12);
+    gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(dialog))), panel);
+    add_project_link(panel, "https://github.com/TheStarport/flplusplus", "flplusplus",
+                     "by Callum McGing and contributors");
+
+    GtkWidget* selectors[render_distance_options::SettingCount];
+    for (int i = 0; i < render_distance_options::SettingCount; ++i) {
+        const auto& option = render_distance_options::options[i];
+        const char* overrideValue = std::getenv(option.environment);
+        const auto saved = app.get(option.key, "100");
+        auto* combo = gtk_combo_box_text_new();
+        for (const auto& choice : render_distance_options::choices)
+            gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(combo), choice.id, choice.label);
+        gtk_combo_box_set_active_id(GTK_COMBO_BOX(combo),
+            render_distance_options::choice(overrideValue ? overrideValue : saved.c_str()).id);
+        gtk_widget_set_sensitive(combo, overrideValue == nullptr);
+        if (overrideValue) gtk_widget_set_tooltip_text(combo, option.environment);
+        row(panel, option.label, combo);
+        selectors[i] = combo;
+    }
+    gtk_widget_show_all(dialog);
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        for (int i = 0; i < render_distance_options::SettingCount; ++i) {
+            if (gtk_widget_get_sensitive(selectors[i]))
+                app.set(render_distance_options::options[i].key,
+                    gtk_combo_box_get_active_id(GTK_COMBO_BOX(selectors[i])));
+        }
+    }
+    gtk_widget_destroy(dialog);
+}
 std::filesystem::path shader_root() {
     return std::filesystem::absolute(std::filesystem::path(g_get_user_data_dir()) /
         "freelancer/graphics/hd-45145d95");
@@ -631,6 +667,8 @@ int play_saved(Launcher& app) {
         setenv("FREELANCER_ANISOTROPY", saved_anisotropy(app).c_str(), 1);
     for (const auto& option : ui_improvements::options)
         setenv(option.environment, app.get(option.key, "0").c_str(), 0);
+    for (const auto& option : render_distance_options::options)
+        setenv(option.environment, app.get(option.key, "100").c_str(), 0);
     configure_presentation(app);
     if (!configure_postprocessing(app)) return 1;
     g_key_file_free(app.config);
@@ -819,8 +857,13 @@ int main(int argc, char** argv) {
         gtk_box_pack_start(GTK_BOX(box), app.packsButton, FALSE, FALSE, 0);
         g_signal_connect(app.packsButton, "clicked", G_CALLBACK(select_packs), &app);
     }
+    auto* enhancements = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_box_pack_start(GTK_BOX(box), enhancements, FALSE, FALSE, 0);
+    auto* drawDistance = gtk_button_new_with_label("Draw distance…");
+    gtk_box_pack_start(GTK_BOX(enhancements), drawDistance, TRUE, TRUE, 0);
+    g_signal_connect(drawDistance, "clicked", G_CALLBACK(select_draw_distance), &app);
     auto* flsharp = gtk_button_new_with_label("FLSharp…");
-    gtk_box_pack_start(GTK_BOX(box), flsharp, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(enhancements), flsharp, TRUE, TRUE, 0);
     g_signal_connect(flsharp, "clicked", G_CALLBACK(select_flsharp), &app);
     auto* buttons = gtk_button_box_new(GTK_ORIENTATION_HORIZONTAL);
     gtk_button_box_set_layout(GTK_BUTTON_BOX(buttons), GTK_BUTTONBOX_END);
