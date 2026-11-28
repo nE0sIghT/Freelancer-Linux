@@ -347,7 +347,7 @@ namespace
                 swprintf(Text, 0x100, Format, (VersionWord >> 8) & 0xffu, VersionWord & 0xffu);
 #ifdef __linux__
             if (Length >= 0 && Length < 0x100)
-                swprintf(Text + Length, 0x100 - Length, L" | Linux 0.9 (%u-bit)",
+                swprintf(Text + Length, 0x100 - Length, L" | Linux 0.10 (%u-bit)",
                          static_cast<unsigned>(sizeof(void*) * 8));
 #else
             (void)Length;

@@ -70,8 +70,8 @@ jobs:
           compression-level: 0
 
   preview:
-    name: Publish v0.9 preview
-    if: github.ref == 'refs/tags/v0.9'
+    name: Publish v0.10 preview
+    if: github.ref == 'refs/tags/v0.10'
     needs: appimage
     runs-on: ubuntu-24.04
     permissions:
