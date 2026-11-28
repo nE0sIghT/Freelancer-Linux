@@ -389,7 +389,7 @@ HANDLE FindFirstFileA(const char* lpFileName, WIN32_FIND_DATAA* lpFindFileData) 
   size_t slash = in.find_last_of('/');
   std::string dir_part = (slash == std::string::npos) ? std::string(".") : in.substr(0, slash);
   std::string pat_part = (slash == std::string::npos) ? in : in.substr(slash + 1);
-  if (pat_part.empty()) pat_part = "*";
+  if (pat_part.empty() || pat_part == "*.*") pat_part = "*";
 
   auto dir_path = resolve_input_path(dir_part.c_str(), false);
   std::error_code ec;

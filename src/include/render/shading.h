@@ -341,7 +341,7 @@ class IImaData : public IDAComponent
 {
 public:
     virtual FMaKeyBlock* DACOM_API KeyBlock() = 0;
-    virtual void DACOM_API CrcOut(unsigned long* Out) = 0;
+    virtual void DACOM_API CrcOut(std::uint32_t* Out) = 0;
 };
 
 class IImaInstance : public IDAComponent
@@ -479,7 +479,7 @@ struct IMaterialBatcher2 : IDAComponent
 struct FMaterialAnimationQuery
 {
     const char* Name;
-    unsigned long Crc;
+    std::uint32_t Crc;
 };
 
 struct IMatAnimLibrary : IDAComponent
@@ -490,7 +490,8 @@ struct IMatAnimLibrary : IDAComponent
     // from the library map, then release all group references and the group.
     virtual GENRESULT DACOM_API UnloadAnimationGroup(void* Arg) = 0;
     // +0x14 LAB_06ec7190 RET 0xC: FMaterialAnimationQuery CRC -> IMAInstance.
-    virtual GENRESULT DACOM_API CreateAnimationInstance(int Unused, void* Query, IImaInstance** OutInstance) = 0;
+    virtual GENRESULT DACOM_API CreateAnimationInstance(int Unused, const FMaterialAnimationQuery* Query,
+                                                        IImaInstance** OutInstance) = 0;
     // +0x18 LAB_06ec7430 RET 8: Filter==-1 ticks every linked instance.
     virtual GENRESULT DACOM_API TickAnimationInstances(int Filter, float Dt) = 0;
 };

@@ -21,9 +21,9 @@ public:
     unsigned long DACOM_API Release() override;
 
     FMaKeyBlock* DACOM_API KeyBlock() override;
-    void DACOM_API CrcOut(unsigned long* Out) override;
+    void DACOM_API CrcOut(std::uint32_t* Out) override;
 
-    unsigned long NameCrc; // +4
+    std::uint32_t NameCrc; // +4
     FMaKeyBlock Keys;      // +8
     unsigned long RefCount; // +18
 };
@@ -94,7 +94,7 @@ public:
 
 struct FCrcAnimSlot
 {
-    unsigned long Crc;
+    std::uint32_t Crc;
     FImaData* Data;
 };
 
@@ -109,7 +109,8 @@ public:
     unsigned long DACOM_API Release() override;
     void* DACOM_API LoadAnimationGroup(void* FileSystem) override;
     GENRESULT DACOM_API UnloadAnimationGroup(void* Arg) override;
-    GENRESULT DACOM_API CreateAnimationInstance(int Unused, void* Query, IImaInstance** OutInstance) override;
+    GENRESULT DACOM_API CreateAnimationInstance(int Unused, const FMaterialAnimationQuery* Query,
+                                                IImaInstance** OutInstance) override;
     GENRESULT DACOM_API TickAnimationInstances(int Filter, float Dt) override;
 
     FMatAnimAggregate Aggregate; // +4
@@ -118,6 +119,6 @@ public:
     FMaterialAnimationController Controller; // retail non-delegating unknown @ +0x20
     std::vector<FCrcAnimSlot> CrcMap;
 
-    FImaData* FindData(unsigned long Crc) const;
-    void StoreData(unsigned long Crc, FImaData* Data);
+    FImaData* FindData(std::uint32_t Crc) const;
+    void StoreData(std::uint32_t Crc, FImaData* Data);
 };

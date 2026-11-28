@@ -2284,7 +2284,8 @@ GENRESULT DACOM_API FMaterialImpl::ApplyVerify(void* Context, void* Extra)
         } AnimLib;
         if (Pipeline_->QueryInterface(Iids::MatAnimLibrary, (void**)&AnimLib.Object) >= 0)
         {
-            FMaterialAnimationQuery Query{InstanceName_, DACOM_CRC::GetCRC32(InstanceName_)};
+            const FMaterialAnimationQuery Query{InstanceName_,
+                static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(InstanceName_))};
             if (MatAnim_ != nullptr)
             {
                 MatAnim_->Release();
@@ -2381,7 +2382,8 @@ GENRESULT DACOM_API FMaterialImpl::ResolveTextures(float Delta)
                 // CRC}, the (dead) release of +0x68, then the library's slot 5(-1, &rec, +0x68).
                 if (MatAnim_ == nullptr)
                 {
-                    FMaterialAnimationQuery Query{InstanceName_, DACOM_CRC::GetCRC32(InstanceName_)};
+                    const FMaterialAnimationQuery Query{InstanceName_,
+                        static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(InstanceName_))};
                     if (MatAnim_ != nullptr)
                     {
                         MatAnim_->Release();

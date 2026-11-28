@@ -5,9 +5,12 @@
 #include "linux_port/win32_fp.h"
 #include "alchemy_math.h"
 #include "d3dx8tex.h"
+#include "readfile.h"
+#include "render/shading.h"
 #include <cfenv>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <limits>
 
@@ -49,6 +52,51 @@ static void check_alchemy_factories(ICOManager* manager)
     }
 }
 
+static void check_material_animation_crc(ICOManager* manager)
+{
+    char path[] = "/tmp/fl-mat-anim-XXXXXX";
+    require(mkdtemp(path) != nullptr, "material animation fixture directory");
+    constexpr char name[] = "crc_fixture";
+    std::filesystem::create_directories(std::filesystem::path(path) / "MaterialAnim" / name);
+
+    FFileSystemDesc fs_desc{};
+    fs_desc.Size = kFileSystemDescExtendedSize;
+    fs_desc.ComponentName = "FileSystem";
+    fs_desc.Implementation = "DOS";
+    fs_desc.Path = path;
+    fs_desc.Access = GENERIC_READ;
+    fs_desc.ShareMode = FILE_SHARE_READ;
+    fs_desc.Creation = OPEN_EXISTING;
+    fs_desc.Field30 = UINT32_MAX;
+    IFileSystem* fs = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&fs_desc),
+                                    reinterpret_cast<void**>(&fs)) == GR_OK && fs,
+            "material animation fixture filesystem");
+    WIN32_FIND_DATAA find_data{};
+    require(fs->FindFirst("missing*", &find_data) == -1, "DOS find reports no match");
+    FMaterialAggregateDesc desc{sizeof(desc), "MaterialAnimation", nullptr, nullptr, nullptr};
+    IMatAnimLibrary* library = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&desc),
+                                    reinterpret_cast<void**>(&library)) == GR_OK && library,
+            "material animation factory");
+    void* group = library->LoadAnimationGroup(fs);
+    fs->Release();
+    std::filesystem::remove_all(path);
+    require(group != nullptr, "load named material animation");
+
+    FMaterialAnimationQuery query{name, 0};
+    const auto crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(name));
+    auto* bytes = reinterpret_cast<unsigned char*>(&query) + offsetof(FMaterialAnimationQuery, Crc);
+    std::memset(bytes, 0xa5, sizeof(query) - offsetof(FMaterialAnimationQuery, Crc));
+    std::memcpy(bytes, &crc, sizeof(crc));
+    IImaInstance* instance = nullptr;
+    require(library->CreateAnimationInstance(-1, &query, &instance) == GR_OK && instance,
+            "material animation lookup reads only the four CRC bytes");
+    instance->Release();
+    require(library->UnloadAnimationGroup(group) == GR_OK, "material animation group release");
+    library->Release();
+}
+
 int main(int argc,char** argv)
 {
     require(argc == 2,"module directory");
@@ -61,6 +109,7 @@ int main(int argc,char** argv)
         "RendComp.dll\nShading.dll\nflmaterials.dll\nalchemy.dll\nximage.dll\nDeformable2.dll\n";
     require(manager->SetINIConfig(config.c_str(),2) == GR_OK,"real component module initialization");
     check_alchemy_factories(manager);
+    check_material_animation_crc(manager);
     for (const char* name:{"VMeshLibrary","TextureLibrary","MaterialLibrary","HUDIconMaterial","BigImage","Deformable"}) {
         unsigned count = 0;
         require(manager->EnumerateComponents(name,count_factory,&count) == GR_OK && count,

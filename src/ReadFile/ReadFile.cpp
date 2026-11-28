@@ -1940,17 +1940,17 @@ namespace
                 return -1;
             }
             char Resolved[0x105] = {};
-            if (JoinRoot(RootPath, Pattern, Resolved, 0x104) != 0)
+            if (JoinRoot(RootPath, Pattern, Resolved, 0x104) == 0)
             {
                 LastError = 0xa1;
                 return -1;
             }
             const HANDLE Found =
                 FindFirstFileA(Resolved, FindData);
-            if (Found == nullptr)
+            if (Found == INVALID_HANDLE_VALUE)
             {
                 CopyNestedLastError();
-                return 0;
+                return -1;
             }
             return (int)((unsigned long)(Found));
         }

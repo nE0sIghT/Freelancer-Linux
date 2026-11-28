@@ -1511,7 +1511,8 @@ GENRESULT FMaterial::ApplyVerifyMatAnim()
     const GENRESULT QueryResult = Pipeline->QueryInterface(Iids::MatAnimLibrary, (void**)&AnimationLibrary);
     if (QueryResult >= 0)
     {
-        FMaterialAnimationQuery Query{InstanceName, DACOM_CRC::GetCRC32(InstanceName)};
+        const FMaterialAnimationQuery Query{InstanceName,
+            static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(InstanceName))};
         if (MatAnim != nullptr)
         {
             MatAnim->Release();

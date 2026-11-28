@@ -12,7 +12,7 @@ static unsigned long GImaCount = 0;
 
 struct FMatAnimLoadEntry
 {
-    unsigned long Crc;
+    std::uint32_t Crc;
     FImaData* Data;
 };
 
@@ -197,7 +197,7 @@ FMaKeyBlock* DACOM_API FImaData::KeyBlock()
     return &Keys;
 }
 
-void DACOM_API FImaData::CrcOut(unsigned long* Out)
+void DACOM_API FImaData::CrcOut(std::uint32_t* Out)
 {
     *Out = NameCrc;
 }
@@ -433,7 +433,7 @@ unsigned long DACOM_API FMaterialAnimation::Release()
     return Controlling->Release();
 }
 
-FImaData* FMaterialAnimation::FindData(unsigned long Crc) const
+FImaData* FMaterialAnimation::FindData(std::uint32_t Crc) const
 {
     for (size_t Index = 0; Index < CrcMap.size(); ++Index)
     {
@@ -443,7 +443,7 @@ FImaData* FMaterialAnimation::FindData(unsigned long Crc) const
     return nullptr;
 }
 
-void FMaterialAnimation::StoreData(unsigned long Crc, FImaData* Data)
+void FMaterialAnimation::StoreData(std::uint32_t Crc, FImaData* Data)
 {
     size_t Index = 0;
     while (Index < CrcMap.size() && CrcMap[Index].Crc != Crc)
@@ -484,7 +484,7 @@ void* DACOM_API FMaterialAnimation::LoadAnimationGroup(void* FileSystem)
             const char* ChildName = FindData.cFileName;
             if ((FindData.dwFileAttributes & 0x10) != 0 && ChildName[0] != '.')
             {
-                const unsigned long Crc = DACOM_CRC::GetCRC32(ChildName);
+                const auto Crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(ChildName));
                 FImaData* Data = new FImaData();
                 Data->NameCrc = Crc;
                 FFileSystemDesc Desc;
@@ -513,8 +513,8 @@ void* DACOM_API FMaterialAnimation::LoadAnimationGroup(void* FileSystem)
                     ChildFs->Release();
             }
         } while (FileSystemFindNext(FileSystem, Find, &FindData) != 0);
+        Fs->FindClose(static_cast<unsigned long>(Find));
     }
-    // Retail calls OpenNode("..") after enumeration; there is no FindClose call.
     Fs->OpenNode("..");
     return Group;
 }
@@ -528,7 +528,7 @@ GENRESULT DACOM_API FMaterialAnimation::UnloadAnimationGroup(void* Arg)
     // LAB_06ec70c0: remove every live CRC before releasing any group reference.
     for (size_t EntryIndex = 0; EntryIndex < Group->Entries.size(); ++EntryIndex)
     {
-        unsigned long Crc;
+        std::uint32_t Crc;
         Group->Entries[EntryIndex].Data->CrcOut(&Crc);
         size_t MapIndex = 0;
         while (MapIndex < CrcMap.size())
@@ -556,10 +556,12 @@ GENRESULT DACOM_API FMaterialAnimation::UnloadAnimationGroup(void* Arg)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialAnimation::CreateAnimationInstance(int /*Unused*/, void* Query, IImaInstance** OutInstance)
+GENRESULT DACOM_API FMaterialAnimation::CreateAnimationInstance(int /*Unused*/,
+                                                                const FMaterialAnimationQuery* Query,
+                                                                IImaInstance** OutInstance)
 {
     // LAB_06ec7190..7275: lookup miss leaves the caller's output untouched.
-    const unsigned long Crc = static_cast<const FMaterialAnimationQuery*>(Query)->Crc;
+    const std::uint32_t Crc = Query->Crc;
     size_t MapIndex = 0;
     while (MapIndex < CrcMap.size() && CrcMap[MapIndex].Crc != Crc)
         ++MapIndex;
