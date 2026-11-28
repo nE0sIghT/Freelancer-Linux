@@ -59,11 +59,6 @@ namespace
         return reinterpret_cast<uintptr_t>(Pointer);
     }
 
-    int PointerField(void const* Pointer)
-    {
-        return static_cast<int>(reinterpret_cast<intptr_t>(Pointer));
-    }
-
     // Retail walks the circular VC6 list: from the first node, Steps times to ->next, where the
     // head sentinel sits after the last item and before the first. Position Size is the head.
     size_t CircularListPosition(size_t Size, int Steps)
@@ -248,10 +243,10 @@ void CTradeEquipListLine::Init(WinControl* Parent, float const* Position)
     FormatTradeWidgetName("IconMesh");
     IconMesh = Parent->CreateStaticControl(G_TradeWidgetName, kItemViewMesh, IconAt, nullptr, At, 0,
                                            0, 0, 1, 0, 1, 1, 100, 0, 0, Zero);
-    IconMesh->Field2ec = PointerField(IconMesh);
+    IconMesh->Field2ec = static_cast<int>(HandleValue::Of(IconMesh));
     IconMesh->Field2f0 = static_cast<int>(HandleValue::Of(this));
     WinControlHalfExtentsFromMesh(IconMesh->HalfExtents, &IconMesh->MeshHolder);
-    InfoFrame->Field2ec = PointerField(IconMesh);
+    InfoFrame->Field2ec = IconMesh->Field2ec;
 
     // 0x004beb33..0x004bebc6: the name, 0.01 left of Base (DAT_005c99c8), style "ItemName".
     IconAt[0] = Base[0] - 0.01f;

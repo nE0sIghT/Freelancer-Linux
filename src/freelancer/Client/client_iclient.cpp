@@ -403,9 +403,7 @@ void IClientImpl::SendServerSetReputation(unsigned int /*ClientId*/, const FServ
         FmtStrSprintf(&Info.NameB, Printed, 0x18);
         DisplayName = Printed;
     }
-    // Retail quirk: Vibe::GetRank writes into the stack slot that held the Info pointer, so the
-    // rank's initial value (kept when GetRank leaves it alone) is the pointer's own bits.
-    unsigned Rank = static_cast<unsigned>(reinterpret_cast<uintptr_t>(&Info));
+    unsigned Rank = 0;
     Reputation::Vibe::GetRank(Info.VibeHandle, Rank);
     Reputation::Vibe::Set(Info.VibeHandle, Info.Field_0x08, Rank, Info.RelationCount,
                           Info.Relations, Info.NameA, Info.NameB, DisplayName);

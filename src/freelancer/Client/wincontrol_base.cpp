@@ -17,6 +17,7 @@
 
 #include "DALib.h"
 #include "dacom.h"
+#include "handle_value.h"
 
 #include <string.h>
 
@@ -101,6 +102,7 @@ WinControl::WinControl()
 
 WinControl::~WinControl()
 {
+    HandleValue::Forget(this);
     // FUN_0059fa50.
     if (bCaptured != 0)
     {
