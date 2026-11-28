@@ -218,14 +218,14 @@ GENRESULT DACOM_API FMaterialLibrary::RemoveMapRule(int Key, const char* Pattern
     return GR_GENERIC;
 }
 
-GENRESULT DACOM_API FMaterialLibrary::AllocateGroup(unsigned long* OutId)
+GENRESULT DACOM_API FMaterialLibrary::AllocateGroup(std::uint32_t* OutId)
 {
     FMaterialGroup& Group = Groups[NextGroupId];
     Group.Id = NextGroupId;
     Group.Name.clear();
     Group.bHasName = false;
     Group.Members.clear();
-    *OutId = NextGroupId;
+    *OutId = static_cast<std::uint32_t>(NextGroupId);
     ++NextGroupId;
     return GR_OK;
 }
@@ -644,15 +644,15 @@ GENRESULT DACOM_API FMaterialLibrary::RemoveMaterial(unsigned long GroupId, cons
     return Result;
 }
 
-GENRESULT DACOM_API FMaterialLibrary::GetGroupCount(unsigned long* OutCount)
+GENRESULT DACOM_API FMaterialLibrary::GetGroupCount(std::uint32_t* OutCount)
 {
     // LAB_06ecd830 reads the RB-tree node count at this+0x38 and includes the
     // reserved all-materials group at ordinal zero.
-    *OutCount = (unsigned long)Groups.size() + 1;
+    *OutCount = static_cast<std::uint32_t>(Groups.size() + 1);
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialLibrary::EnumGroup(unsigned long Index, unsigned long* OutId)
+GENRESULT DACOM_API FMaterialLibrary::EnumGroup(unsigned long Index, std::uint32_t* OutId)
 {
     const unsigned long Count = (unsigned long)Groups.size() + 1;
     if (Index >= Count)
@@ -665,7 +665,7 @@ GENRESULT DACOM_API FMaterialLibrary::EnumGroup(unsigned long Index, unsigned lo
     std::map<unsigned long, FMaterialGroup>::iterator It = Groups.begin();
     for (unsigned long Ordinal = 1; Ordinal < Index; ++Ordinal)
         ++It;
-    *OutId = It->second.Id;
+    *OutId = static_cast<std::uint32_t>(It->second.Id);
     return GR_OK;
 }
 
@@ -897,7 +897,7 @@ unsigned long GetMaterialGlobalRecordValue(unsigned long Index)
 }
 
 GENRESULT DACOM_API FMaterialLibrary::SetGlobalRecord(unsigned long Index,
-                                                       const unsigned long* Value)
+                                                       const std::uint32_t* Value)
 {
     // Full daa0..dc05: no range/input guard, including wrapping resize/erase.
     FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
@@ -908,13 +908,13 @@ GENRESULT DACOM_API FMaterialLibrary::SetGlobalRecord(unsigned long Index,
         ResizeGlobalRecords(Records, Index + 1);
     }
     FGlobalMaterialRecord* Record = Records.Record(Index);
-    Record->Value = static_cast<std::uint32_t>(*Value);
+    Record->Value = *Value;
     Record->bActive = 1;
     return GR_OK;
 }
 
 GENRESULT DACOM_API FMaterialLibrary::SetGlobalRecordValue(unsigned long Index,
-                                                            const unsigned long* Value)
+                                                            const std::uint32_t* Value)
 {
     FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
     auto* RecordValue = reinterpret_cast<std::uint32_t*>((uintptr_t)Records.Data +
@@ -922,12 +922,12 @@ GENRESULT DACOM_API FMaterialLibrary::SetGlobalRecordValue(unsigned long Index,
     // 06ecdc1c-06ecdc30: only the computed address is tested.
     if (RecordValue == nullptr)
         return (GENRESULT)-1;
-    *RecordValue = static_cast<std::uint32_t>(*Value);
+    *RecordValue = *Value;
     return GR_OK;
 }
 
 GENRESULT DACOM_API FMaterialLibrary::GetGlobalRecordValue(unsigned long Index,
-                                                            unsigned long* OutValue)
+                                                            std::uint32_t* OutValue)
 {
     FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
     const auto* RecordValue = reinterpret_cast<const std::uint32_t*>((uintptr_t)Records.Data +

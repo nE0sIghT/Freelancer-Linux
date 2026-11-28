@@ -56,7 +56,7 @@ public:
     GENRESULT DACOM_API RemapType(const char* Name, const char* Type, void* Unused,
                                   char* OutType) override;
     GENRESULT DACOM_API RemoveMapRule(int Key, const char* Pattern) override;
-    GENRESULT DACOM_API AllocateGroup(unsigned long* OutId) override;
+    GENRESULT DACOM_API AllocateGroup(std::uint32_t* OutId) override;
     GENRESULT DACOM_API LoadFromFileSystem(void* FileSystem, std::int32_t* OutGroupId) override;
     GENRESULT DACOM_API UnsupportedOperation(void* Arg1, void* Arg2) override;
     GENRESULT DACOM_API DeleteGroup(int GroupId) override;
@@ -69,17 +69,17 @@ public:
     GENRESULT DACOM_API FindMaterialByCrc(const FMaterialCrcQuery* Query, IMaterial** Out) override;
     GENRESULT DACOM_API AddMaterial(int GroupId, const FMaterialCrcQuery* Record, IMaterial* Material) override;
     GENRESULT DACOM_API RemoveMaterial(unsigned long GroupId, const FMaterialCrcQuery* Record) override;
-    GENRESULT DACOM_API GetGroupCount(unsigned long* OutCount) override;
-    GENRESULT DACOM_API EnumGroup(unsigned long Index, unsigned long* OutId) override;
+    GENRESULT DACOM_API GetGroupCount(std::uint32_t* OutCount) override;
+    GENRESULT DACOM_API EnumGroup(unsigned long Index, std::uint32_t* OutId) override;
     GENRESULT DACOM_API GetGroupMaterialCount(unsigned long GroupId, int* OutCount) override;
     GENRESULT DACOM_API EnumGroupMaterial(unsigned long GroupId, unsigned long Index,
                                            IMaterial** Out) override;
     GENRESULT DACOM_API SetGlobalRecord(unsigned long Index,
-                                         const unsigned long* Value) override;
+                                         const std::uint32_t* Value) override;
     GENRESULT DACOM_API SetGlobalRecordValue(unsigned long Index,
-                                              const unsigned long* Value) override;
+                                              const std::uint32_t* Value) override;
     GENRESULT DACOM_API GetGlobalRecordValue(unsigned long Index,
-                                              unsigned long* OutValue) override;
+                                              std::uint32_t* OutValue) override;
     FMaterialLibraryRecord* DACOM_API CreateAfterMap(const char* Name, const char* Type,
                                        unsigned char bRemap, IDAComponent* AggregateOuter) override;
     FMaterialLibraryRecord* CreateGenericRecord(const char* Name, const char* Type,

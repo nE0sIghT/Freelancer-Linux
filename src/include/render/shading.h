@@ -380,7 +380,7 @@ struct IMaterialLibrary : IDAComponent
                                           void* Unused, char* OutType) = 0;
     // 6 +0x18 06ecd480: remove the first exact Key/Pattern rule.
     virtual GENRESULT DACOM_API RemoveMapRule(int Key, const char* Pattern) = 0;
-    virtual GENRESULT DACOM_API AllocateGroup(unsigned long* OutId) = 0; // 7 +0x1C
+    virtual GENRESULT DACOM_API AllocateGroup(std::uint32_t* OutId) = 0; // 7 +0x1C
     virtual GENRESULT DACOM_API LoadFromFileSystem(void* FileSystem, std::int32_t* OutGroupId) = 0; // 8 +0x20 RET 0xC
     // 9 +0x24 LAB_06eccce0: unimplemented in retail
     // — unconditional `return 0xFFFFFFF9` ignoring both args.
@@ -402,9 +402,9 @@ struct IMaterialLibrary : IDAComponent
     virtual GENRESULT DACOM_API AddMaterial(int GroupId, const FMaterialCrcQuery* Record, IMaterial* Material) = 0;
     virtual GENRESULT DACOM_API RemoveMaterial(unsigned long GroupId, const FMaterialCrcQuery* Record) = 0; // 18 +0x48 RET 0xC
     // 19 +0x4C LAB_06ecd830: group-tree size plus reserved group zero.
-    virtual GENRESULT DACOM_API GetGroupCount(unsigned long* OutCount) = 0;
+    virtual GENRESULT DACOM_API GetGroupCount(std::uint32_t* OutCount) = 0;
     // Enumerate group IDs, including the reserved group zero.
-    virtual GENRESULT DACOM_API EnumGroup(unsigned long Index, unsigned long* OutId) = 0;
+    virtual GENRESULT DACOM_API EnumGroup(unsigned long Index, std::uint32_t* OutId) = 0;
     // 21/22 +0x54/+0x58 FUN_06ecd8f0/d990: group member count/enumeration;
     // group zero addresses the complete material map.
     virtual GENRESULT DACOM_API GetGroupMaterialCount(unsigned long GroupId, int* OutCount) = 0;
@@ -413,12 +413,12 @@ struct IMaterialLibrary : IDAComponent
     // 23 +0x5C LAB_06ecdaa0: grow the process-wide 8-byte record array through
     // Index, mark the selected record active, and copy Value[0] into record+4.
     virtual GENRESULT DACOM_API SetGlobalRecord(unsigned long Index,
-                                                 const unsigned long* Value) = 0;
+                                                 const std::uint32_t* Value) = 0;
     // 24/25 +0x60/+0x64 LAB_06ecdc10/dc40: overwrite/read record+4.
     virtual GENRESULT DACOM_API SetGlobalRecordValue(unsigned long Index,
-                                                      const unsigned long* Value) = 0;
+                                                      const std::uint32_t* Value) = 0;
     virtual GENRESULT DACOM_API GetGlobalRecordValue(unsigned long Index,
-                                                      unsigned long* OutValue) = 0;
+                                                      std::uint32_t* OutValue) = 0;
     // 26 +0x68: borrowed master record, remap byte, aggregate outer.
     virtual FMaterialLibraryRecord* DACOM_API CreateAfterMap(const char* Name, const char* Type,
                                                unsigned char bRemap, IDAComponent* AggregateOuter) = 0;

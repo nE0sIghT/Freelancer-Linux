@@ -100,6 +100,31 @@ static void check_material_group_width(ICOManager* manager, IMaterialLibrary* ma
     require(materials->DeleteGroup(group[0]) == GR_OK, "release loaded material group");
     filesystem->Release();
     std::filesystem::remove_all(temporary);
+
+    std::uint32_t count[]{0, guard};
+    std::uint32_t slot[]{0, guard};
+    require(materials->GetGroupCount(count) == GR_OK && count[0] != 0 && count[1] == guard,
+            "group count writes one word");
+    require(materials->AllocateGroup(slot) == GR_OK && slot[0] != 0 && slot[1] == guard,
+            "group allocation writes one ID");
+    const auto allocated = slot[0];
+    require(materials->EnumGroup(count[0], slot) == GR_OK &&
+                slot[0] == allocated && slot[1] == guard,
+            "last group ordinal resolves to the allocated group");
+    require(materials->DeleteGroup(static_cast<int>(allocated)) == GR_OK,
+            "release allocated material group");
+
+    std::uint32_t value[]{0, guard};
+    require(materials->GetGlobalRecordValue(4, value) == GR_OK && value[1] == guard,
+            "global material value occupies one word");
+    const auto previous = value[0];
+    constexpr std::uint32_t testValue = 0xf1234567;
+    require(materials->SetGlobalRecordValue(4, &testValue) == GR_OK &&
+                materials->GetGlobalRecordValue(4, value) == GR_OK &&
+                value[0] == testValue && value[1] == guard,
+            "global material flag round trips with all 32 bits");
+    require(materials->SetGlobalRecordValue(4, &previous) == GR_OK,
+            "restore the global material flag");
 }
 
 static void write_boned_part_without_fractions(const std::filesystem::path& path)

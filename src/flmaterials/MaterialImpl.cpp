@@ -2364,9 +2364,8 @@ GENRESULT DACOM_API FMaterialImpl::ResolveTextures(float Delta)
 
         if (MaterialLibrary_ != nullptr)
         {
-            unsigned long OutValue = 0;
-            const GENRESULT Got =
-                MaterialLibrary_->GetGlobalRecordValue(4, &OutValue);
+            std::uint32_t OutValue = 0;
+            const GENRESULT Got = MaterialLibrary_->GetGlobalRecordValue(4, &OutValue);
             if (Got >= 0)
                 HudAnimFlag_ = (OutValue >= 1) ? 1 : 0;
         }

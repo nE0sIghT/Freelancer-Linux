@@ -394,10 +394,8 @@ namespace
         for (int Index = 0; Index < kOverrideCount; ++Index)
             CreateOneOverride(Library, Index);
 
-        unsigned long Reserve[2];
-        Reserve[0] = 1;
-        Reserve[1] = 0;
-        ((IMaterialLibrary*)Library)->SetGlobalRecord(4, Reserve);
+        const std::uint32_t Enabled = 1;
+        static_cast<IMaterialLibrary*>(Library)->SetGlobalRecord(4, &Enabled);
     }
 
     class FFLAppearanceBase;

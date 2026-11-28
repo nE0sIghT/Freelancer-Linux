@@ -169,7 +169,7 @@ namespace
     {
         if (DALib::MaterialLib == nullptr)
             return;
-        unsigned long bEnabled = 1;
+        std::uint32_t bEnabled = 1;
         if (!(static_cast<double>(Value) > 0.999))
             bEnabled = 0;
         DALib::MaterialLib->SetGlobalRecordValue(RecordIndex, &bEnabled);
@@ -229,8 +229,8 @@ namespace
         double const V = static_cast<double>(Value);
         int const bHighDetail = (V > 0.6 && !bLowVidMem) ? 1 : 0; // DAT_005d5068
         int const bPipelineState4 = (V > 0.5) ? 1 : 0;                // DAT_005c75e8
-        unsigned long Record0 = (V > 0.4) ? 1 : 0;                    // DAT_005e7028
-        unsigned long Record2 = (V > 0.3) ? 1 : 0;                    // DAT_005c9858
+        std::uint32_t Record0 = (V > 0.4) ? 1 : 0;                    // DAT_005e7028
+        std::uint32_t Record2 = (V > 0.3) ? 1 : 0;                    // DAT_005c9858
 
         if (DALib::MaterialLib != nullptr)
         {
