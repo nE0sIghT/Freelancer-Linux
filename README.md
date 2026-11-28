@@ -8,6 +8,29 @@ You need your own copy of Freelancer for the game data.
 
 [Русский](README.ru.md) · [Documentation](docs/README.md)
 
+## Run with AppImage
+
+Download `Freelancer-Linux-i686.AppImage` for regular play. It requires a
+Vulkan driver with 32-bit support. The release also includes
+`Freelancer-Linux-amd64-experimental.AppImage` for 64-bit testing.
+[GitHub Releases](https://github.com/nE0sIghT/Freelancer-Linux/releases).
+
+```sh
+chmod +x Freelancer-Linux-i686.AppImage
+./Freelancer-Linux-i686.AppImage
+```
+
+In the launcher, choose **Install game data from ISO…** or use **Browse…**
+to select your existing `DATA` directory. Choose your language and display
+settings, then start the game. See the [game data setup guide](docs/building-linux.md#prepare-game-data-and-launch)
+for installer dependencies and command-line options.
+
+## Screenshots
+
+<img src="docs/screenshots/main.png" alt="Freelancer main menu" width="49%"> <img src="docs/screenshots/fly.png" alt="Flying past a planet" width="49%">
+
+<img src="docs/screenshots/launcher.png" alt="Freelancer for Linux launcher settings" width="320">
+
 ## Key features
 
 - **Native Linux client and engine:** ELF binaries, SDL3 window/input and
@@ -15,8 +38,9 @@ You need your own copy of Freelancer for the game data.
 - **Desktop launcher.** Import game data from an original ISO, then choose
   the language, resolution, window mode, MSAA, anisotropic filtering, VSync
   and frame limit.
-- **Widescreen and ultrawide support:** aspect-aware camera/HUD adjustments
-  and resolution changes without restarting the game.
+- **Widescreen and ultrawide support.** The camera and HUD adapt to the
+  display, resolution can change in-game, and side bars preserve the
+  framing of in-engine cutscenes on ultrawide screens.
 - **Optional HD components.** Download the HD Edition 0.7.1 graphics pack from
   the launcher. HQ music, HD movies, the Gas Miner menu scene fix,
   draw-distance data and English text corrections are separate choices.
@@ -33,8 +57,8 @@ You need your own copy of Freelancer for the game data.
   [All FLSharp options](docs/hd_edition.md#flsharp).
 - **English and Russian data:** resource text is loaded as data; the optional
   HD main intro retains the original Russian audio for Russian installations.
-- **Engine and usability fixes.** Frame-time-aware camera motion and fixes to
-  HUD and navigation behavior.
+- **Engine and usability fixes.** Frame-time-aware camera motion, smoother
+  stereo audio, and fixes to HUD text layout and navigation.
 - **LAN multiplayer and dedicated Linux server.** Join a server from the game
   or host one without a graphical interface using `flserverd`.
   [Dedicated server guide](docs/building-linux.md#dedicated-server).
@@ -42,32 +66,6 @@ You need your own copy of Freelancer for the game data.
   decorations on GNOME Wayland.
 
 See the [HD feature guide](docs/hd_edition.md) for sources and attribution.
-
-## Screenshots
-
-<img src="docs/screenshots/main.png" alt="Freelancer main menu" width="49%"> <img src="docs/screenshots/fly.png" alt="Flying past a planet" width="49%">
-
-<img src="docs/screenshots/launcher.png" alt="Freelancer for Linux launcher settings" width="320">
-
-## Run with AppImage
-
-Download `Freelancer-Linux-i686.AppImage` from [GitHub Releases](https://github.com/nE0sIghT/Freelancer-Linux/releases).
-
-Use a Vulkan-compatible driver with 32-bit Vulkan support for the i686 build.
-Import the game from its original ISO or a mounted disc. The installer requires
-Python 3, libarchive, libunshield and GNU UnRTF. The license dialog uses
-Zenity.
-
-```sh
-chmod +x Freelancer-Linux-i686.AppImage
-./Freelancer-Linux-i686.AppImage --install-data /path/to/Freelancer.iso
-./Freelancer-Linux-i686.AppImage
-```
-
-For an existing installation, pass `--data /path/to/game/DATA`.
-
-The AppImage includes libdecor and its GTK dependencies for window
-decorations on GNOME Wayland.
 
 ## Build from source
 
