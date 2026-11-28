@@ -753,7 +753,7 @@ struct FAnimationObject : FAnimation2Facet, IAggregateComponent, FAnimationChann
     unsigned long DACOM_API StopChannels(unsigned long PlaybackId, void* Unused) override;
     float DACOM_API GetStoredDuration(unsigned long PlaybackId) override;
     unsigned long DACOM_API FilterObjects(void* Filter) override;
-    unsigned long DACOM_API HasObject(unsigned long PlaybackId, void* Object) override;
+    unsigned long DACOM_API HasObject(unsigned long PlaybackId, const void* Object) override;
     unsigned long DACOM_API TouchMapped(unsigned long PlaybackId, float* Pos, float* Extra) override;
     unsigned long DACOM_API GetFirstInstanceField(unsigned long PlaybackId, const char** Out) override;
     unsigned long DACOM_API GetDurationIfNamed(unsigned long PlaybackId, float* Out) override;

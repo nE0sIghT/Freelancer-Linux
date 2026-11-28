@@ -246,7 +246,7 @@ struct IAnimation2 : IDAComponent
     virtual unsigned long DACOM_API FilterObjects(void* PlaybackId) = 0;                 // 17
     virtual unsigned long DACOM_API SetOverlayPos(unsigned long PlaybackId, float* Pos) = 0; // 18
     virtual unsigned long DACOM_API SetOverlayExtra(unsigned long PlaybackId, float* Extra) = 0; // 19
-    virtual unsigned long DACOM_API HasObject(unsigned long PlaybackId, void* Object) = 0; // 20
+    virtual unsigned long DACOM_API HasObject(unsigned long PlaybackId, const void* Object) = 0; // 20
     virtual unsigned long DACOM_API TouchMapped(unsigned long PlaybackId, float* Pos,
                                                float* Extra) = 0;                      // 21
     virtual unsigned long DACOM_API AddOverlayPos(unsigned long PlaybackId, float* Delta) = 0; // 22
@@ -312,13 +312,15 @@ struct FChannelKeyBatch
     std::uint32_t Count;
 };
 // Key batches and loop transforms borrow context from the bind descriptor.
+// OnKeys receives the channel address from EngBase and the borrowed playback
+// name from Deformable2. OnLoop always receives the channel address.
 struct IChannelSink
 {
-    virtual void DACOM_API OnKeys(unsigned long ChannelKey, void* Context,
+    virtual void DACOM_API OnKeys(const void* Source, void* Context,
                                   FChannelKeyBatch* Batch) = 0; // +0x00
     // TODO: purpose of both opaque notification arguments remains unknown.
     virtual void DACOM_API OnOpaqueNotification(void* A, void* B) = 0; // formerly Slot01; +0x04
-    virtual void DACOM_API OnLoop(unsigned long ChannelKey, float* Transform,
+    virtual void DACOM_API OnLoop(const void* Channel, float* Transform,
                                   void* Context) = 0; // +0x08
 };
 

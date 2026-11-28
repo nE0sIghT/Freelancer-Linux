@@ -4751,7 +4751,7 @@ static void ConstructPart(FDeformPart* Part)
 static GENRESULT DACOM_API StubRet8(void* /*This*/, void* /*A*/);
 
 // IChannelSink slot 0 (EngBase FUN_0661b420 OnKeys).
-void DACOM_API FDeformInstance::OnKeys(unsigned long ChannelKey, void* Context,
+void DACOM_API FDeformInstance::OnKeys(const void* Channel, void* Context,
                                        FChannelKeyBatch* Batch)
 {
     // The external sink receives the borrowed playback name as its event key.
@@ -4765,7 +4765,7 @@ void DACOM_API FDeformInstance::OnKeys(unsigned long ChannelKey, void* Context,
         {
             const unsigned long Handle =
                 (unsigned long)((ptrdiff_t)Node->Event);
-            if (G_Animation->HasObject(Handle, reinterpret_cast<void*>(ChannelKey)) != 0)
+            if (G_Animation->HasObject(Handle, Channel) != 0)
             {
                 G_Animation->GetFirstInstanceField(Handle, &Name);
                 break;
@@ -4773,8 +4773,7 @@ void DACOM_API FDeformInstance::OnKeys(unsigned long ChannelKey, void* Context,
         }
         Node = Node->Next;
     }
-    UserAt18->OnKeys(static_cast<unsigned long>(reinterpret_cast<std::uintptr_t>(Name)),
-                     Context, Batch);
+    UserAt18->OnKeys(Name, Context, Batch);
 }
 
 // IChannelSink slot 1. LAB_065f5290 (RET 0xC), 065f5290..52a4: +0x18 null -> return (EAX = that
@@ -4788,11 +4787,11 @@ void DACOM_API FDeformInstance::OnOpaqueNotification(void* A, void* B) // former
 
 // IChannelSink slot 2 (EngBase FUN_0661b420 OnLoop): match anim, +0x60 duration, half-angle
 // quat, Math+0x54, UserAt18 slot 2.
-void DACOM_API FDeformInstance::OnLoop(unsigned long ChannelKey, float* Transform, void* Context)
+void DACOM_API FDeformInstance::OnLoop(const void* Channel, float* Transform, void* Context)
 {
     // LAB_065f52b0 (RET 0x10), 065f52b0..53f5. First node with Active == 0 and IAnimation2
     float* const Xform = Transform;
-    int Handle = -1;
+    unsigned long Handle = 0;
     FIkListNode* Node = ListHead;
     while (Node != nullptr)
     {
@@ -4800,9 +4799,9 @@ void DACOM_API FDeformInstance::OnLoop(unsigned long ChannelKey, float* Transfor
         {
             const unsigned long Stored =
                 (unsigned long)((ptrdiff_t)Node->Event);
-            if (G_Animation->HasObject(Stored, reinterpret_cast<void*>(ChannelKey)) != 0)
+            if (G_Animation->HasObject(Stored, Channel) != 0)
             {
-                Handle = (int)Stored;
+                Handle = Stored;
                 break;
             }
         }
@@ -4813,7 +4812,7 @@ void DACOM_API FDeformInstance::OnLoop(unsigned long ChannelKey, float* Transfor
 
     float Duration = 0.0f;
     float Height = 0.0f;
-    if (G_Animation->GetDurationIfNamed((unsigned long)Handle, &Duration) != 0)
+    if (G_Animation->GetDurationIfNamed(Handle, &Duration) != 0)
         Height = Duration + Offset20;
     else
         Height = Offset24 + Offset20;
@@ -4833,7 +4832,7 @@ void DACOM_API FDeformInstance::OnLoop(unsigned long ChannelKey, float* Transfor
     std::memcpy(Xform, Matrix, sizeof(Matrix));
     if (UserAt18 == nullptr)
         return;
-    UserAt18->OnLoop(ChannelKey, Xform, Context);
+    UserAt18->OnLoop(Channel, Xform, Context);
 }
 
 // FUN_065f3650

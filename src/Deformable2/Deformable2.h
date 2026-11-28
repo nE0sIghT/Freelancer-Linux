@@ -556,10 +556,10 @@ struct FDeformInstance : IChannelSink
     float Offset24;          // +0x24 FUN_065f4de0: bone+0x34 − Offset20
     float RateCookie;        // +0x28 DAT_0660314c / rand phase
 
-    void DACOM_API OnKeys(unsigned long ChannelKey, void* Context,
+    void DACOM_API OnKeys(const void* Channel, void* Context,
                           FChannelKeyBatch* Batch) override;                 // FUN_065f5210
     void DACOM_API OnOpaqueNotification(void* A, void* B) override; // formerly Slot01
-    void DACOM_API OnLoop(unsigned long ChannelKey, float* Transform,
+    void DACOM_API OnLoop(const void* Channel, float* Transform,
                           void* Context) override;                           // LAB_065f52b0
 };
 

@@ -615,7 +615,7 @@ static unsigned char FindPlaybackRecord(FAnimationObject* Animation, unsigned lo
 static void FreePlaybackTyped(FAnimPlayback* Playback);
 static void ClonePlaybackTypedChannels(FAnimPlayback* Playback, FAnimNameEntry* Entry);
 static unsigned long PlaybackFilterTyped(FAnimPlayback* Playback, IChannel* Filter);
-static unsigned long PlaybackHasTyped(FAnimPlayback* Playback, void* Object);
+static unsigned long PlaybackHasTyped(FAnimPlayback* Playback, const void* Object);
 static unsigned long PlaybackTouchMappedTyped(FAnimPlayback* Playback, void* ArgA, void* ArgB);
 static void PlaybackStopTyped(FAnimPlayback* Playback);
 static void PlaybackApplyTyped(FAnimPlayback* Playback);
@@ -1079,7 +1079,7 @@ static unsigned long DACOM_API AnimationFilterObjects(FAnimationObject* This, un
 }
 
 static unsigned long DACOM_API AnimationHasObject(FAnimationObject* This, unsigned long PlaybackId,
-                                                 void* Object)
+                                                 const void* Object)
 {
     FAnimPlayback* Playback = nullptr;
     if (FindPlaybackRecord(This, PlaybackId, &Playback) == 0)
@@ -1862,9 +1862,7 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
         if (Sink == nullptr)
             return Result;
         IChannelSink* KeySink = (IChannelSink*)Sink;
-        KeySink->OnKeys((unsigned long)((size_t)This),
-                        This->Binding.Typed,
-                        &Batch);                                  // 0661b50c..1c
+        KeySink->OnKeys(This, This->Binding.Typed, &Batch);        // 0661b50c..1c
         return Result;
     }
 
@@ -1918,9 +1916,7 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
                 if (Sink != nullptr)                             // 0661b65b..6e
                 {
                     IChannelSink* LoopSink = (IChannelSink*)Sink;
-                    LoopSink->OnLoop((unsigned long)((size_t)This),
-                                     Frame,
-                                     This->Binding.Typed);
+                    LoopSink->OnLoop(This, Frame, This->Binding.Typed);
                 }
             }
             // 0661b673..0661b6d6: rebind at the start the channel wraps back to.
@@ -2657,7 +2653,7 @@ static unsigned long PlaybackFilterTyped(FAnimPlayback* Playback, IChannel* Filt
 
 // FUN_066122a0 thiscall RET 4 (Object), 066122a0..c6: 1 when the vector holds exactly that
 // pointer (066122b1..b3), else 0 (also for an empty vector). Sole XREF LAB_066150a0 066150c3.
-static unsigned long PlaybackHasTyped(FAnimPlayback* Playback, void* Object)
+static unsigned long PlaybackHasTyped(FAnimPlayback* Playback, const void* Object)
 {
     std::vector<FTypedChannel*>::iterator Cursor = Playback->Typed.begin();
     while (Cursor != Playback->Typed.end())
@@ -7871,7 +7867,7 @@ unsigned long DACOM_API FAnimation2Facet::SetOverlayExtra(unsigned long Playback
 {
     return AnimationSetOverlayExtra((FAnimationObject*)this, PlaybackId, Extra);
 }
-unsigned long DACOM_API FAnimationObject::HasObject(unsigned long PlaybackId, void* Object)
+unsigned long DACOM_API FAnimationObject::HasObject(unsigned long PlaybackId, const void* Object)
 {
     return AnimationHasObject(this, PlaybackId, Object);
 }
