@@ -60,6 +60,39 @@ namespace
     constexpr float kProgressLengthPad = 7.5f; // DAT_005d9e0c
     constexpr float kProgressFallback = 50.0f; // DAT_005d440c
 
+    bool G_TraceFirePress = false;
+
+    void TraceLauncherFire(CELauncher const& Launcher, Vector const& Target, FireResult Result)
+    {
+        std::fprintf(stderr, "fire: equip=%u result=%d", static_cast<unsigned>(Launcher.GetID()),
+                     static_cast<int>(Result));
+        CEGun const* const Gun = CEGun::cast(&Launcher);
+        if (Gun != nullptr && Gun->GetBarrelInfo(0) != nullptr)
+        {
+            Vector const Muzzle = Gun->GetBarrelPosWS(0);
+            Vector const Direction = Gun->GetBarrelDirWS(0);
+            Csys Frame;
+            Frame.init(Muzzle, Gun->GetOwner()->Orientation);
+            Vector const Aim = Frame.trans_to_frame(Target);
+            Frame.Pos = Vector{0.0f, 0.0f, 0.0f};
+            Vector const Barrel = Frame.trans_to_frame(Direction);
+            Vector const Delta{Target.x - Muzzle.x, Target.y - Muzzle.y, Target.z - Muzzle.z};
+            const double Length = std::hypot(static_cast<double>(Delta.x), Delta.y, Delta.z);
+            const double Dot = Length > 0.0 ?
+                (static_cast<double>(Delta.x) * Direction.x +
+                 static_cast<double>(Delta.y) * Direction.y +
+                 static_cast<double>(Delta.z) * Direction.z) / Length : 0.0;
+            constexpr double DegreesToRadians = 0.017453292519943295;
+            std::fprintf(stderr,
+                         " aim=(%.2f %.2f %.2f) barrel=(%.3f %.3f %.3f) dot=%.4f min=%.4f"
+                         " yaw=%.3f/%.3f pitch=%.3f/%.3f",
+                         Aim.x, Aim.y, Aim.z, Barrel.x, Barrel.y, Barrel.z, Dot,
+                         std::cos(MUZZLE_CONE_ANGLE * DegreesToRadians),
+                         Gun->Yaw.Current, Gun->Yaw.Desired, Gun->Pitch.Current, Gun->Pitch.Desired);
+        }
+        std::fputc('\n', stderr);
+    }
+
     // Each retail translation unit keeps its own lazily filled I3DMathEngine cache
     // (FUN_005b73e0 on first use). CliBeamActivateEffects reads IClientS.cpp's, DAT_00678a28
     // (FUN_0053f340 0x0053f3f2..0x0053f400; raw PE scan: no other reference).
@@ -643,6 +676,8 @@ unsigned char FCliLauncherFx::TryFire(Vector const* Target)
     CELauncher* const Launch = LaunchEquip();
     // 0x0052d418..0x0052d420: CELauncher::Fire (vtable +0x90).
     FireResult const Result = Launch->Fire(*Target);
+    if (G_TraceFirePress)
+        TraceLauncherFire(*Launch, *Target, Result);
     if (Result == FireOk)
     {
         // 0x0052d42f..0x0052d43b: the muzzle (FUN_0052cfd0), then vtable +0x94.
@@ -1250,6 +1285,8 @@ unsigned CliShipFireWeapons(void* AdjustorThis, unsigned short const* HardpointI
             // 0x00534a37..0x00534ae1: no ids -- every wrapper whose equipment is an active
             // launcher (CELauncher::cast, vtable +4), the same slot 3 / slot 4 choice, the
             // launcher's own id (+0x08) recorded.
+            static const bool TraceFire = std::getenv("FREELANCER_TRACE_FIRE") != nullptr;
+            bool const TracePress = TraceFire && PlayerId != -1 && TargetPos != nullptr;
             for (FEquipFxListNode* Node = Head->Next; Node != Head; Node = Node->Next)
             {
                 CELauncher* const Launch = CELauncher::cast(Node->Wrapper->Equip);
@@ -1257,6 +1294,7 @@ unsigned CliShipFireWeapons(void* AdjustorThis, unsigned short const* HardpointI
                     continue;
                 FCliLauncherFx* const Launcher = static_cast<FCliLauncherFx*>(Node->Wrapper);
                 unsigned char bFired = 0;
+                G_TraceFirePress = TracePress;
                 if (TargetPos != nullptr &&
                     !static_cast<Archetype::Projectile const*>(Launch->Projectile)->bForceGunOri)
                 {
@@ -1268,12 +1306,16 @@ unsigned CliShipFireWeapons(void* AdjustorThis, unsigned short const* HardpointI
                 {
                     bFired = Launcher->FireBarrelAim();
                 }
+                G_TraceFirePress = false;
                 if (bFired != 0 && FiredCount < 10u)
                 {
                     Fired[FiredCount] = Launcher;
                     FiredCount = FiredCount + 1;
                 }
             }
+            if (TracePress)
+                std::fprintf(stderr, "fire: %u launchers fired at %.2f %.2f %.2f\n",
+                             FiredCount, TargetPos->x, TargetPos->y, TargetPos->z);
         }
 
         // 0x00534ae7..0x00534b20: a non-empty record goes to DAT_0067ecd0 slot 0
@@ -1284,13 +1326,6 @@ unsigned CliShipFireWeapons(void* AdjustorThis, unsigned short const* HardpointI
         {
             static_cast<IServer*>(GetLocalServerInterface())
                 ->FireWeapon(GetPlayerConnectionId(), Info);
-        }
-        if (HardpointCount == 0 && PlayerId != -1 && TargetPos != nullptr)
-        {
-            static const bool TraceFire = std::getenv("FREELANCER_TRACE_FIRE") != nullptr;
-            if (TraceFire)
-                std::fprintf(stderr, "fire: %u launchers fired at %.2f %.2f %.2f\n",
-                             FiredCount, TargetPos->x, TargetPos->y, TargetPos->z);
         }
     }
     else
