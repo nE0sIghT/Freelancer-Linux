@@ -11,6 +11,7 @@
 #include "common_server.h"      // IServer
 #include "common_text.h"        // RenderDisplayList, StyleNode, JustifyNode
 #include "globals.h"            // PumpMessages, UpdateClientTiming, GetClientFrameTimeCapped
+#include "hud_widescreen.h"
 #include "ids_rdl.h"            // LoadIdsIntoRdl (FUN_0057da40), RdlAppendNode
 #include "input_manager.h"      // MouseSetCursor (FUN_0041dde0)
 #include "login_mgr.h"          // G_Server (DAT_0067ecd0)
@@ -410,6 +411,11 @@ namespace
     // client state's slot 14 with the same time as a float, GiveServerRunPermission.
     bool PumpWhilePromptUp(bool bUpdateServer)
     {
+#ifdef FREELANCER_WIDESCREEN_SUPPORT
+        // A main-menu button can enter this loop before its input camera shift unwinds.
+        // The centered prompt must pump mouse events using the unshifted camera.
+        FWidescreenHudShiftScope const CameraScope(0.0f, false);
+#endif
         int ExitCode = 0; // local_2c
         if (Win3DFindByClassName("NN_Prompt") == nullptr)
             return true;
