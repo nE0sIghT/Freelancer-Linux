@@ -11,6 +11,7 @@
 #include "common_net.h"
 #include "common_goods.h"
 
+#include <cwchar>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -143,6 +144,27 @@ int main()
     free(Str);
     CHECK(Rd.get_FL_ID() == 0x11223344u);
     CHECK(Rd.get_string() == nullptr);           // sentinel
+    // Wide strings use UTF-16 code units even on hosts with 32-bit wchar_t.
+    constexpr wchar_t Wide[] = L"\u0416\U0001F680";
+    const unsigned char WideGolden[] = {
+        3, 0, 0, 0, 0x16, 0x04, 0x3d, 0xd8, 0x80, 0xde,
+        0x78, 0x56, 0x34, 0x12, 0xff, 0xff, 0xff, 0xff
+    };
+    Wr.use_write_buffer(Wire, sizeof(Wire));
+    Wr.put_wstring(Wide);
+    Wr.put_image(0x12345678UL);
+    Wr.put_wstring(nullptr);
+    CHECK(Wr.get_num_written() == sizeof(WideGolden));
+    CHECK(memcmp(Wire, WideGolden, sizeof(WideGolden)) == 0);
+    Rd.use_read_buffer(WideGolden, sizeof(WideGolden));
+    wchar_t* Text = Rd.get_wstring();
+    CHECK(Text != nullptr && std::wcscmp(Text, Wide) == 0);
+    free(Text);
+    unsigned long Image = ~0UL;
+    Rd.get_image(&Image);
+    CHECK(Image == 0x12345678UL);
+    CHECK(Rd.get_wstring() == nullptr);
+
     // get_string_to_buffer truncation keeps the cursor aligned (the port fix):
     unsigned char Two[10] = {0x05, 0x00, 0x00, 0x00, 'A', 'B', 'C', 'D', 0x7E, 0x7F};
     MarshalBuffer Tb;

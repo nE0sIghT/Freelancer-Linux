@@ -12,6 +12,7 @@
 #include "common_text.h"  // FmtStr -- complete type for put_FmtStr / get_FmtStr
 #include "common_goods.h" // EquipDescList, GoodDescList, GoodDesc
 #include "common_ini.h"   // StringAlloc -- get_EquipDescList's hardpoint names
+#include "portable_utf16.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -339,48 +340,42 @@ void MarshalBuffer::get_string_to_buffer(char* Buf, int MaxLen)
 
 void MarshalBuffer::put_wstring(const wchar_t* Str)
 {
+    constexpr int HeaderSize = sizeof(std::uint32_t);
+    if (Remaining < HeaderSize)
+        return;
     if (Str == nullptr)
     {
-        int const Sentinel = -1;
-        memcpy(Cursor, &Sentinel, 4);
-        Cursor += 4;
-        Remaining -= 4;
-        NumWritten += 4;
+        put_U32(UINT32_MAX);
         return;
     }
 
-    unsigned int const CharLen = (unsigned int)wcslen(Str);
-    memcpy(Cursor, &CharLen, 4);
-    Cursor += 4;
-    Remaining -= 4;
-    NumWritten += 4;
-
-    unsigned int const ByteLen = CharLen * 2;
-    if (ByteLen > 0)
-    {
-        put_void(Str, (int)ByteLen);
-    }
+    const auto Units = PortableUtf16::Encode(Str);
+    if (Units.size() > static_cast<std::size_t>((Remaining - HeaderSize) / 2))
+        return;
+    const int Bytes = static_cast<int>(Units.size() * 2);
+    put_U32(static_cast<unsigned long>(Units.size()));
+    PortableUtf16::WriteLE(Cursor, Units);
+    Cursor += Bytes;
+    Remaining -= Bytes;
+    NumWritten += Bytes;
 }
 
 wchar_t* MarshalBuffer::get_wstring()
 {
-    // 06312a40..06312ac3, the wide twin of get_string: fewer than 4 bytes left -> the length
-    // is (unsigned)this from the PUSH ECX slot (06312a62, очень странно) -> NULL for any real
-    // object; malloc(Len*2 + 2) is not tested; the inlined get_void of Len*2 bytes.
-    unsigned int CharLen = (unsigned int)(std::uintptr_t)this;
-    if (Remaining >= 4)
-    {
-        CharLen = *(unsigned int*)Cursor;
-        Cursor += 4;
-        Remaining -= 4;
-    }
-
-    if (CharLen == 0xFFFFFFFF || CharLen >= 0x4000)
+    if (Remaining < static_cast<int>(sizeof(std::uint32_t)))
         return nullptr;
 
-    wchar_t* Result = (wchar_t*)malloc(CharLen * 2 + 2);
-    get_void(Result, (int)(CharLen * 2));
-    Result[CharLen] = 0;
+    const auto Count = get_U32();
+    if (Count >= 0x4000 || Count * 2 > static_cast<unsigned long>(Remaining))
+        return nullptr;
+
+    const auto Text = PortableUtf16::Decode(PortableUtf16::ReadLE(Cursor, Count));
+    const auto TextBytes = (Text.size() + 1) * sizeof(wchar_t);
+    auto* Result = static_cast<wchar_t*>(std::malloc(TextBytes));
+    if (Result == nullptr)
+        return nullptr;
+    std::memcpy(Result, Text.c_str(), TextBytes);
+    skip_over(static_cast<int>(Count * 2));
     return Result;
 }
 
@@ -393,7 +388,11 @@ void MarshalBuffer::get_image(unsigned short* V)       { get_void(V, 2); }
 void MarshalBuffer::put_image(const int& V)            { put_void(&V, 4); }
 void MarshalBuffer::get_image(int* V)                  { get_void(V, 4); }
 void MarshalBuffer::put_image(const unsigned long& V)  { put_void(&V, 4); }
-void MarshalBuffer::get_image(unsigned long* V)        { get_void(V, 4); }
+void MarshalBuffer::get_image(unsigned long* V)
+{
+    if (Remaining >= static_cast<int>(sizeof(std::uint32_t)))
+        *V = get_U32();
+}
 void MarshalBuffer::put_image(const float& V)          { put_void(&V, 4); }
 void MarshalBuffer::get_image(float* V)                { get_void(V, 4); }
 
