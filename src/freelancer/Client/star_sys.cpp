@@ -945,7 +945,7 @@ void StarSysLeaveWithoutPlayer()
 void StarSysUpdate(float Dt)
 {
     // FUN_00554eb0.
-    void* const Camera = GetClientSoundListenerObject(); // FUN_0040f130
+    auto* const Camera = static_cast<FSpaceCamera*>(GetClientSoundListenerObject());
     if (Camera != nullptr)
     {
         SpaceDustUpdate(G_System, Camera); // 00554ecb: FUN_0054beb0(DAT_00679954, cam)
@@ -962,7 +962,6 @@ void StarSysUpdate(float Dt)
         // list DAT_006798c8 through its vtable slot 2 (+0x08) with (camera, dt).
         if (GetGameOption(0x27) != 0 && !G_Nebulae.empty())
         {
-            using FNebulaUpdateSlot = void(__thiscall*)(FNebulaEffect*, void*, float);
             for (std::list<FNebulaEffect*>::iterator It = G_Nebulae.begin();
                  It != G_Nebulae.end(); ++It)
                 (*It)->Update(Camera, Dt);

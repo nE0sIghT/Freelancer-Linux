@@ -2178,7 +2178,7 @@ void FNebulaEffect::DrawExclusionShell(void* Camera)
     Win3DSetDepthWrite(1);
 }
 
-void FNebulaEffect::DrawCloudsPanels(void* Camera)
+void FNebulaEffect::DrawCloudsPanels(FSpaceCamera* Camera)
 {
     FNebulaEffect* const This = this;
     NebulaDrawCloudsPanels(This, Camera);
@@ -2931,7 +2931,7 @@ void NebulaRebuild(FNebulaEffect* Nebula)
     NebulaBoltShrink(Nebula, Seg, BottomLen);
 }
 
-void FNebulaEffect::Update(void* Camera, float Dt)
+void FNebulaEffect::Update(FSpaceCamera* Camera, float Dt)
 {
     FNebulaEffect* const Nebula = this;
     // LAB_00506f20 — vtable +0x08 (__thiscall, RET 8). 506f20 MOV EAX,[ESP+8] /
@@ -2961,22 +2961,19 @@ void FNebulaEffect::Update(void* Camera, float Dt)
     }
 
     // 00506f9c..00506fcb: camera vt+0x0c (__stdcall), copied to a local.
-    ICamera* const Cam = static_cast<ICamera*>(Camera);
-    float const* const CamPosPtr = Cam->GetPosition();
+    float const* const CamPosPtr = Camera->GetPosition();
     Vector CamPos;
     CamPos.x = CamPosPtr[0];
     CamPos.y = CamPosPtr[1];
     CamPos.z = CamPosPtr[2];
-    // The camera's cut flag, byte +0xbc of the camera object (FSpaceCamera::FlagBC, raised by
-    // FUN_0054bd50 when the view jumps). Read raw at 00506fe1 and 0050701d.
-    unsigned char const CameraCut = static_cast<unsigned char const*>(Camera)[0xbc];
+    const bool bCameraCut = Camera->FlagBC != 0;
 
     // 00506fa6..00507007: not yet fully inside (+0x294 < 1.0; TEST AH,0x5 / JP skips >= and
     // unordered): re-orient the bolts (FUN_00507340) when the +0x58 timer is above 1.0 or the
     // camera cut, then restart that timer.
     if (Nebula->Lightning.Fade < 1.0)
     {
-        if (Nebula->Bolts.OrientTimer > 1.0f || CameraCut != 0)
+        if (Nebula->Bolts.OrientTimer > 1.0f || bCameraCut)
         {
             NebulaOrientBolts(Nebula, CamPos.x, CamPos.y, CamPos.z);
             Nebula->Bolts.OrientTimer = 0.0f;
@@ -2988,7 +2985,7 @@ void FNebulaEffect::Update(void* Camera, float Dt)
     // zero (TEST AH,0x44 / JNP skips only an ordered equal).
     if (Nebula->Lightning.Fade > 0.0)
     {
-        bool bSort = CameraCut != 0;
+        bool bSort = bCameraCut;
         if (!bSort)
             bSort = Nebula->Lightning.Fade > 0.0 &&
                     Nebula->Bolts.SortTimer > 0.25f &&
@@ -3127,7 +3124,7 @@ void FNebulaEffect::Update(void* Camera, float Dt)
     Nebula->Bolts.BoltSortTimer = Dt + Nebula->Bolts.BoltSortTimer;
 }
 
-void NebulaUpdate(FNebulaEffect* Nebula, void* Camera, float Dt)
+void NebulaUpdate(FNebulaEffect* Nebula, FSpaceCamera* Camera, float Dt)
 {
     Nebula->FNebulaEffect::Update(Camera, Dt);
 }

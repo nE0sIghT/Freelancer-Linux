@@ -45,7 +45,7 @@ public:
     virtual void Clear() = 0;                                      // +0x08
     virtual void Update(void* Camera, float Dt) = 0;                // +0x0c
     virtual void DrawPiece(void* Camera, int PieceIndex) = 0;       // +0x10
-    virtual void DrawPanels(void* Camera) = 0;                      // +0x14
+    virtual void DrawPanels(FSpaceCamera* Camera) = 0;                      // +0x14
     virtual int GetPieceCount() = 0;                               // +0x18
     virtual float const* GetPiece(int Index) = 0;                   // +0x1c
     virtual float GetPieceFloat(int Index) = 0;                     // +0x20
@@ -65,7 +65,7 @@ struct FTexturePanels : IPlanetRing
     void Clear() override;
     void Update(void* Camera, float Dt) override;
     void DrawPiece(void* Camera, int PieceIndex) override;
-    void DrawPanels(void* Camera) override;
+    void DrawPanels(FSpaceCamera* Camera) override;
     int GetPieceCount() override;
     float const* GetPiece(int Index) override;
     float GetPieceFloat(int Index) override;
@@ -117,7 +117,7 @@ static_assert(offsetof(FTexturePanels, bLoaded) == (sizeof(void*) == 4 ? 0x74 : 
 FTexturePanels* TexturePanelsCreate(); // FUN_0050bfa0
 
 // FUN_00551500 — shared Clouds panel draw (this = FNebulaClouds).
-void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* ExclusionCtx);
+void TexturePanelDrawClouds(FNebulaClouds* Clouds, FSpaceCamera* Camera, void* ExclusionCtx);
 
 // FUN_0050c040 — destroy all TexturePanels in the global Create list.
 void TexturePanelsDestroyAll();
@@ -143,7 +143,7 @@ void TexturePanelsUpdateAll(void* Camera, float Dt);
 void TexturePanelsApplyDetailAll(float Detail);
 
 // FUN_00509f30 — slot 5 DrawPanels(camera) on every live TexturePanels (space draw pass).
-void TexturePanelsDrawAll(void* Camera);
+void TexturePanelsDrawAll(FSpaceCamera* Camera);
 
 // FUN_00552420 / 00552440 / 00552480 — FVF / texture-format helpers used by DrawClouds.
 unsigned char TexturePanelsFormatHasAlpha(int FormatId);
@@ -151,4 +151,4 @@ int TexturePanelsFvfPositionBytes(unsigned char FvfLow);
 int TexturePanelsFvfDiffuseNormalBytes(unsigned char FvfLow);
 
 // Nebula vtable slot 7 LAB_005091a0.
-void NebulaDrawCloudsPanels(FNebulaEffect* Nebula, void* Camera);
+void NebulaDrawCloudsPanels(FNebulaEffect* Nebula, FSpaceCamera* Camera);

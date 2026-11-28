@@ -23,6 +23,7 @@
 #include "render/RenderPipeline.h"
 #include "render/IRenderPipeline.h"
 #include "render/shading.h"
+#include "space_camera.h"
 #include "star_sphere.h"
 #include "star_sys.h"
 #include "win3d_immediate.h"
@@ -521,7 +522,7 @@ void TexturePanelsApplyDetailAll(float Detail)
 
 // FUN_00509f30 — slot 5 (+0x14, DrawPanels) with the camera on every live TexturePanels.
 // Caller: the space draw pass FUN_0051f950 at 0051fa50, between bucket 0 and FUN_00520170.
-void TexturePanelsDrawAll(void* Camera)
+void TexturePanelsDrawAll(FSpaceCamera* Camera)
 {
     for (FTexturePanelsGlobalNode* N = G_PanelsListSentinel.Next; N != &G_PanelsListSentinel;
          N = N->Next)
@@ -933,7 +934,7 @@ void FTexturePanels::DrawPiece(void* Camera, int PieceIndex)
 // -------------------------------------------------------------------- slot5 LAB_0050bc90
 
 // .text:0050bc90..0050bccb (__thiscall, RET 4). No null tests on This, the list or a node's clouds.
-void FTexturePanels::DrawPanels(void* Camera)
+void FTexturePanels::DrawPanels(FSpaceCamera* Camera)
 {
     // 0x0050bc90..0x0050bca7: byte +0x74, then +0x70 strictly greater than 0 (TEST AH,0x41 / JNE).
     if (bLoaded == 0)
@@ -1277,12 +1278,11 @@ namespace
 // .text:00551500..0055240d (__thiscall, RET 8): this = the clouds object, arg1 = the camera,
 // arg2 = the exclusion manager handed to FUN_005513b0. No null tests anywhere: not on the camera,
 // its orientation, the pipeline, the vertex-buffer manager, the puff table or a puff.
-void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* ExclusionCtx)
+void TexturePanelDrawClouds(FNebulaClouds* Clouds, FSpaceCamera* Camera, void* ExclusionCtx)
 {
-    ICamera* const Cam = static_cast<ICamera*>(Camera);
+    ICamera* const Cam = Camera;
 
-    // 0x00551524..0x0055153c: camera byte +0xbc -> FUN_005513b0(arg2).
-    if (static_cast<unsigned char*>(Camera)[0xbc] != 0)
+    if (Camera->FlagBC != 0)
         NebulaCloudsRegenExcluded(Clouds, ExclusionCtx);
 
     // 0x00551541..0x0055155f: +0xec, the active count +0x14 and the first shape +0x28.
@@ -1693,7 +1693,7 @@ namespace
 
 // .text:005091a0..00509330 (__thiscall, RET 4). No null tests on This, the list, a node's clouds,
 // the Pipeline or the MaterialBatcher.
-void NebulaDrawCloudsPanels(FNebulaEffect* Nebula, void* Camera)
+void NebulaDrawCloudsPanels(FNebulaEffect* Nebula, FSpaceCamera* Camera)
 {
     // 0x005091a6: byte +0x2c0.
     if (Nebula->Tail.Loaded == 0)

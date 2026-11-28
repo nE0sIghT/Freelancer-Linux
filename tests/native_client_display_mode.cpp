@@ -2,6 +2,7 @@
 #include "globals.h"
 #include "type_select.h"
 #include "space_camera.h"
+#include "texture_panels.h"
 #include "client_gameobj.h"
 #include "common_behavior.h"
 #include "common_cobject.h"
@@ -85,6 +86,27 @@ static void check_aim_projection()
     }
 }
 
+static void check_clouds_camera_cut()
+{
+    FSpaceCamera camera{};
+    camera.Viewport[3] = 1439;
+    FNebulaClouds clouds;
+    clouds.PuffCount = 1;
+    clouds.VisibilityBudget = 0;
+    unsigned char puff[0x54]{};
+    puff[0x50] = 1;
+    unsigned char* table[]{puff};
+    clouds.Puffs = table;
+
+    TexturePanelDrawClouds(&clouds, &camera, nullptr);
+    const bool stayedVisible = puff[0x50] == 1;
+    camera.FlagBC = 1;
+    TexturePanelDrawClouds(&clouds, &camera, nullptr);
+    const bool regenerated = puff[0x50] == 0 && puff[0x51] == 1;
+    clouds.Puffs = nullptr;
+    require(stayedVisible && regenerated, "cloud regeneration follows the camera cut flag");
+}
+
 static void check_main_menu_caption_picking()
 {
     TextMsgButton button;
@@ -159,6 +181,7 @@ static void check_behavior_direction_reset()
 
 int main(int argc, char** argv)
 {
+    check_clouds_camera_cut();
     check_behavior_direction_reset();
     check_main_menu_caption_picking();
     require(argc == 2, "module directory");

@@ -21,6 +21,8 @@
 #include <cstddef>
 #include <map>
 
+struct FSpaceCamera;
+
 // FUN_00550180 — Clouds subobject (SpaceTerrainRenderComp), sizeof 0x12c.
 // Also allocated by TexturePanels::Load for nested [Clouds] / Exterior panels.
 struct FNebulaClouds
@@ -260,12 +262,12 @@ struct INebula
 {
     virtual void Load(char const* FilePath, char const* ZoneName) = 0;
     virtual void Shutdown() = 0;
-    virtual void Update(void* Camera, float Dt) = 0;
+    virtual void Update(FSpaceCamera* Camera, float Dt) = 0;
     virtual void DrawFogOverlay(void* Camera) = 0;
     virtual void DrawFogShell(void* Camera) = 0;
     virtual void DrawBoltsPass(void* Camera) = 0;
     virtual void DrawExclusionShell(void* Camera) = 0;
-    virtual void DrawCloudsPanels(void* Camera) = 0;
+    virtual void DrawCloudsPanels(FSpaceCamera* Camera) = 0;
     virtual float ZoneExteriorFactor(float const* CamPos3) = 0;
     virtual float GetFloat294() = 0;
     virtual float GetFloat2C4() = 0;
@@ -288,12 +290,12 @@ struct FNebulaEffect : INebula
     FNebulaEffect();
     void Load(char const* FilePath, char const* ZoneName) override;
     void Shutdown() override;
-    void Update(void* Camera, float Dt) override;
+    void Update(FSpaceCamera* Camera, float Dt) override;
     void DrawFogOverlay(void* Camera) override;
     void DrawFogShell(void* Camera) override;
     void DrawBoltsPass(void* Camera) override;
     void DrawExclusionShell(void* Camera) override;
-    void DrawCloudsPanels(void* Camera) override;
+    void DrawCloudsPanels(FSpaceCamera* Camera) override;
     float ZoneExteriorFactor(float const* CamPos3) override;
     float GetFloat294() override;
     float GetFloat2C4() override;
@@ -416,7 +418,7 @@ void NebulaShutdown(FNebulaEffect* Nebula);
 // LAB_00506f20 — vtable +0x08 (RET 8). Arg1 = camera ([ESP+0x3c] after the prologue, its
 // vt+0xc gives the position); arg2 = frame dt, stored to +0x1c (506f20 MOV EAX,[ESP+8]).
 // Caller: StarSysUpdate FUN_00554eb0 (PUSH dt; PUSH cam; CALL [EDX+8]).
-void NebulaUpdate(FNebulaEffect* Nebula, void* Camera, float Dt);
+void NebulaUpdate(FNebulaEffect* Nebula, FSpaceCamera* Camera, float Dt);
 
 // FUN_00507340 — bolt segment basis re-orient
 void NebulaOrientBolts(FNebulaEffect* Nebula, float Tx, float Ty, float Tz);
