@@ -741,10 +741,10 @@ namespace
             return 1;
         }
 
-        bool GetFileTimes(unsigned long HandleValue, FILETIME* Creation, FILETIME* Access,
+        bool GetFileTimes(const FUtfHandle* Handle, FILETIME* Creation, FILETIME* Access,
                           FILETIME* Write) const
         {
-            if (HandleValue == 0)
+            if (Handle == nullptr)
                 return false;
             if (!bNode2C)
             {
@@ -756,9 +756,7 @@ namespace
                     *Write = ArchiveTimes[2];
                 return true;
             }
-            if (HandleValue == 0xFFFFFFFFu)
-                return false;
-            const unsigned char* Node = ((const FUtfHandle*)(HandleValue))->Node;
+            const unsigned char* Node = Handle->Node;
             if (Node == nullptr)
                 return false;
             if (Creation != nullptr)
@@ -2419,10 +2417,7 @@ namespace
                 LastError = 6;
                 return 0;
             }
-            ActiveW->GetFileTimes(HandleValue::Of(UtfHandle),
-                                  CreationOut,
-                                  AccessOut,
-                                  WriteOut);
+            ActiveW->GetFileTimes(UtfHandle, CreationOut, AccessOut, WriteOut);
             return 1;
         }
 

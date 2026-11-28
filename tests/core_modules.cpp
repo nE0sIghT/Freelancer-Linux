@@ -48,20 +48,37 @@ static void check_channel_binding(IChannel* channel)
 }
 
 static void check_utf_paths(ICOManager* manager, const std::filesystem::path& root,
-                            const FFileSystemDesc& file_desc)
+                            const FFileSystemDesc& file_desc, bool timestamped)
 {
-    // Compact UTF archive with one member. The table is little endian on i686.
+    // Both UTF variants contain one member. Only the larger nodes carry timestamps.
+    const std::uint32_t node_size = timestamped ? 0x2c : 0x0c;
+    const std::uint32_t string_offset = 0x38 + 2 * node_size;
     const std::uint32_t header[] = {
-        0x20465455, 0x101, 0x38, 0, 0, 0x0c, 0x50, 0, 0, 0x60, 0, 0, 0, 0,
-        0x80000000, 0x0c, 1, // root directory and its single child
-        0, 0, 6             // member name, data offset and length
+        0x20465455, 0x101, 0x38, 0, 0, node_size, string_offset, 0, 0,
+        string_offset + 16, 0, 0, 0, 0
+    };
+    const std::uint32_t compact_nodes[] = {
+        0x80000000, 0x0c, 1,
+        0, 0, 6
+    };
+    constexpr WORD date = ((2008 - 1980) << 9) | (4 << 5) | 15;
+    constexpr WORD time = (12 << 11) | (30 << 5);
+    constexpr auto packed_time = (static_cast<std::uint32_t>(time) << 16) | date;
+    const std::uint32_t timestamped_nodes[] = {
+        0, 0, 0x10, 0, 0x2c, 0, 0, 0, 0, 0, 0,
+        0, 4, 0x80, 0, 0, 6, 6, 6, packed_time, packed_time, packed_time
     };
     constexpr char names[16] = "\0\0\0\0" "0x1234ab";
     constexpr char payload[] = "sample";
-    const auto archive_path = root / "voice.utf";
+    const char* filename = timestamped ? "timed.utf" : "voice.utf";
+    const auto archive_path = root / filename;
     {
         std::ofstream output(archive_path, std::ios::binary);
         output.write(reinterpret_cast<const char*>(header), sizeof(header));
+        if (timestamped)
+            output.write(reinterpret_cast<const char*>(timestamped_nodes), sizeof(timestamped_nodes));
+        else
+            output.write(reinterpret_cast<const char*>(compact_nodes), sizeof(compact_nodes));
         output.write(names, sizeof(names));
         output.write(payload, sizeof(payload) - 1);
         require(output.good(), "write the synthetic UTF archive");
@@ -76,8 +93,8 @@ static void check_utf_paths(ICOManager* manager, const std::filesystem::path& ro
                                     reinterpret_cast<void**>(&directory)) == GR_OK &&
             directory, "DOS data directory");
 
-    const std::string absolute = (root / "voice.utf").string();
-    for (const char* path : {"voice.utf", absolute.c_str()})
+    const std::string absolute = archive_path.string();
+    for (const char* path : {filename, absolute.c_str()})
     {
         FFileSystemDesc archive_desc = file_desc;
         archive_desc.Implementation = "UTF";
@@ -100,6 +117,15 @@ static void check_utf_paths(ICOManager* manager, const std::filesystem::path& ro
         require(member->Read(0, actual, sizeof(payload) - 1, &read, 0) == 1 &&
                 read == sizeof(payload) - 1 && std::strcmp(actual, payload) == 0,
                 "the voice member contains the expected bytes");
+        if (timestamped)
+        {
+            FILETIME actual_time{}, expected_time{};
+            require(DosDateTimeToFileTime(date, time, &expected_time) != 0 &&
+                    member->GetFileTimes(0, nullptr, nullptr, &actual_time) == 1 &&
+                    actual_time.dwHighDateTime == expected_time.dwHighDateTime &&
+                    actual_time.dwLowDateTime == expected_time.dwLowDateTime,
+                    "read the UTF member's packed timestamp");
+        }
         require(member->Release() == 0, "release the UTF member");
         require(archive->Release() == 0, "release the UTF archive");
     }
@@ -272,7 +298,8 @@ int main(int argc, char** argv)
     file->Release();
     file->Release();
     file->Release();
-    check_utf_paths(manager, temp, file_desc);
+    check_utf_paths(manager, temp, file_desc, false);
+    check_utf_paths(manager, temp, file_desc, true);
     file_desc.Path = temp;
     check_animation_channel(manager, file_desc, false);
     check_animation_channel(manager, file_desc, true);
