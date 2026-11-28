@@ -274,9 +274,9 @@ struct IAnimation2 : IDAComponent
     virtual unsigned long DACOM_API GetScriptNameCount(void* Script, std::uint32_t* Out) = 0; // 34
     virtual unsigned long DACOM_API EnumObjects(void* Callback, unsigned long PlaybackId,
                                                  void* Context) = 0;                    // 35
-    virtual unsigned long DACOM_API RegisterHandle(unsigned long Key) = 0;              // 36
-    virtual unsigned long DACOM_API HasHandle(unsigned long Key, unsigned char* Out) = 0; // 37
-    virtual unsigned long DACOM_API HasAnyHandle(unsigned long Key) = 0;                 // 38
+    virtual unsigned long DACOM_API RegisterHandle(const void* Key) = 0;                 // 36
+    virtual unsigned long DACOM_API HasHandle(const void* Key, unsigned char* Out) = 0; // 37
+    virtual unsigned long DACOM_API HasAnyHandle(const void* Key) = 0;                   // 38
 };
 
 using IAnimation = IAnimation2;
@@ -433,18 +433,21 @@ struct IChannelArchetype : IDAComponent
                                              std::uint32_t* Count) = 0;                // 10
 };
 
-// Aim event parameters; target pointers are borrowed.
+// Aim event parameters. Targets are borrowed. Field1C counts joint handles
+// stored immediately after the descriptor.
 struct FDeformAimDesc
 {
     char const* Name;    // +0x00
-    long RootPart;       // +0x04 the chain's root (end effector's count_to_root-th ancestor)
-    long EndPart;        // +0x08 the end effector
-    unsigned long Flags; // +0x0c
+    void* RootPart;      // +0x04 the chain's root (end effector's count_to_root-th ancestor)
+    void* EndPart;       // +0x08 the end effector
+    std::uint32_t Flags; // +0x0c
     float* TargetPos;    // +0x10 three floats the aim follows
     float* TargetOrient; // +0x14 nine floats
     float Damping;       // +0x18
-    int Field1C;         // +0x1c TODO: meaning not recovered; freelancer passes 0
+    int Field1C;         // +0x1c number of locked joints
 };
+static_assert(offsetof(FDeformAimDesc, TargetPos) == 4 * sizeof(void*));
+static_assert(sizeof(FDeformAimDesc) == 6 * sizeof(void*) + 8);
 
 // The part table IDeformable::Create / CreateAlias read (Deformable2 FUN_065f36c0):
 // Each part entry and its LOD slots can be updated as the model is loaded.

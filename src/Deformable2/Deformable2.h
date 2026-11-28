@@ -457,7 +457,7 @@ static_assert(offsetof(FIkListNode, Extra8) == (sizeof(void*) == 4 ? 0x08 : 0x10
 // IK event owns its typed channels and serves as their owner callback.
 struct FIkEvent : IChannelOwner
 {
-    FIkEvent() {}            // the inlined constructor's field writes stay at the call site
+    FIkEvent() = default;
     ~FIkEvent();             // FUN_065fbf40
     FIkEvent(const FIkEvent&) = delete;
     FIkEvent& operator=(const FIkEvent&) = delete;
@@ -468,15 +468,15 @@ struct FIkEvent : IChannelOwner
 
     // Engine handles and borrowed target coordinates from FDeformAimDesc.
     FIkListNode* Owner;      // +0x04
-    long* JointIds;          // +0x08 engine instance handles
+    void** Joints;           // +0x08 engine instance handles
     float* BindMats;         // +0x0C count * 0x24
-    long StartJoint;         // +0x10 desc RootPart (engine instance handle)
-    long EndJoint;           // +0x14 desc EndPart (engine instance handle)
+    void* StartJoint;        // +0x10 desc RootPart (engine instance handle)
+    void* EndJoint;          // +0x14 desc EndPart (engine instance handle)
     unsigned long* Channels; // +0x18 keys returned by IChannel::CreateTyped
     float* Quats;            // +0x1C count * 0x10
     float* TargetPos;        // +0x20 desc+0x10 three borrowed floats
     float* TargetOrient;     // +0x24 desc+0x14 nine borrowed floats
-    unsigned long Flags28;   // +0x28 desc+0x0C
+    std::uint32_t Flags28;   // +0x28 desc+0x0C
     unsigned char* LockBytes;// +0x2C
     int Extra30;             // +0x30 desc+0x1C
     unsigned char Flags34;   // +0x34 ctor &= ~1
@@ -487,7 +487,7 @@ struct FIkEvent : IChannelOwner
 };
 
 static_assert(sizeof(FIkEvent) == (sizeof(void*) == 4 ? 0x44 : 0x78), "IK event must be 0x44");
-static_assert(offsetof(FIkEvent, JointIds) == (sizeof(void*) == 4 ? 0x08 : 0x10), "IK joints +8");
+static_assert(offsetof(FIkEvent, Joints) == (sizeof(void*) == 4 ? 0x08 : 0x10), "IK joints +8");
 static_assert(offsetof(FIkEvent, Flags28) == (sizeof(void*) == 4 ? 0x28 : 0x50), "IK flags +28");
 static_assert(offsetof(FIkEvent, Flags34) == (sizeof(void*) == 4 ? 0x34 : 0x64), "IK flags34 +34");
 static_assert(offsetof(FIkEvent, Damp38) == (sizeof(void*) == 4 ? 0x38 : 0x68), "IK damp +38");

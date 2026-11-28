@@ -99,5 +99,5 @@ struct FThornDeformable : FThornComponent
     float FloorHeight;                 // +0x74 0
     FMotionSlot Motions[kMotionSlots]; // +0x78
     FAimSlot Aims[kAimSlots];          // +0x278
-    long MotionJointClaims[kMotionSlots]{}; // Native tail; zero denotes no owned claim.
+    void* MotionJointClaims[kMotionSlots]{}; // Native tail; null denotes no owned claim.
 };

@@ -770,9 +770,9 @@ struct FAnimationObject : FAnimation2Facet, IAggregateComponent, FAnimationChann
     unsigned long DACOM_API GetScriptNameCount(void* Script, std::uint32_t* Out) override;
     unsigned long DACOM_API EnumObjects(void* Callback, unsigned long PlaybackId,
                                          void* Context) override;
-    unsigned long DACOM_API RegisterHandle(unsigned long Key) override;
-    unsigned long DACOM_API HasHandle(unsigned long Key, unsigned char* Out) override;
-    unsigned long DACOM_API HasAnyHandle(unsigned long Key) override;
+    unsigned long DACOM_API RegisterHandle(const void* Key) override;
+    unsigned long DACOM_API HasHandle(const void* Key, unsigned char* Out) override;
+    unsigned long DACOM_API HasAnyHandle(const void* Key) override;
 
     // IAggregateComponent @ +4, slot 3 (LAB_06616d40).
     GENRESULT DACOM_API Initialize() override;

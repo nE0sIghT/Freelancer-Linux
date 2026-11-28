@@ -577,7 +577,7 @@ static FAnimScript* const G_InvalidAnimScript =
 struct FAnimHandleNode
 {
     FAnimHandleNode* Next;
-    unsigned long Key;
+    const void* Key;
     unsigned int Claims;
 };
 
@@ -637,7 +637,7 @@ static unsigned char DACOM_API RootDataEval(void* RootThis, unsigned long Playba
                                            void* TouchArg, unsigned long Flags, float Time,
                                            float Scale, void* Arg6, void* Arg7, float Arg8);
 
-static void UnregisterAnimHandle(unsigned long Key);
+static void UnregisterAnimHandle(const void* Key);
 
 static bool IsValidAnimScript(FAnimScript* Script)
 {
@@ -1012,7 +1012,7 @@ static bool RemoveAnimNameByCrc(FAnimScript* Script, unsigned long Crc)
     return Script->Names.erase(Crc) != 0;
 }
 
-static bool FindAnimHandle(unsigned long Key)
+static bool FindAnimHandle(const void* Key)
 {
     FAnimHandleNode* Node = G_AnimHandleHead;
     while (Node != nullptr)
@@ -1024,9 +1024,9 @@ static bool FindAnimHandle(unsigned long Key)
     return false;
 }
 
-static unsigned long RegisterAnimHandle(unsigned long Key)
+static unsigned long RegisterAnimHandle(const void* Key)
 {
-    if (Key == 0xFFFFFFFF)
+    if (Key == G_InvalidEngineHandle)
         return 0xFFFFFFFF;
     for (FAnimHandleNode* Existing = G_AnimHandleHead; Existing != nullptr; Existing = Existing->Next)
     {
@@ -1047,7 +1047,7 @@ static unsigned long RegisterAnimHandle(unsigned long Key)
     return 0;
 }
 
-static void UnregisterAnimHandle(unsigned long Key)
+static void UnregisterAnimHandle(const void* Key)
 {
     FAnimHandleNode* Prev = nullptr;
     FAnimHandleNode* Node = G_AnimHandleHead;
@@ -1240,13 +1240,13 @@ static unsigned long DACOM_API AnimationEnumObjects(FAnimationObject* This, void
     return 0;
 }
 
-static unsigned long DACOM_API AnimationRegisterHandle(FAnimationObject* This, unsigned long Key)
+static unsigned long DACOM_API AnimationRegisterHandle(FAnimationObject* This, const void* Key)
 {
     (void)This;
     return RegisterAnimHandle(Key);
 }
 
-static unsigned long DACOM_API AnimationHasHandle(FAnimationObject* This, unsigned long Key,
+static unsigned long DACOM_API AnimationHasHandle(FAnimationObject* This, const void* Key,
                                                  unsigned char* Out)
 {
     (void)This;
@@ -1255,7 +1255,7 @@ static unsigned long DACOM_API AnimationHasHandle(FAnimationObject* This, unsign
     return 0;
 }
 
-static unsigned long DACOM_API AnimationHasAnyHandle(FAnimationObject* This, unsigned long Key)
+static unsigned long DACOM_API AnimationHasAnyHandle(FAnimationObject* This, const void* Key)
 {
     (void)This;
     if (!FindAnimHandle(Key))
@@ -4321,7 +4321,7 @@ static unsigned char BindTrackTarget(FAnimBindOut* Out, FEngineInstance* Root, F
         FEngineInstance* Inst = AnimEngineFindInstanceByName(Root, ChildName);
         if (Inst == Invalid)
             return 0;
-        const bool bMapped = FindAnimHandle((unsigned long)((size_t)Inst));
+        const bool bMapped = FindAnimHandle(Inst);
         *Already = bMapped ? 1 : 0;
         if (bMapped)
             return 0;
@@ -4342,7 +4342,7 @@ static unsigned char BindTrackTarget(FAnimBindOut* Out, FEngineInstance* Root, F
         FEngineInstance* Inst = AnimEngineFindInstanceByName(Root, ParentName);
         if (Inst == Invalid)
             Inst = Root;
-        const bool bMapped = FindAnimHandle((unsigned long)((size_t)Inst));
+        const bool bMapped = FindAnimHandle(Inst);
         *Already = bMapped ? 1 : 0;
         if (bMapped)
             return 0;
@@ -7934,15 +7934,15 @@ unsigned long DACOM_API FAnimationObject::EnumObjects(void* Callback, unsigned l
 {
     return AnimationEnumObjects(this, Callback, PlaybackId, Context);
 }
-unsigned long DACOM_API FAnimationObject::RegisterHandle(unsigned long Key)
+unsigned long DACOM_API FAnimationObject::RegisterHandle(const void* Key)
 {
     return AnimationRegisterHandle(this, Key);
 }
-unsigned long DACOM_API FAnimationObject::HasHandle(unsigned long Key, unsigned char* Out)
+unsigned long DACOM_API FAnimationObject::HasHandle(const void* Key, unsigned char* Out)
 {
     return AnimationHasHandle(this, Key, Out);
 }
-unsigned long DACOM_API FAnimationObject::HasAnyHandle(unsigned long Key)
+unsigned long DACOM_API FAnimationObject::HasAnyHandle(const void* Key)
 {
     return AnimationHasAnyHandle(this, Key);
 }

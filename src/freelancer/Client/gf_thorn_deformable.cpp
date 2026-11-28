@@ -122,11 +122,11 @@ GENRESULT DACOM_API FThornDeformable::StartMotion(void* DescArg)
 
     if (LockedBone == nullptr || Motions[Slot].Handle == -1)
         return PlayResult;
-    long const Part = Character->FindPart(LockedBone);
-    if (Part == -1 || Part == 0)
+    void* const Part = InstancePointer(Character->FindPart(LockedBone));
+    if (Part == kDeformNoInstance || Part == nullptr)
         return PlayResult;
     unsigned long const BlockResult =
-        DALib::Anim->RegisterHandle(static_cast<unsigned long>(Part));
+        DALib::Anim->RegisterHandle(Part);
     if (BlockResult != 0)
     {
         FDUMP(0x100002,
@@ -157,10 +157,10 @@ GENRESULT DACOM_API FThornDeformable::StopMotion(void* DescArg)
 void FThornDeformable::StopMotionSlot(int Slot)
 {
     FMotionSlot& Motion = Motions[Slot];
-    if (MotionJointClaims[Slot] != 0)
+    if (MotionJointClaims[Slot] != nullptr)
     {
-        DALib::Anim->HasAnyHandle(static_cast<unsigned long>(MotionJointClaims[Slot]));
-        MotionJointClaims[Slot] = 0;
+        DALib::Anim->HasAnyHandle(MotionJointClaims[Slot]);
+        MotionJointClaims[Slot] = nullptr;
     }
     Character->RemoveMotionHandle(Motion.Handle);
     if (Motion.Handle != -1)
@@ -319,9 +319,9 @@ GENRESULT DACOM_API FThornDeformable::GetTransform(float* OutTransform12)
 GENRESULT DACOM_API FThornDeformable::StartIk(void* DescArg, float* Position, float* Orientation)
 {
     FThornStartIkDesc const* Desc = static_cast<FThornStartIkDesc const*>(DescArg);
-    long const EndPart = Character->FindPart(Desc->EndEffector);
-    void* const Root = GfEngineInstanceAncestor(InstancePointer(EndPart), Desc->CountToRoot);
-    if (EndPart == -1 || Root == kDeformNoInstance)
+    void* const EndPart = InstancePointer(Character->FindPart(Desc->EndEffector));
+    void* const Root = GfEngineInstanceAncestor(EndPart, Desc->CountToRoot);
+    if (EndPart == kDeformNoInstance || Root == kDeformNoInstance)
         return GR_GENERIC;
 
     Vector const TargetPos = Frame.trans_from_frame(*reinterpret_cast<Vector const*>(Position));
@@ -347,10 +347,10 @@ GENRESULT DACOM_API FThornDeformable::StartIk(void* DescArg, float* Position, fl
     Aim.bActive = 1;
     Aim.Target.Orient = TargetOrient;
 
-    unsigned long const EventFlags = static_cast<unsigned long>(Desc->Common.EventFlags);
+    const auto EventFlags = static_cast<std::uint32_t>(Desc->Common.EventFlags);
     FDeformAimDesc AimDesc;
     AimDesc.Name = "";
-    AimDesc.RootPart = static_cast<long>(reinterpret_cast<intptr_t>(Root));
+    AimDesc.RootPart = Root;
     AimDesc.EndPart = EndPart;
     AimDesc.Flags = EventFlags;
     AimDesc.TargetPos = &Aim.Target.Pos.x;

@@ -2775,12 +2775,6 @@ void MathTransformVec3(float* Dest, const float* A, const float* B)
     Dest[2] = Tmp[2];
 }
 
-// An IK joint id (JointIds[i], StartJoint) is an IEngine instance handle.
-static void* IkJointInstance(long JointId)
-{
-    return (void*)((intptr_t)JointId);
-}
-
 static void IkCopy3(float* Dest, const float* Src)
 {
     Dest[0] = Src[0];
@@ -2993,7 +2987,7 @@ static void ReleaseAimJoints(FIkEvent& Event)
     Event.Flags34 |= 1;
     if (G_Animation != nullptr)
         for (int Index = 0; Index < Event.JointCount; ++Index)
-            G_Animation->HasAnyHandle(static_cast<unsigned long>(Event.JointIds[Index]));
+            G_Animation->HasAnyHandle(Event.Joints[Index]);
 }
 
 // FUN_065f5950, thiscall (the instance in ECX, never read) RET 0x4 (Node), 065f5950..a5:
@@ -3266,7 +3260,7 @@ static void IkDlsStepJoints(FIkEvent* Event, int JointIters, const float* Delta,
     while (Joint < JointIters)
     {
         const float* Bone = (const float*)(
-            G_Engine->GetInstanceRelative(IkJointInstance(Event->JointIds[Joint])));
+            G_Engine->GetInstanceRelative(Event->Joints[Joint]));
         if (Event->LockBytes[Joint] == 0)
         {
             Held3[0] = Cursor[-2];
@@ -3346,21 +3340,6 @@ static void IkDlsWriteQuats(FIkEvent* Event, int JointIters)
     }
 }
 
-// FUN_065fb030, thiscall (Event) RET 0x4 (JointCount), 065fb030..8c. A 0x2000-byte stack
-static bool SetIkJointCount(FIkEvent* Event, unsigned int JointCount)
-{
-    if (JointCount > (unsigned int)G_IkMaxJoints)
-    {
-        char Message[0x2000];
-        FDUMP(0x100002, "%s(%d) : WARNING:General:%s", G_FdumpFileDeformIk, 0x15,
-              FormatDeformMessage(Message, "too many joints specified for ik event. %d / %d",
-                                  (int)JointCount, G_IkMaxJoints));
-        return false;
-    }
-    Event->JointCount = (int)JointCount;
-    return true;
-}
-
 static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, unsigned long MatchId,
                              const FAnimBindOut* Gate, float Time);
 
@@ -3380,12 +3359,13 @@ FIkEvent::~FIkEvent()
     int Index = 0;
     while (Index < JointCount)
     {
-        G_Channel->Destroy(Channels[Index]);
+        if (Channels[Index] != 0)
+            G_Channel->Destroy(Channels[Index]);
         Index += 1;
     }
     JointCount = 0;
-    delete[] JointIds;
-    JointIds = nullptr;
+    delete[] Joints;
+    Joints = nullptr;
     delete[] Channels;
     Channels = nullptr;
     delete[] Quats;
@@ -3871,10 +3851,10 @@ struct FIkDlsFrame
 // then NewRot[0] -> CurRot[0].
 static void IkDlsReadStart(FIkEvent* Event)
 {
-    const float* StartPos = G_Engine->GetInstancePosition(IkJointInstance(Event->StartJoint));
+    const float* StartPos = G_Engine->GetInstancePosition(Event->StartJoint);
     IkCopy3(G_IkNewPos[0], StartPos);
     IkCopy3(G_IkCurPos[0], StartPos);
-    IkCopy9(G_IkNewRot[0], G_Engine->GetInstanceOrientation(IkJointInstance(Event->StartJoint)));
+    IkCopy9(G_IkNewRot[0], G_Engine->GetInstanceOrientation(Event->StartJoint));
     IkCopy9(G_IkCurRot[0], G_IkNewRot[0]);
 }
 
@@ -4042,12 +4022,12 @@ static void IkSolveDls(FIkEvent* Event)
     int Joint = 0;
     while (Joint < Event->JointCount)
     {
-        G_Engine->GetJointParams(IkJointInstance(Event->JointIds[Joint]), 0, Event->Quats + Joint * 4);
-        G_Engine->GetInstanceRelative(IkJointInstance(Event->JointIds[Joint]));
+        G_Engine->GetJointParams(Event->Joints[Joint], 0, Event->Quats + Joint * 4);
+        G_Engine->GetInstanceRelative(Event->Joints[Joint]);
         IkCopy3(G_IkCurPos[Joint + 1],
-                G_Engine->GetInstancePosition(IkJointInstance(Event->JointIds[Joint])));
+                G_Engine->GetInstancePosition(Event->Joints[Joint]));
         IkCopy9(G_IkCurRot[Joint + 1],
-                G_Engine->GetInstanceOrientation(IkJointInstance(Event->JointIds[Joint])));
+                G_Engine->GetInstanceOrientation(Event->Joints[Joint]));
         Joint += 1;
     }
 
@@ -4098,7 +4078,7 @@ static void IkSolveDls(FIkEvent* Event)
                 else
                 {
                     const float* Bone = (const float*)(
-                        G_Engine->GetInstanceRelative(IkJointInstance(Event->JointIds[Link])));
+                        G_Engine->GetInstanceRelative(Event->Joints[Link]));
                     IkMathTransform(Arm, G_IkCurRot[Link], Bone + 1);
                 }
                 if (Event->LockBytes[Link - 1] != 0)
@@ -4135,11 +4115,11 @@ static void IkSolveDlsAlt(FIkEvent* Event)
     int Joint = 0;
     while (Joint < Event->JointCount)
     {
-        G_Engine->GetJointParams(IkJointInstance(Event->JointIds[Joint]), 0, Event->Quats + Joint * 4);
+        G_Engine->GetJointParams(Event->Joints[Joint], 0, Event->Quats + Joint * 4);
         IkCopy3(G_IkCurPos[Joint + 1],
-                G_Engine->GetInstancePosition(IkJointInstance(Event->JointIds[Joint])));
+                G_Engine->GetInstancePosition(Event->Joints[Joint]));
         IkCopy9(G_IkCurRot[Joint + 1],
-                G_Engine->GetInstanceOrientation(IkJointInstance(Event->JointIds[Joint])));
+                G_Engine->GetInstanceOrientation(Event->Joints[Joint]));
         Joint += 1;
     }
 
@@ -4182,7 +4162,7 @@ static void IkSolveDlsAlt(FIkEvent* Event)
             if (Frame.bPos)
             {
                 const float* Bone = (const float*)(
-                    G_Engine->GetInstanceRelative(IkJointInstance(Event->JointIds[Link])));
+                    G_Engine->GetInstanceRelative(Event->Joints[Link]));
                 float Arm[3];
                 IkMathTransform(Arm, G_IkCurRot[Link], Bone + 1);
                 if (Event->LockBytes[Link - 1] != 0)
@@ -4288,7 +4268,7 @@ static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, unsigned long Matc
             if (Event->Channels[Index] == MatchId)
             {
                 G_Engine->GetJointParams(
-                    IkJointInstance(Event->JointIds[Index]), 0,
+                    Event->Joints[Index], 0,
                     OutQuat);
                 return 1;
             }
@@ -4331,57 +4311,60 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDes
     void* const BindB = FirstBoneInstance(Instance);
     auto* const Invalid = reinterpret_cast<FIkListNode*>(static_cast<intptr_t>(-1));
     constexpr FEngineJointWord LooseJoint = 6;
-    std::vector<long> Chain;
-    const auto ReleaseChain = [&Chain]() {
+    void* Chain[G_IkMaxJoints]{};
+    int Count = 0;
+    const auto ReleaseChain = [&]() {
         if (G_Animation != nullptr)
-            for (long Registered : Chain)
-                G_Animation->HasAnyHandle(static_cast<unsigned long>(Registered));
+            for (int Index = 0; Index < Count; ++Index)
+                G_Animation->HasAnyHandle(Chain[Index]);
     };
     unsigned char bSphereAxis = 0;
-    long Cursor = Aim->EndPart;
-    if (Cursor != Aim->RootPart)
+    for (void* Cursor = Aim->EndPart; Cursor != Aim->RootPart;
+         Cursor = G_Engine->GetInstanceParent(Cursor))
     {
-        long Parent = 0;
-        do
+        const FEngineJointWord* Relative = G_Engine->GetInstanceRelative(Cursor);
+        // Aim channels hold four floats. A loose joint transfers seven in both directions.
+        if (Relative == nullptr || Relative[0] == LooseJoint)
         {
-            void* const CursorInstance = IkJointInstance(Cursor);
-            const FEngineJointWord* Relative = G_Engine->GetInstanceRelative(CursorInstance);
-            // Aim channels hold four floats. A loose joint transfers seven in both directions.
-            if (Relative == nullptr || Relative[0] == LooseJoint)
+            ReleaseChain();
+            return Invalid;
+        }
+        if (Count == G_IkMaxJoints)
+        {
+            char Message[0x2000];
+            FDUMP(0x100002, "%s(%d) : WARNING:General:%s", G_FdumpFileDeformIk, 0x15,
+                  FormatDeformMessage(Message, "too many joints specified for ik event. %d / %d",
+                                      Count + 1, G_IkMaxJoints));
+            ReleaseChain();
+            return Invalid;
+        }
+        if (G_Animation != nullptr)
+        {
+            unsigned char bBlocked = 0;
+            G_Animation->HasHandle(Cursor, &bBlocked);
+            if (bBlocked != 0)
+            {
+                ReleaseChain();
+                FDUMP(0x100003, "%s(%d) : NOTICE:General:%s", G_FdumpFileDeformableObject, 0x44D,
+                      G_StartAimBlocked);
+                return Invalid;
+            }
+            if (G_Animation->RegisterHandle(Cursor) != 0)
             {
                 ReleaseChain();
                 return Invalid;
             }
-            if (G_Animation != nullptr)
-            {
-                unsigned char bBlocked = 0;
-                G_Animation->HasHandle((unsigned long)Cursor, &bBlocked);
-                if (bBlocked != 0)
-                {
-                    ReleaseChain();
-                    FDUMP(0x100003, "%s(%d) : NOTICE:General:%s", G_FdumpFileDeformableObject, 0x44D,
-                          G_StartAimBlocked);
-                    return Invalid;
-                }
-                G_Animation->RegisterHandle((unsigned long)Cursor);
-            }
-            Chain.push_back(Cursor);
-            Parent = (long)(intptr_t)(G_Engine->GetInstanceParent(CursorInstance));
-            if (Relative[0] == 4)
-            {
-                const float* Axis = (const float*)(Relative + 4);
-                bSphereAxis = 1;
-                const double X = (double)Axis[0];
-                const double Y = (double)Axis[1];
-                const double Z = (double)Axis[2];
-                const double Length = std::sqrt(X * X + Y * Y + Z * Z);
-                if (!(Length > 1.0e-5))
-                    bSphereAxis = 0;
-            }
-            Cursor = Parent;
-        } while (Parent != Aim->RootPart);
+        }
+        Chain[Count++] = Cursor;
+        if (Relative[0] == 4)
+        {
+            const float* Axis = (const float*)(Relative + 4);
+            const double X = (double)Axis[0];
+            const double Y = (double)Axis[1];
+            const double Z = (double)Axis[2];
+            bSphereAxis = std::sqrt(X * X + Y * Y + Z * Z) > 1.0e-5;
+        }
     }
-    const int Count = static_cast<int>(Chain.size());
     if (Count == 0)
         return Invalid;
 
@@ -4392,8 +4375,6 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDes
     LinkListNode(Instance, Node);
     Node->Active = 1;
 
-    // 065f55c6..0601: operator new 0x44 (not cleared), then the inlined constructor -- +0x24,
-    // +0x34 &= ~1, +0x20, the table 06601340 (installed by `new FIkEvent`), +0x3C = 0.
     FIkEvent* Event = new FIkEvent{};
     Event->TargetOrient = Aim->TargetOrient;
     Event->TargetPos = Aim->TargetPos;
@@ -4401,10 +4382,10 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDes
     Node->Event = Event;
     Event->Owner = Node;
 
-    Event->JointIds = new long[Count];
+    Event->Joints = new void*[Count];
     for (int Index = 0; Index < Count; ++Index)
-        Event->JointIds[Index] = Chain[Count - 1 - Index];
-    Event->Channels = new unsigned long[Count];
+        Event->Joints[Index] = Chain[Count - 1 - Index];
+    Event->Channels = new unsigned long[Count]{};
     Event->Quats = new float[Count * 4];
     Event->Flags28 = Aim->Flags;
     Event->StartJoint = Aim->RootPart;
@@ -4413,28 +4394,29 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDes
     Event->LockBytes = new unsigned char[Count]{};
     Event->Damp38 = Aim->Damping;
     Event->Extra30 = Aim->Field1C;
-
-    if (!SetIkJointCount(Event, static_cast<unsigned>(Count)))
-    {
-        ReleaseChain();
-        UnlinkListNode(Instance, Node);
-        delete Event;
-        delete Node;
-        return Invalid;
-    }
+    Event->JointCount = Count;
+    Event->Flags34 = static_cast<unsigned char>(bSphereAxis << 1);
 
     const FAnimPlayHeader Playback{0.0f, static_cast<std::uint32_t>((Aim->Flags >> 1) & 0x80u),
         1.0f, FloatFromOpaqueDword(PlayExtra), 1.0f, 1.0f, nullptr};
     FAnimBindOut CreateBinding{};
     for (int Index = 0; Index < Count; ++Index)
     {
-        const long JointId = Event->JointIds[Index];
-        void* const JointInstance = IkJointInstance(JointId);
+        void* const JointInstance = Event->Joints[Index];
         CreateBinding.Instance = static_cast<FEngineInstance*>(JointInstance);
         const unsigned long Key = G_Channel->CreateTyped(
-            (IChannelOwner*)Event, 4, &CreateBinding, BindB);
+            static_cast<IChannelOwner*>(Event), 4, &CreateBinding, BindB);
+        if (Key == 0xffffffffu)
+        {
+            DeleteListNode(Instance, Node);
+            return Invalid;
+        }
         Event->Channels[Index] = Key;
-        G_Channel->Play(Key, &Playback);
+        if (G_Channel->Play(Key, &Playback) == 0)
+        {
+            DeleteListNode(Instance, Node);
+            return Invalid;
+        }
 
         const float* Relative = (const float*)(G_Engine->GetInstanceRelative(JointInstance));
         // 065f57ad..57e1: FLD hi, FADD lo, FMUL double 0.5 (DAT_06601338), FSTP float.
@@ -4459,18 +4441,16 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDes
 
         // Optional joint handles follow the fixed descriptor when Field1C is nonzero.
         const int LockCount = Aim->Field1C;
-        const auto* const LockIds = reinterpret_cast<const long*>(Aim + 1);
+        const auto* const LockIds = reinterpret_cast<void* const*>(Aim + 1);
         for (int Lock = 0; Lock < LockCount; ++Lock)
         {
-            if (LockIds[Lock] == JointId)
+            if (LockIds[Lock] == JointInstance)
             {
                 Event->LockBytes[Index] = 1;
                 break;
             }
         }
     }
-    Event->Flags34 = (unsigned char)((((bSphereAxis << 1) ^ Event->Flags34) & 2) ^
-                                                Event->Flags34);
     return Node;
 }
 
