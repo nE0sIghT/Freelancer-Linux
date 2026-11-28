@@ -594,14 +594,6 @@ namespace
         return Base->cobject();
     }
 
-    // CShip +0x1b4 -- the multiplayer group id (common_basefollowerbehavior.cpp .text:062cb7a2 compares the
-    // same field between two player ships) -- CShip::GroupId, read by offset from a CObject.
-    unsigned HudShipGroupId(CObject const* Ship)
-    {
-        unsigned Value = 0;
-        memcpy(&Value, reinterpret_cast<unsigned char const*>(Ship) + 0x1b4, sizeof(Value));
-        return Value;
-    }
 }
 
 bool HudIsUnvisitedSolar(CSimple const* Object)
@@ -1287,54 +1279,40 @@ bool HudBuildObjectCaption(CSimple const* Object, FHudWideText* Out, int Mode,
     return HudCaptionFinish(Out);
 }
 
+unsigned long HudPlayerRelationshipColor(IObjRW* Other)
+{
+    if (!Other)
+        return 0;
+
+    FClientGameobj* const Gameobj = ClientObjDb_FindObject(Other->get_id(), 1);
+    if (!Gameobj)
+        return 0;
+
+    // SendCommonPlayerTradeRequestTrade and StopTradeRequest own this bit.
+    if ((static_cast<FClientShipGameobj*>(Gameobj)->Field_0x18c & 4) != 0)
+        return G_NnPaletteArgb_679b9c;
+    if (Gameobj->is_player())
+    {
+        const auto* Contact = HudShipOfObjRw(Gameobj);
+        const auto* Player = HudShipOfObjRw(static_cast<IObjRW*>(GetPlayerObjRW()));
+        if (Contact && Player && Contact->GroupId && Contact->GroupId == Player->GroupId)
+            return G_NnPaletteArgb_679b88;
+    }
+    return 0;
+}
+
 void HudReputationColor(unsigned long* OutArgb, IObjRW* Player, IObjRW* Other)
 {
     // FUN_0045a4e0 (cdecl).
-    if (Other == nullptr || Player == nullptr)
+    if (!Other || !Player)
     {
         *OutArgb = G_NnPaletteArgb_679b84;
         return;
     }
-
-    FClientGameobj* const Gameobj = ClientObjDb_FindObject(Other->get_id(), 1);
-    if (Gameobj != nullptr)
+    if (const auto Color = HudPlayerRelationshipColor(Other))
     {
-        // Ship gameobj byte +0x18c bit 2 (0x0045a517; bucket 1 holds ships only). No instruction
-        // in freelancer.exe sets bit 2 (writers: ctor 0x005434a5 zeroes the dword, 0x00543b71
-        // sets bit 3, 0x00545f07 bits 0/1, 0x005447c6 / 0x0051db60 / 0x0051db8d clear 0/1).
-        if ((static_cast<FClientShipGameobj*>(Gameobj)->Field_0x18c & 4) != 0)
-        {
-            *OutArgb = G_NnPaletteArgb_679b9c;
-            return;
-        }
-        // IObjInspect slot 47 (+0xbc) is_player, then a ship with a non-zero group id that the
-        // player's ship shares (0x0045a530..0x0045a59b).
-        if (Gameobj->is_player())
-        {
-            CObject* const Object = HudCObjectOf(Gameobj);
-            if (Object != nullptr && (static_cast<unsigned>(Object->ObjectClass) & 0x503u) == 0x503u &&
-                HudShipGroupId(Object) != 0)
-            {
-                IObjRW* const PlayerRw = static_cast<IObjRW*>(GetPlayerObjRW());
-                if (PlayerRw != nullptr)
-                {
-                    // 0x0045a56e..0x0045a58f: a player object that is not a ship leaves EAX = 0
-                    // and retail reads [0 + 0x1b4] -- the player in space is always a ship, and
-                    // the port keeps that read unguarded, as retail does.
-                    CObject* PlayerShip = HudCObjectOf(static_cast<IObjInspectImpl*>(PlayerRw));
-                    if (PlayerShip != nullptr &&
-                        (static_cast<unsigned>(PlayerShip->ObjectClass) & 0x503u) != 0x503u)
-                    {
-                        PlayerShip = nullptr;
-                    }
-                    if (HudShipGroupId(PlayerShip) == HudShipGroupId(Object))
-                    {
-                        *OutArgb = G_NnPaletteArgb_679b88;
-                        return;
-                    }
-                }
-            }
-        }
+        *OutArgb = Color;
+        return;
     }
 
     // Other's attitude towards the player (vt+0x68); a failed query is white.

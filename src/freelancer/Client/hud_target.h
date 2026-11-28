@@ -174,6 +174,8 @@ CShip* HudShipOfObjRw(IObjRW* ObjRw);
 // (DAT_00679bac), otherwise -- or when the query fails -- white. Callers: HUD_Target
 // 0x004e2378 / 0x004e476e, HUD_ContactList 0x004d2875 / 0x004d3a97, 0x004ec0fd, 0x004eef2d.
 void HudReputationColor(unsigned long* OutArgb, IObjRW* Player, IObjRW* Other);
+// Returns the trade or group palette color, or zero for ordinary contacts.
+unsigned long HudPlayerRelationshipColor(IObjRW* Other);
 
 // FUN_0045a6e0 (cdecl) -- the band of a reputation Attitude: 0 at or below -0.6, 1 at or below
 // -0.2, 4 at or above 0.6, 3 above 0.2, otherwise 2. Sole retail caller 0x004a830a

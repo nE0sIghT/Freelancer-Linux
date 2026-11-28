@@ -44,6 +44,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <utility>
 
 // DirectInput8Create, and IID_IDirectInput8A / GUID_SysMouse / c_dfDIMouse2 (retail links the
 // same three statically: .rdata 0x005e752c, 0x005e74ec, 0x005e772c).
@@ -200,6 +201,7 @@ namespace
     FMouseCursor* G_Cursors[kMaxCursors] = {}; // DAT_00616744
     unsigned G_CursorCount = 0;                 // DAT_00616740 (LAB_0041dc10)
     FMouseCursor* G_CurrentCursor = nullptr;    // DAT_00616858
+    unsigned long G_TargetCursorTint = 0;
     TString<32> G_DefaultCursorName = {0, {0}}; // DAT_00616794 (LAB_0041dc00)
 
     // FUN_0041e5a0.
@@ -747,6 +749,7 @@ namespace
     // FUN_0041f150 0x0041f30a..0x0041f6e4: animate and draw the cursor in use.
     void DrawCursor()
     {
+        const auto Tint = std::exchange(G_TargetCursorTint, 0ul);
         if (G_MouseCursorDrawFlag == 0)
             return;
 
@@ -777,7 +780,10 @@ namespace
         unsigned char FilterToken = 0;                    // the ECX both filter calls get
         Win3DSetTextureFilterLinear(&FilterToken);         // FUN_004223d0
         Win3DSetTextureFilterPoint();                      // FUN_00422410
-        Win3DColor4ubv(G_CurrentCursor->Color);            // FUN_00421ba0
+        const unsigned char TintRgba[] = {
+            static_cast<unsigned char>(Tint), static_cast<unsigned char>(Tint >> 8),
+            static_cast<unsigned char>(Tint >> 16), static_cast<unsigned char>(Tint >> 24)};
+        Win3DColor4ubv(Tint ? TintRgba : G_CurrentCursor->Color); // FUN_00421ba0
 
         // 0x0041f47c..0x0041f4c2: the blend switch on +0x50 (table 0x0041f700).
         int SourceBlend = 2;
@@ -1158,45 +1164,69 @@ void MouseShutdown()
     G_bCursorsReady = false;
 }
 
-void MouseSetCursor(char const* Name, bool bSetDefault)
+namespace
 {
-    // FUN_0041dde0.
-    if (bSetDefault)
-        G_DefaultCursorName = Name;
-
-    if (!G_bCursorsReady)
-        return;
-    // 0x0041de4a: the cursor already in use is left alone. (A null Name reaches DACOM stricmp
-    // here only while a cursor is set; no caller in the PE passes one.)
-    if (G_CurrentCursor != nullptr && _stricmp(G_CurrentCursor->Name.Data, Name) == 0)
-        return;
-
-    FMouseCursor* Found = nullptr;
-    if (Name != nullptr)
+    FMouseCursor* FindMouseCursor(const char* Name)
     {
-        char const* Wanted = Name;
-        if (_stricmp(Name, "DEFAULT") == 0)
-            Wanted = G_DefaultCursorName.Data;
-        unsigned Index = 0;
-        for (; Index < G_CursorCount; ++Index)
+        for (unsigned Index = 0; Index < G_CursorCount; ++Index)
         {
-            if (_stricmp(G_Cursors[Index]->Name.Data, Wanted) == 0)
-            {
-                Found = G_Cursors[Index];
-                break;
-            }
+            if (_stricmp(G_Cursors[Index]->Name.Data, Name) == 0)
+                return G_Cursors[Index];
         }
+        return nullptr;
     }
 
-    if (Found == nullptr && Name != nullptr && Name[0] != '\0' && _stricmp(Name, "DEFAULT") != 0)
-        FDUMP(0x100002, "%s(%d) : *** WARNING: missing cursor (%s)\n", kMouseCpp, 0x4ad, Name);
+    void SelectMouseCursor(const char* Name, bool bSetDefault, const char* TintCursor, unsigned long Tint)
+    {
+        G_TargetCursorTint = 0;
+        if (bSetDefault)
+            G_DefaultCursorName = Name;
 
-    if (Found == G_CurrentCursor)
-        return;
-    G_CurrentCursor = Found;
-    // 0x0041df0f: restart the animation (0 % FrameCount).
-    if (Found != nullptr && Found->FrameCount != 0)
-        Found->Frame = 0 % Found->FrameCount;
+        if (!G_bCursorsReady)
+            return;
+        // 0x0041de4a: the cursor already in use is left alone. (A null Name reaches DACOM stricmp
+        // here only while a cursor is set; no caller in the PE passes one.)
+        if (!Tint && Name && G_CurrentCursor && _stricmp(G_CurrentCursor->Name.Data, Name) == 0)
+            return;
+
+        FMouseCursor* Found = nullptr;
+        if (Name != nullptr)
+        {
+            char const* Wanted = Name;
+            if (_stricmp(Name, "DEFAULT") == 0)
+                Wanted = G_DefaultCursorName.Data;
+            Found = FindMouseCursor(Wanted);
+        }
+
+        if (Found == nullptr && Name != nullptr && Name[0] != '\0' && _stricmp(Name, "DEFAULT") != 0)
+            FDUMP(0x100002, "%s(%d) : *** WARNING: missing cursor (%s)\n", kMouseCpp, 0x4ad, Name);
+
+        if (Found && Tint)
+        {
+            if (auto* Neutral = FindMouseCursor(TintCursor))
+            {
+                Found = Neutral;
+                G_TargetCursorTint = Tint;
+            }
+        }
+
+        if (Found == G_CurrentCursor)
+            return;
+        G_CurrentCursor = Found;
+        // 0x0041df0f: restart the animation (0 % FrameCount).
+        if (Found != nullptr && Found->FrameCount != 0)
+            Found->Frame = 0 % Found->FrameCount;
+    }
+}
+
+void MouseSetCursor(const char* Name, bool bSetDefault)
+{
+    SelectMouseCursor(Name, bSetDefault, nullptr, 0);
+}
+
+void MouseSetTargetCursor(const char* Name, bool Fire, unsigned long Color)
+{
+    SelectMouseCursor(Name, false, Fire ? "fire_neutral" : "neutral", Color);
 }
 
 bool MouseIsArrowCursor()

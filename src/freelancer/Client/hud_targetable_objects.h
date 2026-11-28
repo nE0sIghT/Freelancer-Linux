@@ -239,7 +239,7 @@ private:
     // FUN_004f2070 -- a small cross on each lead marker (FUN_005a2940).
     void DrawLeadMarkers();
     // FUN_004f2220 -- the aim point at +0x91c.
-    void UpdateAimPoint();
+    IObjRW* UpdateAimPoint();
     // FUN_004f18d0 -- the missile alert: blinks while a missile targets the player's ship, faster
     // the nearer it is; the first sighting queues "incoming_missile" / "incoming_torpedo".
     void UpdateMissileAlert();

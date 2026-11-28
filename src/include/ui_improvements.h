@@ -16,6 +16,7 @@ enum Feature
     FactionlessCaption,
     VolumePreviews,
     BarrelMuzzleFlashes,
+    CursorColors,
     Count
 };
 
@@ -37,6 +38,7 @@ inline constexpr Option options[Count] = {
     {"factionless_caption", "FREELANCER_FACTIONLESS_CAPTION", "Show “None” for ships without a faction"},
     {"volume_previews", "FREELANCER_VOLUME_PREVIEWS", "Improved music and ambience previews"},
     {"barrel_muzzle_flashes", "FREELANCER_BARREL_MUZZLE_FLASHES", "Muzzle flash on every barrel"},
+    {"cursor_colors", "FREELANCER_CURSOR_COLORS", "Group and trade-request cursor colors"},
 };
 
 inline bool is_on(const char* value)

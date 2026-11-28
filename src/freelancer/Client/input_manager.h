@@ -90,6 +90,7 @@ void MouseShutdown();
 // by the last bSetDefault call). With bSetDefault the name (or its absence) is stored first.
 // Returns retail's EAX, which no caller reads.
 void MouseSetCursor(char const* Name, bool bSetDefault);
+void MouseSetTargetCursor(char const* Name, bool Fire, unsigned long Color);
 // FUN_0041ddb0 -- whether the cursor in use is "Arrow".
 bool MouseIsArrowCursor();
 

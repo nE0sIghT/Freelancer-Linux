@@ -79,3 +79,8 @@ The optional muzzle-flash setting plays a particle at each bound barrel in
 external views. Adapted from `src/flash_particles.cpp` at
 `f58ed01823ab9bee9edf5ffe8ded54cf11780007` (BC46). The port uses the native
 particle lifecycle and keeps the cockpit point light.
+
+The optional targeting cursor colors use the contact palette for group
+members and incoming trade requests. Adapted from `src/cursor_colors.cpp`
+at `f58ed01823ab9bee9edf5ffe8ded54cf11780007` (BC46). The tint is applied
+while drawing the selected cursor sprite.

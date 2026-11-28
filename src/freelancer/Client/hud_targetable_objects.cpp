@@ -50,6 +50,7 @@
 #include "space_letterbox.h"  // IsLetterboxVisible (FUN_0041a3e0)
 #include "star_sphere.h"      // Win3DBindModelview (FUN_00422690)
 #include "star_sys.h"         // StarSysGetActiveSystemId (FUN_00554e90), GetAttitudeClass
+#include "ui_improvements.h"
 #include "win3d.h"            // Win3DGetHover
 #include "win3d_immediate.h"  // Win3DEnable / Win3DDisable / Win3DSetBlendFunc
 #include "win3d_render.h"     // Win3DApplyCamera (FUN_00422950)
@@ -1505,7 +1506,7 @@ void HudTargetableObjects::Render(FSpaceCamera* /*Camera*/, float DeltaSeconds)
     }
 
     // 0x004ec5ec..0x004ec5fc.
-    UpdateAimPoint();        // FUN_004f2220
+    IObjRW* const AimTarget = UpdateAimPoint(); // FUN_004f2220
     UpdateMissileAlert();    // FUN_004f18d0
     UpdateTrailAlert();      // FUN_004f1800
 
@@ -1545,6 +1546,7 @@ void HudTargetableObjects::Render(FSpaceCamera* /*Camera*/, float DeltaSeconds)
     Win3D* const Hover = Win3DGetHover();   // FUN_0059daa0, [ESP+0x14]
     int Attitude = 0;                       // EDI
     bool bUseAttitude = false;
+    IObjRW* HoverTarget = nullptr;
     if (Player == nullptr || Hover != nullptr)
     {
         if (Hover != nullptr)
@@ -1589,7 +1591,10 @@ void HudTargetableObjects::Render(FSpaceCamera* /*Camera*/, float DeltaSeconds)
                 (static_cast<unsigned>(Ray->ObjectClass) & 0x103u) == 0x103u &&
                 static_cast<CEqObj const*>(static_cast<CObject const*>(Ray))->CloakPercent >= 1.0f;
             if (!bBlocked && !bNoAttitude)
+            {
                 bUseAttitude = true;
+                HoverTarget = RayGameobj;
+            }
         }
     }
     else
@@ -1621,22 +1626,37 @@ void HudTargetableObjects::Render(FSpaceCamera* /*Camera*/, float DeltaSeconds)
                 Target != nullptr && (static_cast<unsigned>(Target->ObjectClass) & 0x103u) == 0x103u &&
                 static_cast<CEqObj const*>(Target)->CloakPercent >= 1.0f;
             if (!bBlocked)
+            {
                 bUseAttitude = true;
+                HoverTarget = Contact;
+            }
         }
     }
     if (Player != nullptr && Hover == nullptr)
     {
+        unsigned long RelationshipColor = 0;
+        if (ui_improvements::enabled<ui_improvements::CursorColors>() &&
+            static_cast<FClientGameobj*>(Player)->ManagerKind == 1)
+        {
+            IObjRW* const Target = (!bFireAttitude && HoverTarget && HoverTarget != Player)
+                ? HoverTarget : AimTarget;
+            if (Target && Target != Player && Target->is_player())
+                RelationshipColor = HudPlayerRelationshipColor(Target);
+        }
         bool bFireCursor = false;
         if (bUseAttitude)
         {
             // 0x004ec8cd..0x004ec924.
-            if (Attitude == -1)
-                MouseSetCursor("hostile", false);
-            else if (Attitude == 0)
-                MouseSetCursor("neutral", false);
-            else if (Attitude == 1)
-                MouseSetCursor("friendly", false);
             bFireCursor = bFireAttitude != 0;
+            if (!bFireCursor || !RelationshipColor)
+            {
+                if (Attitude == -1)
+                    MouseSetTargetCursor("hostile", false, RelationshipColor);
+                else if (Attitude == 0)
+                    MouseSetTargetCursor("neutral", false, RelationshipColor);
+                else if (Attitude == 1)
+                    MouseSetTargetCursor("friendly", false, RelationshipColor);
+            }
         }
         else if (bFireAttitude != 0)
         {
@@ -1650,11 +1670,11 @@ void HudTargetableObjects::Render(FSpaceCamera* /*Camera*/, float DeltaSeconds)
         {
             // 0x004ec926..0x004ec953 (DAT_005d9550 is "fire").
             if (FireAttitude == -1)
-                MouseSetCursor("fire", false);
+                MouseSetTargetCursor("fire", true, RelationshipColor);
             else if (FireAttitude == 0)
-                MouseSetCursor("fire_neutral", false);
+                MouseSetTargetCursor("fire_neutral", true, RelationshipColor);
             else if (FireAttitude == 1)
-                MouseSetCursor("fire_friendly", false);
+                MouseSetTargetCursor("fire_friendly", true, RelationshipColor);
         }
     }
     else if (Player == nullptr && Hover == nullptr)
@@ -3794,13 +3814,13 @@ void HudTargetableObjects::DrawLeadMarkers()
     }
 }
 
-void HudTargetableObjects::UpdateAimPoint()
+IObjRW* HudTargetableObjects::UpdateAimPoint()
 {
     // FUN_004f2220. 0x004f222c..0x004f226c: the player (nothing without one), the fire attitude
     // cleared, the id of the player's target (slot 29, then slot 8).
     IObjRW* const Player = static_cast<IObjRW*>(GetPlayerObjRW());   // FUN_0054baf0, [ESP+0x2c]
     if (Player == nullptr)
-        return;
+        return nullptr;
     FireAttitude = 0;
     unsigned PlayerTargetId = 0;   // [ESP+0x14]
     IObjRW* PlayerTarget = nullptr;
@@ -3854,13 +3874,15 @@ void HudTargetableObjects::UpdateAimPoint()
     // 0x004f2371..0x004f2481: the lead marker nearest the camera among those whose screen
     // position lies within a radius of the cursor (0.003 for the player's target, else 0.002 --
     // compared against the squared distance, as retail does), nearer than the depth to beat.
-    // The marker's watcher is not null-tested before its slot 8 call, as retail.
     FHudLeadMarker const* Best = nullptr;   // EBX
+    IObjRW* BestTarget = nullptr;
     for (std::list<FHudLeadMarker>::iterator It = LeadMarkers.begin(); It != LeadMarkers.end();
          ++It)
     {
         FHudLeadMarker const& Marker = *It;
         IObjRW* const Object = ObjRwFromWatchable(const_cast<Watchable*>(Marker.Target.target()));
+        if (!Object)
+            continue;
         float const Radius = (Object->get_id() == PlayerTargetId) ? 0.003f : 0.002f;
         double const Dx = static_cast<double>(CursorFracX) -
                           (static_cast<double>(Marker.LeadScreen.x) - static_cast<double>(HalfWidth)) / Width;
@@ -3882,6 +3904,7 @@ void HudTargetableObjects::UpdateAimPoint()
         BestScreenDistSq = static_cast<float>(ScreenDistSq);
         BestDepthSq = static_cast<float>(DepthSq);
         Best = &Marker;
+        BestTarget = Object;
         BestAttitude = GetAttitudeClass(Player, Object);   // FUN_0045a490
     }
 
@@ -3898,7 +3921,7 @@ void HudTargetableObjects::UpdateAimPoint()
         if (!bAutoAim5 && BestScreenDistSq < 0.001f)
         {
             AimPoint = Best->LeadWorld;
-            return;
+            return BestTarget;
         }
 
         // 0x004f24f9..0x004f25f4: otherwise the cursor ray (slot 14, normalised: summed y, z, x)
@@ -3924,7 +3947,7 @@ void HudTargetableObjects::UpdateAimPoint()
         AimPoint.x = Reach.x + Origin->x;
         AimPoint.y = Reach.y + Origin->y;
         AimPoint.z = Reach.z + Origin->z;
-        return;
+        return BestTarget;
     }
 
     // 0x004f25f5..0x004f2696: no marker -- the cursor ray (summed y, z, x) out to the farthest
@@ -3956,6 +3979,7 @@ void HudTargetableObjects::UpdateAimPoint()
     AimPoint.x = Scaled.x + Origin->x;
     AimPoint.y = Scaled.y + Origin->y;
     AimPoint.z = Scaled.z + Origin->z;
+    return PlayerTarget;
 }
 
 void HudTargetableObjects::UpdateMissileAlert()
