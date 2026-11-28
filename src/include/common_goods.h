@@ -60,28 +60,26 @@ struct ThornCameraProperties
 static_assert(sizeof(ThornCameraProperties) == 0x10, "camera tail is four floats");
 
 // ---------------------------------------------------------------------------
-// HardpointInfo — sizeof 0x48. From HardpointSummary::get_info stride.
-// The position/orientation order was recovered from HardpointToWorld (0xaeba0) and confirmed
-// by HardpointToObject (0xaec40): both copy NINE dwords from `Hp + 0x10` as the 3x3 and read
-// the vector from `Hp + 0x04`, `+0x08`, `+0x0c`. The previous comment here had the two
-// swapped (orient at +0x04, pos at +0x28) — that is the layout of the 0x34-byte Barrel
-// record in common_cequip.h, not of this one. 0x10 + 0x24 = 0x34 also lands exactly on the
-// parent-instance field, which is the third piece of agreement.
+// IHardpoint::GetHardpoint copies this fixed-size record from EngBase.
+// The instance handle is returned separately by FindHardpoint_OS and FindHardpoint_PS.
 // ---------------------------------------------------------------------------
 struct HardpointInfo
 {
-    unsigned Crc;               // +0x00
+    std::int32_t Type;           // +0x00
     Vector Position;            // +0x04
     Matrix Orient;              // +0x10
-    long ParentInstance;        // +0x34
-    char Pad[0x10];             // +0x38..+0x47
+    Vector Axis;                // +0x34
+    float Min;                  // +0x40
+    float Max;                  // +0x44
 };
 
-static_assert(sizeof(HardpointInfo) == (sizeof(long) == 4 ? 0x48 : 0x50));
+static_assert(sizeof(HardpointInfo) == 0x48);
 
 static_assert(offsetof(HardpointInfo, Position) == 0x04, "hardpoint position at +0x04");
 static_assert(offsetof(HardpointInfo, Orient) == 0x10, "hardpoint orientation at +0x10");
-static_assert(offsetof(HardpointInfo, ParentInstance) == (sizeof(long) == 4 ? 0x34 : 0x38));
+static_assert(offsetof(HardpointInfo, Axis) == 0x34);
+static_assert(offsetof(HardpointInfo, Min) == 0x40);
+static_assert(offsetof(HardpointInfo, Max) == 0x44);
 
 // ---------------------------------------------------------------------------
 // Hardpoint lookup -- 0xae940 / 0xae960 / 0xaeb70 / 0xaeba0.
