@@ -18,6 +18,7 @@ enum Feature
     BarrelMuzzleFlashes,
     CursorColors,
     MultibarrelSounds,
+    PlayerLights,
     Count
 };
 
@@ -41,6 +42,7 @@ inline constexpr Option options[Count] = {
     {"barrel_muzzle_flashes", "FREELANCER_BARREL_MUZZLE_FLASHES", "Muzzle flash on every barrel"},
     {"cursor_colors", "FREELANCER_CURSOR_COLORS", "Group and trade-request cursor colors"},
     {"multibarrel_sounds", "FREELANCER_MULTIBARREL_SOUNDS", "Fix multi-barrel firing sounds"},
+    {"player_lights", "FREELANCER_PLAYER_LIGHTS", "Enable light sources on the player ship"},
 };
 
 inline bool is_on(const char* value)

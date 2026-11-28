@@ -41,6 +41,7 @@
 #include "space_camera.h"
 #include "soundmanager.h"
 #include "texture_shapes.h"
+#include "ui_improvements.h"
 #include "vis_effect_arch.h"
 
 #include <cmath>
@@ -666,8 +667,13 @@ namespace
         FCliEquipLight* Light = nullptr;
         if (Mem != nullptr)
         {
-            unsigned char const bPlayer = static_cast<unsigned char>(
-                static_cast<void*>(static_cast<IObjRW*>(Host)) == GetPlayerObjRW() ? 1 : 0);
+            bool bPlayer = static_cast<void*>(static_cast<IObjRW*>(Host)) == GetPlayerObjRW();
+            if (ui_improvements::enabled<ui_improvements::PlayerLights>())
+            {
+                // The character ID is assigned before the ship's equipment effects are built.
+                unsigned const PlayerId = GetPlayerCharacterId();
+                bPlayer = PlayerId != 0 && Host->get_id() == PlayerId;
+            }
             Light = CliEquipLightConstruct(static_cast<FCliEquipLight*>(Mem), bPlayer);
         }
 

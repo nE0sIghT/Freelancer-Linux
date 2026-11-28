@@ -183,6 +183,7 @@ retail addresses are references, not a runtime dependency.
 | Muzzle flash on every barrel | `f58ed01823ab9bee9edf5ffe8ded54cf11780007` | Optional in the launcher. `CliLauncherPlayMuzzleFx` plays a particle at each bound barrel. The cockpit uses its original point light. |
 | Group and trade-request cursor colors | `f58ed01823ab9bee9edf5ffe8ded54cf11780007` | Optional in the launcher. The targeting HUD uses the same pink and purple palette colors as the contact list. |
 | Multi-barrel firing sounds | `f58ed01823ab9bee9edf5ffe8ded54cf11780007` | Optional in the launcher. Each launcher contributes one emitter to the grouped firing sound. |
+| Player ship light sources | `f58ed01823ab9bee9edf5ffe8ded54cf11780007` | Optional in the launcher. `FCliLightEquipFx::Activate` recognizes the player during ship creation so mounted lights with positive intensity can illuminate nearby geometry. |
 
 Source repository: https://github.com/BC46/FLSharp . Adapted code retains the
 MIT notice in `third_party/flsharp/LICENSE`. This is a first batch, not the full
@@ -213,8 +214,8 @@ Open **FLSharp…** in the launcher to enable waypoint labels, alignment of base
 information, mission object cards, reputation percentages, copy and paste,
 full pilot names, group exclusions when targeting the closest enemy, the
 “No faction” caption, improved music and ambience previews, muzzle flashes on
-every barrel, group and trade-request cursor colors, or multi-barrel firing
-sounds.
+every barrel, group and trade-request cursor colors, multi-barrel firing
+sounds, or light sources mounted on the player ship.
 Each option starts off and is saved when you select **Play**. Subsequent
 launches with `--no-launcher` use the saved options.
 
