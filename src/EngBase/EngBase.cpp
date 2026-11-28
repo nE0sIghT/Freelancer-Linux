@@ -7,6 +7,7 @@
 #include "x86math.h"
 #include "facet_offset.h"
 #include "EngBase.h"
+#include "portable_integer_conversion.h"
 #include "readfile.h"
 
 #include <algorithm>
@@ -1877,12 +1878,13 @@ unsigned long TypedTick(FTypedChannel* This, float Dt)
     if (Remaining <= 0.0)
     {
         // FLD Duration; FCOMP 0.0f; TEST AH,0x44; JNP -- a zero-length clip keeps 0 wraps.
-        unsigned long Wraps = 0;                                 // EBX
+        std::uint32_t Wraps = 0;                                 // EBX
         if (Duration != 0.0f)
         {
             // FDIVR -> Remaining / Duration; _ftol; CDQ / XOR / SUB: |low dword|.
-            const long Low = (long)((long long)(Remaining / Duration));
-            Wraps = (unsigned long)((Low ^ (Low >> 31)) - (Low >> 31));
+            const double Quotient = Remaining / Duration;
+            const auto Word = static_cast<std::uint32_t>(PortableIntegerConversion::ToInt64Bits(&Quotient));
+            Wraps = (Word & 0x80000000u) != 0 ? 0u - Word : Word;
         }
         // FABS; FILD qword {Wraps, 0}; FMUL Duration; FSUBP; FSTP dword.
         const float Frac = (float)(std::fabs(Remaining) -
