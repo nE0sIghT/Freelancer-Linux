@@ -148,6 +148,20 @@ static void check_utf_paths(ICOManager* manager, const std::filesystem::path& ro
         require(member->Read(0, actual, sizeof(payload) - 1, &read, 0) == 1 &&
                 read == sizeof(payload) - 1 && std::strcmp(actual, payload) == 0,
                 "the voice member contains the expected bytes");
+        unsigned long high = 1;
+        require(member->GetFilePosition(0, &high) == sizeof(payload) - 1 && high == 0,
+                "UTF member position publishes both words");
+        const int entry_handle = archive->OpenByDesc(&member_desc);
+        require(entry_handle != -1, "open UTF member for mapping on the archive");
+        const int mapping = archive->CreateMapping(entry_handle, 0, PAGE_READONLY, 0, 0, 0);
+        require(mapping != -1 && archive->CloseFile(entry_handle) == 1,
+                "retain the mapped member after closing its file handle");
+        const auto offset = archive->MapFileView(mapping, FILE_MAP_READ, 0, 2, 3);
+        require(offset != 0 && offset != -1 &&
+                std::memcmp(reinterpret_cast<const void*>(offset), payload + 2, 3) == 0,
+                "map a UTF member subrange without its original handle");
+        require(archive->UnmapFileView(reinterpret_cast<const void*>(offset)) == 1 &&
+                archive->CloseFile(mapping) == 1, "release the UTF mapping");
         if (timestamped)
         {
             FILETIME actual_time{}, expected_time{};
@@ -161,6 +175,37 @@ static void check_utf_paths(ICOManager* manager, const std::filesystem::path& ro
         require(archive->Release() == 0, "release the UTF archive");
     }
     require(directory->Release() == 0, "release the DOS data directory");
+}
+
+static void check_mem_growth(ICOManager* manager)
+{
+    FFileSystemDesc desc{};
+    desc.Size = kFileSystemDescMemorySize;
+    desc.ComponentName = "FileSystem";
+    desc.Implementation = "MEM";
+    desc.Access = GENERIC_READ | GENERIC_WRITE;
+    desc.Creation = CREATE_ALWAYS;
+    IFileSystem* file = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&desc),
+                                   reinterpret_cast<void**>(&file)) == GR_OK && file,
+            "create growable MEM file");
+    constexpr char prefix[] = "MEM";
+    const std::string tail(70000, 'x');
+    unsigned long written = 0;
+    require(file->Write(0, prefix, sizeof(prefix), &written, nullptr) == 1 &&
+            written == sizeof(prefix) &&
+            file->Write(0, tail.data(), tail.size(), &written, nullptr) == 1 &&
+            written == tail.size(), "write beyond the first MEM allocation");
+    unsigned long high = 1;
+    require(file->GetSize(0, &high) == sizeof(prefix) + tail.size() && high == 0 &&
+            file->SeekFile(0, 0, &high, FILE_BEGIN) == 0 && high == 0,
+            "publish MEM length and rewind");
+    char actual[sizeof(prefix)]{};
+    unsigned long read = 0;
+    require(file->Read(0, actual, sizeof(actual), &read, 0) == 1 &&
+            read == sizeof(actual) && std::memcmp(actual, prefix, sizeof(prefix)) == 0,
+            "growable MEM file retains bytes across reallocation");
+    require(file->Release() == 0, "release the MEM file");
 }
 
 static void check_animation_channel(ICOManager* manager, FFileSystemDesc directory_desc,
@@ -379,6 +424,7 @@ int main(int argc, char** argv)
     require(large_file->Release() == 0, "release the large DOS file");
     check_utf_paths(manager, temp, file_desc, false);
     check_utf_paths(manager, temp, file_desc, true);
+    check_mem_growth(manager);
     file_desc.Path = temp;
     check_animation_channel(manager, file_desc, false);
     check_animation_channel(manager, file_desc, true);

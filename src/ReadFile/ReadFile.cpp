@@ -1093,6 +1093,13 @@ namespace
                     LastError = (unsigned long)(NestedChild->GetFileSystemError());
                 return Result;
             }
+            if (Size > UINT32_MAX)
+            {
+                if (BytesRead != nullptr)
+                    *BytesRead = 0;
+                LastError = ERROR_INVALID_PARAMETER;
+                return 0;
+            }
             FDosOpenFile* Open = FindOpenFile(Handle);
             if (Open == nullptr)
                 return (int)(Size);
@@ -1815,7 +1822,7 @@ namespace
         HANDLE MappingHandle;
         void* MappedView;
         unsigned long MappedSize;
-        unsigned long MappedPos;
+        std::uint64_t MappedPos;
         unsigned long LastError;
         unsigned long AccessFlags;
         // Retail DOS +0x128: 1 once this instance is bound to one file (or to a nested
@@ -2016,7 +2023,8 @@ namespace
     public:
         FUtfFileSystem()
             : OwnPathPrefix(0), OpenNodeHandle(nullptr), ArchiveOwner(nullptr),
-              ParentFileSystem(nullptr), Walker(nullptr), OwnRootHandle(nullptr)
+              ParentFileSystem(nullptr), Walker(nullptr), OwnRootHandle(nullptr),
+              BackingBuffer(nullptr)
         {
             std::memset(OwnPath, 0, sizeof(OwnPath));
             std::memset(CurrentPath, 0, sizeof(CurrentPath));
@@ -2067,9 +2075,10 @@ namespace
                 CloseHandle(FileHandle);
                 FileHandle = INVALID_HANDLE_VALUE;
             }
-            for (FUtfHandle*& Token : MapTokens)
+            for (const FUtfMapToken& Token : MapTokens)
                 HandleValue::Forget(&Token);
-            MapTokens.clear();
+            if (BackingBuffer != nullptr)
+                BackingBuffer->Release();
         }
 
         // The walker every walker-backed slot uses: +0x230's +0x238, else the own +0x238.
@@ -2199,6 +2208,11 @@ namespace
                     Map.View = Buffer;
                     Map.Pos = 0;
                     Result = OpenArchive(Desc, &Map, Created);
+                    if (Result >= 0)
+                    {
+                        DataBuffer->AddRef();
+                        static_cast<FUtfFileSystem*>(*Created)->BackingBuffer = DataBuffer;
+                    }
                 }
             }
             else
@@ -2211,18 +2225,22 @@ namespace
                     Result = GR_GENERIC;
                 else
                 {
-                    if (Map.File != nullptr)
+                    DWORD SizeHigh = 0;
+                    const DWORD SizeLow = GetFileSize(Map.File, &SizeHigh);
+                    Result = GR_GENERIC;
+                    if (SizeHigh == 0 && SizeLow != 0 &&
+                        (SizeLow != UINT32_MAX || GetLastError() == 0))
                     {
                         Map.Mapping =
                             CreateFileMappingA(Map.File, nullptr, PAGE_READONLY, 0, 0, nullptr);
                         if (Map.Mapping != nullptr)
                         {
-                            Map.Size = GetFileSize(Map.File, nullptr);
+                            Map.Size = SizeLow;
                             Map.View = MapViewOfFile(Map.Mapping, FILE_MAP_READ, 0, 0, Map.Size);
-                            Map.Pos = 0;
                         }
+                        if (Map.View != nullptr)
+                            Result = OpenArchive(Desc, &Map, Created);
                     }
-                    Result = OpenArchive(Desc, &Map, Created);
                 }
             }
             ReleaseArchiveMapping(&Map);
@@ -2231,7 +2249,6 @@ namespace
                 CloseHandle(Map.File);
                 Map.File = INVALID_HANDLE_VALUE;
             }
-            ReleaseArchiveMapping(&Map);
             return Result;
         }
 
@@ -2397,25 +2414,25 @@ namespace
 
         FUtfHandle* ResolveHandle(unsigned long Handle) const
         {
-            if (Handle == 0)
-                return RootHandle();
-            return FUtfWalker::HandleFromValue(Handle);
+            FUtfHandle* File = Handle == 0 ? RootHandle() : FUtfWalker::HandleFromValue(Handle);
+            return File != nullptr && File->Node != nullptr ? File : nullptr;
         }
 
-        // UTF LAB_06b72e90: no handle -> LastError=5, -1; else the handle's size (slot 2).
-        unsigned long DACOM_API GetSize(unsigned long Handle, unsigned long* /*HighOut*/) override
+        unsigned long DACOM_API GetSize(unsigned long Handle, unsigned long* HighOut) override
         {
-            FUtfHandle* UtfHandle = ResolveHandle(Handle);
-            if (UtfHandle == nullptr)
+            if (HighOut != nullptr)
+                *HighOut = 0;
+            FUtfHandle* File = ResolveHandle(Handle);
+            if (File == nullptr)
             {
                 LastError = 5;
-                return 0xFFFFFFFFu;
+                return UINT32_MAX;
             }
-            return UtfHandle->Size();
+            return File->Size();
         }
 
         // formerly Slot20
-        int DACOM_API SeekFile(unsigned long Handle, unsigned long OffLow, unsigned long*,
+        int DACOM_API SeekFile(unsigned long Handle, unsigned long OffLow, unsigned long* HighOut,
                              unsigned long Origin) override
         {
             FUtfHandle* UtfHandle = ResolveHandle(Handle);
@@ -2434,7 +2451,9 @@ namespace
             if (NewPos > Size)
                 return -1;
             UtfHandle->Position = NewPos;
-            return (int)(NewPos);
+            if (HighOut != nullptr)
+                *HighOut = 0;
+            return static_cast<int>(NewPos);
         }
 
         // formerly Slot34
@@ -2485,15 +2504,15 @@ namespace
         // formerly Slot80
         int DACOM_API GetFilePosition(unsigned long Handle, unsigned long* HighOut) override
         {
-            if (ParentFileSystem == nullptr || Handle == 0)
+            FUtfHandle* File = ResolveHandle(Handle);
+            if (File == nullptr)
             {
-                LastError = 5;
-                return 0;
+                LastError = 6;
+                return -1;
             }
-            const int Result = ParentFileSystem->GetFilePosition(Handle, HighOut);
-            if (Result == -1)
-                LastError = (unsigned long)(ParentFileSystem->GetFileSystemError());
-            return Result;
+            if (HighOut != nullptr)
+                *HighOut = 0;
+            return static_cast<int>(File->Position);
         }
 
         int DACOM_API CloseFile(unsigned long Handle) override
@@ -2509,7 +2528,7 @@ namespace
                 LastError = 5;
                 return 0;
             }
-            std::list<FUtfHandle*>::iterator Token = FindMapToken(Handle);
+            const auto Token = FindMapToken(Handle);
             if (Token != MapTokens.end())
             {
                 HandleValue::Forget(&*Token);
@@ -2519,7 +2538,7 @@ namespace
             FUtfHandle* UtfHandle = nullptr;
             if (ActiveW->IsValidHandle(Handle))
                 UtfHandle = FUtfWalker::HandleFromValue(Handle);
-            if (UtfHandle == nullptr)
+            if (UtfHandle == nullptr || UtfHandle->Node == nullptr)
             {
                 // 06b7372b..06b73769: FUN_06b737a0 (_vsnprintf into a 0x2000 stack buffer) with
                 // the owner's (+0x230) or own +0x20 path, then FDUMP as a WARNING, line 0x29b.
@@ -2535,147 +2554,102 @@ namespace
             return ActiveW->CloseHandle(UtfHandle) ? 1 : 0;
         }
 
+        struct FUtfMapToken
+        {
+            const unsigned char* Data;
+            unsigned long Size;
+        };
+
+        bool GetMemberRange(const FUtfHandle& File, FUtfMapToken& Range) const
+        {
+            const auto* Archive = ArchiveOwner != nullptr ? ArchiveOwner : this;
+            if (File.IsDirectory() || Archive->Walker == nullptr || Archive->MappedView == nullptr)
+                return false;
+
+            const std::uint64_t Section = ReadUtfDword(Archive->Walker->GetView(), 0x24);
+            const std::uint64_t Offset = Section + File.DataOffset();
+            const unsigned long Size = File.Size();
+            if (Offset > Archive->MappedSize || Size > Archive->MappedSize - Offset)
+                return false;
+
+            Range = {static_cast<const unsigned char*>(Archive->MappedView) +
+                         static_cast<size_t>(Offset), Size};
+            return true;
+        }
+
         int DACOM_API Read(unsigned long Handle, void* Buffer, unsigned long Size,
                            unsigned long* BytesRead, unsigned long /*Extra*/) override
         {
-            if (Buffer == nullptr || Size == 0)
+            if (BytesRead != nullptr)
+                *BytesRead = 0;
+            if (Buffer == nullptr || BytesRead == nullptr || Size == 0)
             {
                 LastError = 0x57;
                 return 0;
             }
-            FUtfHandle* UtfHandle = ResolveHandle(Handle);
-            if (UtfHandle == nullptr)
-            {
-                LastError = 6;
-                return 0;
-            }
-            FUtfFileSystem* Archive = ArchiveOwner;
-            if (Archive == nullptr)
-            {
-                Archive = this;
-                AddRef();
-                Release();
-            }
-            if ((Archive->FileHandle == INVALID_HANDLE_VALUE && Archive->MappedView == nullptr) ||
-                Archive->Walker == nullptr)
+            FUtfHandle* File = ResolveHandle(Handle);
+            FUtfMapToken Range{};
+            if (File == nullptr || !GetMemberRange(*File, Range) || File->Position >= Range.Size)
             {
                 LastError = 0x1E;
                 return 0;
             }
-            const unsigned long DataSection = ReadUtfDword(Archive->Walker->GetView(), 0x24);
-            const unsigned long Position = UtfHandle->Position;
-            const unsigned long FileOff = DataSection + UtfHandle->DataOffset() + Position;
-            unsigned long End = Position + Size;
-            const unsigned long HandleSize = UtfHandle->Size();
-            if (End > HandleSize)
-                End = HandleSize;
-            UtfHandle->Position = End;
-            unsigned long Count = End - Position;
-            if (FileOff > Archive->MappedSize)
-            {
-                LastError = 0x1E;
-                return 0;
-            }
-            if (Count > Archive->MappedSize - FileOff)
-                Count = Archive->MappedSize - FileOff;
-            std::memcpy(Buffer, (const char*)(Archive->MappedView) + FileOff, Count);
-            Archive->MappedPos = FileOff + Count;
-            if (Count == 0)
-            {
-                LastError = 0x1E;
-                return 0;
-            }
+            const unsigned long Remaining = Range.Size - File->Position;
+            const unsigned long Count = Size < Remaining ? Size : Remaining;
+            std::memcpy(Buffer, Range.Data + File->Position, Count);
+            File->Position += Count;
             *BytesRead = Count;
             return 1;
         }
 
-        // formerly Slot3C
         int DACOM_API CreateMapping(unsigned long FileKey, unsigned long, unsigned long Protect,
                              unsigned long, unsigned long, unsigned long) override
         {
-            if (Protect != PAGE_READONLY || ArchiveOwner == nullptr || ArchiveOwner->MappedView == nullptr ||
-                ArchiveOwner->Walker == nullptr)
+            FUtfMapToken Range{};
+            FUtfHandle* File = ResolveHandle(FileKey);
+            if (Protect != PAGE_READONLY || File == nullptr || !GetMemberRange(*File, Range))
             {
                 LastError = 5;
                 return -1;
             }
-            FUtfHandle* UtfHandle = nullptr;
-            if (FileKey == 0)
-                UtfHandle = OwnRootHandle;
-            else
-                UtfHandle = FUtfWalker::HandleFromValue(FileKey);
-            if (UtfHandle == nullptr)
-            {
-                LastError = 6;
-                return -1;
-            }
-            MapTokens.push_back(UtfHandle);
-            return (int)(HandleValue::Of(&MapTokens.back()));
+            // Keep the range even if the original file handle is closed or reused.
+            MapTokens.push_back(Range);
+            return static_cast<int>(HandleValue::Of(&MapTokens.back()));
         }
 
-        // formerly Slot40
-        std::intptr_t DACOM_API MapFileView(unsigned long Token, unsigned long Access, unsigned long,
-                                       unsigned long OffLow, unsigned long ByteCount) override
+        std::intptr_t DACOM_API MapFileView(unsigned long Token, unsigned long Access,
+                                       unsigned long OffHigh, unsigned long OffLow,
+                                       unsigned long ByteCount) override
         {
-            if (Access != FILE_MAP_READ)
-            {
-                LastError = 5;
-                return 0;
-            }
-            std::list<FUtfHandle*>::iterator Found = FindMapToken(Token);
+            const auto Found = FindMapToken(Token);
             if (Found == MapTokens.end())
             {
                 LastError = 6;
                 return -1;
             }
-            FUtfWalker* ActiveW = ActiveWalker();
-            if (ActiveW == nullptr)
+            if (Access != FILE_MAP_READ || OffHigh != 0 || OffLow >= Found->Size ||
+                ByteCount > Found->Size - OffLow)
             {
                 LastError = 5;
                 return 0;
             }
-            FUtfHandle* UtfHandle = *Found;
-            if (UtfHandle == nullptr)
-            {
-                LastError = 6;
-                return 0;
-            }
-            if (ArchiveOwner == nullptr || ArchiveOwner->MappedView == nullptr)
-            {
-                LastError = 5;
-                return 0;
-            }
-            if (ByteCount > UtfHandle->Size() - OffLow)
-            {
-                LastError = 5;
-                return 0;
-            }
-            const unsigned long DataSection = ReadUtfDword(ActiveW->GetView(), 0x24);
-            const unsigned long FileOff = DataSection + UtfHandle->DataOffset();
-            return (std::intptr_t)(
-                (std::uintptr_t)((const char*)(ArchiveOwner->MappedView)) +
-                FileOff + OffLow);
+            return reinterpret_cast<std::intptr_t>(Found->Data + OffLow);
         }
 
-        // The +0x240 token whose payload address is Value (06b736a7 / 06b738db scans).
-        std::list<FUtfHandle*>::iterator FindMapToken(unsigned long Value)
+        std::list<FUtfMapToken>::iterator FindMapToken(unsigned long Value)
         {
             const void* Named = HandleValue::ObjectOf(Value);
-            std::list<FUtfHandle*>::iterator It = MapTokens.begin();
-            while (It != MapTokens.end())
+            for (auto Token = MapTokens.begin(); Token != MapTokens.end(); ++Token)
             {
-                if (&*It == Named)
-                    return It;
-                ++It;
+                if (&*Token == Named)
+                    return Token;
             }
             return MapTokens.end();
         }
 
-        // UTF LAB_06b739e0: 1 if parent UTF at +0x230, else error 5 / 0.
-        // formerly Slot44
         int DACOM_API UnmapFileView(const void*) override
         {
-            if (ArchiveOwner != nullptr)
+            if (ActiveWalker() != nullptr)
                 return 1;
             LastError = 5;
             return 0;
@@ -2809,7 +2783,8 @@ namespace
         FUtfFileSystem* ParentFileSystem; // +0x234, AddRef'd
         FUtfWalker* Walker;               // +0x238, archives only
         FUtfHandle* OwnRootHandle;        // +0x23c, a clone's node handle (owner's walker)
-        std::list<FUtfHandle*> MapTokens; // +0x240, Slot3C tokens
+        std::list<FUtfMapToken> MapTokens;
+        IDataBuffer* BackingBuffer;
     };
 
     class FMemFileSystem final : public FFileSystemBase
@@ -2898,6 +2873,8 @@ namespace
 
             Access = Desc->Access;
             void* Source = Desc->MemBuffer;
+            if (Source != nullptr && Desc->MemSize > UINT32_MAX)
+                return GR_INVALID_PARMS;
             if ((Desc->MemFlags & 1) == 0)
             {
                 if (Source != nullptr)
@@ -3072,82 +3049,68 @@ namespace
             return Offset;
         }
 
-        // MEM vtable06b792f0+0x18 = LAB_06b77330, not the DOS failure stub.
-        // formerly Slot18
+        bool EnsureCapacity(std::uint64_t Required)
+        {
+            if (Required <= AllocSize)
+                return true;
+            if ((MemFlags & 2) != 0 || Required > UINT32_MAX)
+                return false;
+
+            const auto Rounded = (Required + 0xFFFFu) & ~std::uint64_t{0xFFFu};
+            const auto NewSize = static_cast<unsigned long>(Rounded <= UINT32_MAX ? Rounded : Required);
+            void* NewView = VirtualAlloc(nullptr, NewSize, MEM_COMMIT, PAGE_READWRITE);
+            if (NewView == nullptr)
+                return false;
+            if (MappedView != nullptr)
+            {
+                std::memcpy(NewView, MappedView, AllocSize);
+                VirtualFree(MappedView, 0, MEM_RELEASE);
+            }
+            MappedView = NewView;
+            MemFlags |= 4;
+            AllocSize = NewSize;
+            MappedSize = NewSize;
+            return true;
+        }
+
         int DACOM_API Write(unsigned long Handle, const void* Buffer, unsigned long Size,
                              unsigned long* BytesWritten, const void* PositionOverride) override
         {
-            if (Handle != 0 || (Access & kGenericWrite) == 0)
-                return 0;
-            if (PositionOverride != nullptr)
-                MappedPos = ReadPositionOverride(PositionOverride);
-            unsigned long ToWrite = Size;
-            const unsigned long End = MappedPos + Size;
-            if (End > AllocSize)
-            {
-                if ((MemFlags & 2) != 0)
-                {
-                    if (MappedPos >= AllocSize)
-                        ToWrite = 0;
-                    else
-                        ToWrite = AllocSize - MappedPos;
-                }
-                else
-                {
-                    // 77392..773f7: unsigned wrapping round-up, no clamp.
-                    const unsigned long NewSize = (End + 0xFFFFu) & 0xFFFFF000u;
-                    void* NewView = VirtualAlloc(nullptr, NewSize, MEM_COMMIT, PAGE_READWRITE);
-                    if (NewView == nullptr)
-                        ToWrite = 0;
-                    else
-                    {
-                        if (MappedView != nullptr)
-                        {
-                            std::memcpy(NewView, MappedView, AllocSize);
-                            VirtualFree(MappedView, 0, MEM_RELEASE);
-                        }
-                        MappedView = NewView;
-                        AllocSize = NewSize;
-                        MappedSize = NewSize;
-                        MemFlags = MemFlags | 4;
-                    }
-                }
-            }
-            if (ToWrite != 0)
-                std::memcpy((char*)(MappedView) + MappedPos, Buffer, ToWrite);
             if (BytesWritten != nullptr)
-                *BytesWritten = ToWrite;
-            MappedPos = MappedPos + ToWrite;
-            if (ToWrite != 0 && LogicalSize < MappedPos)
-                LogicalSize = MappedPos;
+                *BytesWritten = 0;
+            if (Handle != 0 || (Access & kGenericWrite) == 0 ||
+                (Size != 0 && Buffer == nullptr) || Size > UINT32_MAX)
+                return 0;
+
+            const std::uint64_t Position = PositionOverride != nullptr
+                ? ReadPositionOverride(PositionOverride) : MappedPos;
+            const std::uint64_t End = Position + Size;
+            unsigned long Count = Size;
+            if ((MemFlags & 2) != 0)
+            {
+                const auto Available = Position < AllocSize ? AllocSize - Position : 0;
+                if (Count > Available)
+                    Count = static_cast<unsigned long>(Available);
+            }
+            else if (Size != 0 && !EnsureCapacity(End))
+                return 0;
+
+            if (Count != 0)
+                std::memcpy(static_cast<char*>(MappedView) + static_cast<size_t>(Position),
+                            Buffer, Count);
+            if (BytesWritten != nullptr)
+                *BytesWritten = Count;
+            MappedPos = Position + Count;
+            if (Count != 0 && LogicalSize < MappedPos)
+                LogicalSize = static_cast<unsigned long>(MappedPos);
             return 1;
         }
 
-        // formerly Slot24
         int DACOM_API SetEndOfFile(unsigned long) override
         {
-            if ((Access & kGenericWrite) == 0)
+            if ((Access & kGenericWrite) == 0 || !EnsureCapacity(MappedPos))
                 return 0;
-            if (MappedPos > AllocSize)
-            {
-                if ((MemFlags & 2) != 0)
-                    return 0;
-                const unsigned long NewSize = (MappedPos + 0xFFFFu) & 0xFFFFF000u;
-                void* NewView = VirtualAlloc(nullptr, NewSize, MEM_COMMIT, PAGE_READWRITE);
-                if (NewView != nullptr)
-                {
-                    if (MappedView != nullptr)
-                    {
-                        std::memcpy(NewView, MappedView, AllocSize);
-                        VirtualFree(MappedView, 0, MEM_RELEASE);
-                    }
-                    MappedView = NewView;
-                    MemFlags = MemFlags | 4;
-                    AllocSize = NewSize;
-                    MappedSize = NewSize;
-                }
-            }
-            LogicalSize = MappedPos;
+            LogicalSize = static_cast<unsigned long>(MappedPos);
             return 1;
         }
 
@@ -3199,7 +3162,7 @@ namespace
         int DACOM_API Read(unsigned long Handle, void* Buffer, unsigned long Size,
                            unsigned long* BytesRead, unsigned long Extra) override
         {
-            if (Handle != 0)
+            if (Handle != 0 || BytesRead == nullptr || (Size != 0 && Buffer == nullptr))
                 return 0;
             if (Extra != 0)
                 MappedPos = ReadPositionOverride(reinterpret_cast<const void*>(Extra));
@@ -3207,13 +3170,15 @@ namespace
                 MappedPos = LogicalSize;
             unsigned long Remain = 0;
             if (MappedPos < LogicalSize)
-                Remain = LogicalSize - MappedPos;
+                Remain = static_cast<unsigned long>(LogicalSize - MappedPos);
             unsigned long Got = Size;
             if (Got > Remain)
                 Got = Remain;
             // 06b772fb..06b7731b: REP MOVS from +8 + position and *BytesRead store, both
             // without checks (a zero count copies nothing).
-            std::memcpy(Buffer, (char*)(MappedView) + MappedPos, Got);
+            if (Got != 0)
+                std::memcpy(Buffer, static_cast<const char*>(MappedView) +
+                                       static_cast<size_t>(MappedPos), Got);
             *BytesRead = Got;
             MappedPos = MappedPos + Got;
             return 1;
