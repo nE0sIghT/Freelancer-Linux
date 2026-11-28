@@ -75,7 +75,6 @@ static void check_gun_joint_limits(ICOManager* manager)
     CHECK(archetype != G_InvalidEngineHandle);
     void* root = engine->CreateInstance(archetype, nullptr);
     void* pitch = engine->CreateInstance(archetype, nullptr);
-    engine->ReleaseHandle(archetype);
     CHECK(root != G_InvalidEngineHandle && pitch != G_InvalidEngineHandle);
     FEngineJointWord joint[G_EngineJointPayloadDwords] = {2};
     const float identity[]{1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -91,20 +90,26 @@ static void check_gun_joint_limits(ICOManager* manager)
     {
     public:
         GunProbe(CEqObj* owner, const Archetype::Gun* arch, Archetype::Munition& munition,
-                 void* root, void* pitch)
-            : CEGun(owner, 0, arch, false), Root(reinterpret_cast<long>(root))
+                 void* connector, void* root, void* pitch)
+            : CEGun(owner, 0, arch, false), Connector(reinterpret_cast<long>(connector)),
+              Root(reinterpret_cast<long>(root))
         {
             Projectile = &munition;
             Projectile->AddRef();
-            Pitch.Bind(this, reinterpret_cast<long>(pitch));
+            if (connector == root)
+                Pitch.Bind(this, reinterpret_cast<long>(pitch));
+            else
+                LocateJoints();
             Barrels[0].EngineIndex = reinterpret_cast<long>(pitch);
             Barrels[0].Orient = Matrix(1, 0, 0, 0, 1, 0, 0, 0, 1);
         }
 
         bool IsConnected() const override { return true; }
-        long GetParentConnector(bool) const override { return Root; }
+        long GetParentConnector(bool) const override { return Connector; }
+        long GetRootIndex() const override { return Root; }
 
     private:
+        long Connector;
         long Root;
     };
     DALib::Engine = engine;
@@ -114,7 +119,7 @@ static void check_gun_joint_limits(ICOManager* manager)
         gun_arch.PowerUsage = 0;
         gun_arch.RefireDelay = 0;
         Archetype::Munition munition;
-        GunProbe gun(&owner, &gun_arch, munition, root, pitch);
+        GunProbe gun(&owner, &gun_arch, munition, root, root, pitch);
         CHECK(gun.CanPointAt(Vector{0, 3, -10}, 0.01f));
         CHECK(gun.CanPointAt(Vector{0, -1, -10}, 0.01f));
         CHECK(!gun.CanPointAt(Vector{0, 5, -10}, 0.01f));
@@ -133,6 +138,60 @@ static void check_gun_joint_limits(ICOManager* manager)
         }
         MUZZLE_CONE_ANGLE = old_cone;
     }
+    // Exercise both side-mounted frames through the same joint discovery and
+    // animation update the client calls after applying a target point.
+    for (float roll_sign : {1.0f, -1.0f}) {
+        CSolar owner;
+        void* connector = engine->CreateInstance(archetype, nullptr);
+        void* yaw = engine->CreateInstance(archetype, nullptr);
+        void* barrel = engine->CreateInstance(archetype, nullptr);
+        CHECK(engine->SetInstanceUserData(connector, &owner) == GR_OK);
+        CHECK(engine->SetInstanceUserData(yaw, &owner) == GR_OK);
+        CHECK(engine->SetInstanceUserData(barrel, &owner) == GR_OK);
+        owner.EngineInstanceId = reinterpret_cast<long>(connector);
+
+        const float mount_orientation[]{0, -roll_sign, 0, roll_sign, 0, 0, 0, 0, 1};
+        const float mount_axis_and_limits[]{-roll_sign, 0, 0, -0.7853982f, 0.7853982f};
+        FEngineJointWord mount_joint[G_EngineJointPayloadDwords] = {2};
+        std::memcpy(mount_joint + 7, mount_orientation, sizeof(mount_orientation));
+        std::memcpy(mount_joint + 16, mount_axis_and_limits, sizeof(mount_axis_and_limits));
+        CHECK(engine->CreateJoint(connector, yaw, mount_joint) == 1);
+        const float barrel_axis_and_limits[]{1, 0, 0, 0, 0.7853982f};
+        std::memcpy(joint + 16, barrel_axis_and_limits, sizeof(barrel_axis_and_limits));
+        CHECK(engine->CreateJoint(yaw, barrel, joint) == 1);
+
+        const Matrix pose = EulerMatrix(Vector{30, -50, 15});
+        float transform[12];
+        std::memcpy(transform, pose.E, sizeof(pose.E));
+        transform[9] = 123.25f;
+        transform[10] = -17.5f;
+        transform[11] = 69.0f;
+        CHECK(engine->SetInstanceMatrix(connector, transform) == GR_OK);
+        CHECK(engine->UpdateInstance(connector, 0, nullptr) == GR_OK);
+        {
+            Archetype::Gun gun_arch;
+            gun_arch.PowerUsage = 0;
+            gun_arch.RefireDelay = 0;
+            gun_arch.TurnRate = 4.0f;
+            Archetype::Munition munition;
+            GunProbe gun(&owner, &gun_arch, munition, connector, yaw, barrel);
+            const float old_cone = MUZZLE_CONE_ANGLE;
+            MUZZLE_CONE_ANGLE = 2.0f;
+            for (float vertical : {3.0f, -3.0f}) {
+                Csys frame;
+                frame.init(gun.GetTurretOrigin(), pose);
+                const Vector target = frame.trans_from_frame(Vector{-roll_sign, vertical, -10.0f});
+                gun.SetTargetPoint(target);
+                CHECK(gun.Update(0.25f, 0));
+                AnimDB::Update(0.25f);
+                CHECK(gun.Fire(target) == FireOk);
+            }
+            MUZZLE_CONE_ANGLE = old_cone;
+        }
+        owner.EngineInstanceId = -1;
+        engine->DestroyInstance(connector);
+    }
+    engine->ReleaseHandle(archetype);
     DALib::Engine = nullptr;
     engine->DestroyInstance(root);
     engine->Release();
