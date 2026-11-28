@@ -45,11 +45,19 @@ CDPServer::CDPServer()
                                          IID_IDirectPlay8Server, (void**)(&Server));
     if (FAILED(Hr))
     {
-        (*CriticalWarningFn)(0xd4, nullptr);
+        if (CriticalWarningFn != nullptr)
+            (*CriticalWarningFn)(0xd4, nullptr);
         return;
     }
 
-    Server->Initialize(this, &HandleDPServerMsg, 0);
+    if (FAILED(Server->Initialize(this, &HandleDPServerMsg, 0)))
+    {
+        Server->Release();
+        Server = nullptr;
+        if (CriticalWarningFn != nullptr)
+            (*CriticalWarningFn)(0xd4, nullptr);
+        return;
+    }
 
     AppDesc = DPN_APPLICATION_DESC{};
     AppDesc.dwSize = sizeof(AppDesc);
@@ -199,9 +207,12 @@ bool CDPServer::BeginHosting(unsigned int Port)
                       (void**)(&DeviceAddr));
     if (DeviceAddr == nullptr)
         return false;
-    DeviceAddr->SetSP(&CLSID_DP8SP_TCPIP);
-    if (Port != 0)
-        DeviceAddr->AddComponent(L"port", &Port, sizeof(Port), 2 /*DPNA_DATATYPE_DWORD*/);
+    if (FAILED(DeviceAddr->SetSP(&CLSID_DP8SP_TCPIP)) ||
+        (Port != 0 && FAILED(DeviceAddr->AddComponent(L"port", &Port, sizeof(Port), DPNA_DATATYPE_DWORD))))
+    {
+        DeviceAddr->Release();
+        return false;
+    }
 
     IDirectPlay8Address* Devices[1] = {DeviceAddr};
     const HRESULT Hr = Server->Host(&AppDesc, Devices, 1, nullptr, nullptr, nullptr, 0);

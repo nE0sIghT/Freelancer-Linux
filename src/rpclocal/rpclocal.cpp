@@ -387,10 +387,12 @@ bool IServerImpl::Startup(const SStartupInfo& info) {
         // 06d8f23f CALL EAX / 06d8f241 -> DAT_06dbbd60. Neither address is tested.
         GetServerInterfaceFn GetServer =
             (GetServerInterfaceFn)GetProcAddress(g_hServerDll, "GetServerInterface");
-        g_pServerInterface = GetServer();
         GetChatServerInterfaceFn GetChat =
             (GetChatServerInterfaceFn)GetProcAddress(g_hServerDll, "GetChatServerInterface");
-        g_pChatServerInterface = GetChat();
+        if (GetServer && GetChat) {
+            g_pServerInterface = GetServer();
+            g_pChatServerInterface = GetChat();
+        }
     } else {
         // 06d8f248..06d8f265: DACOM's FDUMP through the import slot .rdata:06db311c,
         // severity 0x100001, format .rdata:06db3bb4, file .rdata:06db3bf0, line 0x3e,
@@ -399,9 +401,13 @@ bool IServerImpl::Startup(const SStartupInfo& info) {
               "E:\\FL\\Scratch\\Source\\RPCLocal\\RPCServer.cpp", 0x3e, "server.dll");
     }
 
-    // 06d8f26a MOV EAX,[.data:DAT_06dbbd5c] / TEST / JZ 06d8f2ed -> MOV AL,BL with BL == 0
-    // (06d8f1fe XOR BL,BL). Nothing is freed or cleared on this path.
-    if (g_pServerInterface == nullptr) {
+    // Keep a failed load from retaining an unusable server module.
+    if (!g_pServerInterface || !g_pChatServerInterface) {
+        if (g_hServerDll)
+            FreeLibrary(g_hServerDll);
+        g_hServerDll = nullptr;
+        g_pServerInterface = nullptr;
+        g_pChatServerInterface = nullptr;
         return false;
     }
 
@@ -412,11 +418,14 @@ bool IServerImpl::Startup(const SStartupInfo& info) {
     SStartupInfo Forwarded = info;
     GetModuleFileNameA(g_hSelfModule, Forwarded.ModulePath, 0x104u);
 
-    // 06d8f2a1 CALL [EDX+0x24] (IServer::Startup) / 06d8f2a4 MOV BL,AL /
-    // 06d8f2a6 TEST BL,BL / 06d8f2a8 JZ 06d8f2ed. A refusal is returned as is -- the
-    // library stays loaded and both interface pointers stay set.
+    // Startup rolls back its own state on failure. Drop the proxy's module
+    // reference as well so the same process can retry.
     const bool bStarted = g_pServerInterface->Startup(Forwarded);
     if (!bStarted) {
+        FreeLibrary(g_hServerDll);
+        g_hServerDll = nullptr;
+        g_pServerInterface = nullptr;
+        g_pChatServerInterface = nullptr;
         return false;
     }
 

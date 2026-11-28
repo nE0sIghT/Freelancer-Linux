@@ -99,22 +99,34 @@ void CClientImpl::DisconnectClient(unsigned int ClientId)
 
 int CClientImpl::Update()
 {
+    if (!bStarted)
+        return 0;
     Host->DispatchMsgs();
     return 1;
 }
 
 bool CClientImpl::Startup(unsigned int MaxPlayers, unsigned int Port)
 {
+    if (bStarted)
+        return false;
     NumClients = 0;
     Host = CreateRemoteClientHost();
-    Host->BeginHosting(Port);
+    if (!Host || !Host->BeginHosting(Port))
+    {
+        delete Host;
+        Host = nullptr;
+        GServerLog(ErrorCode{0x100001}, "CStartup: could not open the game server port (%u).", Port);
+        return false;
+    }
     Host->SetSessionName(L"Freelancer Default Session Name");
     Host->SetPassword(L"");
     Host->SetMaxPlayers(static_cast<int>(MaxPlayers));
     Serializer = RpcGetRemotePacketSerializer();
 
     const char* FailureMessage;
-    if (RpcRegisterCommonScalarPackets(Serializer) != 0)
+    if (Serializer == nullptr)
+        FailureMessage = "CStartup: failed to create the packet serializer";
+    else if (RpcRegisterCommonScalarPackets(Serializer) != 0)
         FailureMessage = "CStartup: failed to register common packets";
     else if (RpcRegisterRemoteClientServerPackets(Serializer) != 0)
         FailureMessage = "CStartup: failed to register server packets";
@@ -127,7 +139,7 @@ bool CClientImpl::Startup(unsigned int MaxPlayers, unsigned int Port)
     }
 
     GServerLog(ErrorCode{0x100004}, FailureMessage);
-    GServerLog(ErrorCode{0x100004}, "CStartup: Could not initialize server sockets.");
+    Shutdown();
     return false;
 }
 

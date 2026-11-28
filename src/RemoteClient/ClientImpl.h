@@ -168,6 +168,12 @@ public:
     virtual void SendCommonChatMsg(CHAT_ID TargetId, CHAT_ID SenderId, unsigned long Size, const void* Data) override;
 };
 
+#if defined(__linux__)
+// The game executable exports a different Client object. Callers of this
+// module use its interface getters, so keep this instance local to the ELF.
+extern __attribute__((visibility("hidden"))) CClientImpl Client;
+#else
 extern "C" __declspec(dllexport) CClientImpl Client;
+#endif
 
 CDPServer* CreateRemoteClientHost();

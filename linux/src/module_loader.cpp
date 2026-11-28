@@ -52,6 +52,20 @@ std::filesystem::path loaded_path(void* handle, const std::filesystem::path& req
   if (!error) return canonical;
   return std::filesystem::absolute(path);
 }
+
+void* owned_symbol(void* handle, const char* name) {
+  void* symbol = dlsym(handle, name);
+#if defined(__linux__)
+  link_map* mapping = nullptr;
+  Dl_info owner{};
+  // dlsym searches dependencies too. Match only exports of the selected module.
+  if (!symbol || dlinfo(handle, RTLD_DI_LINKMAP, &mapping) != 0 || !mapping ||
+      dladdr(symbol, &owner) == 0 ||
+      owner.dli_fbase != reinterpret_cast<void*>(mapping->l_addr))
+    return nullptr;
+#endif
+  return symbol;
+}
 #endif
 
 std::string ascii_lower_copy(std::string s) {
@@ -107,8 +121,14 @@ std::optional<std::filesystem::path> resolve_module_path(
 }
 
 std::optional<ModuleHandle> load_module(const std::filesystem::path& path) {
+  return load_module(path, {});
+}
+
+std::optional<ModuleHandle> load_module(
+    const std::filesystem::path& path, std::initializer_list<const char*> required_exports) {
 #if defined(_WIN32)
   (void)path;
+  (void)required_exports;
   return std::nullopt;
 #else
   std::lock_guard<std::recursive_mutex> lock(loader_mutex);
@@ -120,15 +140,22 @@ std::optional<ModuleHandle> load_module(const std::filesystem::path& path) {
     g_last_loader_error = err ? std::string(err) : "unknown dlopen failure";
     return std::nullopt;
   }
+  for (const char* name : required_exports) {
+    if (!owned_symbol(handle, name)) {
+      dlclose(handle);
+      g_last_loader_error = "missing module export " + std::string(name) + ": " + path.string();
+      return std::nullopt;
+    }
+  }
   auto it = loaded_modules.find(handle);
   if (it != loaded_modules.end()) ++it->second.references;
   else {
     // dlsym on the process searches its dependencies too. Their module hooks
     // belong to those DSOs and must not be invoked as executable entry points.
     const auto initialize = main_program ? nullptr :
-      reinterpret_cast<int (*)(void*)>(dlsym(handle, "FL_ModuleInitialize"));
+      reinterpret_cast<int (*)(void*)>(owned_symbol(handle, "FL_ModuleInitialize"));
     const auto shutdown = main_program ? nullptr :
-      reinterpret_cast<void (*)()>(dlsym(handle, "FL_ModuleShutdown"));
+      reinterpret_cast<void (*)()>(owned_symbol(handle, "FL_ModuleShutdown"));
     loaded_modules.emplace(handle, LoadedModule{1, shutdown,
       main_program ? executable_path() : loaded_path(handle, path)});
     if (initialize && !initialize(handle)) {

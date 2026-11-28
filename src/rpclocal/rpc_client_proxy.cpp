@@ -283,12 +283,14 @@ public:
         if (GRealClientModule != nullptr) {
             GetClientInterfaceFn GetClient =
                 (GetClientInterfaceFn)GetProcAddress(GRealClientModule, "GetClientInterface");
-            GCachedRealClient = GetClient();
             GetChatClientInterfaceFn GetChat =
                 (GetChatClientInterfaceFn)GetProcAddress(GRealClientModule, "GetChatClientInterface");
-            GCachedRealChatClient = GetChat();
+            if (GetClient && GetChat) {
+                GCachedRealClient = GetClient();
+                GCachedRealChatClient = GetChat();
+            }
         }
-        if (GCachedRealClient == nullptr) {
+        if (!GCachedRealClient || !GCachedRealChatClient) {
             return false;
         }
         GRealChatClient = GCachedRealChatClient;
@@ -345,13 +347,16 @@ public:
     // The published copies DAT_06dbbcd8 / 06dbbcd4 (GRealClient / GRealChatClient) and the
     // two pump flags are NOT touched.
     void Shutdown() override {
-        GCachedRealClient->Shutdown();
+        if (GCachedRealClient)
+            GCachedRealClient->Shutdown();
         if (GRealClientModule != nullptr) {
             FreeLibrary(GRealClientModule);
             GRealClientModule = nullptr;
             GCachedRealChatClient = nullptr;
         }
         GCachedRealClient = nullptr;
+        GRealClient = nullptr;
+        GRealChatClient = nullptr;
     }
 
     // +0x040  0x06d8efc0 -- the client-side pump. IServerImpl::Update calls it as

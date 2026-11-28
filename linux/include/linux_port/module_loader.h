@@ -6,6 +6,7 @@
 #include "linux_port/win32_compat.h"
 
 #include <filesystem>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -47,8 +48,10 @@ std::optional<std::filesystem::path> resolve_module_path(
     std::string_view requested_name,
     const std::filesystem::path& search_dir);
 
-// Load a module from an explicit path. Returns nullopt on failure.
+// Validate any expected exports before running module registration hooks.
 std::optional<ModuleHandle> load_module(const std::filesystem::path& path);
+std::optional<ModuleHandle> load_module(
+    const std::filesystem::path& path, std::initializer_list<const char*> required_exports);
 
 // Lookup a symbol/export from a loaded module.
 void* get_module_symbol(const ModuleHandle& module, const char* symbol_name);

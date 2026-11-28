@@ -48,6 +48,10 @@
 #include <cstring>
 #include <cstddef>
 
+#if defined(__linux__)
+#include "linux_port/module_loader.h"
+#endif
+
 #pragma comment(lib, "winmm.lib")
 
 // Server_ControllerDispatch (common_server_controller.h), pub::Controller::_SendMessage's
@@ -207,20 +211,26 @@ static void PlayerData_SendClientNullPacket(PlayerData& Slot) {
     // (ServerStartupLog to runtime_boot.log / OutputDebugString) were removed --
     // retail writes nothing here.
 bool IServerImpl::Startup(const SStartupInfo& info) {
+        if (g_pClientInterface)
+            return false;
         GServerTimeBase = 0.0;             // .text:06d44b76/.text:06d44b80 -- the BASE; DAT_06d8fb28 is not reset
         g_TimingDelta.start();             // .text:06d44b8a, this = DAT_06d8f970
         srand(timeGetTime());              // .text:06d44b90 .. .text:06d44b97
         RefreshLoadingProgress();          // .text:06d44ba3
         if (CreateID("Freelancer") == 0)   // .text:06d44baa .. .text:06d44bb5
             return false;                  // .text:06d44bb7 XOR AL,AL
-        // Retail 0x06d44bd9: MOV ECX,.data:Players / CALL PlayerDB::init --
-        // the exported global, not a member of this object.
-        Players.init(info.MaxPlayers, info.bAllowNewPlayers != 0);
-        RefreshLoadingProgress();
         // Retail 0x64b8f: FUN_06d43340((LPCSTR)param_1) — the MODULE path, i.e. the
         // first 0x104 bytes of SStartupInfo. This is what LoadLibrary+GetClientInterface
         // must use; the INI path at +0x104 is a different string entirely.
         Server_LoadClientDll(info.ModulePath);
+        if (!Server_GetLoadedClientInterface() || !Server_GetLoadedChatClientInterface()) {
+            FDUMP(0x100001, "Server: could not load client interfaces from %s", info.ModulePath);
+            Server_FreeClientDll();
+            return false;
+        }
+        // Retail 0x06d44bd9: MOV ECX,.data:Players / CALL PlayerDB::init.
+        Players.init(info.MaxPlayers, info.bAllowNewPlayers != 0);
+        RefreshLoadingProgress();
         // .text:06d44be6 CALL FUN_06d433d0 / 06d44beb MOV [DAT_06d8fb14],EAX
         g_pClientInterface = Server_GetLoadedClientInterface();
         // .text:06d44bf0 CALL FUN_06d433c0 / 06d44bf5 MOV [DAT_06d8fb18],EAX
@@ -247,13 +257,21 @@ bool IServerImpl::Startup(const SStartupInfo& info) {
             Server_PlayerSubsystemInit(info.MaxPlayers, info.bAllowPvp);
             RefreshLoadingProgress();
         }
-        // Retail 0x64c5f: (**(code **)(*DAT_06d8fb14 + 0x28))(param_1+0x208, param_1+0x20c)
-        // — IClient slot 10, the session-init slot that returns bool. Reached on
-        // BOTH paths (LAB_06d44c70 is the JZ target at .text:06d44c24) and called
-        // through DAT_06d8fb14 with no null test (.text:06d44c76 .. .text:06d44c86).
-        g_pClientInterface->Startup(info.MaxPlayers, info.Port);
+        if (!bConfigOk) {
+            DataConfig::shutdown();
+            Server_FreeClientDll();
+            g_pClientInterface = nullptr;
+            g_pChatClientInterface = nullptr;
+            Players.free();
+            return false;
+        }
+        // The host (or local client proxy) must start before the server is ready.
+        if (!g_pClientInterface->Startup(info.MaxPlayers, info.Port)) {
+            Shutdown();
+            return false;
+        }
         RefreshLoadingProgress();          // .text:06d44c89
-        return bConfigOk;                  // .text:06d44c8d MOV AL,BL
+        return true;
     }
 
 void IServerImpl::Shutdown() {
@@ -268,6 +286,7 @@ void IServerImpl::Shutdown() {
             g_pClientInterface->Shutdown();
             Server_FreeClientDll();
             g_pClientInterface = nullptr;
+            g_pChatClientInterface = nullptr;
         }
         Players.free();
     }
@@ -2777,14 +2796,23 @@ void IServerImpl::GetServerStats(ServerStats& OutStats) {
 // the live pair DAT_06d8fb14/DAT_06d8fb18. The function returns DAT_06d8f620
 // (.text:06d43380, reached on both paths); Startup ignores it.
 static IClient* Server_LoadClientDll(const char* module_path) {
+#if defined(__linux__)
+    const auto path = fl_port::resolve_module_path(module_path, std::filesystem::current_path());
+    const auto module = fl_port::load_module(path ? *path : std::filesystem::path(module_path),
+        {"GetClientInterface", "GetChatClientInterface"});
+    g_hClientDll = module ? module->native : nullptr;
+#else
     g_hClientDll = LoadLibraryA(module_path);
+#endif
     if (g_hClientDll) {
         typedef IClient* (__cdecl *GetClientInterfaceFn)();
         typedef IChatClient* (__cdecl *GetChatClientInterfaceFn)();
         GetClientInterfaceFn pfn = (GetClientInterfaceFn)GetProcAddress(g_hClientDll, "GetClientInterface");
-        GLoadedClientInterface = pfn();
         GetChatClientInterfaceFn pfn2 = (GetChatClientInterfaceFn)GetProcAddress(g_hClientDll, "GetChatClientInterface");
-        GLoadedChatClientInterface = pfn2();
+        if (pfn && pfn2) {
+            GLoadedClientInterface = pfn();
+            GLoadedChatClientInterface = pfn2();
+        }
     }
     return GLoadedClientInterface;
 }

@@ -101,6 +101,11 @@ The probe prints the loaded systems and bases and checks connect, login and
 shutdown through the native local server. It creates a temporary profile so
 the test account stays separate from your saves.
 
+Build the server-side RPC module separately with
+`cmake --build --preset linux-core --target RemoteClient`. This produces
+`libRemoteClient.so`. Network hosting also needs the native DirectPlay
+provider and a dedicated headless executable.
+
 To check character transform lifetime with installed game data, run the
 component fixture with the optional character directory. It checks twelve
 paired actor lifecycles and a bone reparented outside its original character.
