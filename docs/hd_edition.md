@@ -89,6 +89,13 @@ only root native `.flres` resources, preserving other languages and non-text
 entries. Movies retain localized intro audio through native remuxing and keep
 the New Disc publisher bumper.
 
+**HD Base Interiors and Planetscapes** includes sky and landscape textures
+seen from bases and planet surfaces. The full HD Edition also has separate
+upscaled starfields and planet textures for spaceflight. The current launcher
+catalog leaves those spaceflight assets at the installation's existing quality.
+See the [standalone planetscape pack](https://github.com/FLHDE/freelancer-hd-base-interiors-and-planetscapes)
+and the [HD Edition visual changes](https://github.com/FLHDE/freelancer-hd-edition/releases/tag/0.7).
+
 Uncheck a component to restore the original files and keep the disabled
 component on disk. Checking it again uses the saved files if the game data
 and pack version still match. **Delete cached files** removes the disabled
