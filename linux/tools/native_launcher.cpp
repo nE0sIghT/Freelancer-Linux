@@ -603,6 +603,18 @@ constexpr PostprocessingEffect postprocessingEffects[] = {
     {"Deband", "Deband"},
 };
 using EffectSelection = std::array<bool, std::size(postprocessingEffects)>;
+using EffectControls = std::array<GtkWidget*, std::size(postprocessingEffects)>;
+
+EffectSelection preset_effects(const std::string& preset) {
+    const bool hd = preset == "hd" || preset == "hd-bloom";
+    return {hd, hd, preset == "hd-bloom", hd, hd || preset == "cas", hd};
+}
+constexpr std::pair<const char*, const char*> postprocessingPresets[] = {
+    {"HD Edition preset with Bloom", "hd-bloom"},
+    {"HD Edition preset without Bloom", "hd"},
+    {"CAS only", "cas"},
+    {"Off", "off"},
+};
 
 EffectSelection selected_effects(Launcher& app) {
     if (g_key_file_has_key(app.config, "Launcher", "postprocessing_effects", nullptr)) {
@@ -612,9 +624,7 @@ EffectSelection selected_effects(Launcher& app) {
             selection[i] = saved.find(std::string(":") + postprocessingEffects[i].id + ":") != std::string::npos;
         return selection;
     }
-    const auto previous = app.get("postprocessing", "off");
-    const bool hd = previous == "hd" || previous == "hd-bloom";
-    return {hd, hd, previous == "hd-bloom", hd, hd || previous == "cas", hd};
+    return preset_effects(app.get("postprocessing", "off"));
 }
 std::string effect_list(const EffectSelection& selection) {
     std::string effects;
@@ -627,8 +637,15 @@ std::string effect_list(const EffectSelection& selection) {
 }
 void update_postprocessing_button(Launcher& app) {
     const auto selection = selected_effects(app);
+    for (const auto& [label, id] : postprocessingPresets) {
+        if (selection == preset_effects(id)) {
+            const auto caption = std::string(label) + "…";
+            gtk_button_set_label(GTK_BUTTON(app.postprocessing), caption.c_str());
+            return;
+        }
+    }
     const auto count = std::count(selection.begin(), selection.end(), true);
-    const std::string label = count == 0 ? "Off…" : std::to_string(count) +
+    const auto label = std::to_string(count) +
         (count == 1 ? " effect enabled…" : " effects enabled…");
     gtk_button_set_label(GTK_BUTTON(app.postprocessing), label.c_str());
 }
@@ -639,15 +656,50 @@ void select_postprocessing(GtkButton*, gpointer opaque) {
         "Cancel", GTK_RESPONSE_CANCEL, "Apply", GTK_RESPONSE_ACCEPT, nullptr);
     gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
     auto* content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+    gtk_box_set_spacing(GTK_BOX(content), 8);
     gtk_container_set_border_width(GTK_CONTAINER(content), 12);
+    add_project_link(content, "https://github.com/FLHDE/freelancer-hd-edition/releases/tag/0.7.1",
+                     "Freelancer: HD Edition 0.7.1", "by the HD Edition team");
+    auto* description = gtk_label_new("Both HD presets include native CAS sharpening.");
+    gtk_widget_set_halign(description, GTK_ALIGN_START);
+    gtk_box_pack_start(GTK_BOX(content), description, FALSE, FALSE, 0);
+    auto* presets = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_box_pack_start(GTK_BOX(content), presets, FALSE, FALSE, 0);
+    auto* hdFrame = gtk_frame_new("HD Edition effects");
+    auto* nativeFrame = gtk_frame_new("Native sharpening");
+    auto* hdEffects = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    auto* nativeEffects = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_container_set_border_width(GTK_CONTAINER(hdEffects), 8);
+    gtk_container_set_border_width(GTK_CONTAINER(nativeEffects), 8);
+    gtk_container_add(GTK_CONTAINER(hdFrame), hdEffects);
+    gtk_container_add(GTK_CONTAINER(nativeFrame), nativeEffects);
+    gtk_box_pack_start(GTK_BOX(content), hdFrame, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(content), nativeFrame, FALSE, FALSE, 0);
+
     const auto selection = selected_effects(app);
-    std::array<GtkWidget*, std::size(postprocessingEffects)> checks{};
+    EffectControls checks{};
     for (std::size_t i = 0; i < checks.size(); ++i) {
-        checks[i] = gtk_check_button_new_with_label(postprocessingEffects[i].label);
+        const auto& effect = postprocessingEffects[i];
+        const bool native = std::strcmp(effect.id, "cas") == 0;
+        checks[i] = gtk_check_button_new_with_label(effect.label);
         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(checks[i]), selection[i]);
-        if (std::strcmp(postprocessingEffects[i].id, "MagicBloom") == 0)
+        if (std::strcmp(effect.id, "MagicBloom") == 0)
             gtk_widget_set_tooltip_text(checks[i], "Bloom can brighten interface text.");
-        gtk_box_pack_start(GTK_BOX(content), checks[i], FALSE, FALSE, 0);
+        if (native)
+            gtk_widget_set_tooltip_text(checks[i], "Included in both HD presets. Also available on its own.");
+        gtk_box_pack_start(GTK_BOX(native ? nativeEffects : hdEffects), checks[i], FALSE, FALSE, 0);
+    }
+    for (const auto& [label, id] : postprocessingPresets) {
+        auto* button = gtk_button_new_with_label(label);
+        g_object_set_data(G_OBJECT(button), "preset", const_cast<char*>(id));
+        g_signal_connect(button, "clicked", G_CALLBACK(+[](GtkButton* selected, gpointer data) {
+            const auto* preset = static_cast<const char*>(g_object_get_data(G_OBJECT(selected), "preset"));
+            const auto values = preset_effects(preset);
+            const auto& controls = *static_cast<const EffectControls*>(data);
+            for (std::size_t i = 0; i < controls.size(); ++i)
+                gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(controls[i]), values[i]);
+        }), &checks);
+        gtk_box_pack_start(GTK_BOX(presets), button, FALSE, FALSE, 0);
     }
     gtk_widget_show_all(dialog);
     if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {

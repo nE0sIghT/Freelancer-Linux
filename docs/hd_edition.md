@@ -38,10 +38,11 @@ See the BSD license in `third_party/flplusplus`.
 
 ## Native postprocessing runtime
 
-Open **Postprocessing** in the launcher to choose the effects. Clear all
-checkboxes to turn postprocessing off. Clearing **Bloom** keeps the other
-effects active and removes the glow around briefing and loading text. Existing
-settings keep the same enabled effects when opened in the new dialog.
+Open **Postprocessing** in the launcher to select **HD Edition preset with
+Bloom**, **HD Edition preset without Bloom**, **CAS only**, or **Off**. Both HD
+presets include native CAS sharpening. Each effect can be switched independently. Turning
+**Bloom** off removes the glow around briefing and loading text. The dialog
+links to the original HD Edition release.
 
 The i686 AppImage bundles the Vulkan layer
 [vkBasalt at 4f97f09ffe91900e6ca136cc26cf7966f8f6970d](https://github.com/DadSchoorse/vkBasalt/tree/4f97f09ffe91900e6ca136cc26cf7966f8f6970d).
