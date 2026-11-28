@@ -1186,7 +1186,7 @@ static int TriMeshLockedSlot(unsigned long Channel)
 }
 
 // formerly Slot24
-int DACOM_API FTriMeshArch::GetFaceGroupIndices(int Channel, void** A, void** B)
+int DACOM_API FTriMeshArch::GetFaceGroupIndices(int Channel, std::uint16_t** Indices, std::uint32_t* Count)
 {
     if (CursorAtEnd())
         return -1;
@@ -1194,18 +1194,18 @@ int DACOM_API FTriMeshArch::GetFaceGroupIndices(int Channel, void** A, void** B)
     const unsigned long Bits = (unsigned long)Channel;
     if (Bits == 0x80)
     {
-        *A = Group->EdgeIndices;
-        *B = (void*)((uintptr_t)Group->EdgeCount);
+        *Indices = Group->EdgeIndices;
+        *Count = static_cast<std::uint32_t>(Group->EdgeCount);
         return 0;
     }
     const int Slot = TriMeshLockedSlot(Bits);
     if (Slot < 0)
         return -1;
-    *A = Locked[Slot];
+    *Indices = Locked[Slot];
     if (Bits == 0x100)
-        *B = (void*)((uintptr_t)(Group->EdgeCount >> 1));
+        *Count = static_cast<std::uint32_t>(Group->EdgeCount >> 1);
     else
-        *B = (void*)((uintptr_t)Group->IndexCount);
+        *Count = static_cast<std::uint32_t>(Group->IndexCount);
     return 0;
 }
 
@@ -1234,19 +1234,19 @@ int DACOM_API FTriMeshArch::SetFaceGroupIndices(int Channel, void* Src, int Coun
 // LAB_06c23550 (RET 0xC): no edit -> -1. Selector 1: *Out = index count; 2: *Out = EdgeCount;
 // anything else -> -1.
 // formerly Slot26
-int DACOM_API FTriMeshArch::GetFaceGroupIndexCount(int Selector, void** Out)
+int DACOM_API FTriMeshArch::GetFaceGroupIndexCount(int Selector, std::uint32_t* Out)
 {
     if (CursorAtEnd())
         return -1;
     FTriMeshGroup* Group = Groups[Cursor];
     if (Selector == 1)
     {
-        *(unsigned long*)Out = Group->IndexCount;
+        *Out = static_cast<std::uint32_t>(Group->IndexCount);
         return 0;
     }
     if (Selector == 2)
     {
-        *(unsigned long*)Out = Group->EdgeCount;
+        *Out = static_cast<std::uint32_t>(Group->EdgeCount);
         return 0;
     }
     return -1;

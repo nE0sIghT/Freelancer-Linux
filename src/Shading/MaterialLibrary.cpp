@@ -230,9 +230,8 @@ GENRESULT DACOM_API FMaterialLibrary::AllocateGroup(unsigned long* OutId)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialLibrary::LoadFromFileSystem(void* FileSystem, void* Extra)
+GENRESULT DACOM_API FMaterialLibrary::LoadFromFileSystem(void* FileSystem, std::int32_t* OutGroupId)
 {
-    unsigned long* OutGroupId = (unsigned long*)Extra;
     const char* SourceFile = "C:\\work\\builds\\dalibs\\dalibs-build\\build\\Src\\Shading\\Materials\\MaterialLibrary.cpp";
     if (FileSystem == nullptr)
     {
@@ -243,7 +242,7 @@ GENRESULT DACOM_API FMaterialLibrary::LoadFromFileSystem(void* FileSystem, void*
     if (FileSystemOpenNode(FileSystem, "Material library") == 0)
     {
         if (OutGroupId != nullptr)
-            *OutGroupId = (unsigned long)-1;
+            *OutGroupId = -1;
         return (GENRESULT)-1;
     }
 
@@ -352,7 +351,7 @@ GENRESULT DACOM_API FMaterialLibrary::LoadFromFileSystem(void* FileSystem, void*
         Group->Name.clear();
         Group->bHasName = false;
         Group->Members = LoadedMembers;
-        *OutGroupId = NextGroupId;
+        *OutGroupId = static_cast<std::int32_t>(NextGroupId);
         ++NextGroupId;
     }
     return GR_OK;

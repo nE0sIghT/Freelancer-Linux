@@ -1554,7 +1554,7 @@ namespace
         unsigned short* ValueIndices;
         float* Positions;
         unsigned short* PositionIndices;
-        unsigned long IndexCount;
+        std::uint32_t IndexCount;
     };
 
     // Fetch color/value and position channel arrays and their independent indices.
@@ -1563,15 +1563,14 @@ namespace
         void* UnusedB;
         void* UnusedC;
         void* UnusedD;
-        void* UnusedCount;
-        void* IndexCount;
+        std::uint32_t UnusedCount;
         Mesh->GetFaceGroupData(0x100, (void**)(&Arrays.Values),
             &UnusedB, &UnusedC, &UnusedD);
-        Mesh->GetFaceGroupIndices(0x100, (void**)(&Arrays.ValueIndices), &UnusedCount);
+        Mesh->GetFaceGroupIndices(0x100, &Arrays.ValueIndices, &UnusedCount);
         Mesh->GetFaceGroupData(0x80, (void**)(&Arrays.Positions),
             &UnusedB, &UnusedC, &UnusedD);
-        Mesh->GetFaceGroupIndices(0x80, (void**)(&Arrays.PositionIndices), &IndexCount);
-        Arrays.IndexCount = (unsigned long)((uintptr_t)(IndexCount));
+        Arrays.IndexCount = 0;
+        Mesh->GetFaceGroupIndices(0x80, &Arrays.PositionIndices, &Arrays.IndexCount);
     }
 
     void MeshFinalizeIteration(IMesh* Mesh)
@@ -1596,7 +1595,7 @@ namespace
         MeshFetchEdgeArrays(Mesh, Arrays);
         FVertexMemoryLock LockOut;
         IVertexBufferManager* Manager = VertexBufferManager;
-        const unsigned long ReservationCount = bWire2 ? Arrays.IndexCount * 6 : Arrays.IndexCount;
+        const unsigned long ReservationCount = bWire2 ? Arrays.IndexCount * 6UL : Arrays.IndexCount;
         if (Manager->LockVertexMemory(0x42, ReservationCount, &LockOut) >= 0)
         {
             const unsigned long Stride = (unsigned long)(FvfStride(LockOut.Listing.Fvf));
@@ -2536,9 +2535,9 @@ GENRESULT DACOM_API FMaterialImpl::Submit(void* Context, unsigned long PrimType,
     if (Kind_ == KindVisibleCounter)
     {
         // LAB_066FADC0: B4++, B8 += [ESP+0x1C] (IndexSpan), BC += [ESP+0x14] (Count).
-        G_VisibleCounterA += 1;
-        G_VisibleCounterB += IndexSpan;
-        G_VisibleCounterC += Count;
+        ++G_VisibleGeometryCounts.Draws;
+        G_VisibleGeometryCounts.IndexSpan += static_cast<std::uint32_t>(IndexSpan);
+        G_VisibleGeometryCounts.Primitives += static_cast<std::uint32_t>(Count);
         return GR_OK;
     }
 

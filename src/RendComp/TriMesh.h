@@ -209,9 +209,9 @@ public:
     int DACOM_API UnlockFaceGroupChannels() override;                                          // FUN_06c22c50 // formerly Slot21
     int DACOM_API GetFaceGroupData(int Channel, void** A, void** B, void** C, void** D) override; // LAB_06c22d50 // formerly Slot22
     int DACOM_API SetFaceGroupData(int Channel, void* A, void* B, void* C, void* D) override;     // LAB_06c22fe0 // formerly Slot23
-    int DACOM_API GetFaceGroupIndices(int Channel, void** A, void** B) override;           // LAB_06c23650 // formerly Slot24
+    int DACOM_API GetFaceGroupIndices(int Channel, std::uint16_t** Indices, std::uint32_t* Count) override;           // LAB_06c23650 // formerly Slot24
     int DACOM_API SetFaceGroupIndices(int Channel, void* Src, int Count) override;         // LAB_06c237c0 // formerly Slot25
-    int DACOM_API GetFaceGroupIndexCount(int Selector, void** Out) override;                  // LAB_06c23550 // formerly Slot26
+    int DACOM_API GetFaceGroupIndexCount(int Selector, std::uint32_t* Out) override;                  // LAB_06c23550 // formerly Slot26
     int DACOM_API SetFaceGroupIndexCount(int Selector, int Count) override;                   // FUN_06c235a0 // formerly Slot27
     int DACOM_API AddFaceGroupChannels(unsigned long Flags) override;                       // FUN_06c23970 // formerly Slot28
     int DACOM_API RemoveFaceGroupChannels(unsigned long Flags) override;                       // LAB_06c23bd0 // formerly Slot29

@@ -473,7 +473,8 @@ namespace
         GENRESULT DACOM_API DrawStarsphere(void* A, void* Extra) override;
         GENRESULT DACOM_API DrawFadingShadows(void* A, void* B, void* C, void* D) override;
         GENRESULT DACOM_API DrawFixedShadows(void* A, void* B, void* C, void* D) override;
-        GENRESULT DACOM_API CountVisibleGeometry(void* A, void* B, void* C) override;
+        GENRESULT DACOM_API CountVisibleGeometry(void* Camera, void* Instance,
+                                                FVisibleGeometryCounts* Out) override;
 
         GENRESULT FinishCreate(FEngineComponentDesc* Desc, void** Instance);
         GENRESULT EngineInitialize();
@@ -1240,16 +1241,17 @@ namespace
         return GR_OK;
     }
 
-    GENRESULT DACOM_API FFLAppearanceBase::CountVisibleGeometry(void* A, void* B, void* C)
+    GENRESULT DACOM_API FFLAppearanceBase::CountVisibleGeometry(void* Camera, void* Instance,
+                                                               FVisibleGeometryCounts* Out)
     {
         void* Visible = nullptr;
         const GENRESULT Got = GetOverrideMaterial(8, &Visible);
         if (Got < 0)
             return GR_OK;
-        FlmVisibleCounterReset();
+        G_VisibleGeometryCounts = {};
         // FUN_066ff620: both renderer and result destination are mandatory.
-        Renderer_->RenderInstance(A, B, 1.0f, 0x80, nullptr, Visible);
-        FlmVisibleCounterCopy((unsigned long*)C);
+        Renderer_->RenderInstance(Camera, Instance, 1.0f, 0x80, nullptr, Visible);
+        *Out = G_VisibleGeometryCounts;
         return GR_OK;
     }
 }

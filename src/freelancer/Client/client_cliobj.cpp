@@ -38,7 +38,7 @@ namespace Archetype
     {
         unsigned long PathCrc;
         int TextureId;
-        int MaterialId;
+        std::int32_t MaterialId;
         void* VMeshHandle;
         void* MatAnimHandle;
         int RefCount;
@@ -1297,7 +1297,7 @@ namespace Archetype
                     Ctx->MaxDistance = static_cast<float>(Range);
                 DALib::Renderer->SetArchetypeLodRange(MeshHandle, Index, PriorScaled, CurrentScaled);
                 DALib::Renderer->SetArchetypeRootLodSelection(MeshHandle, reinterpret_cast<void*>(-1),
-                                        static_cast<unsigned long>(Ctx->Unused08));
+                                        static_cast<std::uint32_t>(Ctx->Unused08));
                 PriorScaled = CurrentScaled;
                 ++Index;
             } while (Index < LodCount);

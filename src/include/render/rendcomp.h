@@ -53,10 +53,10 @@ struct IRenderer2 : IDAComponent
     virtual int DACOM_API SetInstanceLodRange(void* Inst, int Index, float A, float B) = 0; // formerly Slot17
     virtual int DACOM_API QueryGeometryAtLod(void* A, void* B, void* C, void* D, void* E, void* F,
                                  void* G) = 0; // formerly Slot18
-    virtual int DACOM_API SetArchetypeRootLodSelection(void* Id, void* Unused, unsigned long Flags) = 0; // formerly Slot19
-    virtual int DACOM_API SetInstanceRootLodSelection(void* Id, void* A, void* B) = 0; // formerly Slot20
-    virtual int DACOM_API GetArchetypeRootLodSelection(void* Key, void* Unused, unsigned long* Out) = 0; // formerly Slot21
-    virtual int DACOM_API GetInstanceRootLodSelection(void* Id, void* A, void* B) = 0; // formerly Slot22
+    virtual int DACOM_API SetArchetypeRootLodSelection(void* Id, void* Unused, std::uint32_t Flags) = 0; // formerly Slot19
+    virtual int DACOM_API SetInstanceRootLodSelection(void* Id, void* Unused, std::uint32_t Flags) = 0; // formerly Slot20
+    virtual int DACOM_API GetArchetypeRootLodSelection(void* Key, void* Unused, std::uint32_t* Out) = 0; // formerly Slot21
+    virtual int DACOM_API GetInstanceRootLodSelection(void* Id, void* Unused, std::uint32_t* Out) = 0; // formerly Slot22
 };
 
 struct IRenderComponent : IDAComponent

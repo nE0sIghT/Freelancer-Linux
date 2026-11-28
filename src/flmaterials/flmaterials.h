@@ -77,11 +77,7 @@ IMaterial* FlmCreateMaterial(const FMaterialSpec& Spec);
 GENRESULT FlmCreateAppearanceInstance(FEngineComponentDesc* Desc, void** Instance);
 
 // VisibleCounter slot 10 / IFLAppearance slot 13 (DAT_067045B4 / B8 / BC).
-extern unsigned long G_VisibleCounterA;
-extern unsigned long G_VisibleCounterB;
-extern unsigned long G_VisibleCounterC;
-void FlmVisibleCounterReset();
-void FlmVisibleCounterCopy(unsigned long* Out3);
+extern FVisibleGeometryCounts G_VisibleGeometryCounts;
 
 // Borrowed engine outer component cached by FLAppearance initialization.
 extern IDAComponent* G_FlmEngineOuter;

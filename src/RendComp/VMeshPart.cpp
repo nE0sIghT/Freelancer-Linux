@@ -49,9 +49,9 @@ public:
     int DACOM_API UnlockFaceGroupChannels() override; // formerly Slot21
     int DACOM_API GetFaceGroupData(int Channel, void** A, void** B, void** C, void** D) override; // formerly Slot22
     int DACOM_API SetFaceGroupData(int Channel, void* A, void* B, void* C, void* D) override; // formerly Slot23
-    int DACOM_API GetFaceGroupIndices(int Channel, void** A, void** B) override; // formerly Slot24
+    int DACOM_API GetFaceGroupIndices(int Channel, std::uint16_t** Indices, std::uint32_t* Count) override; // formerly Slot24
     int DACOM_API SetFaceGroupIndices(int Channel, void* Src, int Count) override; // formerly Slot25
-    int DACOM_API GetFaceGroupIndexCount(int Selector, void** Out) override; // formerly Slot26
+    int DACOM_API GetFaceGroupIndexCount(int Selector, std::uint32_t* Out) override; // formerly Slot26
     int DACOM_API SetFaceGroupIndexCount(int Selector, int Count) override; // formerly Slot27
     int DACOM_API AddFaceGroupChannels(unsigned long Flags) override; // formerly Slot28
     int DACOM_API RemoveFaceGroupChannels(unsigned long Flags) override; // formerly Slot29
@@ -672,22 +672,22 @@ int DACOM_API FVMeshPartMesh::SetFaceGroupData(int /*Channel*/, void* /*A*/, voi
     return (int)0xFFFFFFF9;
 }
 
-// LAB_06c30d90: *B = the selected facegroup's IndexCount; *A = header + 0x10 + 12 * FaceGroups
+// LAB_06c30d90: *Count = the selected facegroup's IndexCount; *Indices = header + 0x10 + 12 * FaceGroups
 // + 6 * (FacegroupStart + Cursor) -- retail scales the facegroup index by 6 bytes here.
 // formerly Slot24
-int DACOM_API FVMeshPartMesh::GetFaceGroupIndices(int /*Channel*/, void** A, void** B)
+int DACOM_API FVMeshPartMesh::GetFaceGroupIndices(int /*Channel*/, std::uint16_t** Indices, std::uint32_t* Count)
 {
     if (Owner->Cursor < 0)
         return -1;
     const unsigned int GroupIndex =
         Owner->Ref->FacegroupStart + (unsigned int)Owner->Cursor;
-    const FVmeshDataHeader* Header = Owner->Data->Header;
-    *B = (void*)((uintptr_t)(Owner->Facegroups()[GroupIndex].IndexCount));
+    FVmeshDataHeader* const Header = Owner->Data->Header;
+    *Count = Owner->Facegroups()[GroupIndex].IndexCount;
     const unsigned int Scaled =
         Owner->Ref->FacegroupStart + (unsigned int)Header->FaceGroups * 2 +
         (unsigned int)Owner->Cursor;
-    *A = (unsigned char*)((const unsigned char*)Header) + 0x10 +
-         Scaled * 6;
+    *Indices = reinterpret_cast<std::uint16_t*>(
+        reinterpret_cast<unsigned char*>(Header) + 0x10 + Scaled * 6);
     return 0;
 }
 
@@ -702,7 +702,7 @@ int DACOM_API FVMeshPartMesh::SetFaceGroupIndices(int /*Channel*/, void* /*Src*/
 
 // LAB_06c30d10: selector 1 only -> the selected facegroup's IndexCount.
 // formerly Slot26
-int DACOM_API FVMeshPartMesh::GetFaceGroupIndexCount(int Selector, void** Out)
+int DACOM_API FVMeshPartMesh::GetFaceGroupIndexCount(int Selector, std::uint32_t* Out)
 {
     if (Owner->Cursor < 0)
         return -1;
@@ -710,7 +710,7 @@ int DACOM_API FVMeshPartMesh::GetFaceGroupIndexCount(int Selector, void** Out)
         return -1;
     const unsigned int GroupIndex =
         Owner->Ref->FacegroupStart + (unsigned int)Owner->Cursor;
-    *Out = (void*)((uintptr_t)(Owner->Facegroups()[GroupIndex].IndexCount));
+    *Out = Owner->Facegroups()[GroupIndex].IndexCount;
     return 0;
 }
 

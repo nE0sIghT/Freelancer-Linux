@@ -1,6 +1,10 @@
 // Independent component lifetime acceptance; character DATA checks are opt-in.
+#include "common_misc.h"
 #include "dacom.h"
 #include "engine/engbase.h"
+#include "readfile.h"
+#include "render/IFLAppearance.h"
+#include "render/rendcomp.h"
 #include "render/shading.h"
 #include "system.h"
 #include "linux_port/module_loader.h"
@@ -17,6 +21,87 @@
 static void require(bool ok, const char* reason) {
     if (!ok) { std::fprintf(stderr, "engine aggregation: %s\n", reason); std::abort(); }
 }
+
+static void check_renderer_result_width(IEngine* engine, IRenderer2* renderer,
+                                        IFLAppearance* appearance)
+{
+    constexpr std::uint32_t guard = 0xa5a5a5a5;
+    std::uint32_t flags[]{guard, guard};
+    require(renderer->GetArchetypeRootLodSelection(G_InvalidEngineHandle, nullptr, flags) == -1
+                && flags[0] == 0 && flags[1] == guard,
+            "missing archetype clears exactly one LOD flag word");
+
+    struct Camera : ICamera {
+        GENRESULT DACOM_API QueryInterface(const char*, void**) override { return GR_GENERIC; }
+        unsigned long DACOM_API AddRef() override { return 1; }
+        unsigned long DACOM_API Release() override { return 1; }
+        const float* DACOM_API GetPosition() override { return view + 9; }
+        const float* DACOM_API GetOrientation() override { return view; }
+        const int* DACOM_API GetViewport() override { return nullptr; }
+        float DACOM_API GetHalfFovXDeg() override { return 45; }
+        float DACOM_API GetFovYDeg() override { return 90; }
+        float DACOM_API GetZNear() override { return 1; }
+        float DACOM_API GetZFar() override { return 100; }
+        float DACOM_API GetAspect() override { return 1; }
+        double DACOM_API GetXScaleOverNear() override { return 1; }
+        double DACOM_API GetYScaleOverNear() override { return 1; }
+        int DACOM_API Project(float*, float*, float*, const float*) override { return 0; }
+        void DACOM_API Unproject(float*, float, float) override {}
+        int DACOM_API ClassifySphere(const float*, float) override { return 4; }
+        const float* DACOM_API GetViewTransform() override { return view; }
+        int DACOM_API ProjectVec(float*, const float*) override { return 0; }
+        void GetVelocity(float*) override {}
+        int SetProperty(const char*, const char*) override { return 0; }
+        const float view[12]{1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    } camera;
+    FEngineName name{"empty_geometry", 0x7ee2};
+    void* archetype = engine->CreateCompoundArchetype(&name);
+    require(archetype != G_InvalidEngineHandle, "create empty archetype");
+    void* instance = engine->CreateInstance(archetype, nullptr);
+    engine->ReleaseHandle(archetype);
+    require(instance && instance != G_InvalidEngineHandle, "create empty render instance");
+    struct {
+        FVisibleGeometryCounts counts;
+        std::uint32_t guard;
+    } result{{guard, guard, guard}, guard};
+    require(appearance->CountVisibleGeometry(&camera, instance, &result.counts) == GR_OK
+                && result.counts.Draws == 0 && result.counts.IndexSpan == 0
+                && result.counts.Primitives == 0 && result.guard == guard,
+            "empty geometry clears three count words");
+    require(engine->DestroyInstance(instance) == GR_OK, "destroy empty render instance");
+}
+
+static void check_material_group_width(ICOManager* manager, IMaterialLibrary* materials)
+{
+    char temporary[] = "/tmp/fl-material-group-XXXXXX";
+    require(mkdtemp(temporary) != nullptr, "create material fixture directory");
+    FFileSystemDesc desc{};
+    desc.Size = kFileSystemDescExtendedSize;
+    desc.ComponentName = "FileSystem";
+    desc.Implementation = "DOS";
+    desc.Path = temporary;
+    desc.Access = GENERIC_READ;
+    desc.ShareMode = FILE_SHARE_READ;
+    desc.Creation = OPEN_EXISTING;
+    desc.Field30 = 0xffffffff;
+    IFileSystem* filesystem = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&desc),
+                    reinterpret_cast<void**>(&filesystem)) == GR_OK && filesystem,
+            "open material fixture filesystem");
+    constexpr std::int32_t guard = 0x12345678;
+    std::int32_t group[]{guard, guard};
+    require(materials->LoadFromFileSystem(filesystem, group) < GR_OK
+                && group[0] == -1 && group[1] == guard,
+            "missing material library writes exactly one group ID");
+    std::filesystem::create_directory(std::filesystem::path(temporary) / "Material library");
+    require(materials->LoadFromFileSystem(filesystem, group) == GR_OK
+                && group[0] > 0 && group[1] == guard,
+            "loaded material library writes exactly one group ID");
+    require(materials->DeleteGroup(group[0]) == GR_OK, "release loaded material group");
+    filesystem->Release();
+    std::filesystem::remove_all(temporary);
+}
+
 static void write_boned_part_without_fractions(const std::filesystem::path& path)
 {
     // UTF archive containing a bone and an empty MultiLevel directory.
@@ -231,10 +316,13 @@ int main(int argc, char** argv) {
             require(added > 1 && held[i]->Release() == added - 1, "balanced delegated facet reference");
         }
         if (iteration == 0) {
+            check_renderer_result_width(engine, static_cast<IRenderer2*>(held[2]),
+                                        static_cast<IFLAppearance*>(held[3]));
             IMaterialLibrary* library = nullptr;
             require(system->QueryInterface(Iids::MaterialLibrary,
                         reinterpret_cast<void**>(&library)) == GR_OK && library,
                     "material library");
+            check_material_group_width(manager, library);
             IMaterial* eye = nullptr;
             require(library->FindOrCreate("eye_amd64_test", "EyeMaterial", nullptr, &eye) ==
                         GR_OK && eye, "create EyeMaterial through the material library");

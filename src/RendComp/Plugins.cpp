@@ -669,9 +669,9 @@ public:
         return MeshLive->SetFaceGroupData(Channel, A, B, C, D);
     }
     // formerly Slot24
-    int DACOM_API GetFaceGroupIndices(int Channel, void** A, void** B) override
+    int DACOM_API GetFaceGroupIndices(int Channel, std::uint16_t** Indices, std::uint32_t* Count) override
     {
-        return MeshLive->GetFaceGroupIndices(Channel, A, B);
+        return MeshLive->GetFaceGroupIndices(Channel, Indices, Count);
     }
     // formerly Slot25
     int DACOM_API SetFaceGroupIndices(int Channel, void* Src, int Count) override
@@ -679,7 +679,7 @@ public:
         return MeshLive->SetFaceGroupIndices(Channel, Src, Count);
     }
     // formerly Slot26
-    int DACOM_API GetFaceGroupIndexCount(int Selector, void** Out) override
+    int DACOM_API GetFaceGroupIndexCount(int Selector, std::uint32_t* Out) override
     {
         return MeshLive->GetFaceGroupIndexCount(Selector, Out);
     }

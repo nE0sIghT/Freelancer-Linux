@@ -323,13 +323,12 @@ unsigned PartCacheBuildFromMesh(FPartCacheEntry* Entry, IMesh* Mesh, FTransform 
         Mesh->GetFaceGroupData(0x100, reinterpret_cast<void**>(&Weights), &CellB58, &CellB54, &CellB50);
 
         unsigned short* WeightIndex = nullptr;   // [B+0x3c]
-        void* CellB5c = nullptr;
-        Mesh->GetFaceGroupIndices(0x100, reinterpret_cast<void**>(&WeightIndex), &CellB5c);
+        std::uint32_t WeightIndexCount = 0;
+        Mesh->GetFaceGroupIndices(0x100, &WeightIndex, &WeightIndexCount);
 
         unsigned short* RawIndices = nullptr;    // [B+0x44]
-        void* IndexCountSlot = nullptr;
-        Mesh->GetFaceGroupIndices(0x80, reinterpret_cast<void**>(&RawIndices), &IndexCountSlot);
-        const auto IndexCount = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(IndexCountSlot));
+        std::uint32_t IndexCount = 0;
+        Mesh->GetFaceGroupIndices(0x80, &RawIndices, &IndexCount);
 
         // 0x0040638f: TEST EAX,0xfffffffe / JBE -- fewer than two indices, no pairs.
         if ((IndexCount & 0xFFFFFFFEu) != 0)

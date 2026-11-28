@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "dacom.h"
 
 // Mesh interfaces shared by RendComp and materials.
@@ -37,9 +39,9 @@ struct IMesh : IDAComponent
     virtual int DACOM_API UnlockFaceGroupChannels() = 0; // formerly Slot21
     virtual int DACOM_API GetFaceGroupData(int Channel, void** A, void** B, void** C, void** D) = 0; // formerly Slot22
     virtual int DACOM_API SetFaceGroupData(int Channel, void* A, void* B, void* C, void* D) = 0; // formerly Slot23
-    virtual int DACOM_API GetFaceGroupIndices(int Channel, void** A, void** B) = 0; // formerly Slot24
+    virtual int DACOM_API GetFaceGroupIndices(int Channel, std::uint16_t** Indices, std::uint32_t* Count) = 0; // formerly Slot24
     virtual int DACOM_API SetFaceGroupIndices(int Channel, void* Src, int Count) = 0; // formerly Slot25
-    virtual int DACOM_API GetFaceGroupIndexCount(int Selector, void** Out) = 0; // formerly Slot26
+    virtual int DACOM_API GetFaceGroupIndexCount(int Selector, std::uint32_t* Out) = 0; // formerly Slot26
     virtual int DACOM_API SetFaceGroupIndexCount(int Selector, int Count) = 0; // formerly Slot27
     virtual int DACOM_API AddFaceGroupChannels(unsigned long Flags) = 0; // formerly Slot28
     virtual int DACOM_API RemoveFaceGroupChannels(unsigned long Flags) = 0; // formerly Slot29

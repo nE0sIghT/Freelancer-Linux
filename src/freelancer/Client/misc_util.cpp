@@ -22,6 +22,7 @@
 #include "render/shading.h" // ITextureLibrary2 (FUN_0041c7e0 / FUN_0041c830)
 #include "x86math.h"
 
+#include <cstdint>
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -83,14 +84,14 @@ int MiscUtilLoadMaterialLibrary(char const* File)
     // before the load. Implementation 0 lets Common pick the file system. None of the results
     // is checked.
     IFileSystem* FileSystem = nullptr;
-    unsigned long Group = 0xffffffffu;
+    std::int32_t Group = -1;
     DAEngine_create_filesystem(File, &FileSystem, nullptr);
     DALib::MaterialLib->LoadFromFileSystem(FileSystem, &Group);            // slot 8 (+0x20)
-    DALib::MaterialLib->ApplyVerifyGroup(static_cast<int>(Group), nullptr, // slot 11 (+0x2c)
+    DALib::MaterialLib->ApplyVerifyGroup(Group, nullptr, // slot 11 (+0x2c)
                                          reinterpret_cast<void*>(0x3f800000u));
-    DALib::MaterialLib->ResolveTexturesGroup(static_cast<int>(Group), 0.0f); // slot 12 (+0x30)
+    DALib::MaterialLib->ResolveTexturesGroup(Group, 0.0f); // slot 12 (+0x30)
     DAEngine_release_filesystem(&FileSystem);
-    return static_cast<int>(Group);
+    return Group;
 }
 
 void MiscUtilAppendIds(wchar_t** Cursor, wchar_t* End, unsigned Ids)

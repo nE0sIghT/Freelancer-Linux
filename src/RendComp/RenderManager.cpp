@@ -91,10 +91,10 @@ public:
     int DACOM_API GetInstanceLodRange(void* Inst, int Index, void* OutA, void* OutB) override; // formerly Slot16
     int DACOM_API SetInstanceLodRange(void* Inst, int Index, float A, float B) override; // formerly Slot17
     int DACOM_API QueryGeometryAtLod(void* A, void* B, void* C, void* D, void* E, void* F, void* G) override; // formerly Slot18
-    int DACOM_API SetArchetypeRootLodSelection(void* Id, void* Unused, unsigned long Flags) override; // formerly Slot19
-    int DACOM_API SetInstanceRootLodSelection(void* Id, void* A, void* B) override; // formerly Slot20
-    int DACOM_API GetArchetypeRootLodSelection(void* Key, void* Unused, unsigned long* Out) override; // formerly Slot21
-    int DACOM_API GetInstanceRootLodSelection(void* Id, void* A, void* B) override; // formerly Slot22
+    int DACOM_API SetArchetypeRootLodSelection(void* Id, void* Unused, std::uint32_t Flags) override; // formerly Slot19
+    int DACOM_API SetInstanceRootLodSelection(void* Id, void* Unused, std::uint32_t Flags) override; // formerly Slot20
+    int DACOM_API GetArchetypeRootLodSelection(void* Key, void* Unused, std::uint32_t* Out) override; // formerly Slot21
+    int DACOM_API GetInstanceRootLodSelection(void* Id, void* Unused, std::uint32_t* Out) override; // formerly Slot22
 
     // Non-delegating inner IDAComponent (retail this+0x34, vtable PTR_LAB_06c368b0:
     // LAB_06c34cb0 / LAB_06c306b0 / LAB_06c34d70). The engine keeps this one in its component
@@ -1074,7 +1074,7 @@ int DACOM_API FRenderManager::QueryGeometryAtLod(void* A, void* B, void* C, void
 // FUN_06c33890 (IRenderer slot 19, RET 0x10): set missing -> -1; flag byte = bit 0 of the low
 // byte of Flags, 0.
 // formerly Slot19
-int DACOM_API FRenderManager::SetArchetypeRootLodSelection(void* Id, void* /*Unused*/, unsigned long Flags)
+int DACOM_API FRenderManager::SetArchetypeRootLodSelection(void* Id, void* /*Unused*/, std::uint32_t Flags)
 {
     FLodSet* Set = FindSet(ArchetypeKey(Id));
     if (Set == nullptr)
@@ -1085,19 +1085,19 @@ int DACOM_API FRenderManager::SetArchetypeRootLodSelection(void* Id, void* /*Unu
 
 // LAB_06c33900 (IRenderer slot 20, RET 0x10): instance archetype as slot 8, forwarded to slot 19.
 // formerly Slot20
-int DACOM_API FRenderManager::SetInstanceRootLodSelection(void* Id, void* A, void* B)
+int DACOM_API FRenderManager::SetInstanceRootLodSelection(void* Id, void* Unused, std::uint32_t Flags)
 {
     void* Arch = G_Engine->GetInstanceArchetype(Id);
     if (Arch == kNoArchetype)
         return -1;
     G_Engine->ReleaseHandle(Arch);
-    return SetArchetypeRootLodSelection(Arch, A, (unsigned long)((uintptr_t)B));
+    return SetArchetypeRootLodSelection(Arch, Unused, Flags);
 }
 
 // LAB_06c33950 (IRenderer slot 21, RET 0x10): *Out = 0 first; set missing -> -1; flag on ->
 // *Out |= 1; 0.
 // formerly Slot21
-int DACOM_API FRenderManager::GetArchetypeRootLodSelection(void* Key, void* /*Unused*/, unsigned long* Out)
+int DACOM_API FRenderManager::GetArchetypeRootLodSelection(void* Key, void* /*Unused*/, std::uint32_t* Out)
 {
     *Out = 0;
     FLodSet* Set = FindSet(ArchetypeKey(Key));
@@ -1110,13 +1110,13 @@ int DACOM_API FRenderManager::GetArchetypeRootLodSelection(void* Key, void* /*Un
 
 // LAB_06c339c0 (IRenderer slot 22, RET 0x10): instance archetype as slot 8, forwarded to slot 21.
 // formerly Slot22
-int DACOM_API FRenderManager::GetInstanceRootLodSelection(void* Id, void* A, void* B)
+int DACOM_API FRenderManager::GetInstanceRootLodSelection(void* Id, void* Unused, std::uint32_t* Out)
 {
     void* Arch = G_Engine->GetInstanceArchetype(Id);
     if (Arch == kNoArchetype)
         return -1;
     G_Engine->ReleaseHandle(Arch);
-    return GetArchetypeRootLodSelection(Arch, A, (unsigned long*)B);
+    return GetArchetypeRootLodSelection(Arch, Unused, Out);
 }
 
 // FUN_06c32350: the system container from AGGDESC+0x14, AddRef'd; none -> -2.

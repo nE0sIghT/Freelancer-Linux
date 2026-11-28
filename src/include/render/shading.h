@@ -381,7 +381,7 @@ struct IMaterialLibrary : IDAComponent
     // 6 +0x18 06ecd480: remove the first exact Key/Pattern rule.
     virtual GENRESULT DACOM_API RemoveMapRule(int Key, const char* Pattern) = 0;
     virtual GENRESULT DACOM_API AllocateGroup(unsigned long* OutId) = 0; // 7 +0x1C
-    virtual GENRESULT DACOM_API LoadFromFileSystem(void* FileSystem, void* Extra) = 0; // 8 +0x20 RET 0xC
+    virtual GENRESULT DACOM_API LoadFromFileSystem(void* FileSystem, std::int32_t* OutGroupId) = 0; // 8 +0x20 RET 0xC
     // 9 +0x24 LAB_06eccce0: unimplemented in retail
     // — unconditional `return 0xFFFFFFF9` ignoring both args.
     virtual GENRESULT DACOM_API UnsupportedOperation(void* Arg1, void* Arg2) = 0;

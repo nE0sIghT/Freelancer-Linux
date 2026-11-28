@@ -12,23 +12,7 @@
 
 #pragma comment(lib, "dacom.lib")
 
-unsigned long G_VisibleCounterA = 0;
-unsigned long G_VisibleCounterB = 0;
-unsigned long G_VisibleCounterC = 0;
-
-void FlmVisibleCounterReset()
-{
-    G_VisibleCounterA = 0;
-    G_VisibleCounterB = 0;
-    G_VisibleCounterC = 0;
-}
-
-void FlmVisibleCounterCopy(unsigned long* Out3)
-{
-    Out3[0] = G_VisibleCounterA;
-    Out3[1] = G_VisibleCounterB;
-    Out3[2] = G_VisibleCounterC;
-}
+FVisibleGeometryCounts G_VisibleGeometryCounts{};
 
 bool FlmIidEqual(const char* Left, const char* Right)
 {

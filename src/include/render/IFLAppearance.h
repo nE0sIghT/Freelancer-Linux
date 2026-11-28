@@ -11,6 +11,14 @@
 #include "dacom.h"
 #include "engine/engbase.h"
 
+struct FVisibleGeometryCounts
+{
+    std::uint32_t Draws;
+    std::uint32_t IndexSpan;
+    std::uint32_t Primitives;
+};
+static_assert(sizeof(FVisibleGeometryCounts) == 12);
+
 // Instance values, lighting, override materials and appearance drawing.
 // Instance keys carry engine pointer bits and use -1 for an invalid key.
 struct IFLAppearance : IDAComponent
@@ -27,5 +35,6 @@ struct IFLAppearance : IDAComponent
     virtual GENRESULT DACOM_API DrawStarsphere(void* A, void* Extra) = 0;
     virtual GENRESULT DACOM_API DrawFadingShadows(void* A, void* B, void* C, void* D) = 0;
     virtual GENRESULT DACOM_API DrawFixedShadows(void* A, void* B, void* C, void* D) = 0;
-    virtual GENRESULT DACOM_API CountVisibleGeometry(void* A, void* B, void* C) = 0;
+    virtual GENRESULT DACOM_API CountVisibleGeometry(void* Camera, void* Instance,
+                                                     FVisibleGeometryCounts* Out) = 0;
 };
