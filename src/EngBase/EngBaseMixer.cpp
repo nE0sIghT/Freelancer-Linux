@@ -8,6 +8,7 @@
 
 #include "x86math.h"
 #include "EngBase.h"
+#include "portable_integer_conversion.h"
 
 #include <cmath>
 #include <cstring>
@@ -38,12 +39,6 @@ const double G_MixerEaseStep = 0x1.93B352540C735p-7;
 float G_MixerEaseTable[0x100];
 unsigned char G_bMixerEaseReady = 0;
 
-// MSVCRT _ftol: truncation to a 64-bit integer; the callers keep EAX only.
-long MixerFtol(double Value)
-{
-    return (long)((long long)(Value));
-}
-
 // The joint-type table FUN_066152d0 (0661558e..066155c0) and FUN_0661d5b0 (0661d68e..0661d6c0)
 // share: IEngine+0xC4's first dword to the number of floats the joint's parameters take.
 unsigned long MixerJointValueCount(unsigned long JointType)
@@ -67,7 +62,7 @@ unsigned long MixerJointValueCount(unsigned long JointType)
 }
 
 // FUN_0661d050 cdecl: the ease table, built on first use, indexed without a range check.
-float MixerEase(long Index)
+float MixerEase(std::int32_t Index)
 {
     if (G_bMixerEaseReady == 0)                                  // 0661d051..58
     {
@@ -247,12 +242,13 @@ void FMixerBlend::Evaluate(float* Out, FMixerStack* Stack)
 
     // FLD [Duration]; FCOMP 0.0f; AND AX,0x4100; JNZ -> 0xFF. The mask is C3|C0, the jump is
     // taken for "equal", "less" and unordered, so only Duration > 0 computes an index.
-    long WeightIndex = 0xFF;                                     // 0661d1cc
+    std::int32_t WeightIndex = 0xFF;                             // 0661d1cc
     if (Duration > 0.0f)
     {
         // FLD Inv; FMUL Time; FMUL 255.0f; FSTP qword; floor; _ftol (0661d1aa..c5).
-        WeightIndex = MixerFtol(std::floor((double)(InvDuration) *
-                                           (double)(Time) * 255.0));
+        const double Scaled = std::floor(static_cast<double>(InvDuration) * Time * 255.0);
+        const auto Word = static_cast<std::uint32_t>(PortableIntegerConversion::ToInt64Bits(&Scaled));
+        WeightIndex = static_cast<std::int32_t>(Word);
     }
     const float Weight = MixerEase(WeightIndex);                 // 0661d1d2..dd FSTP dword
 
