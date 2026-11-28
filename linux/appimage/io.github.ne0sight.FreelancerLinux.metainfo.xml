@@ -3,8 +3,8 @@
   <id>io.github.ne0sight.FreelancerLinux</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>Unlicense</project_license>
-  <name>Freelancer-Linux</name>
-  <summary>Native Linux port of the Freelancer client and engine</summary>
+  <name>Freelancer for Linux</name>
+  <summary>Native Linux port of Freelancer-Decomp</summary>
   <description>
     <p>Run Freelancer natively on Linux. Import the game data from your own
     original disc or use an existing installation.</p>

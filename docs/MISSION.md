@@ -1,8 +1,9 @@
 # Mission
 
-**Rebuild a working Freelancer client from source**, as close as possible to the original
-behaviour, with transparent reverse-engineering documentation and the freedom to modify it.
+Bring [Freelancer-Decomp](https://github.com/FreelancerDecomp/Freelancer-Decomp)
+to Linux as a native application. The upstream source is available under
+[The Unlicense](../LICENSE).
 
-Fidelity to the retail binary comes before visible progress: where the port differs from retail,
-the difference is written down in [re/deviations.md](re/deviations.md) together with the
-condition under which it goes away.
+Keep the original game behaviour while improving compatibility and playability
+on modern Linux systems. Document intentional differences in [the deviations
+ledger](re/deviations.md).

@@ -1,8 +1,8 @@
 # Freelancer for Linux
 
-A native Linux port of the reverse-engineered **Freelancer** (2003) client and
-engine. The main build targets **i686** (32-bit). The **amd64** build is
-experimental.
+A native Linux port of [Freelancer-Decomp][original], an open-source project
+released under [The Unlicense](LICENSE). The main build targets **i686**
+(32-bit). The **amd64** build is experimental.
 
 You need your own copy of Freelancer for the game data.
 
@@ -10,7 +10,7 @@ You need your own copy of Freelancer for the game data.
 
 ## Key features
 
-Building on [Freelancer Decomp][original], this fork adds:
+The Linux port adds the following features.
 
 - **Native Linux client and engine:** ELF binaries, SDL3 window/input and
   Vulkan rendering through native DXVK, without Wine or retail game DLLs.
@@ -19,12 +19,12 @@ Building on [Freelancer Decomp][original], this fork adds:
   FLSharp interface features.
 - **Widescreen and ultrawide support:** aspect-aware camera/HUD adjustments
   and resolution changes without restarting the game.
-- **Optional HD components:** download textures, character models, interiors,
-  HUD graphics, draw-distance data, remastered music, movies and English text
-  revisions from pinned upstream sources. Downloads show progress, support
-  cancellation and keep backups for removal. Game assets stay outside the app.
-- **Native postprocessing:** CAS sharpening or an adapted HD Edition shader
-  preset through vkBasalt; no Windows ReShade injection is required.
+- **Optional HD components.** Download the HD Edition 0.7.1 graphics pack from
+  the launcher. HQ music, HD movies, draw-distance data and English text
+  corrections are separate choices. Disabled components stay cached for
+  reuse. Game assets are stored outside the AppImage.
+- **Native postprocessing.** Apply the adapted HD Edition shader preset with
+  vkBasalt or choose individual effects, including CAS sharpening.
 - **English and Russian data:** resource text is loaded as data; the optional
   HD main intro retains the original Russian audio for Russian installations.
 - **Engine and usability fixes:** frame-time-aware camera motion, corrected
@@ -33,8 +33,7 @@ Building on [Freelancer Decomp][original], this fork adds:
 - **AppImage distribution:** bundled game runtime dependencies, window
   decorations on GNOME Wayland and separate debug symbols for diagnostics.
 
-The main focus is single-player. Multiplayer integration is still in progress;
-amd64 remains experimental. See the [HD feature guide](docs/hd_edition.md)
+The main focus is single-player. Multiplayer integration is in progress. See the [HD feature guide](docs/hd_edition.md)
 for sources, attribution and implementation limits.
 
 ## Run with AppImage
@@ -59,7 +58,7 @@ decorations on GNOME Wayland.
 
 Install CMake 3.27+, Ninja, Clang, multilib C/C++, pkg-config, Python 3, LLVM
 RC/LLD, MinGW resource headers and Zenity. Install the **i386** development
-packages for SDL3, SDL3_image, Expat, FreeType, Fontconfig, mpg123 and FFmpeg
+packages for SDL3, SDL3_image, GTK3, Expat, FreeType, Fontconfig, mpg123 and FFmpeg
 (`libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample`).
 
 [Build native DXVK](docs/building-linux.md#build-dxvk), then build the client
@@ -77,16 +76,17 @@ game data setup and developer checks.
 
 ## Credits
 
-- Giperion — author of [Freelancer Decomp][original], the upstream project
+- Giperion — author of [Freelancer-Decomp][original], the upstream project
   this port was forked from.
 - [Mike Kozlov (Maclay74)][maclay74] — portable replacements for assembly code.
 - [Ray Hague (darkoned12000)][darkoned12000] — Linux platform and build work.
 - [Rik Schreurs (Cellcote)][cellcote] — build improvements and amd64
   adaptations.
-
 - [Freelancer: HD Edition contributors](https://github.com/FLHDE/freelancer-hd-edition)
-  and [BC46](https://github.com/BC46) — optional HD components and upstream
-  fixes; [sources and attribution](docs/hd_edition.md).
+  — optional HD assets and upstream fixes.
+- [BC46 (FLSharp)](https://github.com/BC46/FLSharp) and
+  [Callum McGing and contributors (flplusplus)](https://github.com/TheStarport/flplusplus)
+  — features adapted for the native client. [Sources and attribution](docs/hd_edition.md).
 
 ## License
 

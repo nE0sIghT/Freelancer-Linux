@@ -201,9 +201,11 @@ are already included in the desktop dependency closure.
 The launcher can import an original ISO through the existing data installer,
 including the optional HD movie download. Installation runs asynchronously;
 Cancel terminates its process group and the importer unwinds its temporary
-work directory. The base game destination must not already exist. Installing
-individual HD components is available for base interiors/planetscapes,
-character models, icons/HUD backgrounds, DATA draw-distance overrides and HQ Music.
+work directory. The base game destination must not already exist. The
+**HD components** dialog offers HD Edition graphics, HQ Music, HD Movies,
+draw-distance data and English text revisions. Earlier texture packs appear
+only if they are installed or cached. Disable a component to keep its files
+for reuse, or use **Delete cached files** to reclaim disk space.
 The download bar updates received bytes while the installer is running and
 shows the component's position in the queue. Operations without a byte count
 keep an activity indicator. Cancellation stays asynchronous.

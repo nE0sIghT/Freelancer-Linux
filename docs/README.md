@@ -1,11 +1,11 @@
-# Freelancer Decomp — documentation
+# Freelancer for Linux documentation
 
 **English** · [Русский](ru/README.md)
 
-Freelancer Decomp is a from-source reimplementation of the **Freelancer** game client
-(Digital Anvil / Microsoft, 2003). Every module of the original client is rebuilt as C++ source
-that is checked against the retail disassembly. The goal is a working client whose behaviour
-matches the original, with documented internals that can be modified. See [MISSION.md](MISSION.md).
+Freelancer for Linux is a native port of [Freelancer-Decomp](https://github.com/FreelancerDecomp/Freelancer-Decomp),
+released under [The Unlicense](../LICENSE). The port focuses on Linux
+compatibility and playability. The technical references below include the
+module documentation inherited from Freelancer-Decomp. See the [project mission](MISSION.md).
 
 The project contains **no game assets and no retail binaries**. You need your own copy of Freelancer to run the game.
 

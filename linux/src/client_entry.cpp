@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 2 && !std::strcmp(argv[1], "--version")) {
-        std::printf("Freelancer-Decomp native Linux %s client\n",
+        std::printf("Freelancer for Linux (%s)\n",
                     sizeof(void*) == 8 ? "amd64" : "i686");
         return 0;
     }
