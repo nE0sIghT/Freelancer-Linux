@@ -68,7 +68,7 @@ python3 "$tools/bookworm_appimage_inputs.py" --architecture "$arch" \
     --atspi atspi/install --vkbasalt vkbasalt/install > dependencies.json
 allowlist="$src/linux/appimage/bookworm-host-libraries.txt"
 python3 "$tools/stage_appimage.py" --architecture "$arch" \
-    --project-install client-install --output stage --debug-output symbols --source-sha "$commit" \
+    --project-install client-install --output stage --strip-debug --source-sha "$commit" \
     --dependencies dependencies.json --host-allowlist "$allowlist" \
     --max-glibc-version 2.36
 APPIMAGE_EXTRACT_AND_RUN=1 python3 "$tools/build_appimage.py" \
@@ -77,12 +77,3 @@ APPIMAGE_EXTRACT_AND_RUN=1 python3 "$tools/build_appimage.py" \
     --output "output/$artifact.AppImage" \
     --host-allowlist "$allowlist" --max-glibc-version 2.36
 APPIMAGE_EXTRACT_AND_RUN=1 "output/$artifact.AppImage" --version
-python3 - <<'PY'
-import json
-from pathlib import Path
-
-symbols = json.loads(Path("symbols/SYMBOLS.json").read_text())
-if "freelancer" not in symbols["files"]:
-    raise SystemExit("freelancer is missing from the debug symbol archive")
-PY
-tar -C symbols -czf "output/$artifact-symbols.tar.gz" .

@@ -299,9 +299,7 @@ requires `patchelf` to set their `$ORIGIN` RUNPATH.
 Use `--debug-output` to move DWARF into a separate build-ID directory using
 GNU `objcopy`. Keep that directory for the corresponding AppImage. Point
 GDB's `debug-file-directory` setting at it when debugging a release build.
-The AppImage workflow publishes the matching `-symbols` archive with
-`SYMBOLS.json` and the `.build-id` directory. The i686 job also publishes a
-source archive of the same commit.
+Use `--strip-debug` to remove DWARF when staging a distribution build.
 
 `linux/tools/build_appimage.py` takes a prepared stage whose ELF executables
 and libraries are in `bin/` with `$ORIGIN` RUNPATHs. Pass the build's glibc
@@ -318,7 +316,8 @@ The GitHub Actions workflow **Linux AppImages** runs for version tags and
 can also be started manually. It produces `Freelancer-Linux-i686.AppImage`
 and `Freelancer-Linux-amd64-experimental.AppImage`. Artifact names match
 the files without the `.AppImage` extension. Pushing the `v0.9` tag publishes
-both builds as a GitHub pre-release with debug symbols, source and checksums.
+both builds as a GitHub pre-release with SHA-256 checksums. GitHub includes
+the source archives for the tag.
 
 ```sh
 allowlist=linux/appimage/bookworm-host-libraries.txt

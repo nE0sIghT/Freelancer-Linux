@@ -39,8 +39,7 @@ You need your own copy of Freelancer for the game data.
   or host one without a graphical interface using `flserverd`.
   [Dedicated server guide](docs/building-linux.md#dedicated-server).
 - **AppImage distribution.** Includes game runtime dependencies and window
-  decorations on GNOME Wayland. The build also produces matching debug symbols
-  and a source archive.
+  decorations on GNOME Wayland.
 
 See the [HD feature guide](docs/hd_edition.md) for sources and attribution.
 

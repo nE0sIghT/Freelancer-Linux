@@ -60,13 +60,16 @@ def copy_inputs(manifest_path, stage):
                 subprocess.run(["patchelf", "--set-rpath", "$ORIGIN", str(dest)], check=True)
 
 
-def split_debug_symbols(bin_dir, debug_dir):
+def strip_debug_symbols(bin_dir, debug_dir=None):
     files = {}
     for binary in sorted(bin_dir.iterdir()):
         if binary.is_symlink() or elf_architecture(binary) is None:
             continue
         sections = readelf(binary, "--section-headers")
         if not re.search(r"\s\.(?:z)?debug_info\s", sections):
+            continue
+        if debug_dir is None:
+            subprocess.run(["objcopy", "--strip-debug", str(binary)], check=True)
             continue
         match = re.search(r"Build ID: ([0-9a-f]{4,})\b", readelf(binary, "--notes"))
         if match is None:
@@ -147,10 +150,12 @@ def stage_appimage(args):
             debug_stage = Path(stack.enter_context(tempfile.TemporaryDirectory(
                 prefix=".freelancer-debug-", dir=debug_output.parent))) / "symbols"
             debug_stage.mkdir()
-            symbols = split_debug_symbols(stage / "bin", debug_stage)
+            symbols = strip_debug_symbols(stage / "bin", debug_stage)
             (debug_stage / "SYMBOLS.json").write_text(
                 json.dumps({"source_sha": args.source_sha, "files": symbols}, indent=2) + "\n")
             provenance["debug_symbols"] = symbols
+        elif args.strip_debug:
+            strip_debug_symbols(stage / "bin")
         audit_elf_stage(stage, architecture, host_allowed, args.max_glibc_version)
         (stage / "PROVENANCE.json").write_text(json.dumps(provenance, indent=2) + "\n")
         checksum_path = stage / "CHECKSUMS.json"
@@ -174,7 +179,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-install", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--debug-output", type=Path, help="Separate GDB build-ID directory")
+    debug = parser.add_mutually_exclusive_group()
+    debug.add_argument("--debug-output", type=Path, help="Separate GDB build-ID directory")
+    debug.add_argument("--strip-debug", action="store_true", help="Remove DWARF from staged binaries")
     parser.add_argument("--architecture", choices=("i686", "amd64"), required=True)
     parser.add_argument("--source-sha", required=True, help="Full Git SHA of the installed build")
     parser.add_argument("--dependencies", action="append", type=Path, default=[],
