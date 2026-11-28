@@ -9,6 +9,8 @@
 #include "DALib.h"
 #include "font_imp.h"
 #include "common_text.h"
+#include "perf_options.h"
+#include "render/shading.h"
 #include "linux_port/client_audio.h"
 #include "widescreen.h"
 #include <SDL3/SDL.h>
@@ -118,6 +120,14 @@ int main(int argc, char** argv)
         "native video memory is unknown before first device creation");
     require(DALib::Pipeline->QueryDeviceAbility(4, &tnl) == GR_OK && tnl,
         "actual hardware transform capability");
+    const auto* textureDetail = FindPerfOption("high_detail_textures");
+    unsigned long textureLimit = 0;
+    textureDetail->Apply(0.f);
+    require(DALib::TextureLib->GetGenericSlot(4, &textureLimit) == GR_OK && textureLimit == 128,
+        "low texture detail keeps the mip limit");
+    textureDetail->Apply(1.f);
+    require(DALib::TextureLib->GetGenericSlot(4, &textureLimit) == GR_OK && textureLimit == 0,
+        "unknown native video memory keeps the selected high texture detail");
     DisplaySettings mode{};
     require(SelectInitialRenderMode(window, &mode, 0), "original initial windowed mode ladder");
     require(g_display.width == 1024 && g_display.height == 768 && g_display.color_bpp == 32,

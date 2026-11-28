@@ -216,14 +216,18 @@ namespace
     {
         // 005b4871..005b488b: DALib::Pipeline is dereferenced without a null check.
         unsigned long VidMem = 0;
-        int bLowVidMem = 0;
         IRenderPipeline* Pipe = DALib::Pipeline;
-        if (Pipe->QueryDeviceAbility(3, &VidMem) >= 0)
-            bLowVidMem = ((VidMem & 0xfff00000u) < 0x01100000u) ? 1 : 0;
+        bool bLowVidMem = Pipe->QueryDeviceAbility(3, &VidMem) >= 0
+            && (VidMem & 0xfff00000u) < 0x01100000u;
+#if defined(__linux__)
+        // Saved options are applied before RP8 creates the device. Its zero estimate
+        // means memory is unknown and must not impose the 128-pixel texture limit.
+        bLowVidMem = bLowVidMem && VidMem != 0;
+#endif
 
         // FLD float / FCOMP double / TEST AH,0x41 / JNZ: each flag is "v > constant".
         double const V = static_cast<double>(Value);
-        int const bHighDetail = (V > 0.6 && bLowVidMem == 0) ? 1 : 0; // DAT_005d5068
+        int const bHighDetail = (V > 0.6 && !bLowVidMem) ? 1 : 0; // DAT_005d5068
         int const bPipelineState4 = (V > 0.5) ? 1 : 0;                // DAT_005c75e8
         unsigned long Record0 = (V > 0.4) ? 1 : 0;                    // DAT_005e7028
         unsigned long Record2 = (V > 0.3) ? 1 : 0;                    // DAT_005c9858
