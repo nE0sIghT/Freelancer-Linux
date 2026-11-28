@@ -43,6 +43,12 @@ You need your own copy of Freelancer for the game data.
 
 See the [HD feature guide](docs/hd_edition.md) for sources and attribution.
 
+## Screenshots
+
+<img src="docs/screenshots/main.png" alt="Freelancer main menu" width="49%"> <img src="docs/screenshots/fly.png" alt="Flying past a planet" width="49%">
+
+<img src="docs/screenshots/launcher.png" alt="Freelancer for Linux launcher settings" width="320">
+
 ## Run with AppImage
 
 Use a Vulkan-compatible driver with 32-bit Vulkan support for the i686 build.

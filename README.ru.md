@@ -44,6 +44,12 @@
 Источники, атрибуция и ограничения описаны
 в [руководстве по HD-возможностям](docs/ru/hd_edition.md).
 
+## Скриншоты
+
+<img src="docs/screenshots/main.png" alt="Главное меню Freelancer" width="49%"> <img src="docs/screenshots/fly.png" alt="Полёт мимо планеты" width="49%">
+
+<img src="docs/screenshots/launcher.png" alt="Настройки лаунчера Freelancer для Linux" width="320">
+
 ## Запуск из AppImage
 
 Для сборки i686 нужен Vulkan-драйвер с поддержкой 32-битных приложений.
