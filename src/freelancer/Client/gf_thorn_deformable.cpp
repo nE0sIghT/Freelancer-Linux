@@ -321,8 +321,8 @@ GENRESULT DACOM_API FThornDeformable::GetTransform(float* OutTransform12)
 //   key, the target and bActive. The aim descriptor (engbase.h FDeformAimDesc) carries the
 //   event flags, plus 0x40 for point_at (and 0x80 when count_to_root is 1 inside that), 0x20 for
 //   move_to, 0x100 when the flags' low byte has its top bit set (0x004525e8 `TEST CL,CL; JNS`).
-//   IDeformable slot 11 starts it (transition duration as the last argument), the character
-//   counts the handle (FUN_00445700), and a zero answer marks the slot started (0); anything
+//   IDeformable slot 11 starts it (transition duration as the last argument), a zero answer
+//   counts the handle (FUN_00445700) and marks the slot started (0); anything
 //   else is a TRACE and -1 with bStarted cleared. bActive stays set either way.
 GENRESULT DACOM_API FThornDeformable::StartIk(void* DescArg, float* Position, float* Orientation)
 {
@@ -379,9 +379,9 @@ GENRESULT DACOM_API FThornDeformable::StartIk(void* DescArg, float* Position, fl
     GENRESULT const Result = DALib::Deform->StartAim(
         Character->Lod.Instance, &Aim.Handle, &AimDesc,
         AsOpaqueDword(Desc->TransitionDuration));
-    Character->AddAimHandle(Aim.Handle);
     if (Result == 0)
     {
+        Character->AddAimHandle(Aim.Handle);
         Aim.bStarted = 1;
         return GR_OK;
     }
@@ -408,16 +408,9 @@ GENRESULT DACOM_API FThornDeformable::StopIk(void* DescArg)
         }
     }
 
-    FAimSlot& Aim = Aims[Slot];
-    Character->RemoveAimHandle(Aim.Handle);
-    GENRESULT Result = GR_GENERIC;
-    if (Aim.bActive != 0)
-    {
-        if (Aim.bStarted != 0)
-            Result = DALib::Deform->StopAim(Character->Lod.Instance, Aim.Handle);
-        Aim.bActive = 0;
-    }
-    return Result;
+    if (Slot < 0)
+        return GR_GENERIC;
+    return StopAimSlot(Aims[Slot]);
 }
 
 // LAB_00452680 (IK facet, RET 0x10). The active slot with the key (-1 when none); not started
@@ -436,6 +429,8 @@ GENRESULT DACOM_API FThornDeformable::UpdateIk(void* DescArg, float* Position, f
         }
     }
 
+    if (Slot < 0)
+        return GR_GENERIC;
     FAimSlot& Aim = Aims[Slot];
     if (Aim.bStarted == 0)
         return GR_GENERIC;
@@ -476,9 +471,22 @@ GENRESULT DACOM_API FThornDeformable::GetOrientation(float* OutOrient9)
     return GR_OK;
 }
 
+GENRESULT FThornDeformable::StopAimSlot(FAimSlot& Aim)
+{
+    GENRESULT Result = GR_GENERIC;
+    if (Aim.bStarted != 0)
+    {
+        Character->RemoveAimHandle(Aim.Handle);
+        Result = DALib::Deform->StopAim(Character->Lod.Instance, Aim.Handle);
+    }
+    Aim.bStarted = 0;
+    Aim.bActive = 0;
+    return Result;
+}
+
 // FUN_00452130 (slot 14). The actor name freed; every active motion's handle destroyed
 // (IDeformable slot 10), its script released and the slot reset; every active aim stopped (slot
-// 12, only if started) and deactivated (bStarted is left as it is); the character's light group,
+// 12, only if started) and deactivated; the character's light group,
 // layer and render mode cleared when there is one -- and then FUN_00445540 is called on it with
 // the owning script's +0x55 byte WITHOUT that check (0x004521e9).
 void FThornDeformable::Stop()
@@ -502,9 +510,7 @@ void FThornDeformable::Stop()
         FAimSlot& Aim = Aims[Index];
         if (Aim.bActive == 0)
             continue;
-        if (Aim.bStarted != 0)
-            DALib::Deform->StopAim(Character->Lod.Instance, Aim.Handle);
-        Aim.bActive = 0;
+        StopAimSlot(Aim);
     }
     if (Character != nullptr)
     {

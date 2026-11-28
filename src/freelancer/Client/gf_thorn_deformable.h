@@ -88,6 +88,8 @@ struct FThornDeformable : FThornComponent
         unsigned char bStarted; // +0x39 0; start_aim succeeded
     };
 
+    GENRESULT StopAimSlot(FAimSlot& Aim);
+
     static const int kMotionSlots = 32;
     static const int kAimSlots = 32;
 

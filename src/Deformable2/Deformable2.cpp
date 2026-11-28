@@ -2990,16 +2990,23 @@ static void* FirstBoneInstance(FDeformInstance* Instance)
     return Instance->PartArray[0].Lod->BoneSlots[0].Instance;
 }
 
+static void ReleaseAimJoints(FIkEvent& Event)
+{
+    // Stop releases ownership before the channels finish blending out. A later
+    // teardown must not clear a joint that another event has since acquired.
+    if ((Event.Flags34 & 1) != 0)
+        return;
+    Event.Flags34 |= 1;
+    if (G_Animation != nullptr)
+        for (int Index = 0; Index < Event.JointCount; ++Index)
+            G_Animation->HasAnyHandle(static_cast<unsigned long>(Event.JointIds[Index]));
+}
+
 // FUN_065f5950, thiscall (the instance in ECX, never read) RET 0x4 (Node), 065f5950..a5:
 static void StopAimNode(FIkListNode* Node)
 {
-    if (Node == (FIkListNode*)((intptr_t)-1))
-        return;
-    Node->Event->Flags34 = (unsigned char)(Node->Event->Flags34 | 1);
-    if (G_Animation == nullptr)
-        return;
-    for (int Index = 0; Index < Node->Event->JointCount; ++Index)
-        G_Animation->HasAnyHandle(static_cast<unsigned long>(Node->Event->JointIds[Index]));
+    if (Node != (FIkListNode*)((intptr_t)-1))
+        ReleaseAimJoints(*Node->Event);
 }
 
 // DAT_066013a8 (PE bytes 00 00 00 36): the float 0x36000000 = 2^-19, written out exactly
@@ -3375,6 +3382,7 @@ int DACOM_API FIkEvent::Apply(float* Sampled, unsigned long ChannelKey, void* Bi
 // FUN_065fbf40 (thiscall, RET 0), 065fbf40..bfb5: vtable = 06601340 (the compiler's own reset
 FIkEvent::~FIkEvent()
 {
+    ReleaseAimJoints(*this);
     int Index = 0;
     while (Index < JointCount)
     {
@@ -4350,7 +4358,7 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDes
                 {
                     for (long Registered : Chain)
                         G_Animation->HasAnyHandle(static_cast<unsigned long>(Registered));
-                    FDUMP(0x100002, "%s(%d) : WARNING:General:%s", G_FdumpFileDeformableObject, 0x44D,
+                    FDUMP(0x100003, "%s(%d) : NOTICE:General:%s", G_FdumpFileDeformableObject, 0x44D,
                           G_StartAimBlocked);
                     return (FIkListNode*)((intptr_t)-1);
                 }
