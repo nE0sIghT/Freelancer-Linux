@@ -299,6 +299,9 @@ requires `patchelf` to set their `$ORIGIN` RUNPATH.
 Use `--debug-output` to move DWARF into a separate build-ID directory using
 GNU `objcopy`. Keep that directory for the corresponding AppImage. Point
 GDB's `debug-file-directory` setting at it when debugging a release build.
+The AppImage workflow publishes the matching `-symbols` archive with
+`SYMBOLS.json` and the `.build-id` directory. The i686 job also publishes a
+source archive of the same commit.
 
 `linux/tools/build_appimage.py` takes a prepared stage whose ELF executables
 and libraries are in `bin/` with `$ORIGIN` RUNPATHs. Pass the build's glibc

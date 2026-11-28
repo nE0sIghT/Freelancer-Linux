@@ -62,9 +62,28 @@ jobs:
             --volume "$GITHUB_WORKSPACE/appimage-work:/work" \
             freelancer-appimage-builder bash /src/linux/appimage/build-artifact.sh \
             "$ARTIFACT_ARCH" "$ARTIFACT_NAME" "$source_sha"
+          if [ "$ARTIFACT_ARCH" = i686 ]; then
+            mkdir -p appimage-work/source
+            set -o pipefail
+            git archive --format=tar --prefix=Freelancer-for-Linux/ "$source_sha" |
+              gzip -n > "appimage-work/source/Freelancer-for-Linux-$source_sha.tar.gz"
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ matrix.artifact }}
           path: appimage-work/output/${{ matrix.artifact }}.AppImage
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ matrix.artifact }}-symbols
+          path: appimage-work/output/${{ matrix.artifact }}-symbols.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.arch == 'i686'
+        with:
+          name: Freelancer-for-Linux-source
+          path: appimage-work/source/Freelancer-for-Linux-*.tar.gz
           if-no-files-found: error
           compression-level: 0
