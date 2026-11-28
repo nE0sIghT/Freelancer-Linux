@@ -10,6 +10,7 @@
 // Retail addresses are quoted per function.
 
 #include "rpc_transport.h"
+#include "portable_rpc_quantization.h"
 
 #include <new>
 #if defined(__linux__)
@@ -404,17 +405,15 @@ bool FRpcMarshalStream::PutGap(unsigned int Count) {
 }
 
 // 06da398f..06da39ac: FLD the float, FMUL the scale, MSVCRT ftol, store one byte.
-// ftol truncates toward zero, so a plain cast to long is the same operation.
+// Retail keeps the low byte of the signed 64-bit truncation.
 bool FRpcMarshalStream::PutQuantized(float Value, double Scale) {
-    const long Scaled = static_cast<long>(static_cast<double>(Value) * Scale);
-    return PutByte(static_cast<unsigned char>(static_cast<unsigned long>(Scaled) & 0xffu));
+    return PutByte(static_cast<unsigned char>(PortableRpcQuantization::QuantizeByte(&Value, Scale)));
 }
 
 // 06da5208..06da524d, the FIREWEAPON middle tier: the same truncating ftol, stored as a
 // word instead of a byte.
 bool FRpcMarshalStream::PutQuantizedWord(float Value, double Scale) {
-    const long Scaled = static_cast<long>(static_cast<double>(Value) * Scale);
-    return PutWord(static_cast<unsigned short>(static_cast<unsigned long>(Scaled) & 0xffffu));
+    return PutWord(static_cast<unsigned short>(PortableRpcQuantization::QuantizeByte(&Value, Scale)));
 }
 
 // 06dad26a..06dad27e, the SENDCOMM tier: FLD the float, FMUL the float 0.1f, FMUL the
@@ -422,8 +421,8 @@ bool FRpcMarshalStream::PutQuantizedWord(float Value, double Scale) {
 // see the note on the declaration.
 bool FRpcMarshalStream::PutQuantizedTwoStage(float Value, double Scale1, double Scale2) {
     const double Stage1 = static_cast<double>(Value) * Scale1;   // 06dad26d
-    const long Scaled = static_cast<long>(Stage1 * Scale2);      // 06dad278 + ftol
-    return PutByte(static_cast<unsigned char>(static_cast<unsigned long>(Scaled) & 0xffu));
+    const double Scaled = Stage1 * Scale2;                     // 06dad278 + ftol
+    return PutByte(static_cast<unsigned char>(PortableIntegerConversion::ToInt64Bits(&Scaled)));
 }
 
 bool FRpcMarshalStream::GetDword(unsigned int& OutValue) {

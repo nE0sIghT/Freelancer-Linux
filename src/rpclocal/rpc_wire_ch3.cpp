@@ -148,9 +148,9 @@ unsigned int RpcEncodeClientMunCollision(FPacketBase& Packet, unsigned char** Bu
     // 06dae383 reserves 0xc, 06dae39c..06dae3a4 load the three dwords into a stack temp
     // and 06dae3ba `CALL FUN_06d8f510` copies them out -- the three-dword copier, not a
     // memcpy of the packet.
-    Stream.PutDword(*reinterpret_cast<const unsigned int*>(&Wire->Field_0x10));
-    Stream.PutDword(*reinterpret_cast<const unsigned int*>(&Wire->Field_0x14));
-    Stream.PutDword(*reinterpret_cast<const unsigned int*>(&Wire->Field_0x18));
+    Stream.PutDword(Wire->Field_0x10);
+    Stream.PutDword(Wire->Field_0x14);
+    Stream.PutDword(Wire->Field_0x18);
     if (Stream.Failed()) {
         return Stream.GetError();
     }
@@ -174,9 +174,9 @@ unsigned int RpcDecodeClientMunCollision(FPacketBase& Packet, const unsigned cha
     Stream.GetDword(Wire->ObjectId);                                      // 06dae4f4
     Stream.GetWord(Wire->Field_0x0c);                                     // 06dae51f
     // 06dae528 reserves 0xc, 06dae543 `CALL FUN_06d8f510` with ECX = &packet+0x30.
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Field_0x10));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Field_0x14));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Field_0x18));
+    Stream.GetDword(Wire->Field_0x10);
+    Stream.GetDword(Wire->Field_0x14);
+    Stream.GetDword(Wire->Field_0x18);
     if (Stream.Failed()) {
         return Stream.GetError();
     }
@@ -275,8 +275,8 @@ unsigned int RpcDecodeClientReqAddItem(FPacketBase& Packet, const unsigned char*
         return Stream.GetError();
     }
     Stream.GetDword(Wire->ArchId);                                        // 06d99fee
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Count));      // 06d9a016
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Health));     // 06d9a03e
+    Stream.GetBytes(&Wire->Count, sizeof(Wire->Count));      // 06d9a016
+    Stream.GetFloat(Wire->Health);     // 06d9a03e
     Stream.GetByte(Wire->bMounted);                                       // 06d9a062
     Stream.GetDword(Wire->HardpointSize);                                 // 06d9a08e
     if (Stream.Failed()) {
@@ -333,8 +333,8 @@ unsigned int RpcDecodeClientReqModifyItem(FPacketBase& Packet, const unsigned ch
         return Stream.GetError();
     }
     Stream.GetDword(Wire->EquipId);                                       // 06d9a47e
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Count));      // 06d9a4a6
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Health));     // 06d9a4ce
+    Stream.GetBytes(&Wire->Count, sizeof(Wire->Count));      // 06d9a4a6
+    Stream.GetFloat(Wire->Health);     // 06d9a4ce
     Stream.GetByte(Wire->bMounted);                                       // 06d9a4f2
     Stream.GetDword(Wire->HardpointSize);                                 // 06d9a51e
     if (Stream.Failed()) {
@@ -455,9 +455,9 @@ unsigned int RpcDecodeClientMineAsteroid(FPacketBase& Packet, const unsigned cha
     }
     Stream.GetDword(Wire->SystemId);                                      // 06daed0d
     // 06daed17 reserves 0xc, 06daed3a `CALL FUN_06d8f510` with ECX = &packet+0x24.
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->PositionX));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->PositionY));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->PositionZ));
+    Stream.GetFloat(Wire->PositionX);
+    Stream.GetFloat(Wire->PositionY);
+    Stream.GetFloat(Wire->PositionZ);
     Stream.GetDword(Wire->LootId);                                        // 06daed70
     Stream.GetDword(Wire->SecondaryLoot);                                 // 06daed98
     Stream.GetDword(Wire->Quantity);                                      // 06daedc1

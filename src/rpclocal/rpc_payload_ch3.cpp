@@ -1261,7 +1261,8 @@ static bool DispatchChannel1ToServer(const FPacketBase* Packet, IServer* Server,
         // Retail widens the wire float into the struct's double with FLD/FSTP.
         Info.Timestamp = (double)Wire.Field_0x24;
         // Retail copies packet+0x48 as a plain dword into the struct's +0x28.
-        Info.Field_0x28 = *reinterpret_cast<const unsigned int*>(&Wire.Field_0x28);
+        static_assert(sizeof(Info.Field_0x28) == sizeof(Wire.Field_0x28));
+        std::memcpy(&Info.Field_0x28, &Wire.Field_0x28, sizeof(Info.Field_0x28));
         Info.Field_0x2c = Wire.Field_0x00;
         Info.Pad_0x2d[0] = 0;
         Info.Pad_0x2d[1] = 0;

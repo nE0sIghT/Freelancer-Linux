@@ -198,8 +198,7 @@ public:
     // routing bytes past the end of the buffer and reports success. Recorded in
     // docs/re/deviations.md.
     void PutHeaderUnchecked(unsigned short Value);
-    // ftol(Value * Scale) truncated into one byte, as at 06da398f..06da39ac. The CRT
-    // ftol truncates toward zero, which is a plain cast to long.
+    // Low byte of the signed 64-bit truncation of Value * Scale (06da398f..06da39ac).
     bool PutQuantized(float Value, double Scale);
     // The same operation into TWO bytes. Retail's only user so far is the middle
     // precision tier of ch1 0x02 FIREWEAPON: 06da5208 `FLD [EDI+0x24] ; FMUL

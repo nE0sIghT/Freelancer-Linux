@@ -236,13 +236,13 @@ unsigned int RpcDecodeServerLaunch(FPacketBase& Packet, const unsigned char* Buf
     Stream.GetDword(Wire->Field_0x04);                                    // 06daadda
     Stream.GetDword(Wire->Field_0x08);                                    // 06daae04
     // 06daae2b / 06daae59 copy the two aggregates straight in, dword by dword.
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Position.x));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Position.y));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Position.z));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orientation.w));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orientation.x));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orientation.y));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orientation.z));
+    Stream.GetBytes(&Wire->Position.x, sizeof(Wire->Position.x));
+    Stream.GetBytes(&Wire->Position.y, sizeof(Wire->Position.y));
+    Stream.GetBytes(&Wire->Position.z, sizeof(Wire->Position.z));
+    Stream.GetBytes(&Wire->Orientation.w, sizeof(Wire->Orientation.w));
+    Stream.GetBytes(&Wire->Orientation.x, sizeof(Wire->Orientation.x));
+    Stream.GetBytes(&Wire->Orientation.y, sizeof(Wire->Orientation.y));
+    Stream.GetBytes(&Wire->Orientation.z, sizeof(Wire->Orientation.z));
     if (Stream.Failed()) {
         return Stream.GetError();
     }
@@ -290,13 +290,13 @@ unsigned int RpcDecodeServerSystemSwitchIn(FPacketBase& Packet, const unsigned c
     }
     Stream.GetDword(Wire->Field_0x00);                                    // 06da94a0
     Stream.GetDword(Wire->Field_0x04);                                    // 06da94ca
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Position.x));  // 06da94f1
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Position.y));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Position.z));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orientation.w)); // 06da951f
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orientation.x));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orientation.y));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orientation.z));
+    Stream.GetBytes(&Wire->Position.x, sizeof(Wire->Position.x));  // 06da94f1
+    Stream.GetBytes(&Wire->Position.y, sizeof(Wire->Position.y));
+    Stream.GetBytes(&Wire->Position.z, sizeof(Wire->Position.z));
+    Stream.GetBytes(&Wire->Orientation.w, sizeof(Wire->Orientation.w)); // 06da951f
+    Stream.GetBytes(&Wire->Orientation.x, sizeof(Wire->Orientation.x));
+    Stream.GetBytes(&Wire->Orientation.y, sizeof(Wire->Orientation.y));
+    Stream.GetBytes(&Wire->Orientation.z, sizeof(Wire->Orientation.z));
     if (Stream.Failed()) {
         return Stream.GetError();
     }
@@ -551,13 +551,13 @@ unsigned int RpcEncodeServerSetCamera(FPacketBase& Packet, unsigned char** Buffe
 
     FRpcMarshalStream Stream(Packet, *BufferHolder, Capacity);
     Stream.PutHeaderUnchecked(RpcPacketHeaderWord(Packet.PacketId));      // 06dab7b4
-    Stream.PutDword(*reinterpret_cast<const unsigned int*>(&Wire->Position.x));  // 06dab7fc/06dab81a
-    Stream.PutDword(*reinterpret_cast<const unsigned int*>(&Wire->Position.y));
-    Stream.PutDword(*reinterpret_cast<const unsigned int*>(&Wire->Position.z));
-    Stream.PutDword(*reinterpret_cast<const unsigned int*>(&Wire->Orient.w));    // 06dab853/06dab878
-    Stream.PutDword(*reinterpret_cast<const unsigned int*>(&Wire->Orient.x));
-    Stream.PutDword(*reinterpret_cast<const unsigned int*>(&Wire->Orient.y));
-    Stream.PutDword(*reinterpret_cast<const unsigned int*>(&Wire->Orient.z));
+    Stream.PutBytes(&Wire->Position.x, sizeof(Wire->Position.x));  // 06dab7fc/06dab81a
+    Stream.PutBytes(&Wire->Position.y, sizeof(Wire->Position.y));
+    Stream.PutBytes(&Wire->Position.z, sizeof(Wire->Position.z));
+    Stream.PutBytes(&Wire->Orient.w, sizeof(Wire->Orient.w));    // 06dab853/06dab878
+    Stream.PutBytes(&Wire->Orient.x, sizeof(Wire->Orient.x));
+    Stream.PutBytes(&Wire->Orient.y, sizeof(Wire->Orient.y));
+    Stream.PutBytes(&Wire->Orient.z, sizeof(Wire->Orient.z));
     // 06dab8b1 FLD float ptr [EDI + 0x3c] / 06dab8b4 FSTP -- these two DO go through the
     // x87 stack where the seven above are plain dword moves.
     Stream.PutFloat(Wire->Fov);                                           // 06dab8b1
@@ -579,15 +579,15 @@ unsigned int RpcDecodeServerSetCamera(FPacketBase& Packet, const unsigned char* 
     if (Stream.Failed()) {
         return Stream.GetError();
     }
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Position.x));  // 06dab9cc
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Position.y));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Position.z));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orient.w));    // 06dab9fe
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orient.x));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orient.y));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Orient.z));
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Fov));         // 06daba31
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Aspect));      // 06daba5e
+    Stream.GetBytes(&Wire->Position.x, sizeof(Wire->Position.x));  // 06dab9cc
+    Stream.GetBytes(&Wire->Position.y, sizeof(Wire->Position.y));
+    Stream.GetBytes(&Wire->Position.z, sizeof(Wire->Position.z));
+    Stream.GetBytes(&Wire->Orient.w, sizeof(Wire->Orient.w));    // 06dab9fe
+    Stream.GetBytes(&Wire->Orient.x, sizeof(Wire->Orient.x));
+    Stream.GetBytes(&Wire->Orient.y, sizeof(Wire->Orient.y));
+    Stream.GetBytes(&Wire->Orient.z, sizeof(Wire->Orient.z));
+    Stream.GetBytes(&Wire->Fov, sizeof(Wire->Fov));         // 06daba31
+    Stream.GetBytes(&Wire->Aspect, sizeof(Wire->Aspect));      // 06daba5e
     if (Stream.Failed()) {
         return Stream.GetError();
     }
@@ -815,7 +815,7 @@ unsigned int RpcDecodeServerObjectCargoUpdate(FPacketBase& Packet,
     Stream.GetWord(Wire->EquipId);                                        // 06dadc3f
     Stream.GetWord(Wire->Count);                                          // 06dadc69
     // 06dadc8b reads it as a plain dword, not through the x87 stack.
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Status));      // 06dadc92
+    Stream.GetBytes(&Wire->Status, sizeof(Wire->Status));      // 06dadc92
     Stream.GetByte(Wire->bMission);                                       // 06dadcb1
     if (Stream.Failed()) {
         return Stream.GetError();
@@ -864,7 +864,7 @@ unsigned int RpcDecodeServerSetMusic(FPacketBase& Packet, const unsigned char* B
     Stream.GetDword(Wire->Field_0x08);                                    // 06dadfee
     Stream.GetDword(Wire->Field_0x0c);                                    // 06dae016
     Stream.GetByte(Wire->Field_0x10);                                     // 06dae03a
-    Stream.GetDword(*reinterpret_cast<unsigned int*>(&Wire->Field_0x14));  // 06dae05b
+    Stream.GetBytes(&Wire->Field_0x14, sizeof(Wire->Field_0x14));  // 06dae05b
     if (Stream.Failed()) {
         return Stream.GetError();
     }

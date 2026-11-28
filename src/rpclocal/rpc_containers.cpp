@@ -24,6 +24,7 @@
 // here are the list and handle primitives those bodies and the codecs share.
 
 #include "rpc_containers.h"
+#include "portable_integer_conversion.h"
 #include "rpc_payloads.h"
 #include "portable_utf16.h"
 
@@ -2313,8 +2314,7 @@ unsigned int RpcEncodeCreateObjectCommon(FRpcMarshalStream& Stream,
             const double Scaled = (static_cast<double>(HullPoints) /
                                    static_cast<double>(MaxHitPts)) *
                                   FRpcMarshalStream::kPercentScale;
-            Percent = static_cast<unsigned char>(
-                static_cast<unsigned long>(static_cast<long>(Scaled)) & 0xffu);
+            Percent = static_cast<unsigned char>(PortableIntegerConversion::ToInt64Bits(&Scaled));
         }
         // MaxHitPts == 0 cannot be reached through Common.dll (GetArchMaxHitPts defaults
         // to 1 on a miss). If it ever were, retail's FDIVR would produce an infinity and
@@ -2463,8 +2463,9 @@ unsigned int RpcDecodeCreateObjectCommon(FRpcMarshalStream& Stream,
             static_cast<double>(Archetype::GetArchMaxHitPts(Wire->Field_0x04));
         const double Fraction = static_cast<double>(static_cast<unsigned int>(Percent)) *
                                 FRpcMarshalStream::kPercentInvScale;
+        const double HullPoints = MaxHitPts * Fraction;
         Wire->Field_0x48 = static_cast<unsigned int>(
-            static_cast<long>(MaxHitPts * Fraction));                    // 06da4394
+            PortableIntegerConversion::ToInt64Bits(&HullPoints));       // 06da4394
     }
     if (SinglePlayer()) {                                                // 06da4397 / 06da439f
         if (!Stream.GetDword(Wire->Field_0x4c)) {                        // 06da43c8

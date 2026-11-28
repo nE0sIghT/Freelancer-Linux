@@ -58,6 +58,23 @@ int main(int argc, char** argv)
                 "re-encode wire packet with unchanged wire bytes");
         packet->Release();
     };
+    const unsigned char munitionCollision[]{
+        3, 3, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+        0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee,
+        0x00, 0x00, 0x00, 0x80, 0x12, 0x34, 0x80, 0x7f, 0x00, 0x00, 0x80, 0x3f
+    };
+    checkWirePacket(3, 3, munitionCollision, sizeof(munitionCollision));
+    {
+        FPacketBase* packet = nullptr;
+        require(serializer.Allocate(1, 1, &packet) == 0 && packet, "allocate quantization stream");
+        unsigned char bytes[3]{};
+        FRpcMarshalStream stream(*packet, bytes, sizeof(bytes));
+        require(stream.PutQuantized(16777218.0f, 255.0) &&
+                stream.PutQuantizedWord(-16777218.0f, 255.0) &&
+                bytes[0] == 0xfe && bytes[1] == 0x02 && bytes[2] == 0xfe,
+                "quantization keeps the low bits of a value beyond signed 32-bit range");
+        packet->Release();
+    }
     const auto checkFireWeapon = [&](bool multiplayer, float targetY,
                                      const unsigned char* expected, unsigned size) {
         SetMultiPlayer(multiplayer);
