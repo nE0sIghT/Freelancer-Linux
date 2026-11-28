@@ -1017,14 +1017,9 @@ void StarSysUpdate(float Dt)
     bool const bBattleHit = G_bMusicBattleHit == 1;
     G_bMusicBattleHit = 0;
 
-    bool bPlayerFlag = false;
-    {
-        void* const Player = GetPlayerObjRW();
-        // 005550c4: the client Gameobj's +0x158 word (the jump / dock arm state read by
-        // space_scene_obj_draw.cpp GameobjJumpArmState); FClientGameobj keeps it in OpaqueTail.
-        if (Player != nullptr)
-            bPlayerFlag = *reinterpret_cast<int*>(static_cast<unsigned char*>(Player) + 0x158) != 0;
-    }
+    // 005550c4: the same jump/dock state the space draw pass reads.
+    auto const* const Player = static_cast<FClientShipGameobj const*>(PlayerObjRW());
+    bool const bPlayerFlag = Player != nullptr && Player->Field_0x158 != 0;
 
     // 0x005550d1..0x0055512c: the sum stays on the FPU -- FST stores it to DAT_00679964 as a
     // float, FCOMP compares the unrounded value with MUSIC_CROSS_FADE_DELAY (TEST AH,1 / JNZ:
@@ -1152,15 +1147,14 @@ void StarSysClearMusicOverride()
     G_MusicOverrideNoFade = 1;
 }
 
-void StarSysNoteDamage(IObjRW* Victim, void const* DamageRecord)
+void StarSysNoteDamage(IObjRW* Victim, DamageList const& Damage)
 {
     // FUN_00553250.
     IObjRW* const Player = PlayerObjRW();
     if (Player == nullptr)
         return;
     unsigned const PlayerId = Player->get_id();
-    unsigned const InflictorId =
-        *reinterpret_cast<unsigned const*>(static_cast<unsigned char const*>(DamageRecord) + 0x14);
+    unsigned const InflictorId = Damage.get_inflictor_id();
 
     bool bFlag = false;
     if (Victim->get_id() == PlayerId)

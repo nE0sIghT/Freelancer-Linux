@@ -3385,7 +3385,7 @@ void FClientShipGameobj::Slot198(DamageList const& Damage)
         if (!(Simple->get_relative_health() < 0.2f))
         {
             Field_0x154 = 0;
-            StarSysNoteDamage(this, &Damage);
+            StarSysNoteDamage(this, Damage);
             return;
         }
         if (Field_0x154 == 0 && !Damage.bDestroyed)
@@ -3396,7 +3396,7 @@ void FClientShipGameobj::Slot198(DamageList const& Damage)
     }
 
     // 0x0054603b..0x0054603d: FUN_00553250(this, Damage).
-    StarSysNoteDamage(this, &Damage);
+    StarSysNoteDamage(this, Damage);
 }
 
 void FClientShipGameobj::Slot1a0(void const* Contact, void const* B, FClientGameobj* Other,
