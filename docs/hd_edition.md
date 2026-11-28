@@ -110,6 +110,23 @@ Installation, cancellation/error recovery and restoration use the same backend.
 Assets are downloaded on request rather than bundled with the client. Per-pack source pins
 and attribution/license text are kept in `hd_packs.json` and installed receipts.
 
+### Gameplay options in HD Edition
+
+The graphics download leaves the game's rules and missions as installed.
+The following changes affect gameplay and have no switch in the Linux
+launcher today. The game host controls these rules in multiplayer.
+
+| Change | Scope for an optional installation | Native consumers |
+|---|---|---|
+| Regenerating NPC shields and their loot | Keep Bidza's regenerating shields and Caenen's matching loot fix together. The HD installer selects `SHIPS/loadouts_regen.ini` in place of `SHIPS/loadouts.ini` and changes the drop chance from 6% to zero for the affected shield records in `MISSIONS/lootprops.ini`. The two loadout variants keep the same nickname set. Unrelated drops stay under the original loot rules. | The data configuration reads the active loadouts. Content's `LoadLootProps` and `SpaceSupport` apply the host's drop rules. |
+| Storyline loadouts | Limit the change to the confirmed mission fixes, including the Mission 8 Tekagi Transport and Mission 11 Osiris. Keep the referenced mission and loadout IDs in sync. Apply a storyline loadout correction to both versions of a loadout when it overlaps the NPC shield option. | The data configuration loads ship and solar loadouts. The server resolves the mission's loadout when spawning a ship. |
+| California patrol paths and sun death zones | Change the affected path and zone records together where they share a system file. Caenen's solar-zone fixes cover Bering, Hudson, Manchester, Leeds and California. Other story-specific damage and patrol changes belong with the missions that use them. | Content uses the system paths for traffic. The server applies `ZONE::GetDamage`, while both host and client read zone data. |
+
+The references are the [HD Edition 0.7.1 changelog](https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/CHANGELOG.md)
+and the [0.7.1 installer options](https://github.com/FLHDE/freelancer-hd-edition-installer/blob/4ebc926e4dad6ffa8143c11e1251ba89644d5ff8/mod_options.iss).
+These release snapshots do not provide a blanket license for their gameplay
+files. The scope above is based on upstream behavior and the native consumers.
+
 ## What HD changes
 
 | Layer | What | Impact on the port |
