@@ -594,7 +594,7 @@ void DockBehavior::Disengage()
 
         // LAB_062c3afc (byte +0x334 set): +0x440 = 0, +0x330 = -1, byte +0x334 = 0, then the
         // owner's IObjAffect slot 0x60 (0, &id, 0) with Watcher324's object id.
-        SubStateValue440 = 0;
+        SubStateValue440 = TerminalDock;
         Field330 = -1;
         ApproachClearedFlag334 = 0;
         CancelOwnerRequest(0);
@@ -648,7 +648,7 @@ void DockBehavior::Disengage()
         // owner's IObjAffect slot 0x60 (0, &id, 0).
         if ((Flags28 & 0x1) == 0)
         {
-            SubStateValue440 = 0;
+            SubStateValue440 = TerminalDock;
             Field330 = -1;
             ApproachClearedFlag334 = 0;
             CancelOwnerRequest(0);
@@ -1224,7 +1224,7 @@ void DockBehavior::RefreshApproachState()
     Transform XformA;   // [ESP+0x40] local_90 -- left uninitialised by retail
     Transform XformB;   // [ESP+0x70] local_60
     Transform XformC;   // [ESP+0xa0] local_30
-    Obj->get_dock_hardpoints(Field43c, reinterpret_cast<TERMINAL_TYPE*>(&SubStateValue440),
+    Obj->get_dock_hardpoints(Field43c, &SubStateValue440,
                              &XformA, &XformB, &XformC, &Field408);
     SavedPosition3fc = XformA.Translation;                           // 062c514e-062c5165
     Orient40c = XformA.Rotation;                                     // 062c5175-062c5184
@@ -1614,7 +1614,9 @@ int DockBehavior::UpdateApproachTail()
         // LAB_062c4f99.
         if (MoveResult != 1)
             break;                  // 062c4f9b JNZ default
-        if (SubStateValue440 != 3 && SubStateValue440 != 4 && SubStateValue440 != 5)
+        if (SubStateValue440 != TerminalMoorSmall &&
+            SubStateValue440 != TerminalMoorMedium &&
+            SubStateValue440 != TerminalMoorLarge)
         {
             EnterState(0xb);
             return UpdateResult10;
@@ -2026,7 +2028,7 @@ bool DockBehavior::Slot10(void* DirectiveOp)
     }
     else
     {
-        SubStateValue440 = 0;                                       // 062c3472
+        SubStateValue440 = TerminalDock;                            // 062c3472
         Field330 = -1;                                              // 062c3478
     }
 

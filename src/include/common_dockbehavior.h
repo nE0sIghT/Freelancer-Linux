@@ -840,7 +840,7 @@ public:
     Vector MountOffset;        // +0x430: local offset from the ship's centre to hpmount.
     int Field43c;              // +0x43c. Set by OnResult() to its own 3rd int parameter; also
                                 // reset to -1 by RecomputeApproach().
-    int SubStateValue440;       // +0x440. Cleared by RecomputeApproach()/Disengage() -- CONFIRMED
+    TERMINAL_TYPE SubStateValue440 = TerminalDock; // +0x440. Cleared by RecomputeApproach()/Disengage().
                                  // (this pass) same offset/role as
                                  // FormationBehavior::SubStateValue@0x440.
     // +0x444: a Vector offset from DestPoint3cc. SetContext zeroes its three dwords;

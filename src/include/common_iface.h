@@ -174,10 +174,17 @@ struct EquipmentVal
     unsigned short Pad;
 };
 
-enum TERMINAL_TYPE
+// Docking-sphere type codes are passed through this 32-bit interface.
+enum TERMINAL_TYPE : int
 {
     TerminalDock = 0,
-    TerminalMooring = 1
+    TerminalMooring = 1,
+    TerminalMoorSmall = 3,
+    TerminalMoorMedium = 4,
+    TerminalMoorLarge = 5,
+    TerminalRingOrPad = 6,
+    TerminalJump = 7,
+    TerminalAirlock = 8
 };
 
 enum CancelRequestType
