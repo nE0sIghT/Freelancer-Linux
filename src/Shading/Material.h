@@ -100,8 +100,8 @@ public:
     float FadeOff;               // Atmosphere property 6, default 1.0 (DAT_06ed11c4)
     float Alpha;                 // Atmosphere property 7, default 0.75 (DAT_06ed11c8)
     float Scale;                 // Atmosphere property 8, default DAT_06ed11cc ≈ 1.025
-    unsigned long DetailFlipU;
-    unsigned long DetailFlipV;
+    std::uint32_t DetailFlipU;
+    std::uint32_t DetailFlipV;
     float DetailTileRate0;
     float DetailTileRate1;
     unsigned long DetailPassCount; // Detail +0x74, illum/masked +0x78: 1 or 2 passes

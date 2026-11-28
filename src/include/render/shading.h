@@ -114,21 +114,12 @@ struct FShadingPropertyValue
         case 8:
         case 9:
         case 10:
-            Payload0 = (unsigned long)Source;
+            Payload0 = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(Source));
             break;
         case 2:
-            Payload0 = *(const unsigned long*)Source;
-            break;
         case 3:
-            Payload2 = ((const unsigned long*)Source)[2];
-            Payload1 = ((const unsigned long*)Source)[1];
-            Payload0 = ((const unsigned long*)Source)[0];
-            break;
         case 4:
-            Payload3 = ((const unsigned long*)Source)[3];
-            Payload2 = ((const unsigned long*)Source)[2];
-            Payload1 = ((const unsigned long*)Source)[1];
-            Payload0 = ((const unsigned long*)Source)[0];
+            ReadPackedWords(Source);
             break;
         case 5:
         case 7:
@@ -197,15 +188,15 @@ struct FTexBlock
     float Uv1;                  // +10
     float Uv2;                  // +14
     float Uv3;                  // +18
-    unsigned long Flags;        // +1C
-    unsigned long AddressU;     // +20
-    unsigned long AddressV;     // +24
+    std::uint32_t Flags;        // +1C
+    std::uint32_t AddressU;     // +20
+    std::uint32_t AddressV;     // +24
     unsigned char bSkipResolve; // +28
     unsigned char Pad29[3];
 };
 
 static_assert(offsetof(FTexBlock, Handle) == (sizeof(void*) == 4 ? 0x08 : 0x10));
-static_assert(sizeof(FTexBlock) == (sizeof(void*) == 4 ? 0x2C : 0x48));
+static_assert(sizeof(FTexBlock) == (sizeof(void*) == 4 ? 0x2C : 0x38));
 
 struct FTextureCrcQuery
 {

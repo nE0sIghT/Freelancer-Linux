@@ -231,7 +231,7 @@ private:
     // Colorize alpha component used for render flags and base opacity.
     float ColorizeExtraW_;
     // Colorize Options is a raw flags word, not a float.
-    unsigned long ColorizeOptionsFlags_;
+    std::uint32_t ColorizeOptionsFlags_;
 
     // Owned lowercase name; replaced on SetName and destroyed after textures.
     char* InstanceName_; // Owned, capped at 64 bytes including terminator.

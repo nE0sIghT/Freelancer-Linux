@@ -870,7 +870,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::GetParameterValue(unsigned long Index, FSh
         return GR_GENERIC;
     auto* const Out = InOutDesc;
     Out->SetType(Table[Index].Value.Type);
-    const unsigned long* const Address = (const unsigned long*)(GetParameterAddress(Index));
+    const void* const Address = GetParameterAddress(Index);
     if (Address == nullptr)
         return GR_GENERIC;
     switch (Out->Type)
@@ -879,8 +879,6 @@ GENRESULT DACOM_API FEyeMaterialImpl::GetParameterValue(unsigned long Index, FSh
     case 8:
     case 9:
     case 10:
-        Out->Payload0 = Address[0];
-        break;
     case 2:
     case 3:
     case 4:
@@ -1037,7 +1035,7 @@ GENRESULT __thiscall FEyeMaterialImpl::StoreParameterValue(unsigned long Index, 
                                                         void* Value)
 {
     const auto* const Cell = static_cast<const FShadingPropertyValue*>(Value);
-    unsigned long* const Address = (unsigned long*)(GetParameterAddress(Index));
+    void* const Address = GetParameterAddress(Index);
     if (Address != nullptr)
     {
         switch (Cell->Type)
@@ -1046,8 +1044,6 @@ GENRESULT __thiscall FEyeMaterialImpl::StoreParameterValue(unsigned long Index, 
         case 8:
         case 9:
         case 10:
-            Address[0] = Cell->Payload0;
-            break;
         case 2:
         case 3:
         case 4:

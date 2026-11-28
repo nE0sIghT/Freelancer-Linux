@@ -359,6 +359,23 @@ static void check_character_transform_lifetime(IEngine* engine, IDeformable* def
 
 }
 
+static void check_material_texture_property_words(IMaterial* material)
+{
+    auto const flags = reinterpret_cast<std::uintptr_t>(material->GetParameterAddress(7));
+    auto const addressU = reinterpret_cast<std::uintptr_t>(material->GetParameterAddress(8));
+    auto const addressV = reinterpret_cast<std::uintptr_t>(material->GetParameterAddress(9));
+    require(flags != 0 && addressU == flags + 4 && addressV == addressU + 4,
+            "texture flags and address modes are adjacent 32-bit words");
+
+    FShadingPropertyValue u{9, 1, 0, 0, 0};
+    FShadingPropertyValue v{9, 2, 0, 0, 0};
+    require(material->SetParameterValue(9, &v) == GR_OK &&
+                material->SetParameterValue(8, &u) == GR_OK &&
+                material->GetParameterValue(8, &u) == GR_OK && u.Payload0 == 1 &&
+                material->GetParameterValue(9, &v) == GR_OK && v.Payload0 == 2,
+            "setting a texture address mode preserves its neighbor");
+}
+
 int main(int argc, char** argv) {
     require(argc == 2, "module directory");
     const auto modules = std::filesystem::absolute(argv[1]);
@@ -415,11 +432,19 @@ int main(int argc, char** argv) {
             require(library->FindOrCreate("material_result_test", "DcDt", nullptr, &singlePass) ==
                         GR_OK && singlePass, "create single-pass material");
             check_material_result_width(singlePass);
+            check_material_texture_property_words(singlePass);
             singlePass->Release();
+            IMaterial* hudIcon = nullptr;
+            require(library->FindOrCreate("hud_icon_amd64_test", "HUDIconMaterial", nullptr,
+                                         &hudIcon) == GR_OK && hudIcon,
+                    "create HUDIconMaterial through the material library");
+            check_material_texture_property_words(hudIcon);
+            hudIcon->Release();
             IMaterial* eye = nullptr;
             require(library->FindOrCreate("eye_amd64_test", "EyeMaterial", nullptr, &eye) ==
                         GR_OK && eye, "create EyeMaterial through the material library");
             check_material_result_width(eye);
+            check_material_texture_property_words(eye);
             FShadingPropertyRecord descriptor{};
             require(eye->GetParameterDescriptor(6, &descriptor) == GR_OK &&
                         std::strcmp(descriptor.Name, "Dt_name") == 0 &&

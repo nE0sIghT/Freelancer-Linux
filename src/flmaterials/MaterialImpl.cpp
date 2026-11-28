@@ -927,10 +927,8 @@ namespace
         switch (Type)
         {
         case 2: case 3: case 4:
-            Value.ReadPackedWords(Raw);
-            break;
         case 1: case 8: case 9: case 10:
-            Value.Payload0 = *static_cast<const unsigned long*>(Raw);
+            Value.ReadPackedWords(Raw);
             break;
         case 5: case 7:
             FlmAssignString(Value, *static_cast<const char* const*>(Raw));
@@ -2748,10 +2746,8 @@ GENRESULT DACOM_API FMaterialImpl::GetParameterValue(unsigned long Index, FShadi
     switch (Result->Type)
     {
     case 2: case 3: case 4:
-        Result->ReadPackedWords(Raw);
-        break;
     case 1: case 8: case 9: case 10:
-        Result->Payload0 = *static_cast<const unsigned long*>(Raw);
+        Result->ReadPackedWords(Raw);
         break;
     case 5: case 7:
         FlmAssignString(*Result, *static_cast<const char* const*>(Raw));
@@ -2923,10 +2919,8 @@ namespace
         switch (Value.Type)
         {
         case 2: case 3: case 4:
-            Value.WritePackedWords(Raw);
-            break;
         case 1: case 8: case 9: case 10:
-            *static_cast<unsigned long*>(Raw) = Value.Payload0;
+            Value.WritePackedWords(Raw);
             break;
         case 5: case 7:
             FlmAssignStringRaw(static_cast<char**>(Raw), Value);
@@ -3044,7 +3038,7 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
         {
             // `Index==0xA` (10): writes Value[1] into this+0x6C (ColorizeOptionsFlags_) -- raw
             // dword copy, confirmed flmaterials.dll.txt 11707-11716.
-            ColorizeOptionsFlags_ = Typed.Payload0;
+            ColorizeOptionsFlags_ = static_cast<std::uint32_t>(Typed.Payload0);
             return GR_OK;
         }
 

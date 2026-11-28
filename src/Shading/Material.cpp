@@ -411,14 +411,14 @@ void InitializeAtmospherePropertySchema()
     if (GAtmospherePropertySchema[0].Current.Type != 0)
         return;
 
-    static const unsigned long Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetAtmospherePropertyRecord(GAtmospherePropertySchema[0], 0x0, "Ac", "Ambient Color",
                                 3, Payload_0_0, 3, Payload_0_1, 3, Payload_0_2);
-    static const unsigned long Payload_1_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long Payload_1_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_1_2[] = {0x41200000, 0x41200000, 0x41200000};
+    static const std::uint32_t Payload_1_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_1_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_1_2[] = {0x41200000, 0x41200000, 0x41200000};
     SetAtmospherePropertyRecord(GAtmospherePropertySchema[1], 0x0, "Dc", "Diffuse Color",
                                 3, Payload_1_0, 3, Payload_1_1, 3, Payload_1_2);
     SetAtmospherePropertyRecord(GAtmospherePropertySchema[2], 0x0, "Dt_name", "Fade 1D Texture Name",
@@ -429,19 +429,19 @@ void InitializeAtmospherePropertySchema()
                                 9, (void*)2, 9, nullptr, 9, nullptr);
     SetAtmospherePropertyRecord(GAtmospherePropertySchema[5], 0x40000, "Dt_flags", "Fade 1D Texture V Address Mode",
                                 9, (void*)2, 9, nullptr, 9, nullptr);
-    static const unsigned long Payload_6_0[] = {0x3F800000};
-    static const unsigned long Payload_6_1[] = {0xFF7FFFFF};
-    static const unsigned long Payload_6_2[] = {0x7F7FFFFF};
+    static const std::uint32_t Payload_6_0[] = {0x3F800000};
+    static const std::uint32_t Payload_6_1[] = {0xFF7FFFFF};
+    static const std::uint32_t Payload_6_2[] = {0x7F7FFFFF};
     SetAtmospherePropertyRecord(GAtmospherePropertySchema[6], 0x0, "Fade", "Fade Off",
                                 2, Payload_6_0, 2, Payload_6_1, 2, Payload_6_2);
-    static const unsigned long Payload_7_0[] = {0x3F400000};
-    static const unsigned long Payload_7_1[] = {0xFF7FFFFF};
-    static const unsigned long Payload_7_2[] = {0x7F7FFFFF};
+    static const std::uint32_t Payload_7_0[] = {0x3F400000};
+    static const std::uint32_t Payload_7_1[] = {0xFF7FFFFF};
+    static const std::uint32_t Payload_7_2[] = {0x7F7FFFFF};
     SetAtmospherePropertyRecord(GAtmospherePropertySchema[7], 0x0, "Alpha", "Alpha",
                                 2, Payload_7_0, 2, Payload_7_1, 2, Payload_7_2);
-    static const unsigned long Payload_8_0[] = {0x3F833333};
-    static const unsigned long Payload_8_1[] = {0xFF7FFFFF};
-    static const unsigned long Payload_8_2[] = {0x7F7FFFFF};
+    static const std::uint32_t Payload_8_0[] = {0x3F833333};
+    static const std::uint32_t Payload_8_1[] = {0xFF7FFFFF};
+    static const std::uint32_t Payload_8_2[] = {0x7F7FFFFF};
     SetAtmospherePropertyRecord(GAtmospherePropertySchema[8], 0x0, "Scale", "Scale",
                                 2, Payload_8_0, 2, Payload_8_1, 2, Payload_8_2);
 }
@@ -457,34 +457,34 @@ void InitializeSinglePassPropertySchema()
     if (GSinglePassPropertySchema[0].Current.Type != 0)
         return;
 
-    static const unsigned long Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GSinglePassPropertySchema[0], 0x0, "Ac", "Ambient Color",
                                 3, Payload_0_0, 3, Payload_0_1, 3, Payload_0_2);
-    static const unsigned long Payload_1_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long Payload_1_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_1_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_1_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_1_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_1_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GSinglePassPropertySchema[1], 0x0, "Dc", "Diffuse Color",
                                 3, Payload_1_0, 3, Payload_1_1, 3, Payload_1_2);
-    static const unsigned long Payload_2_0[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_2_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_2_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_2_0[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_2_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_2_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GSinglePassPropertySchema[2], 0x0, "Ec", "Emissive Color",
                                 3, Payload_2_0, 3, Payload_2_1, 3, Payload_2_2);
-    static const unsigned long Payload_3_0[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_3_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_3_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_3_0[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_3_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_3_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GSinglePassPropertySchema[3], 0x0, "Sc", "Specular Color",
                                 3, Payload_3_0, 3, Payload_3_1, 3, Payload_3_2);
-    static const unsigned long Payload_4_0[] = {0x00000000};
-    static const unsigned long Payload_4_1[] = {0x00000000};
-    static const unsigned long Payload_4_2[] = {0x3F800000};
+    static const std::uint32_t Payload_4_0[] = {0x00000000};
+    static const std::uint32_t Payload_4_1[] = {0x00000000};
+    static const std::uint32_t Payload_4_2[] = {0x3F800000};
     SetSinglePassPropertyRecord(GSinglePassPropertySchema[4], 0x0, "Sp", "Specular Power",
                                 2, Payload_4_0, 2, Payload_4_1, 2, Payload_4_2);
-    static const unsigned long Payload_5_0[] = {0x3F800000};
-    static const unsigned long Payload_5_1[] = {0x00000000};
-    static const unsigned long Payload_5_2[] = {0x3F800000};
+    static const std::uint32_t Payload_5_0[] = {0x3F800000};
+    static const std::uint32_t Payload_5_1[] = {0x00000000};
+    static const std::uint32_t Payload_5_2[] = {0x3F800000};
     SetSinglePassPropertyRecord(GSinglePassPropertySchema[5], 0x0, "Oc", "Opacity ",
                                 2, Payload_5_0, 2, Payload_5_1, 2, Payload_5_2);
     SetSinglePassPropertyRecord(GSinglePassPropertySchema[6], 0x0, "Dt_name", "Texture Name",
@@ -499,11 +499,11 @@ void InitializeSinglePassPropertySchema()
 
 void InitializeDetailPropertyRecords(FShadingPropertyRecord* Records)
 {
-    static const unsigned long kZero3[3] = {0, 0, 0};
-    static const unsigned long kWhite3[3] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long kFourBits = 0x40800000;
-    static const unsigned long kFloatMinBits = 0xFF7FFFFF;
-    static const unsigned long kFloatMaxBits = 0x7F7FFFFF;
+    static const std::uint32_t kZero3[3] = {0, 0, 0};
+    static const std::uint32_t kWhite3[3] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t kFourBits = 0x40800000;
+    static const std::uint32_t kFloatMinBits = 0xFF7FFFFF;
+    static const std::uint32_t kFloatMaxBits = 0x7F7FFFFF;
 
     SetSinglePassPropertyRecord(Records[0], 0, "Ac", "Ambient Color", 3,
                                 kWhite3, 3, kZero3, 3, kWhite3);
@@ -591,12 +591,12 @@ void InitializeMaskedDetailPropertySchema()
 
 void InitializeDetail2PassPropertyRecords(FShadingPropertyRecord* Records)
 {
-    static const unsigned long kZero3[3] = {0, 0, 0};
-    static const unsigned long kWhite3[3] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long kTen3[3] = {0x41200000, 0x41200000, 0x41200000};
-    static const unsigned long kFourBits = 0x40800000;
-    static const unsigned long kFloatMinBits = 0xFF7FFFFF;
-    static const unsigned long kFloatMaxBits = 0x7F7FFFFF;
+    static const std::uint32_t kZero3[3] = {0, 0, 0};
+    static const std::uint32_t kWhite3[3] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t kTen3[3] = {0x41200000, 0x41200000, 0x41200000};
+    static const std::uint32_t kFourBits = 0x40800000;
+    static const std::uint32_t kFloatMinBits = 0xFF7FFFFF;
+    static const std::uint32_t kFloatMaxBits = 0x7F7FFFFF;
 
     SetSinglePassPropertyRecord(Records[0], 0, "Ac", "Ambient Color", 3,
                                 kWhite3, 3, kZero3, 3, kWhite3);
@@ -670,14 +670,14 @@ void InitializeDetailMapPropertySchema()
     if (GDetailMapPropertySchema[0].Current.Type != 0)
         return;
 
-    static const unsigned long Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GDetailMapPropertySchema[0], 0x0, "Ac", "Ambient Color",
                                 3, Payload_0_0, 3, Payload_0_1, 3, Payload_0_2);
-    static const unsigned long Payload_1_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long Payload_1_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_1_2[] = {0x41200000, 0x41200000, 0x41200000};
+    static const std::uint32_t Payload_1_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_1_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_1_2[] = {0x41200000, 0x41200000, 0x41200000};
     SetSinglePassPropertyRecord(GDetailMapPropertySchema[1], 0x0, "Dc", "Diffuse Color",
                                 3, Payload_1_0, 3, Payload_1_1, 3, Payload_1_2);
     SetSinglePassPropertyRecord(GDetailMapPropertySchema[2], 0x0, "Dt_name", "Diffuse Texture Name",
@@ -700,9 +700,9 @@ void InitializeDetailMapPropertySchema()
                                 9, nullptr, 9, nullptr, 9, nullptr);
     SetSinglePassPropertyRecord(GDetailMapPropertySchema[11], 0x40000, "Dm_flags", "Detail Texture V Address Mode",
                                 9, nullptr, 9, nullptr, 9, nullptr);
-    static const unsigned long Payload_12_0[] = {0x40800000};
-    static const unsigned long Payload_12_1[] = {0xFF7FFFFF};
-    static const unsigned long Payload_12_2[] = {0x7F7FFFFF};
+    static const std::uint32_t Payload_12_0[] = {0x40800000};
+    static const std::uint32_t Payload_12_1[] = {0xFF7FFFFF};
+    static const std::uint32_t Payload_12_2[] = {0x7F7FFFFF};
     SetSinglePassPropertyRecord(GDetailMapPropertySchema[12], 0x0, "TileRate", "Tile Rate ",
                                 2, Payload_12_0, 2, Payload_12_1, 2, Payload_12_2);
 }
@@ -751,34 +751,34 @@ void InitializeBtDetailPropertySchema()
     if (GBtDetailPropertySchema[0].Current.Type != 0)
         return;
 
-    static const unsigned long Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GBtDetailPropertySchema[0], 0x0, "Ac", "Ambient Color",
                                 3, Payload_0_0, 3, Payload_0_1, 3, Payload_0_2);
-    static const unsigned long Payload_1_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long Payload_1_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_1_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_1_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_1_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_1_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GBtDetailPropertySchema[1], 0x0, "Dc", "Diffuse Color",
                                 3, Payload_1_0, 3, Payload_1_1, 3, Payload_1_2);
-    static const unsigned long Payload_2_0[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_2_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_2_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_2_0[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_2_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_2_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GBtDetailPropertySchema[2], 0x0, "Ec", "Emissive Color",
                                 3, Payload_2_0, 3, Payload_2_1, 3, Payload_2_2);
-    static const unsigned long Payload_3_0[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_3_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_3_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_3_0[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_3_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_3_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GBtDetailPropertySchema[3], 0x0, "Sc", "Specular Color",
                                 3, Payload_3_0, 3, Payload_3_1, 3, Payload_3_2);
-    static const unsigned long Payload_4_0[] = {0x00000000};
-    static const unsigned long Payload_4_1[] = {0x00000000};
-    static const unsigned long Payload_4_2[] = {0x3F800000};
+    static const std::uint32_t Payload_4_0[] = {0x00000000};
+    static const std::uint32_t Payload_4_1[] = {0x00000000};
+    static const std::uint32_t Payload_4_2[] = {0x3F800000};
     SetSinglePassPropertyRecord(GBtDetailPropertySchema[4], 0x0, "Sp", "Specular Power",
                                 2, Payload_4_0, 2, Payload_4_1, 2, Payload_4_2);
-    static const unsigned long Payload_5_0[] = {0x3F800000};
-    static const unsigned long Payload_5_1[] = {0x00000000};
-    static const unsigned long Payload_5_2[] = {0x3F800000};
+    static const std::uint32_t Payload_5_0[] = {0x3F800000};
+    static const std::uint32_t Payload_5_1[] = {0x00000000};
+    static const std::uint32_t Payload_5_2[] = {0x3F800000};
     SetSinglePassPropertyRecord(GBtDetailPropertySchema[5], 0x0, "Oc", "Opacity ",
                                 2, Payload_5_0, 2, Payload_5_1, 2, Payload_5_2);
     SetSinglePassPropertyRecord(GBtDetailPropertySchema[6], 0x0, "Dt_name", "Texture Name",
@@ -870,9 +870,9 @@ void InitializeEcEtPropertySchema()
     if (GEcEtPropertySchema[0].Current.Type != 0)
         return;
 
-    static const unsigned long Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GEcEtPropertySchema[0], 0x4, "Ec", "Emissive Color",
                                 3, Payload_0_0, 3, Payload_0_1, 3, Payload_0_2);
     SetSinglePassPropertyRecord(GEcEtPropertySchema[1], 0x0, "Et_name", "Emissive Texture Name",
@@ -896,9 +896,9 @@ void InitializeDcDtEtPropertySchema()
     if (GDcDtEtPropertySchema[0].Current.Type != 0)
         return;
 
-    static const unsigned long Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
-    static const unsigned long Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
-    static const unsigned long Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_0[] = {0x3F800000, 0x3F800000, 0x3F800000};
+    static const std::uint32_t Payload_0_1[] = {0x00000000, 0x00000000, 0x00000000};
+    static const std::uint32_t Payload_0_2[] = {0x3F800000, 0x3F800000, 0x3F800000};
     SetSinglePassPropertyRecord(GDcDtEtPropertySchema[0], 0x0, "Dc", "Diffuse Color",
                                 3, Payload_0_0, 3, Payload_0_1, 3, Payload_0_2);
     SetSinglePassPropertyRecord(GDcDtEtPropertySchema[1], 0x0, "Dt_name", "Diffuse Texture Name",
@@ -1436,13 +1436,8 @@ GENRESULT DACOM_API FMaterial::SaveProperties(void* FileSystem)
         }
         switch (Value.Type)
         {
-        case 2:
-        case 3:
-        case 4:
-            Value.ReadPackedWords(Target);
-            break;
         default:
-            Value.Payload0 = *static_cast<const unsigned long*>(Target);
+            Value.ReadPackedWords(Target);
             break;
         case 5:
         case 7:
@@ -2660,8 +2655,6 @@ GENRESULT DACOM_API FMaterial::GetParameterValue(unsigned long Index, FShadingPr
     case 8:
     case 9:
     case 10:
-        Result->Payload0 = *(unsigned long*)Target;
-        break;
     case 2:
     case 3:
     case 4:
@@ -2699,7 +2692,7 @@ GENRESULT DACOM_API FMaterial::GetParameterValue(unsigned long Index, FShadingPr
     default:
         // Retail's default switch arm (caseD_a) still copies the first live
         // dword into the value payload for unknown/future property types.
-        Result->Payload0 = *(unsigned long*)Target;
+        Result->ReadPackedWords(Target);
         break;
     }
     return GR_OK;
@@ -2876,13 +2869,11 @@ GENRESULT __thiscall FMaterial::StoreParameterValue(unsigned long Index, void* E
         case 2:
         case 3:
         case 4:
-            Typed->WritePackedWords(Target);
-            break;
         case 1:
         case 8:
         case 9:
         case 10:
-            *static_cast<unsigned long*>(Target) = Typed->Payload0;
+            Typed->WritePackedWords(Target);
             break;
         case 5:
         case 7:

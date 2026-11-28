@@ -61,9 +61,9 @@ struct FMaterialTextureRow
     unsigned long Frame;        // +0x08 current stage handle (+0x70 GetFrame)
     unsigned char Field0C[0x10]; // +0x0C TODO: never read or written by this module (the
                                  //       ctor at 065fe2c0 skips it)
-    unsigned long WrapMode;     // +0x1C "Texture Wrap Mode", default 4
-    unsigned long AddressU;     // +0x20 "Texture U Address Mode"
-    unsigned long AddressV;     // +0x24 "Texture V Address Mode"
+    std::uint32_t WrapMode;     // +0x1C "Texture Wrap Mode", default 4
+    std::uint32_t AddressU;     // +0x20 "Texture U Address Mode"
+    std::uint32_t AddressV;     // +0x24 "Texture V Address Mode"
     unsigned char bSingleFrame; // +0x28 Setup: GetFrameCount == 1
     unsigned char Pad29[3];
 
@@ -75,12 +75,12 @@ struct FMaterialTextureRow
     FMaterialTextureRow& operator=(const FMaterialTextureRow&) = delete;
 };
 
-static_assert(sizeof(FMaterialTextureRow) == (sizeof(void*) == 4 ? 0x2C : 0x48), "texture row is 0x2C bytes");
+static_assert(sizeof(FMaterialTextureRow) == (sizeof(void*) == 4 ? 0x2C : 0x38), "texture row is 0x2C bytes");
 static_assert(offsetof(FMaterialTextureRow, Name) == 0x00, "row name +0x00");
 static_assert(offsetof(FMaterialTextureRow, WrapMode) == (sizeof(void*) == 4 ? 0x1C : 0x28), "row wrap mode +0x1C");
-static_assert(offsetof(FMaterialTextureRow, AddressU) == (sizeof(void*) == 4 ? 0x20 : 0x30), "row address U +0x20");
-static_assert(offsetof(FMaterialTextureRow, AddressV) == (sizeof(void*) == 4 ? 0x24 : 0x38), "row address V +0x24");
-static_assert(offsetof(FMaterialTextureRow, bSingleFrame) == (sizeof(void*) == 4 ? 0x28 : 0x40), "row single-frame +0x28");
+static_assert(offsetof(FMaterialTextureRow, AddressU) == (sizeof(void*) == 4 ? 0x20 : 0x2C), "row address U +0x20");
+static_assert(offsetof(FMaterialTextureRow, AddressV) == (sizeof(void*) == 4 ? 0x24 : 0x30), "row address V +0x24");
+static_assert(offsetof(FMaterialTextureRow, bSingleFrame) == (sizeof(void*) == 4 ? 0x28 : 0x34), "row single-frame +0x28");
 
 // RGBA colours and shininess share the D3DMATERIAL8 storage layout.
 struct FMaterialColors
