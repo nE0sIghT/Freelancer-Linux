@@ -12,6 +12,7 @@ import shutil
 import signal
 import sys
 import subprocess
+import tarfile
 import tempfile
 from urllib.parse import quote
 from urllib.request import urlopen
@@ -249,6 +250,50 @@ def enable_cached(game, state, pack, cached):
     retire(cached)
 
 
+def read_pinned_file(response, payload, item, report):
+    remaining = item['size']
+    blob = hashlib.sha1(f'blob {remaining}\0'.encode(), usedforsecurity=False)
+    with payload.open('wb') as output:
+        while chunk := response.read(min(1024 * 1024, remaining + 1)):
+            remaining -= len(chunk)
+            if remaining < 0:
+                raise RuntimeError(f'Unexpected download size: {item["path"]}')
+            output.write(chunk)
+            blob.update(chunk)
+            report(len(chunk))
+    if remaining or blob.hexdigest() != item['blob']:
+        raise RuntimeError(f'Download does not match the pinned pack: {item["path"]}')
+
+
+def download_archive(pack, items, work, opener, report):
+    pending = {item['path']: (index, item) for index, item in enumerate(items)}
+    url = f'https://codeload.github.com/{pack["repository"]}/tar.gz/{pack["commit"]}'
+    with opener(url, timeout=30) as response, tarfile.open(fileobj=response, mode='r|gz') as archive:
+        for member in archive:
+            path = member.name.partition('/')[2]
+            if path not in pending:
+                continue
+            index, item = pending.pop(path)
+            if not member.isfile() or member.size != item['size']:
+                raise RuntimeError(f'Archive member does not match the pinned pack: {path}')
+            with archive.extractfile(member) as source:
+                read_pinned_file(source, work / str(index), item, report)
+            if not pending:
+                return
+    if pending:
+        raise RuntimeError(f'Archive is missing {len(pending)} pinned files')
+
+
+def check_pack_overlap(game, state, items, pack):
+    targets = {target.relative_to(game).as_posix().lower()
+               for item in items for _, target in target_paths(game, pack, item)}
+    for active in state.iterdir():
+        if active.name.startswith('.') or not (active / 'receipt.json').is_file():
+            continue
+        if any(entry['target'].lower() in targets for entry in read_receipt(active)['files']):
+            raise RuntimeError(f'Disable the overlapping pack before enabling this one: {active.name}')
+
+
 def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: None):
     pack_id = pack['id']
     check_id(pack_id)
@@ -256,36 +301,36 @@ def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: Non
         recover(game, state)
         if (state / pack_id).exists():
             raise RuntimeError(f'Disable the existing pack before reinstalling: {pack_id}')
+        items = pack_items(game, pack)
+        check_pack_overlap(game, state, items, pack)
         cached = state / ('.cached-' + pack_id)
         if cached.is_dir():
             enable_cached(game, state, pack, cached)
             return
-        items = pack_items(game, pack)
         total = sum(item['size'] for item in items)
         done = 0
+
+        def report(size):
+            nonlocal done
+            done += size
+            progress(done, total)
+
         with tempfile.TemporaryDirectory(prefix='.fl-hd-download-', dir=game) as directory:
             work = Path(directory)
+            from_archive = pack.get('download_archive', False)
+            if from_archive:
+                download_archive(pack, items, work, opener, report)
             staged = []
             targets = set()
             for index, item in enumerate(items):
                 format = item.get('format', 'file')
                 paths = list(target_paths(game, pack, item))
                 payload = work / str(index)
-                url = ('https://raw.githubusercontent.com/' + pack['repository'] + '/' +
-                       pack['commit'] + '/' + quote(item['path'], safe='/'))
-                remaining = item['size']
-                blob = hashlib.sha1(f'blob {remaining}\0'.encode(), usedforsecurity=False)
-                with opener(url, timeout=30) as response, payload.open('wb') as output:
-                    while chunk := response.read(min(1024 * 1024, remaining + 1)):
-                        remaining -= len(chunk)
-                        if remaining < 0:
-                            raise RuntimeError(f'Unexpected download size: {item["path"]}')
-                        output.write(chunk)
-                        blob.update(chunk)
-                        done += len(chunk)
-                        progress(done, total)
-                if remaining or blob.hexdigest() != item['blob']:
-                    raise RuntimeError(f'Download does not match the pinned pack: {item["path"]}')
+                if not from_archive:
+                    url = ('https://raw.githubusercontent.com/' + pack['repository'] + '/' +
+                           pack['commit'] + '/' + quote(item['path'], safe='/'))
+                    with opener(url, timeout=30) as response:
+                        read_pinned_file(response, payload, item, report)
                 for root, target in paths:
                     target_key = target.relative_to(game).as_posix()
                     if target_key.lower() in targets:
@@ -341,7 +386,7 @@ def main():
             if pack is None:
                 raise ValueError(f'Unknown pack: {args.install}')
             install_pack(args.game, pack, progress=lambda n, total: print(f'PROGRESS {n} {total}', flush=True))
-    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:
         parser.exit(1, f'HD pack installation: {error}\n')
 
 

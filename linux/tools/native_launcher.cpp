@@ -6,6 +6,7 @@
 #include "render_distance_options.h"
 #include <unistd.h>
 #include <signal.h>
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -427,7 +428,12 @@ void select_packs(GtkButton*, gpointer opaque) {
     gsize count = 0;
     gchar** groups = g_key_file_get_groups(index, &count);
     constexpr int deleteResponse = 1000;
-    struct Choice { std::string id; GtkWidget* toggle; bool enabled; };
+    struct Choice {
+        std::string id;
+        GtkWidget* toggle;
+        bool enabled;
+        std::vector<std::string> supersedes;
+    };
     const auto state = game / ".freelancer-hd";
     std::vector<Choice> choices;
     for (gsize n = 0; n < count; ++n) {
@@ -458,19 +464,47 @@ void select_packs(GtkButton*, gpointer opaque) {
             gtk_box_pack_start(GTK_BOX(option), remove, FALSE, FALSE, 0);
         }
         gtk_box_pack_start(GTK_BOX(list), option, FALSE, FALSE, 0);
-        choices.push_back({id, toggle, enabled});
+        Choice choice{id, toggle, enabled, {}};
+        gsize replacedCount = 0;
+        gchar** replaced = g_key_file_get_string_list(index, groups[n], "supersedes",
+                                                       &replacedCount, nullptr);
+        for (gsize i = 0; i < replacedCount; ++i)
+            choice.supersedes.emplace_back(replaced[i]);
+        g_strfreev(replaced);
+        choices.push_back(std::move(choice));
         g_free(title); g_free(size); g_free(details);
+    }
+    for (const auto& choice : choices) {
+        g_signal_connect(choice.toggle, "toggled", G_CALLBACK(+[](GtkToggleButton* toggle, gpointer data) {
+            if (!gtk_toggle_button_get_active(toggle))
+                return;
+            const auto& packChoices = *static_cast<const std::vector<Choice>*>(data);
+            const auto current = std::find_if(packChoices.begin(), packChoices.end(),
+                [toggle](const Choice& item) { return item.toggle == GTK_WIDGET(toggle); });
+            if (current == packChoices.end())
+                return;
+            for (const auto& item : packChoices) {
+                const auto replaces = [](const Choice& a, const Choice& b) {
+                    return std::find(a.supersedes.begin(), a.supersedes.end(), b.id) != a.supersedes.end();
+                };
+                if (replaces(*current, item) || replaces(item, *current))
+                    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(item.toggle), FALSE);
+            }
+        }), &choices);
     }
     gtk_widget_show_all(dialog);
     const int response = gtk_dialog_run(GTK_DIALOG(dialog));
     const auto installer = hd_installer(app);
     if (response == GTK_RESPONSE_ACCEPT) {
         std::vector<std::vector<std::string>> jobs;
-        for (const auto& choice : choices) {
-            const bool selected = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(choice.toggle));
-            if (selected == choice.enabled) continue;
-            jobs.push_back({"python3", installer, "--game", game.string(),
-                selected ? "--install" : "--disable", choice.id});
+        // Restore overlapping standalone packs before installing their replacement.
+        for (bool enabling : {false, true}) {
+            for (const auto& choice : choices) {
+                const bool selected = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(choice.toggle));
+                if (selected == enabling && selected != choice.enabled)
+                    jobs.push_back({"python3", installer, "--game", game.string(),
+                        enabling ? "--install" : "--disable", choice.id});
+            }
         }
         if (!jobs.empty()) run_jobs(app, std::move(jobs), "Selected HD components applied.");
     } else if (response >= deleteResponse &&
@@ -576,6 +610,14 @@ void configure_presentation(Launcher& app) {
     if (limit > 0) configuration += "dxvk.maxFrameRate = " + std::to_string(limit) + ";";
     if (!configuration.empty()) setenv("DXVK_CONFIG", configuration.c_str(), 1);
 }
+bool write_postprocessing_config(const std::string& path, const std::string& text) {
+    GError* error = nullptr;
+    if (g_file_set_contents(path.c_str(), text.c_str(), text.size(), &error))
+        return true;
+    std::fprintf(stderr, "freelancer: %s\n", error->message);
+    g_clear_error(&error);
+    return false;
+}
 bool configure_postprocessing(Launcher& app) {
     const auto choice = app.get("postprocessing", "off");
     if (choice == "off") return true;
@@ -586,20 +628,37 @@ bool configure_postprocessing(Launcher& app) {
         return false;
     }
     std::string configuration;
-    if (choice == "hd") {
+    const auto settings = std::filesystem::path(app.configPath).parent_path();
+    if (choice == "hd" || choice == "hd-bloom") {
         configuration = (shader_root() / "vkBasalt.conf").string();
         if (!std::filesystem::is_regular_file(configuration)) {
             std::fputs("freelancer: open the launcher to install the HD shader preset\n", stderr);
             return false;
         }
-    } else if (choice == "cas") {
-        configuration = (std::filesystem::path(app.configPath).parent_path() / "launcher-vkbasalt.conf").string();
-        GError* error = nullptr;
-        if (!g_file_set_contents(configuration.c_str(), "effects = cas\ncasSharpness = 0.8\n", -1, &error)) {
-            std::fprintf(stderr, "freelancer: %s\n", error->message);
-            g_clear_error(&error);
-            return false;
+        if (choice == "hd") {
+            gchar* text = nullptr;
+            GError* error = nullptr;
+            if (!g_file_get_contents(configuration.c_str(), &text, nullptr, &error)) {
+                std::fprintf(stderr, "freelancer: %s\n", error->message);
+                g_clear_error(&error);
+                return false;
+            }
+            std::string preset(text);
+            g_free(text);
+            // The cached preset starts with the installer-generated effects list.
+            // MagicBloom runs after HUD composition and brightens its text too.
+            const std::string bloom = "MagicBloom:";
+            const auto position = preset.find(bloom);
+            if (position != std::string::npos && position < preset.find('\n'))
+                preset.erase(position, bloom.size());
+            configuration = (settings / "launcher-vkbasalt-hd.conf").string();
+            if (!write_postprocessing_config(configuration, preset))
+                return false;
         }
+    } else if (choice == "cas") {
+        configuration = (settings / "launcher-vkbasalt.conf").string();
+        if (!write_postprocessing_config(configuration, "effects = cas\ncasSharpness = 0.8\n"))
+            return false;
     } else return true;
     const char* oldPath = std::getenv("VK_ADD_LAYER_PATH");
     const std::string layerPath = layers.string() + (oldPath && *oldPath ? std::string(":") + oldPath : "");
@@ -647,7 +706,8 @@ void start(GtkButton*, gpointer opaque) {
     if (app.postprocessing) {
         const gchar* post = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.postprocessing));
         app.set("postprocessing", post ? post : "off");
-        if (app.get("postprocessing", "off") == "hd" &&
+        const auto postprocessing = app.get("postprocessing", "off");
+        if ((postprocessing == "hd" || postprocessing == "hd-bloom") &&
             !std::filesystem::is_regular_file(shader_root() / "vkBasalt.conf")) {
             const auto installer = std::filesystem::path(app.executable).parent_path().parent_path() /
                 "tools/install_hd_shaders.py";
@@ -901,10 +961,11 @@ int main(int argc, char** argv) {
         app.postprocessing = gtk_combo_box_text_new();
         gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "off", "Off");
         gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "cas", "CAS sharpening");
-        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "hd", "HD shader preset (download)");
+        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "hd", "HD shader preset without bloom");
+        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "hd-bloom", "HD shader preset with bloom");
         if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.postprocessing), app.get("postprocessing", "off").c_str()))
             gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.postprocessing), "off");
-        gtk_widget_set_tooltip_text(app.postprocessing, "HD preset: six effects from Freelancer HD Edition; downloaded into your graphics cache.");
+        gtk_widget_set_tooltip_text(app.postprocessing, "HD effects are downloaded on first use. Bloom can brighten interface text.");
         row(box, "Postprocessing", app.postprocessing);
     }
 

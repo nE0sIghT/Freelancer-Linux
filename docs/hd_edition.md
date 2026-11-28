@@ -13,7 +13,7 @@ native engine source.
 | Anisotropic filtering | Launcher AF selector; device limits are respected across material changes and display resets. |
 | Presentation | Launcher VSync and FPS-limit controls; explicit DXVK configuration takes precedence. |
 | Draw distance | **Draw distance…** in the launcher controls small objects and particle or beam detail independently. |
-| Postprocessing | Off, CAS sharpening or an adapted HD Edition shader preset through vkBasalt. |
+| Postprocessing | Off, CAS sharpening, or an adapted HD Edition shader preset with optional bloom. |
 | Widescreen | Aspect-aware cameras/HUD and live resolution changes. Individual scene assets can have their own aspect-ratio limits. |
 | HD assets | Optional interiors, character models, icons/HUD backgrounds, draw-distance data, music, movies and English text revision. |
 | Screenshots | Native PNG output through the Linux renderer. |
@@ -37,6 +37,11 @@ These controls are inspired by `lod_scale` and `pbubble_scale` in
 See the BSD license in `third_party/flplusplus`.
 
 ## Native postprocessing runtime
+
+**HD shader preset without bloom** keeps the core HD processing and omits
+MagicBloom, which also glows around briefing and loading text. An existing HD
+selection uses this version. Select **HD shader preset with bloom** to use the
+full preset.
 
 The i686 AppImage bundles the Vulkan layer
 [vkBasalt at 4f97f09ffe91900e6ca136cc26cf7966f8f6970d](https://github.com/DadSchoorse/vkBasalt/tree/4f97f09ffe91900e6ca136cc26cf7966f8f6970d).
@@ -89,12 +94,14 @@ only root native `.flres` resources, preserving other languages and non-text
 entries. Movies retain localized intro audio through native remuxing and keep
 the New Disc publisher bumper.
 
-**HD Base Interiors and Planetscapes** includes sky and landscape textures
-seen from bases and planet surfaces. The full HD Edition also has separate
-upscaled starfields and planet textures for spaceflight. The current launcher
-catalog leaves those spaceflight assets at the installation's existing quality.
-See the [standalone planetscape pack](https://github.com/FLHDE/freelancer-hd-base-interiors-and-planetscapes)
-and the [HD Edition visual changes](https://github.com/FLHDE/freelancer-hd-edition/releases/tag/0.7).
+**HD Edition 0.7.1 graphics** downloads the pinned upstream archive and
+installs its texture, model, material and effect files. This includes
+starfields, planets, nebulae, bases, ships, cockpits, characters and interface
+textures. The launcher saves the standalone base, character and icon packs
+as disabled copies before switching to the full graphics set. The new option
+uses graphics files under DATA. Windows programs, plugins, rule and mission
+configuration, music and movies stay outside this option. See the
+[HD Edition 0.7.1 release and credits](https://github.com/FLHDE/freelancer-hd-edition/releases/tag/0.7.1).
 
 Uncheck a component to restore the original files and keep the disabled
 component on disk. Checking it again uses the saved files if the game data
