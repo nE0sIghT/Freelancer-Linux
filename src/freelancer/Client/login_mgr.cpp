@@ -1,4 +1,3 @@
-#include "portable_utf16.h"
 // Freelancer Decomp: a reimplementation of the Freelancer (2003) game client and engine,
 // faithful to the behaviour of the original game.
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
@@ -16,14 +15,17 @@
 #include "globals.h"       // g_client.packed_version (DAT_0067ecb8)
 #include "perf_options.h"  // GetPerfOptionSlot (FUN_005b3510)
 #include "player_spawn.h"  // DAT_00673344
+#include "portable_utf16.h"
 #include "server_filter.h" // ServerFilter::Match (GetFilteredServers)
 #include "reg_key_stack.h" // FRegKeyStack (login history)
 #include "vc6_sort.h"      // Vc6Sort::Sort (GetFilteredServers' inlined VC6 std::sort)
 
 #include <algorithm>
+#include <array>
+#include <cstdio>
+#include <string_view>
 #include <malloc.h>        // _alloca (ReadRegHexString)
 #include <mmsystem.h>      // timeGetTime
-#include <stdio.h>
 #include <time.h>          // time (SaveLogin)
 #include <stdlib.h>        // atoi, _wtoi, wcstombs (Read)
 #include <string.h>
@@ -563,17 +565,21 @@ void CLoginMgr::OnAddHost(_DPNMSG_ENUM_HOSTS_RESPONSE* Response)
     }
     Info.Name = Desc->pwszSessionName;                                 // 005ace61..005acea3
 
-    // 005acea9..005acedc: [ESP+0x14c], 0x800 bytes; data type 1 (DPNA_DATATYPE_STRING) in and
-    // out through the same dword for both lookups. The HRESULTs are not read.
-    wchar_t HostName[0x400];
+    // The local address object reports the hostname in native wchar_t units.
+    wchar_t HostName[0x400]{};
     DWORD Size = sizeof(HostName);
     DWORD DataType = DPNA_DATATYPE_STRING;
-    Response->pAddressSender->GetComponentByName(L"hostname", HostName, &Size, &DataType);
+    if (FAILED(Response->pAddressSender->GetComponentByName(L"hostname", HostName, &Size, &DataType)) ||
+        DataType != DPNA_DATATYPE_STRING || Size < sizeof(wchar_t) || Size > sizeof(HostName) ||
+        Size % sizeof(wchar_t) != 0 || HostName[Size / sizeof(wchar_t) - 1] != L'\0')
+        return;
     Info.Address = HostName;                                           // 005acedf..005acf24
 
     // 005acf2a..005acf5d: [ESP+0xcc], 0x80 bytes up to the host-name buffer.
     char AddressText[0x80];
-    sprintf(AddressText, "%S", Info.Address.c_str());
+    const int AddressLength = std::snprintf(AddressText, sizeof(AddressText), "%ls", HostName);
+    if (AddressLength < 0 || static_cast<std::size_t>(AddressLength) >= sizeof(AddressText))
+        return;
     Info.IpAddress = static_cast<int>(ntohl(inet_addr(AddressText))); // 005acf78
 
     DWORD PortValue = 0;                                               // 005acf84
@@ -584,53 +590,33 @@ void CLoginMgr::OnAddHost(_DPNMSG_ENUM_HOSTS_RESPONSE* Response)
     // 005acfa7..005acfb1: DPNSESSION_REQUIREPASSWORD (0x80).
     Info.bPassword = static_cast<unsigned char>((Desc->dwFlags >> 7) & 1);
 
-    char* Data = static_cast<char*>(Response->pvResponseData);         // 005acfa0
-    if (Data != nullptr)                                               // 005acfb8
+    if (Response->pvResponseData != nullptr)
     {
-        char* Colon = strchr(Data, ':');                               // 005acfc7
-        if (Colon == nullptr)
+        std::string_view ReadBytes(static_cast<const char*>(Response->pvResponseData),
+                                   Response->dwResponseDataSize);
+        // Five ASCII fields are followed by a NUL-terminated UTF-16LE description.
+        std::array<std::string, 5> Fields;
+        for (auto& Field : Fields)
         {
-            return;                                                    // LAB_005ad212
+            const auto Colon = ReadBytes.find(':');
+            if (Colon == std::string_view::npos ||
+                ReadBytes.substr(0, Colon).find('\0') != std::string_view::npos)
+                return;
+            Field = ReadBytes.substr(0, Colon);
+            ReadBytes.remove_prefix(Colon + 1);
         }
-        *Colon = '\0';                                                 // 005acfdd
-        Info.Field_0x96 = static_cast<unsigned char>(MsvcrtAtoi(Data) != 0); // 005acfdf..005acfec
-
-        char* Field = Colon + 1;                                       // 005acfe3
-        Colon = strchr(Field, ':');
-        if (Colon == nullptr)
-        {
+        if (ReadBytes.size() % 2 != 0)
             return;
-        }
-        *Colon = '\0';
-        Info.Field_0x95 = static_cast<unsigned char>(MsvcrtAtoi(Field) != 0); // 005ad00d..005ad014
-
-        Field = Colon + 1;                                             // 005ad01b
-        Colon = strchr(Field, ':');
-        if (Colon == nullptr)
-        {
+        const auto Description = PortableUtf16::ReadLE(ReadBytes.data(), ReadBytes.size() / 2);
+        const auto Terminator = Description.find(u'\0');
+        if (Terminator == std::u16string::npos)
             return;
-        }
-        *Colon = '\0';
-        Info.Version = static_cast<unsigned int>(MsvcrtAtoi(Field));         // 005ad03b..005ad041
-
-        Field = Colon + 1;                                             // 005ad03d
-        Colon = strchr(Field, ':');
-        if (Colon == nullptr)
-        {
-            return;
-        }
-        *Colon = '\0';
-        Info.Id = static_cast<unsigned int>(MsvcrtAtoi(Field));              // 005ad062..005ad068
-
-        Field = Colon + 1;                                             // 005ad064
-        Colon = strchr(Field, ':');                                    // 005ad06f
-        if (Colon == nullptr)
-        {
-            return;                                                    // 005ad07a -> LAB_005ad214
-        }
-        *Colon = '\0';                                                 // 005ad085
-        Info.Field_0x64 = Field;                                       // 005ad080..005ad0c8
-        Info.Field_0x54 = reinterpret_cast<wchar_t const*>(Colon + 1); // 005ad0ce..005ad103
+        Info.Field_0x96 = MsvcrtAtoi(Fields[0].c_str()) != 0;
+        Info.Field_0x95 = MsvcrtAtoi(Fields[1].c_str()) != 0;
+        Info.Version = static_cast<unsigned int>(MsvcrtAtoi(Fields[2].c_str()));
+        Info.Id = static_cast<unsigned int>(MsvcrtAtoi(Fields[3].c_str()));
+        Info.Field_0x64 = Fields[4];
+        Info.Field_0x54 = PortableUtf16::Decode(std::u16string_view(Description).substr(0, Terminator));
     }
 
     if (Info.Id == 0xffffffffu)                                        // 005ad109..005ad115

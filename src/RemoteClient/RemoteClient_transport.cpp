@@ -13,6 +13,7 @@
 #include "rpc_packet_codec.h"
 #include "rpc_server_channel_codec.h"
 #include "msvcrt_compat.h"
+#include "portable_utf16.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -193,13 +194,21 @@ void SetRemoteClientResponseData(bool bAllowPvp, bool bAllowNewPlayers,
     int ServerVersion, const wchar_t* Description, unsigned int ServerId,
     const char* ServerSignature)
 {
+    if (!Client.Host || !Description || !ServerSignature)
+        return;
     char Buffer[0x400];
-    sprintf(Buffer, "%d:%d:%d:%d:%s:", static_cast<unsigned int>(bAllowPvp),
-        static_cast<unsigned int>(bAllowNewPlayers), ServerVersion, ServerId, ServerSignature);
-    unsigned int PrefixLength = static_cast<unsigned int>(strlen(Buffer));
-    wcscpy(reinterpret_cast<wchar_t*>(Buffer + PrefixLength), Description);
-    unsigned int DescriptionLength = static_cast<unsigned int>(wcslen(Description));
-    Client.Host->SetEnumResponse(Buffer, PrefixLength + DescriptionLength * 2 + 2);
+    const int PrefixLength = std::snprintf(Buffer, sizeof(Buffer), "%d:%d:%d:%d:%s:",
+        static_cast<int>(bAllowPvp), static_cast<int>(bAllowNewPlayers), ServerVersion,
+        static_cast<int>(ServerId), ServerSignature);
+    if (PrefixLength < 0 || static_cast<std::size_t>(PrefixLength) >= sizeof(Buffer))
+        return;
+    auto DescriptionUnits = PortableUtf16::Encode(Description);
+    const std::size_t AvailableUnits = (sizeof(Buffer) - PrefixLength) / 2;
+    if (DescriptionUnits.size() >= AvailableUnits)
+        return;
+    DescriptionUnits.push_back(u'\0');
+    PortableUtf16::WriteLE(Buffer + PrefixLength, DescriptionUnits);
+    Client.Host->SetEnumResponse(Buffer, PrefixLength + DescriptionUnits.size() * 2);
 }
 
 void SetServerLogFunction(FRemoteClientLogFunction Function)
