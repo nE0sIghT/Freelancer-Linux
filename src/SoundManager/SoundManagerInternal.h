@@ -256,7 +256,7 @@ public:
     GENRESULT DACOM_API SetArchetypeSamples(void* A, void* B, void* C) override;
     unsigned long DACOM_API GetArchetypeReady(void* Id) override;
 
-    GENRESULT DACOM_API GetInstanceStatus(int Index, void* Out) override;
+    GENRESULT DACOM_API GetInstanceStatus(int Index, FSoundInstanceStatus* Out) override;
     GENRESULT DACOM_API BindParser() override;
 
     void BindOuter(FSoundAggDesc* Desc);

@@ -39,9 +39,19 @@ struct FSoundPcmSource
 static_assert(offsetof(FSoundPcmSource, ByteCount) == 0x14);
 static_assert(offsetof(FSoundPcmSource, Samples) == 0x18);
 
+struct ISoundSource;
+
+struct FSoundInstanceStatus
+{
+    ISoundSource* PlayKey;
+    unsigned long StatusFlags;
+    unsigned long DsCapsFlags;
+};
+static_assert(sizeof(FSoundInstanceStatus) == 3 * sizeof(void*));
+
 struct ISoundManagerStatus : IDAComponent
 {
-    virtual GENRESULT DACOM_API GetInstanceStatus(int Index, void* Out) = 0; // +0x0C
+    virtual GENRESULT DACOM_API GetInstanceStatus(int Index, FSoundInstanceStatus* Out) = 0; // +0x0C
 };
 
 struct ISoundArchetype : IDAComponent

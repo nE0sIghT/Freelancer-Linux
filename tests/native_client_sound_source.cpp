@@ -298,7 +298,7 @@ static void require_public_archetype_identity(ISoundManager* sound, int arch_id,
     const GENRESULT rate_result = public_arch->GetFormat(format);
     const unsigned short rate = static_cast<unsigned short>(rate_result);
     std::printf("public archetype %s: GetFormat rate_result=%ld rate_low16=%u fmt=%u/%u/%u/%u frames=%lu duration=%lu ready=%lu\n",
-                label, rate_result, rate, format[0], format[1], format[2], format[3],
+                label, static_cast<long>(rate_result), rate, format[0], format[1], format[2], format[3],
                 public_arch->GetNumFrames(), public_arch->GetDurationMs(), public_arch->IsReady());
     std::fflush(stdout);
     require(format[0] == fixture.channels && format[2] == fixture.sample_rate,
@@ -359,10 +359,11 @@ static void test_client_manager_source(ISoundManager* sound, const std::filesyst
         require(sound->QueryInterface(Iids::SoundManagerStatus, &status_raw) == GR_OK && status_raw != nullptr,
                 "public ISoundManagerStatus is available for the client instance");
         ISoundManagerStatus* status = static_cast<ISoundManagerStatus*>(status_raw);
-        unsigned long status_words[3]{};
-        require(status->GetInstanceStatus(0, status_words) == GR_OK,
+        FSoundInstanceStatus instance_status{};
+        require(status->GetInstanceStatus(0, &instance_status) == GR_OK,
                 "public GetInstanceStatus reads the client source instance");
-        require((status_words[1] & 0x40u) != 0, "DirectSound Play accepted the client source instance");
+        require(instance_status.PlayKey == source, "sound status preserves the client source address");
+        require((instance_status.StatusFlags & 0x40u) != 0, "DirectSound Play accepted the client source instance");
         status->Release();
 
         const std::size_t capture_start = file_size_or_zero(g_disk_output);
@@ -552,6 +553,16 @@ int main(int argc, char** argv)
     require(DALib::Streamer->InitializeDevice(&init_desc) != 0,
             "SoundStreamer worker starts from the manager DirectSound");
     direct->Release();
+
+    void* unavailable = DALib::Streamer->CreateStream("missing-audio-fixture.wav", DALib::Data, 0);
+    require(unavailable == InvalidSoundStreamHandle(), "missing audio returns the invalid stream marker");
+    require(DALib::Streamer->StopStream(unavailable) == 0 &&
+            DALib::Streamer->DestroyStream(unavailable) == 0 &&
+            DALib::Streamer->QueryStatus(unavailable) == 0, "invalid stream is safe to discard");
+    const std::string rooted_wave = (fixtures / "acm_mono.wav").string();
+    void* rooted_stream = DALib::Streamer->CreateStream(rooted_wave.c_str(), nullptr, 0);
+    require(IsValidSoundStreamHandle(rooted_stream), "streamer opens a WAV through an owned filesystem");
+    require(DALib::Streamer->DestroyStream(rooted_stream) == 1, "owned filesystem stream is released");
 
     require(file_size_or_zero(g_disk_output) > 0 || wait_for_growth_without_client_ticks(0, 8, 1500),
             "SDL disk audio output file exists and contains samples");

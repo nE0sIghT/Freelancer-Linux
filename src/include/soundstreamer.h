@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "dacom.h"
 #include "audio/dsound8.h"
 
@@ -22,6 +24,16 @@ struct FStreamerInitDesc
     unsigned long Unused10;    // +0x10
     float Gain;                // +0x14; 0 → 1.0f
 };
+
+inline void* InvalidSoundStreamHandle()
+{
+    return reinterpret_cast<void*>(std::intptr_t{-1});
+}
+
+inline bool IsValidSoundStreamHandle(const void* Handle)
+{
+    return Handle != nullptr && Handle != InvalidSoundStreamHandle();
+}
 
 struct IStreamer2 : IDAComponent
 {

@@ -256,13 +256,6 @@ namespace
     // DAT_006164dc — FUN_0040f130 / FUN_0040f140. Mixer uses GetVelocity (+0x48) for SM slot 16.
     void* G_SoundListenerObject = nullptr;
 
-    // A stream handle of IStreamer2::CreateStream counts only when it is neither 0 nor -1
-    // (the paired `TEST EAX,EAX` / `CMP EAX,-1` of 0x0042a1f0, 0x0042a256, 0x0042a2b1, ...).
-    bool IsStreamHandle(void* Handle)
-    {
-        return Handle != nullptr && Handle != reinterpret_cast<void*>(static_cast<intptr_t>(-1));
-    }
-
     // Sound::StreamedSource (vtable 0x005ca05c), retail sizeof 0x40 (pool DAT_00667a24): a
     // source that plays through IStreamer2 instead of a SoundManager buffer. Against
     // Sound::Source's table it replaces slots 22..27, 29, 32..34, 40, 41 and 42.
@@ -1871,7 +1864,7 @@ namespace
     // slot 1 name (Sound.cpp:0x905). The answer is only whether +0x30 is a handle.
     unsigned char StreamedRestart(FStreamedSource* Source, Archetype::ISound* Arch, int Offset)
     {
-        if (DALib::Streamer != nullptr && IsStreamHandle(Source->StreamHandle))
+        if (DALib::Streamer != nullptr && IsValidSoundStreamHandle(Source->StreamHandle))
         {
             if (SourceStart(Source, Arch, Offset) != 0)
             {
@@ -1885,7 +1878,7 @@ namespace
                 }
             }
         }
-        return IsStreamHandle(Source->StreamHandle) ? 1u : 0u;
+        return IsValidSoundStreamHandle(Source->StreamHandle) ? 1u : 0u;
     }
 
     // LAB_0042a1d0 -- slot 22 (RET 8): slot 23 (vt+0x5c, open the stream) with Arch, then
@@ -1895,7 +1888,7 @@ namespace
         Archetype::ISound* const SoundArch = static_cast<Archetype::ISound*>(ArchArg);
         AltStart(SoundArch);
         StreamedRestart(this, SoundArch, Extra);
-        return IsStreamHandle(StreamHandle) ? 1u : 0u;
+        return IsValidSoundStreamHandle(StreamHandle) ? 1u : 0u;
     }
 
     // LAB_0042a210 -- slot 23 (RET 4), open the stream. No DALib::Streamer: true. Otherwise
@@ -1910,7 +1903,7 @@ namespace
         unsigned long const Mode = IsLooping() != 0 ? 2u : 0u;
         char const* const Name = SoundArch->GetFileName();
         StreamHandle = DALib::Streamer->CreateStream(Name, DALib::Data, Mode);
-        if (!IsStreamHandle(StreamHandle))
+        if (!IsValidSoundStreamHandle(StreamHandle))
         {
             FDUMP(0x100002, "%s(%d) : *** WARNING: Failed to start streamer sound %s", kSoundCpp,
                   0x8e5, SoundArch->GetFileName());
@@ -1919,17 +1912,15 @@ namespace
         return 1;
     }
 
-    // FUN_0042a0c0 -- slot 24 (bare RET). A non-zero +0x30 (only 0 is tested) is stopped and
-    // destroyed (IStreamer2 slots 6 and 5, no test of DALib::Streamer) and cleared; +0x34 = 0,
-    // +0x38 = -1.0f; then, when slot 5 says playing, the common stop body.
+    // Slot 24 stops and releases the stream, clears the fade, then unlinks an active source.
     void __thiscall FStreamedSource::Stop()
     {
-        if (StreamHandle != nullptr)
+        if (DALib::Streamer != nullptr && IsValidSoundStreamHandle(StreamHandle))
         {
             DALib::Streamer->StopStream(StreamHandle);
             DALib::Streamer->DestroyStream(StreamHandle);
-            StreamHandle = nullptr;
         }
+        StreamHandle = nullptr;
         FadeTargetDb = 0.f;
         FadeTime = -1.f;
         if (IsActive() == 0)
@@ -1953,7 +1944,7 @@ namespace
             return;
         if (DALib::Streamer == nullptr)
             return;
-        if (!IsStreamHandle(StreamHandle))
+        if (!IsValidSoundStreamHandle(StreamHandle))
             return;
         Field08 = 1;
         DALib::Streamer->StopStream(StreamHandle);
@@ -1966,7 +1957,7 @@ namespace
             return;
         if (DALib::Streamer == nullptr)
             return;
-        if (!IsStreamHandle(StreamHandle))
+        if (!IsValidSoundStreamHandle(StreamHandle))
             return;
         DALib::Streamer->StartStream(StreamHandle);
         Field08 = 0;
@@ -1977,7 +1968,7 @@ namespace
     // the base FUN_00429840 (JMP).
     unsigned char __thiscall FStreamedSource::IsFinished()
     {
-        if (!IsStreamHandle(StreamHandle))
+        if (!IsValidSoundStreamHandle(StreamHandle))
             return 1;
         if (Slot40() != 0)
             return 1;

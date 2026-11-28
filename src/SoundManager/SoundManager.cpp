@@ -3988,7 +3988,7 @@ unsigned long DACOM_API FSoundManager::GetArchetypeReady(void* Id)
     return Ready;
 }
 
-GENRESULT DACOM_API FSoundManager::GetInstanceStatus(int Index, void* Out)
+GENRESULT DACOM_API FSoundManager::GetInstanceStatus(int Index, FSoundInstanceStatus* Out)
 {
     // LAB_06ee3620 RET 0xC: Index in [0, DAT_06eeaf08); walk sentinel→Next Index times;
     // Out+0=node+8, Out+4=node+0x24, Out+8=node+0x28. No Out-null check.
@@ -4001,10 +4001,7 @@ GENRESULT DACOM_API FSoundManager::GetInstanceStatus(int Index, void* Out)
         --Remain;
         Node = Node->Next;
     }
-    unsigned long* Dwords = static_cast<unsigned long*>(Out);
-    Dwords[0] = reinterpret_cast<unsigned long>(Node->PlayKey);
-    Dwords[1] = Node->StatusFlags;
-    Dwords[2] = Node->DsCapsFlags;
+    *Out = {Node->PlayKey, Node->StatusFlags, Node->DsCapsFlags};
     return GR_OK;
 }
 

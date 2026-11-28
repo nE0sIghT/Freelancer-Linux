@@ -216,10 +216,10 @@ namespace
     }
 
     // 06ef311c..3127: FileSystem slot 0x70 (GetFileAttributes-like) on the path, no checks.
-    unsigned long FileSystemAttributes(IDAComponent* FileSystem, const char* Path)
+    DWORD FileSystemAttributes(IDAComponent* FileSystem, const char* Path)
     {
         // +0x70 GetPathAttributes reads the const char* path.
-        return static_cast<unsigned long>(
+        return static_cast<DWORD>(
             static_cast<IFileSystem*>(FileSystem)->GetPathAttributes(Path));
     }
 
@@ -1664,8 +1664,8 @@ void* DACOM_API FSoundStreamer::CreateStream(const char* Path, IDAComponent* Fil
     if (FileSystem == nullptr)
     {
         // 06ef309e..311a: no path -> 0; else create a FileSystem rooted at the path. On
-        // failure the out slot is released if set, return 0. On success the handle gets the
-        // new file system and a NULL name (06ef3118 XOR EDI,EDI).
+        // failure the out slot is released if set, return 0. An empty name tells
+        // OpenNestedWavFile to use the file already opened by the new filesystem.
         if (Path == nullptr)
             return nullptr;
         if (CreateFileSystem(Path, &OwnedFs) != GR_OK)
@@ -1675,15 +1675,17 @@ void* DACOM_API FSoundStreamer::CreateStream(const char* Path, IDAComponent* Fil
             return nullptr;
         }
         FileSystem = OwnedFs;
-        Name = nullptr;
+        Name = "";
     }
     else
     {
         // 06ef311c..3135: attributes -1 or directory bit 0x10 -> -1 (nothing owned yet).
         Name = Path;
-        const unsigned long Attrs = FileSystemAttributes(FileSystem, Path);
-        if (Attrs == static_cast<unsigned long>(-1) || (Attrs & 0x10) != 0)
-            return reinterpret_cast<void*>(static_cast<intptr_t>(-1));
+        if (Path == nullptr)
+            return InvalidSoundStreamHandle();
+        const DWORD Attrs = FileSystemAttributes(FileSystem, Path);
+        if (Attrs == INVALID_FILE_ATTRIBUTES || (Attrs & FILE_ATTRIBUTE_DIRECTORY) != 0)
+            return InvalidSoundStreamHandle();
     }
 
     // 06ef313b..3150: operator new(0x110) + FUN_06ef1200(Name, FileSystem); a null new is
@@ -1726,7 +1728,7 @@ void* DACOM_API FSoundStreamer::CreateStream(const char* Path, IDAComponent* Fil
 GENRESULT DACOM_API FSoundStreamer::DestroyStream(void* Handle)
 {
     FStreamingSound* Stream = static_cast<FStreamingSound*>(Handle);
-    if (Stream == nullptr || WorkerThread == nullptr)
+    if (!IsValidSoundStreamHandle(Handle) || WorkerThread == nullptr)
         return static_cast<GENRESULT>(0);
     // LAB_06ef3290: vtbl+0x18 StopStream, then under the lock the handle is torn down and freed
     // only where it is found - first match in the active vector, then first match in the pending
@@ -1767,7 +1769,7 @@ GENRESULT DACOM_API FSoundStreamer::DestroyStream(void* Handle)
 GENRESULT DACOM_API FSoundStreamer::StopStream(void* Handle)
 {
     FStreamingSound* Stream = static_cast<FStreamingSound*>(Handle);
-    if (Stream == nullptr || WorkerThread == nullptr)
+    if (!IsValidSoundStreamHandle(Handle) || WorkerThread == nullptr)
         return static_cast<GENRESULT>(0);
     StopHandle(Stream);
     return static_cast<GENRESULT>(1);
@@ -1776,7 +1778,7 @@ GENRESULT DACOM_API FSoundStreamer::StopStream(void* Handle)
 GENRESULT DACOM_API FSoundStreamer::StartStream(void* Handle)
 {
     FStreamingSound* Stream = static_cast<FStreamingSound*>(Handle);
-    if (Stream == nullptr || WorkerThread == nullptr)
+    if (!IsValidSoundStreamHandle(Handle) || WorkerThread == nullptr)
         return static_cast<GENRESULT>(0);
     StartHandle(Stream);
     EnterCriticalSection(&Lock);
@@ -1788,7 +1790,7 @@ GENRESULT DACOM_API FSoundStreamer::StartStream(void* Handle)
 GENRESULT DACOM_API FSoundStreamer::SetVolume(void* Handle, long Volume)
 {
     FStreamingSound* Stream = static_cast<FStreamingSound*>(Handle);
-    if (Stream == nullptr || WorkerThread == nullptr)
+    if (!IsValidSoundStreamHandle(Handle) || WorkerThread == nullptr)
         return static_cast<GENRESULT>(0);
     Stream->Volume = Volume;
     if (Stream->Buffer != nullptr)
@@ -1799,7 +1801,7 @@ GENRESULT DACOM_API FSoundStreamer::SetVolume(void* Handle, long Volume)
 GENRESULT DACOM_API FSoundStreamer::GetVolume(void* Handle, long* Out)
 {
     FStreamingSound* Stream = static_cast<FStreamingSound*>(Handle);
-    if (Stream == nullptr || WorkerThread == nullptr)
+    if (!IsValidSoundStreamHandle(Handle) || WorkerThread == nullptr)
         return static_cast<GENRESULT>(0);
     *Out = QueryBufferVolume(Stream);
     return static_cast<GENRESULT>(1);
@@ -1808,7 +1810,7 @@ GENRESULT DACOM_API FSoundStreamer::GetVolume(void* Handle, long* Out)
 unsigned long DACOM_API FSoundStreamer::QueryStatus(void* Handle)
 {
     FStreamingSound* Stream = static_cast<FStreamingSound*>(Handle);
-    if (Stream == nullptr || WorkerThread == nullptr)
+    if (!IsValidSoundStreamHandle(Handle) || WorkerThread == nullptr)
         return 0;
     switch (Stream->State - 1)
     {
@@ -1842,7 +1844,7 @@ unsigned long DACOM_API FSoundStreamer::GetReserved5C()
 GENRESULT DACOM_API FSoundStreamer::SetPan(void* Handle, long Pan)
 {
     FStreamingSound* Stream = static_cast<FStreamingSound*>(Handle);
-    if (Stream == nullptr || WorkerThread == nullptr)
+    if (!IsValidSoundStreamHandle(Handle) || WorkerThread == nullptr)
         return static_cast<GENRESULT>(0);
     Stream->Pan = Pan;
     if (Stream->Buffer != nullptr)
@@ -1853,7 +1855,7 @@ GENRESULT DACOM_API FSoundStreamer::SetPan(void* Handle, long Pan)
 GENRESULT DACOM_API FSoundStreamer::GetPan(void* Handle, long* Out)
 {
     FStreamingSound* Stream = static_cast<FStreamingSound*>(Handle);
-    if (Stream == nullptr || WorkerThread == nullptr)
+    if (!IsValidSoundStreamHandle(Handle) || WorkerThread == nullptr)
         return static_cast<GENRESULT>(0);
     *Out = QueryBufferPan(Stream);
     return static_cast<GENRESULT>(1);
