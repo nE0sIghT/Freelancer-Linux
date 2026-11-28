@@ -426,14 +426,18 @@ void CClientImpl::SendServerGFCompleteNewsBroadcastList(unsigned int ClientId, u
 }
 
 // RC 06b3f970 (thiscall on the CREATESHIP packet, RET 4): a null name changes nothing;
-// otherwise +0xd8 = wcslen, +0xdc = operator new(2 * length + 2) (untested), wcscpy.
+// otherwise a native copy is stored with its length excluding the terminator.
 static void RpcServerCreateShipSetDisplayName(FRpcServerCreateShipPacket* Packet,
     const wchar_t* Name) {
     if (Name == nullptr) return;
-    Packet->DisplayNameLength = static_cast<int>(std::wcslen(Name));
-    Packet->DisplayName = static_cast<wchar_t*>(::operator new(
-        static_cast<unsigned int>(Packet->DisplayNameLength) * 2u + 2u, std::nothrow));
-    std::wcscpy(Packet->DisplayName, Name);
+    const auto Length = std::wcslen(Name);
+    const auto Bytes = (Length + 1) * sizeof(wchar_t);
+    auto* Copy = static_cast<wchar_t*>(::operator new(Bytes, std::nothrow));
+    if (Copy == nullptr) return;
+    std::memcpy(Copy, Name, Bytes);
+    ::operator delete(Packet->DisplayName);
+    Packet->DisplayName = Copy;
+    Packet->DisplayNameLength = static_cast<int>(Length);
 }
 
 // RC 06b34ed0, IClient +0xbc, RET 8: CREATESHIP; Info is the CShipCreateInfo.

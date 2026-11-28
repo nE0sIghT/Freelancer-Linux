@@ -842,7 +842,7 @@ public:
     unsigned int NameBSize;              // +0xd0 flattened FmtStr (name 2)
     unsigned char* NameB;                // +0xd4
     int DisplayNameLength;               // +0xd8 wide characters, without the terminator
-    wchar_t* DisplayName;                // +0xdc operator new(2 * length + 2)
+    wchar_t* DisplayName;                // +0xdc owned native string
     unsigned int Affiliation;            // +0xe0 Vibe::GetAffiliation
     float Attitude;                      // +0xe4 Vibe::AttitudeTowards, 127-scale byte
     unsigned char bMarkedBy;             // +0xe8 <- bMarkedBy (+0xa8)
@@ -1802,9 +1802,7 @@ public:
     static int Factory(FPacketBase** OutPacket) {
         return RpcWirePacketFactory<FRpcServerSetReputationPacket>(OutPacket);
     }
-    // RC 06b3f670 (thiscall, RET 8): when Source is non-null and Length > 0, DisplayName =
-    // operator new((Length + 1) * 4) with no null test, (Length + 1) * 2 bytes copied,
-    // DisplayNameLength = Length + 1. A previous block is not released.
+    // RC 06b3f670: replace the owned display name and store its native size including NUL.
     void SetDisplayName(const wchar_t* Source, unsigned int Length);
     FRpcServerFlatTextBlock NameA;  // +0x20 flattened argument +0x18 FmtStr
     FRpcServerFlatTextBlock NameB;  // +0x28 flattened argument +0x30 FmtStr

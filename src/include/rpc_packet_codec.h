@@ -8,6 +8,7 @@
 
 #include "rpc_packet.h"
 #include "portable_float_load.h"
+#include "portable_utf16.h"
 #include "rpc_equipment_codec.h" // One shared owning equipment handle and packet base.
 #include "common_archetype.h" // Canonical CollisionGroupDesc.
 #include "common_ini.h" // Vector; packet fields use native C++ containers.
@@ -168,6 +169,20 @@ public:
         return true;
     }
 
+    bool PutUtf16(std::u16string_view Units) {
+        if (!ReserveUtf16(Units.size(), 0x16u)) return false;
+        PortableUtf16::WriteLE(reinterpret_cast<void*>(Packet.MarshalPtr), Units);
+        Packet.MarshalPtr += Units.size() * 2;
+        return true;
+    }
+
+    bool GetUtf16(unsigned int Count, std::u16string& Units) {
+        if (!ReserveUtf16(Count, 0x17u)) return false;
+        Units = PortableUtf16::ReadLE(reinterpret_cast<const void*>(Packet.MarshalPtr), Count);
+        Packet.MarshalPtr += static_cast<std::size_t>(Count) * 2;
+        return true;
+    }
+
     // Some FIREWEAPON x87 branches commit the moving pointer only after FSTP;
     // others commit before it. Keep that ordering on an unmasked FP exception.
     bool GetBeforePointerCommit(void* Value, unsigned int Width) {
@@ -195,6 +210,16 @@ public:
     }
 
 private:
+    bool ReserveUtf16(std::size_t Count, unsigned int Error) {
+        if (Packet.MarshalError != 0) return false;
+        if (Packet.MarshalCursor > Packet.MarshalLimit ||
+            Count > (Packet.MarshalLimit - Packet.MarshalCursor) / 2u) {
+            Packet.MarshalError = Error;
+            return false;
+        }
+        return Advance(static_cast<unsigned int>(Count * 2u), Error);
+    }
+
     bool Advance(unsigned int Width, unsigned int Error) {
         Packet.MarshalCursor += Width;
         if (Packet.MarshalCursor > Packet.MarshalLimit) Packet.MarshalError = Error;
@@ -301,14 +326,13 @@ public:
         unsigned int* OutLength) override;
     unsigned int Decode(const unsigned char* Buffer, unsigned int Size,
         unsigned int* OutLength) override;
-    void CopyDescription(const wchar_t* Source, unsigned int Count);
+    bool CopyDescription(const wchar_t* Source, unsigned int Count);
     static int Factory(FPacketBase** OutPacket) {
         return RpcWirePacketFactory<FRpcSaveGamePacket>(OutPacket);
     }
     CHARACTER_ID CharacterId;
-    // Retail deliberately leaves both primitive fields uninitialized.
-    wchar_t* Description;
-    unsigned int DescriptionCount;
+    wchar_t* Description = nullptr;
+    unsigned int DescriptionCount = 0; // Native wchar_t elements, including the terminator.
 };
 
 class FRpcTradeResponsePacket : public FPacketBase {
@@ -773,7 +797,7 @@ public:
     Vector Field_0x20;
     Quaternion Field_0x2c;
     unsigned int Field_0x3c;
-    wchar_t* WideData;
+    char16_t* WideData; // Debug-only wire units.
     unsigned int WideCount;
     unsigned char* DataA;
     unsigned int DataSizeA;

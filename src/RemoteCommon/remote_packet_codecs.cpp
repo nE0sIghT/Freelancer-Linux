@@ -37,20 +37,23 @@ void FPacketSerializer::DumpStats(const char* Name) const {
 }
 
 FRpcSaveGamePacket::FRpcSaveGamePacket() : FPacketBase(0x3001eu) {
-    // Native writes only CharacterId.Buffer[0]; canonical CHARACTER_ID also
-    // initializes its unused tail. Description and Count stay uninitialized.
+    // CHARACTER_ID initializes its unused tail.
 }
 
 FRpcSaveGamePacket::~FRpcSaveGamePacket() {
     if (Description != nullptr) ::operator delete(Description);
 }
 
-void FRpcSaveGamePacket::CopyDescription(const wchar_t* Source, unsigned int Count) {
-    if (Count == 0 || Source == nullptr) return;
-    const unsigned int ByteCount = Count * 2u;
-    Description = static_cast<wchar_t*>(::operator new(ByteCount, std::nothrow));
-    if (ByteCount != 0) std::memcpy(Description, Source, ByteCount);
+bool FRpcSaveGamePacket::CopyDescription(const wchar_t* Source, unsigned int Count) {
+    if (Count == 0 || Source == nullptr) return false;
+    const auto Bytes = static_cast<std::size_t>(Count) * sizeof(wchar_t);
+    auto* Copy = static_cast<wchar_t*>(::operator new(Bytes, std::nothrow));
+    if (Copy == nullptr) return false;
+    std::memcpy(Copy, Source, Bytes);
+    ::operator delete(Description);
+    Description = Copy;
     DescriptionCount = Count;
+    return true;
 }
 
 unsigned int FRpcSaveGamePacket::Encode(unsigned char** BufferHolder,
@@ -58,13 +61,10 @@ unsigned int FRpcSaveGamePacket::Encode(unsigned char** BufferHolder,
     // RC06b55690 / RS06be3920.
     FRpcWireStream Stream(*this, BufferHolder, Capacity);
     Stream.PutHeader();
-    if (!Stream.Put(&DescriptionCount, 4u)) return 0x16u;
-    if (DescriptionCount != 0) {
-        const unsigned int ByteCount = DescriptionCount * 2u;
-        if (!Stream.Reserve(ByteCount, 0x16u)) return 0x16u;
-        // RC06b55748..06b55772: cached destination, REP copy, Ptr=cached+bytes.
-        Stream.PutReserved(Description, ByteCount);
-    }
+    const auto Units = Description != nullptr
+        ? PortableUtf16::Encode({Description, DescriptionCount}) : std::u16string{};
+    const auto Count = static_cast<unsigned int>(Units.size());
+    if (!Stream.Put(&Count, 4u) || !Stream.PutUtf16(Units)) return 0x16u;
     return Stream.FinishEncodeSuccess(OutLength);
 }
 
@@ -73,21 +73,16 @@ unsigned int FRpcSaveGamePacket::Decode(const unsigned char* Buffer,
     FRpcWireStream Stream(*this, const_cast<unsigned char*>(Buffer), Size);
     unsigned int Count;
     if (!Stream.Get(&Count, 4u)) return MarshalError;
-    DescriptionCount = Count;
-    if (DescriptionCount != 0) {
-        const unsigned int ByteCount = DescriptionCount * 2u;
-#if defined(REMOTECLIENT_EXPORTS)
-        // RC preflights without committing cursor; RS allocates before bounds.
-        if (MarshalCursor + ByteCount > MarshalLimit) {
-            MarshalError = 0x17u;
-            return MarshalError;
-        }
-#endif
-        Description = static_cast<wchar_t*>(::operator new(ByteCount, std::nothrow));
-#if defined(REMOTECLIENT_EXPORTS)
-        if (Description == nullptr) return 5u;
-#endif
-        if (!Stream.Get(Description, ByteCount)) return MarshalError;
+    if (Count != 0) {
+        std::u16string Units;
+        if (!Stream.GetUtf16(Count, Units)) return MarshalError;
+        auto Text = PortableUtf16::Decode(Units);
+        if (Text.back() != L'\0') Text.push_back(L'\0');
+        if (!CopyDescription(Text.data(), static_cast<unsigned int>(Text.size()))) return 5u;
+    } else {
+        ::operator delete(Description);
+        Description = nullptr;
+        DescriptionCount = 0;
     }
     return Stream.Finish(OutLength, false);
 }
@@ -305,13 +300,7 @@ unsigned int FRpcDebugCreateShipPacket::Encode(unsigned char** BufferHolder,
     Stream.PutReserved(QuaternionBits, 16u);
     if (!Stream.Put(&Field_0x3c, 4u)) return 0x16u;
     if (!Stream.Put(&WideCount, 4u)) return 0x16u;
-    if (WideCount != 0) {
-        const unsigned int Width = WideCount * 2u;
-        if (!Stream.Reserve(Width, 0x16u)) return 0x16u;
-        // RC06b5853b..06b58560. Native unsigned multiplication may wrap to zero;
-        // REP then does no access and the pointer commit adds zero.
-        Stream.PutReserved(WideData, Width);
-    }
+    if (WideCount != 0 && !Stream.PutUtf16({WideData, WideCount})) return 0x16u;
     if (!Stream.Put(&DataSizeA, 4u)) return 0x16u;
     if (DataSizeA != 0) {
         // RC06b585a3..06b585ee: reserve, cached REP copy, Ptr=cached+size.
@@ -355,18 +344,14 @@ unsigned int FRpcDebugCreateShipPacket::Decode(const unsigned char* Buffer,
     if (!RpcWireGetThenStore(Stream, Field_0x3c)) return MarshalError;
     if (!RpcWireGetThenStore(Stream, WideCount)) return MarshalError;
     if (WideCount != 0) {
-        const unsigned int Width = WideCount * 2u;
-#if defined(REMOTECLIENT_EXPORTS)
-        // RC has a noncommitting preflight before allocation; RS allocates first.
-        if (MarshalCursor + Width > MarshalLimit) {
-            MarshalError = 0x17u;
-            return MarshalError;
-        }
-#endif
-        WideData = static_cast<wchar_t*>(::operator new(Width, std::nothrow));
-        if (!Stream.Reserve(Width, 0x17u)) return MarshalError;
-        if (Width != 0) std::memcpy(WideData, reinterpret_cast<const void*>(MarshalPtr), Width);
-        Stream.CommitReadPointer(Width);
+        std::u16string Units;
+        if (!Stream.GetUtf16(WideCount, Units)) return MarshalError;
+        const auto Bytes = Units.size() * sizeof(char16_t);
+        auto* Copy = static_cast<char16_t*>(::operator new(Bytes, std::nothrow));
+        if (Copy == nullptr) return 5u;
+        std::memcpy(Copy, Units.data(), Bytes);
+        ::operator delete(WideData);
+        WideData = Copy;
     }
     if (!RpcWireGetThenStore(Stream, DataSizeA)) return MarshalError;
     if (DataSizeA != 0) {

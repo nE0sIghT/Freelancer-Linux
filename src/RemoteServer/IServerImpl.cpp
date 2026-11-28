@@ -743,8 +743,10 @@ void IServerImpl::SaveGame(const CHARACTER_ID& CharId, const wchar_t* Descriptio
         FRpcSaveGamePacket* TypedPacket = static_cast<FRpcSaveGamePacket*>(Packet);
         TypedPacket->CharacterId = CharId;
         const unsigned int DescriptionCount = static_cast<unsigned int>(std::wcslen(Description)) + 1u;
-        TypedPacket->CopyDescription(Description, DescriptionCount);
-        this->PushToServer(Packet->AsRaw());
+        if (TypedPacket->CopyDescription(Description, DescriptionCount))
+            this->PushToServer(Packet->AsRaw());
+        else
+            delete Packet;
     }
 }
 

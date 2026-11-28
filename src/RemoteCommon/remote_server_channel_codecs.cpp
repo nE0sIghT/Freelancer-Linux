@@ -1129,6 +1129,34 @@ unsigned int RpcServerBlobDecode(FPacketBase& Packet, unsigned int& Size,
 // 0x04 CREATESHIP. RS addresses; the RC bodies are instruction-identical except the
 // decoder's #if branch.
 
+// Display names use a signed-byte count on the wire. The packet fields contain
+// native wchar_t strings, with or without their terminator in DisplayNameLength.
+static bool RpcServerPutDisplayName(FRpcWireStream& Stream, const wchar_t* Name, int Count) {
+    const auto Units = Count > 0 ? PortableUtf16::Encode({Name, static_cast<std::size_t>(Count)})
+                                 : std::u16string{};
+    if (Units.size() > 0x7f) return false;
+    const auto Length = static_cast<unsigned char>(Units.size());
+    return Stream.Put(&Length, 1u) && Stream.PutUtf16(Units);
+}
+
+static unsigned int RpcServerGetDisplayName(FRpcWireStream& Stream, FPacketBase& Packet,
+                                            wchar_t*& Name, int& Count) {
+    unsigned char Length;
+    if (!Stream.Get(&Length, 1u)) return Packet.MarshalError;
+    if (Length > 0x7f) return 0x17u;
+    std::u16string Units;
+    if (!Stream.GetUtf16(Length, Units)) return Packet.MarshalError;
+    const auto Text = PortableUtf16::Decode(Units);
+    const auto Bytes = (Text.size() + 1) * sizeof(wchar_t);
+    auto* Copy = static_cast<wchar_t*>(::operator new(Bytes, std::nothrow));
+    if (Copy == nullptr) return 5u;
+    std::memcpy(Copy, Text.c_str(), Bytes);
+    ::operator delete(Name);
+    Name = Copy;
+    Count = static_cast<int>(Text.size());
+    return 0;
+}
+
 // RS 06be5340 (the block's members are built by FRpcServerCreateObjectFields).
 FRpcServerCreateShipPacket::FRpcServerCreateShipPacket()
     : FPacketBase(0x20004u), bUsingTradelane(0), Throttle(0.0f), OwnerPlayer(0),
@@ -1177,13 +1205,7 @@ unsigned int FRpcServerCreateShipPacket::Encode(unsigned char** BufferHolder,
         if (!Stream.Put(&Owner, 1u)) return 0x16u;                          // 06bf0faf
         if (!Stream.Put(&Field_0xc4, 2u)) return 0x16u;                     // 06bf0fe3
         if (!SinglePlayer()) {                                              // 06bf0feb
-            // 06bf0fff: the low byte of the length, then 2 * length bytes.
-            const unsigned char Length =
-                static_cast<unsigned char>(static_cast<unsigned int>(DisplayNameLength) & 0xffu);
-            if (!Stream.Put(&Length, 1u)) return 0x16u;                     // 06bf102e
-            if (!Stream.PutBlock(DisplayName,
-                    static_cast<unsigned int>(DisplayNameLength) << 1))
-                return 0x16u;                                               // 06bf1069 -> 06bf11b7
+            if (!RpcServerPutDisplayName(Stream, DisplayName, DisplayNameLength)) return 0x16u;
         }
     } else if (!SinglePlayer()) {                                           // 06bf107e
         if (!Stream.Put(&NameASize, 4u)) return 0x16u;                      // 06bf10c3
@@ -1224,24 +1246,9 @@ unsigned int FRpcServerCreateShipPacket::Decode(const unsigned char* Buffer,
         OwnerPlayer = static_cast<unsigned int>(Owner);                      // 06bf1473
         if (!Stream.Get(&Field_0xc4, 2u)) return MarshalError;               // 06bf149b
         if (!SinglePlayer()) {                                               // 06bf14aa
-            unsigned char Length = 0;
-            if (!Stream.Get(&Length, 1u)) return MarshalError;               // 06bf14dc
-            // 06bf14e1 MOVSX: a length byte of 0x80 or more is negative.
-            DisplayNameLength = static_cast<int>(static_cast<signed char>(Length));
-            const unsigned int Bytes = static_cast<unsigned int>(DisplayNameLength) << 1;
-#if defined(REMOTECLIENT_EXPORTS)
-            // RC 06b400fb..06b40129: the run is checked first (not committed); a failed
-            // allocation returns 5.
-            if (MarshalCursor + Bytes > MarshalLimit) MarshalError = 0x17u;
-            if (MarshalError != 0) return MarshalError;
-            DisplayName = static_cast<wchar_t*>(::operator new(Bytes + 2u, std::nothrow));
-            if (DisplayName == nullptr) return 5u;
-#else
-            // 06bf14ef: allocated and stored before the check, no null test.
-            DisplayName = static_cast<wchar_t*>(::operator new(Bytes + 2u, std::nothrow));
-#endif
-            if (!Stream.Get(DisplayName, Bytes)) return MarshalError;        // 06bf1543
-            DisplayName[DisplayNameLength] = L'\0';                          // 06bf1561
+            const auto Result = RpcServerGetDisplayName(Stream, *this, DisplayName,
+                                                        DisplayNameLength);
+            if (Result != 0) return Result;
         }
     } else if (!SinglePlayer()) {                                            // 06bf1607
         // 06bf161e / 06bf162c (RS 06bec240, RC 06b4eb30): both returns discarded.
@@ -2311,10 +2318,14 @@ FRpcServerSetReputationPacket::~FRpcServerSetReputationPacket() {
 // RC 06b3f670.
 void FRpcServerSetReputationPacket::SetDisplayName(const wchar_t* Source, unsigned int Length) {
     if (Source == nullptr || Length == 0) return;
-    const unsigned int Count = Length + 1u;
-    DisplayName = static_cast<wchar_t*>(::operator new(Count * 4u, std::nothrow));
-    std::memcpy(DisplayName, Source, Count * 2u);
-    DisplayNameLength = static_cast<int>(Count);
+    const auto Bytes = (static_cast<std::size_t>(Length) + 1u) * sizeof(wchar_t);
+    auto* Copy = static_cast<wchar_t*>(::operator new(Bytes, std::nothrow));
+    if (Copy == nullptr) return;
+    std::wmemcpy(Copy, Source, Length);
+    Copy[Length] = L'\0';
+    ::operator delete(DisplayName);
+    DisplayName = Copy;
+    DisplayNameLength = static_cast<int>(Length + 1u);
 }
 
 // RC 06b3ee10 / RS 06bdd5e0. Flags is rebuilt on every encode: Affiliation != -1 sets
@@ -2366,11 +2377,7 @@ unsigned int FRpcServerSetReputationPacket::Encode(unsigned char** BufferHolder,
         if (!Stream.Put(&Affiliation, 4u)) return 0x16u;
     }
     if ((static_cast<unsigned char>(MaskDisplayName) & Flags) != 0) {
-        const unsigned char Length = static_cast<unsigned char>(DisplayNameLength);
-        if (!Stream.Put(&Length, 1u)) return 0x16u;
-        if (!Stream.PutBlock(DisplayName, static_cast<unsigned int>(DisplayNameLength) << 1)) {
-            return 0x16u;
-        }
+        if (!RpcServerPutDisplayName(Stream, DisplayName, DisplayNameLength)) return 0x16u;
     }
     if ((static_cast<unsigned char>(MaskNames) & Flags) != 0) {
         if (!Stream.Put(&NameA.Size, 4u)) return 0x16u;
@@ -2399,9 +2406,7 @@ unsigned int FRpcServerSetReputationPacket::Encode(unsigned char** BufferHolder,
 }
 
 // RC 06b3f290 / RS 06bdda60. Affiliation is -1 when its bit is clear. In single player:
-// the display name (signed byte length; RC checks the room before allocating, RS
-// 06bddb7b allocates first; operator new(length * 4 + 4) with no null test, length * 2
-// bytes, a terminator at [length]) or DisplayNameLength = 0, and the two FmtStr blocks,
+// the display name (signed-byte UTF-16 length) or DisplayNameLength = 0, and the two FmtStr blocks,
 // whose results are discarded (06b3f44f / 06b3f45a); then the relations (count byte or
 // word; per relation operator new(8) with no null test, Feeling, GroupId, append). Not
 // in single player: Attitude as an integer copy. The end helper's 0 is stored over
@@ -2418,21 +2423,9 @@ unsigned int FRpcServerSetReputationPacket::Decode(const unsigned char* Buffer,
     }
     if (SinglePlayer()) {
         if ((static_cast<unsigned char>(MaskDisplayName) & Flags) != 0) {
-            signed char Length;
-            if (!Stream.Get(&Length, 1u)) return MarshalError;
-            DisplayNameLength = static_cast<int>(Length);
-#if defined(REMOTECLIENT_EXPORTS)
-            if (MarshalCursor + (static_cast<unsigned int>(DisplayNameLength) << 1) > MarshalLimit) {
-                MarshalError = 0x17u;
-            }
-            if (MarshalError != 0) return MarshalError;
-#endif
-            DisplayName = static_cast<wchar_t*>(::operator new(
-                static_cast<unsigned int>(DisplayNameLength) * 4u + 4u, std::nothrow));
-            if (!Stream.Get(DisplayName, static_cast<unsigned int>(DisplayNameLength) << 1)) {
-                return MarshalError;
-            }
-            DisplayName[DisplayNameLength] = 0;
+            const auto Result = RpcServerGetDisplayName(Stream, *this, DisplayName,
+                                                        DisplayNameLength);
+            if (Result != 0) return Result;
         } else {
             DisplayNameLength = 0;
         }
@@ -3137,23 +3130,18 @@ unsigned int FRpcServerPlayerListPacket::Encode(unsigned char** BufferHolder,
     if (!Stream.Put(&Kind, 4u)) return 0x16u;
     if (!Stream.Put(&PlayerId, 4u)) return 0x16u;
     if (!Stream.Put(&Field_0x2c, 1u)) return 0x16u;
-    unsigned char Count = 0;
+    std::u16string Units;
     if (Name != nullptr) {
-        Count = static_cast<unsigned char>(std::wcslen(Name) + 1u);
+        Units = PortableUtf16::Encode(Name);
+        Units.push_back(u'\0');
     }
+    const auto Count = static_cast<unsigned char>(Units.size());
     if (!Stream.Put(&Count, 1u)) return 0x16u;
-    if (Count != 0) {
-        if (!Stream.PutBlock(Name, static_cast<unsigned int>(Count) * 2u)) return 0x16u;
-    }
+    if (!Stream.PutUtf16(std::u16string_view(Units).substr(0, Count))) return 0x16u;
     return Stream.FinishEncodeSuccess(OutLength);                      // 06b4689f
 }
 
-// RC 06b46900 / RS 06bfa180. Kind, PlayerId, the byte, then the count byte; a zero count
-// leaves Name as it was. Otherwise the two DLLs differ:
-// - RC checks the body against the limit without committing it (0x17), then malloc;
-// - RS calls malloc with no prior check.
-// Both then commit and check the body (0x17) and copy it; no null test of malloc's
-// result, and a Name already held is overwritten, not freed.
+// RC 06b46900 / RS 06bfa180: a zero name count leaves Name unchanged.
 unsigned int FRpcServerPlayerListPacket::Decode(const unsigned char* Buffer,
     unsigned int Size, unsigned int* OutLength) {
     FRpcWireStream Stream(*this, const_cast<unsigned char*>(Buffer), Size);
@@ -3163,13 +3151,15 @@ unsigned int FRpcServerPlayerListPacket::Decode(const unsigned char* Buffer,
     unsigned char Count = 0;
     if (!Stream.Get(&Count, 1u)) return MarshalError;
     if (Count != 0) {
-        const unsigned int Bytes = static_cast<unsigned int>(Count) * 2u;
-#if defined(REMOTECLIENT_EXPORTS)
-        if (MarshalCursor + Bytes > MarshalLimit) MarshalError = 0x17u;
-        if (MarshalError != 0) return MarshalError;
-#endif
-        Name = static_cast<wchar_t*>(std::malloc(Bytes));
-        if (!Stream.Get(Name, Bytes)) return MarshalError;
+        std::u16string Units;
+        if (!Stream.GetUtf16(Count, Units)) return MarshalError;
+        const auto Text = PortableUtf16::Decode(Units);
+        const auto Bytes = (Text.size() + 1) * sizeof(wchar_t);
+        auto* Copy = static_cast<wchar_t*>(std::malloc(Bytes));
+        if (Copy == nullptr) return 5u;
+        std::memcpy(Copy, Text.c_str(), Bytes);
+        std::free(Name);
+        Name = Copy;
     }
     return Stream.Finish(OutLength, false);
 }
@@ -3428,9 +3418,10 @@ unsigned int FRpcServerMiscObjUpdatePacket::Encode(unsigned char** BufferHolder,
         if (!Stream.Put(&Field_0x3c, 4u)) return 0x16u;
     }
     if ((Flags & 0x10u) != 0) {
-        const unsigned short Length = static_cast<unsigned short>(Text.size());
+        const auto Units = PortableUtf16::Encode(Text);
+        const auto Length = static_cast<unsigned short>(Units.size());
         if (!Stream.Put(&Length, 2u)) return 0x16u;
-        if (!Stream.PutBlock(Text.c_str(), static_cast<unsigned int>(Length) * 2u)) return 0x16u;
+        if (!Stream.PutUtf16(std::u16string_view(Units).substr(0, Length))) return 0x16u;
     }
     if ((Flags & 0x20u) != 0) {
         if (!Stream.Put(&Field_0x54, 4u)) return 0x16u;
@@ -3450,15 +3441,7 @@ unsigned int FRpcServerMiscObjUpdatePacket::Encode(unsigned char** BufferHolder,
     return Stream.FinishEncodeSuccess(OutLength);
 }
 
-// RC 06b45e40 / RS 06bfac80, the same order as Encode. The text: the u16 length, then a CRT
-// buffer of length + 1 characters, the characters, a terminator, assign up to the first
-// null (wcslen), free. The two DLLs differ there:
-// - RC checks the length (characters counted as bytes, not * 2) against the limit without
-//   committing it (0x17), and returns 5 when malloc fails;
-// - RS does neither (a failed malloc faults on the terminator).
-// When the characters overrun the buffer the block leaks (reproduced on purpose). The ids
-// are appended to the vector as they are read (it is not cleared first); IdCount, re-read
-// each pass, bounds the loop.
+// RC 06b45e40 / RS 06bfac80: the text is assigned up to its first NUL.
 unsigned int FRpcServerMiscObjUpdatePacket::Decode(const unsigned char* Buffer,
     unsigned int Size, unsigned int* OutLength) {
     FRpcWireStream Stream(*this, const_cast<unsigned char*>(Buffer), Size);
@@ -3479,18 +3462,9 @@ unsigned int FRpcServerMiscObjUpdatePacket::Decode(const unsigned char* Buffer,
     if ((Flags & 0x10u) != 0) {
         unsigned short Length = 0;
         if (!Stream.Get(&Length, 2u)) return MarshalError;
-#if defined(REMOTECLIENT_EXPORTS)
-        if (MarshalCursor + Length > MarshalLimit) MarshalError = 0x17u;
-        if (MarshalError != 0) return MarshalError;
-        wchar_t* Chars = static_cast<wchar_t*>(std::malloc(static_cast<unsigned int>(Length) * 2u + 2u));
-        if (Chars == nullptr) return 5u;
-#else
-        wchar_t* Chars = static_cast<wchar_t*>(std::malloc(static_cast<unsigned int>(Length) * 2u + 2u));
-#endif
-        if (!Stream.Get(Chars, static_cast<unsigned int>(Length) * 2u)) return MarshalError;
-        Chars[Length] = 0;
-        Text.assign(Chars, std::wcslen(Chars));
-        std::free(Chars);
+        std::u16string Units;
+        if (!Stream.GetUtf16(Length, Units)) return MarshalError;
+        Text = PortableUtf16::Decode(std::u16string_view(Units).substr(0, Units.find(u'\0')));
     }
     if ((Flags & 0x20u) != 0) {
         if (!Stream.Get(&Field_0x54, 4u)) return MarshalError;
@@ -3613,18 +3587,12 @@ FRpcServerCharacterInfoPacket::~FRpcServerCharacterInfoPacket() {
     }
 }
 
-// RS 06be0281..06be0384 (TextA) / 06be02fb.. (TextB): the length word in characters is
-// checked; the 2*length run is counted (the overflow error is recorded) but NOT tested
-// before the copy, so an oversized string is written past the buffer and the next field
-// fails. Reproduced on purpose. The copy is a REP MOVSD/MOVSB into the cached
-// destination with Ptr=cached+2*length committed after it (06be02d9..06be02f8).
+// RS 06be0281..06be0384: a word count followed by UTF-16 units.
 static bool RpcServerPutWideText(FRpcWireStream& Stream, const std::wstring& Text) {
-    const unsigned short Length = static_cast<unsigned short>(Text.size() & 0xffffu);
-    if (!Stream.Put(&Length, 2u)) return false;
-    const unsigned int Bytes = static_cast<unsigned int>(Length) * 2u;
-    Stream.Reserve(Bytes, 0x16u);
-    Stream.PutReserved(Text.c_str(), Bytes);
-    return true;
+    const auto Units = PortableUtf16::Encode(Text);
+    const auto Length = static_cast<unsigned short>(Units.size());
+    return Stream.Put(&Length, 2u) &&
+           Stream.PutUtf16(std::u16string_view(Units).substr(0, Length));
 }
 
 // RS 06be0636..06be07d3 (+0x274) and 06be07d6..06be0978 (+0x278).
@@ -3721,16 +3689,13 @@ unsigned int FRpcServerCharacterInfoPacket::Encode(unsigned char** BufferHolder,
     return Stream.FinishEncodeSuccess(OutLength);                             // 06be0c6c
 }
 
-// RS 06bdee6f..06bdef2e (and the TextB twin): the character count, append(count, ' ')
-// (_Grow + the 0x20 fill 06bdfb30), then the 2*count run counted but NOT tested before
-// it is copied over the string; the next field fails. Reproduced on purpose.
+// The length is measured in wire units before conversion to native text.
 static bool RpcServerGetWideText(FRpcWireStream& Stream, std::wstring& Text) {
     unsigned short Length = 0;
     if (!Stream.Get(&Length, 2u)) return false;
-    Text.append(static_cast<std::wstring::size_type>(Length), L' ');
-    const unsigned int Bytes = static_cast<unsigned int>(Length) * 2u;
-    Stream.Reserve(Bytes, 0x17u);
-    Stream.GetUncounted(&Text[0], Bytes);
+    std::u16string Units;
+    if (!Stream.GetUtf16(Length, Units)) return false;
+    Text = PortableUtf16::Decode(Units);
     return true;
 }
 

@@ -666,7 +666,8 @@ void RpcReceiveServerChannel(unsigned int ClientId, FPacketBase* Packet, IClient
                 Info.NameA.unflatten(Typed->NameA.Data, Typed->NameA.Size);
                 Info.NameB.unflatten(Typed->NameB.Data, Typed->NameB.Size);
                 if (Typed->DisplayName != nullptr) {
-                    std::wcscpy(Info.DisplayName, Typed->DisplayName);
+                    std::wcsncpy(Info.DisplayName, Typed->DisplayName,
+                                 std::size(Info.DisplayName) - 1);
                 } else {
                     Info.DisplayName[0] = L'\0';
                 }
