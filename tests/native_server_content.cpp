@@ -7,6 +7,7 @@
 #include "FactionProps.h"
 #include "RandomMissionGen.h"
 #include "common_ini.h"
+#include "common_cequip.h"
 #include "common_misc.h"
 #include "dacom.h"
 #include "linux_port/module_loader.h"
@@ -26,6 +27,39 @@ extern char GDllPath[260];
 static int Checks, Failures;
 #define CHECK(expr) do { ++Checks; if (!(expr)) { \
     std::fprintf(stderr,"line %d: %s\n",__LINE__,#expr); ++Failures; } } while (0)
+
+static void check_external_equipment_connector()
+{
+    class ExternalEquipProbe final : public CExternalEquip
+    {
+    public:
+        explicit ExternalEquipProbe(long Connector)
+            : CExternalEquip(0, nullptr, 0, nullptr, false), Connector(Connector) {}
+
+        long GetParentConnector(bool Search) const override
+        {
+            return Search ? Connector : CExternalEquip::GetParentConnector(false);
+        }
+
+        using CExternalEquip::Connect;
+        using CExternalEquip::Disconnect;
+
+    private:
+        long Connector;
+    };
+
+    const auto instance = sizeof(long) > 4 ? 0x12348000abc0ULL : 0x7abc1234ULL;
+    ExternalEquipProbe equipment(static_cast<long>(instance));
+    CHECK(equipment.Connect("HpTest"));
+    CHECK(equipment.GetParentConnector(false) == static_cast<long>(instance));
+    CHECK(equipment.IsConnected());
+    ExternalEquipProbe copy(equipment);
+    CHECK(copy.GetParentConnector(false) == static_cast<long>(instance));
+    equipment.Disconnect();
+    CHECK(equipment.GetParentConnector(false) == -1);
+    CHECK(!equipment.IsConnected());
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2) return 1;
@@ -51,6 +85,7 @@ int main(int argc, char** argv)
     const std::string config = "[DACOM]\nIgnoreDACOMEnv=true\nDllPath=" + directory.string() +
         "\n[Libraries]\nReadFile.dll\nx86math.dll\nEngBase.dll\nsystem.dll\n";
     CHECK(manager->SetINIConfig(config.c_str(),2) >= 0);
+    check_external_equipment_connector();
     const Transform base{Matrix(1, 0, 0, 0, 1, 0, 0, 0, 1), Vector{10, -20, 30}};
     constexpr float radius = 100.0f;
     std::srand(17);

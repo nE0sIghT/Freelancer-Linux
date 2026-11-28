@@ -2846,7 +2846,7 @@ namespace
                 if (Cur->GetHardpointOffset_NS(Xform))
                 {
                     CliCreateEffectOneShot(Wrapper->TrailEffect, Wrapper->Host,
-                                           static_cast<int>(Cur->ParentInstance),
+                                           Cur->ParentInstance,
                                            reinterpret_cast<FTransform const*>(&Xform), nullptr);
                 }
             }

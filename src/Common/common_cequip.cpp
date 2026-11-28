@@ -666,7 +666,7 @@ bool CExternalEquip::Connect(char const* HpName)
 {
     // Listing 0x3eda0: StringAlloc, GetParentConnector(true) → +0x24.
     HardpointName.Value = StringAlloc(HpName, false);
-    ConnectionIndex = (int)(GetParentConnector(true));
+    ConnectionIndex = GetParentConnector(true);
     if (ConnectionIndex == kInvalidEngineInstance)
     {
         Disconnect();
@@ -677,7 +677,7 @@ bool CExternalEquip::Connect(char const* HpName)
 
 void CExternalEquip::Disconnect()
 {
-    ConnectionIndex = (int)(kInvalidEngineInstance);
+    ConnectionIndex = kInvalidEngineInstance;
 }
 
 void CExternalEquip::Destroy()

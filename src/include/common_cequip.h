@@ -372,7 +372,7 @@ protected:
 
 public:
     CacheString HardpointName;        // +0x20
-    int ConnectionIndex;              // +0x24  -1
+    long ConnectionIndex;             // +0x24 on i686, same handle type as GetParentConnector
 };
 
 static_assert(sizeof(CExternalEquip) == (sizeof(void*) == 4 ? 0x28 : 0x48));
