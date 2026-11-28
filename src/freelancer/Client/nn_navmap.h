@@ -54,6 +54,7 @@
 #include "texture_shapes.h"
 #include "wincontrol_base.h"
 #include "common_tstring.h"
+#include "rpc_iclient_args.h"
 
 #include <list>
 #include <stddef.h>
@@ -756,13 +757,7 @@ Universe::IZone const* NavMapZoneAt(Universe::ISystem const* System, float const
 void NavMapPostPendingOpen();
 
 // One group member's map position (0x18 bytes), IClient slot 96 REQUEST_GROUP_POSITIONS.
-struct FNavMapGroupMember
-{
-    float Pos[3];      // +0x00 the record's own, or the docked base's (FUN_0048d780)
-    unsigned BaseId;   // +0x0c the base it is docked at (0 in space)
-    unsigned SystemId; // +0x10
-    int RepId;         // +0x14 its reputation id (Reputation::Vibe::GetName)
-};
+using FNavMapGroupMember = FGroupPositionRecord;
 
 // DAT_00672048 -- the group members' positions (VC6 vector: allocator byte, first +0x04,
 // last +0x08, end +0x0c; static init LAB_0048d730, atexit LAB_0048d760 frees it).
@@ -771,9 +766,8 @@ extern std::vector<FNavMapGroupMember> G_NavMapGroupPositions;
 // FUN_0048d8a0 (cdecl) -- replace G_NavMapGroupPositions from the server's list: {int Count,
 // Count x FNavMapGroupMember}. A docked member's position is its base's; a member whose position
 // lies within 128 of the origin on all three axes is dropped. Retail never advances its source
-// pointer, so it stores the FIRST record Count times (kept). Called by IClient slot 96
-// (LAB_0053c410) with its first argument; the second (the size) is not passed on.
-void NavMapSetGroupPositions(void const* Data);
+// pointer, so it stores the first record Count times (kept). Called by IClient slot 96.
+void NavMapSetGroupPositions(void const* Data, unsigned int Size);
 
 // FUN_004a2aa0 (cdecl) -- find Id and make it the nav map's pending focus. bZone: a zone of any
 // system with that id (G_NavMapRequestedPos = its position). Otherwise a system with that id

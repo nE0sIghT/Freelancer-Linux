@@ -17,7 +17,21 @@
 #include "common_ini.h"          // Vector (FPayloadServerSetDirective)
 #include "common_physys.h"       // Quaternion (FPayloadServerSystemSwitchIn)
 
+#include <cstddef>
 #include <cstdint>
+
+// REQUEST_GROUP_POSITIONS carries a uint32_t count followed by these wire records.
+struct FGroupPositionRecord
+{
+    float Pos[3];
+    std::uint32_t BaseId;
+    std::uint32_t SystemId;
+    std::int32_t RepId;
+};
+static_assert(sizeof(FGroupPositionRecord) == 0x18);
+static_assert(offsetof(FGroupPositionRecord, BaseId) == 0x0c);
+static_assert(offsetof(FGroupPositionRecord, SystemId) == 0x10);
+static_assert(offsetof(FGroupPositionRecord, RepId) == 0x14);
 
 // ---------------------------------------------------------------------------
 // IClient slot 66 (+0x108), ch2 op 0x29 FLPACKET_SERVER_SETREPUTATION.

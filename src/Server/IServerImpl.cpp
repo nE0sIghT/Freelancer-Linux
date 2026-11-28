@@ -2048,98 +2048,53 @@ void IServerImpl::PopUpDialog(unsigned int session_id, unsigned int arg1) {
         unsigned int msg_data[2] = { session_id, arg1 };
         Server_ControllerDispatch(0, pub::Controller::EMessage::PopUpDialog, msg_data);
     }
-    // ---------------------------------------------------------------------
-    // RequestGroupPositions — retail 0x11020 (0x06cf1020), ordinal 380
-    // Guard: session in range and Players[session][+0x348] (the connection id)
-    // non-zero (0x06cf104d). Then group = Players[session][-0x14]; a null group
-    // takes the short arm at 0x06cf1194 -- operator new(4), store 0, and send it
-    // with size 4.
-    //
-    // Populated arm:
-    //   Count  = group->GetMemberCount()                     (0x06cf1077)
-    //   Others = Count > 0 ? Count - 1 : Count                (0x06cf1082/0x06cf1084)
-    //   Buf    = operator new(Others * 0x18 + 4)              (0x06cf108a/0x06cf1096)
-    //   *(uint*)Buf = Others                                  (0x06cf10a4)
-    // then one 0x18-byte entry per member EXCEPT the requester himself
-    // (0x06cf10bd CMP against param_1):
-    //   +0x00 float Pos[3]
-    //   +0x0c uint  BaseId   -- only on the in-base arm (0x06cf115e), from [-0x2c]
-    //   +0x10 uint  SystemId -- [-0x38]  (0x06cf10d7)
-    //   +0x14 uint  Vibe     -- [-0x100] (0x06cf10e7)
-    // When the member has a ship ([-0x34] non-zero) BaseId is zeroed (0x06cf10fc)
-    // and the position comes from FUN_06d00280(SystemId) -> FUN_06d0c8d0(ship,
-    // 0x7f0000) -> obj->vtable[0](); when that lookup fails retail writes three
-    // zeros (0x06cf1132-0x06cf113b). Finally IClient vtable +0x180 == slot 96
-    // (FLPACKET_COMMON_REQUEST_GROUP_POSITIONS) with (session, Buf, BufSize)
-    // at 0x06cf1184. Retail never frees Buf on either arm -- the RPC layer owns it.
-    //
-    // The incoming request payload (data/size) is not parsed -- retail does not
-    // read it either.
-    // ---------------------------------------------------------------------
-void IServerImpl::RequestGroupPositions(unsigned int session_id, unsigned char* data, int size) {
-        (void)data; (void)size;
-        unsigned int max_players = PlayerDB_GetMaxPlayers();
-        if (session_id == 0 || (session_id - 1) >= max_players) return;   // 06cf1028 / 06cf1039
-        // 06cf104d: Players[session]+0x348 (client_id) != 0 -- PlayerDB_GetPlayer's null.
-        PlayerSlot* p = GetPlayerBySession(session_id);
-        if (!p) return;
+// RequestGroupPositions — retail 0x11020. The RPC packet takes ownership of the buffer.
+void IServerImpl::RequestGroupPositions(unsigned int SessionId, unsigned char*, int)
+{
+    PlayerSlot const* const Requester = GetPlayerBySession(SessionId);
+    if (!Requester)
+        return;
 
-        CPlayerGroup* Group = (CPlayerGroup*)p->group_ptr;               // 06cf1064
-        if (!Group) {
-            // 06cf1194 .. 06cf11b0: a bare operator new(4) holding 0. The block is
-            // handed over: rpclocal's sender (0x06d8b7a0) sets the packet's
-            // owns-buffer flag and the packet destructor frees it.
-            unsigned int* Empty = static_cast<unsigned int*>(::operator new(4));
-            *Empty = 0;
-            g_pClientInterface->SendCommonRequestGroupPositions(
-                session_id, reinterpret_cast<unsigned char*>(Empty), 4);
-            return;
+    auto* const Group = static_cast<CPlayerGroup*>(Requester->group_ptr);
+    unsigned int const MemberCount = Group ? Group->GetMemberCount() : 0;
+    std::uint32_t RecordCount = 0;
+    auto* const Buffer = static_cast<unsigned char*>(
+        ::operator new(sizeof(RecordCount) + MemberCount * sizeof(FGroupPositionRecord)));
+    unsigned char* Cursor = Buffer + sizeof(RecordCount);
+    for (unsigned int Index = 0; Index < MemberCount; ++Index)
+    {
+        unsigned int const MemberId = Group->GetMember(static_cast<int>(Index));
+        if (MemberId == SessionId)
+            continue;
+        PlayerSlot const* const Member = GetPlayerBySession(MemberId);
+        if (!Member)
+            continue;
+
+        FGroupPositionRecord Record{};
+        Record.SystemId = Member->system_id;
+        Record.RepId = Member->rep_vibe;
+        if (Member->ship_object_id == 0)
+        {
+            Record.BaseId = Member->current_base;
         }
-
-        unsigned int Count = Group->GetMemberCount();
-        // 06cf107e .. 06cf1084: TEST EBP,EBP / JLE -- a signed test.
-        unsigned int Others = (static_cast<int>(Count) > 0) ? (Count - 1) : Count;
-        unsigned int BufSize = Others * 0x18 + 4;
-        // 06cf1096: bare operator new, no initialisation -- handed over as above.
-        unsigned char* Buf = static_cast<unsigned char*>(::operator new(BufSize));
-        *(unsigned int*)Buf = Others;                                      // 06cf10a4
-
-        unsigned char* Entry = Buf + 4;
-        for (int i = 0; i < static_cast<int>(Count); ++i) {             // 06cf1169 JL, signed
-            unsigned int MemberId = Group->GetMember(i);
-            if (MemberId == session_id) continue;                          // 06cf10c1: no advance
-            // Retail indexes Players[member] directly, no logged-in test (06cf10c7).
-            PlayerSlot* Member = &Players[MemberId];
-            *(unsigned int*)(Entry + 0x10) = Member->system_id;            // 06cf10d7
-            *(unsigned int*)(Entry + 0x14) = (unsigned int)Member->rep_vibe; // 06cf10e7
-            if (Member->ship_object_id != 0) {
-                *(unsigned int*)(Entry + 0x0c) = 0;                        // 06cf10fc
-                // 06cf1103 .. 06cf1113: FUN_06d00280(SystemId) (no null test on
-                // the result) -> FUN_06d0c8d0(sys, ship, 0x7f0000).
-                StarSystem* const MemberSystem =
-                    SysDB_LookupSystem(*(unsigned int*)(Entry + 0x10));
-                GameObject* const MemberShip =
-                    MemberSystem->find_object(Member->ship_object_id, 0x7f0000u);
-                if (MemberShip == nullptr) {
-                    // 06cf111c .. 06cf113b: three zero dwords.
-                    *(unsigned int*)(Entry + 0x00) = 0;
-                    *(unsigned int*)(Entry + 0x04) = 0;
-                    *(unsigned int*)(Entry + 0x08) = 0;
-                } else {
-                    // 06cf1140 .. 06cf1155: IObjInspect slot 0 (get_position),
-                    // its three dwords copied.
-                    Vector const& Pos = MemberShip->get_position();
-                    std::memcpy(Entry, &Pos, 0x0c);
-                }
-            } else {
-                // 06cf115a: only BaseId is written; Pos stays as operator new left it.
-                *(unsigned int*)(Entry + 0x0c) = Member->current_base;
+        else if (StarSystem* const System = SysDB_LookupSystem(Record.SystemId))
+        {
+            if (GameObject const* const Ship = System->find_object(Member->ship_object_id, 0x7f0000u))
+            {
+                Vector const& Position = Ship->get_position();
+                Record.Pos[0] = Position.x;
+                Record.Pos[1] = Position.y;
+                Record.Pos[2] = Position.z;
             }
-            Entry += 0x18;                                                 // 06cf1165
         }
-
-        g_pClientInterface->SendCommonRequestGroupPositions(session_id, Buf, BufSize); // 06cf1184
+        std::memcpy(Cursor, &Record, sizeof(Record));
+        Cursor += sizeof(Record);
+        ++RecordCount;
     }
+    std::memcpy(Buffer, &RecordCount, sizeof(RecordCount));
+    g_pClientInterface->SendCommonRequestGroupPositions(
+        SessionId, Buffer, static_cast<unsigned int>(Cursor - Buffer));
+}
     // SetMissionLog — retail 0x111c0: validates player, calls FUN_06d505a0(player, data, size)
     // FUN_06d505a0: case 0 = clear log (free all nodes), case 1 = add entries from buffer
 void IServerImpl::SetMissionLog(unsigned int session_id, unsigned char* data, int data_len) {

@@ -1742,12 +1742,11 @@ void IClientImpl::SendCommonPopUpDialog(unsigned int /*ClientId*/, const FmtStr&
     NnMissionMessagePopUp(&Title, &Text, Buttons);
 }
 
-// LAB_0053c410 (RET 0xc) -- REQUEST_GROUP_POSITIONS: FUN_0048d8a0(Data, Size). FUN_0048d8a0
-// reads only its first argument (the list); Size is pushed and never read.
+// LAB_0053c410 (RET 0xc) -- REQUEST_GROUP_POSITIONS: FUN_0048d8a0(Data, Size).
 void IClientImpl::SendCommonRequestGroupPositions(unsigned int /*ClientId*/, unsigned char* Data,
-                                                  unsigned int /*Size*/)
+                                                  unsigned int Size)
 {
-    NavMapSetGroupPositions(Data);
+    NavMapSetGroupPositions(Data, Size);
 }
 
 // LAB_0053c430 (RET 0xc) -- SET_MISSION_LOG: FUN_004ba430(Data, Size) (0x0053c43a), the story

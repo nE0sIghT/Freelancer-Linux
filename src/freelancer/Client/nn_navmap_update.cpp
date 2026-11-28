@@ -547,29 +547,33 @@ void NeuroNetNavMap::AnimateItems()
 // Group positions (IClient slot 96)
 // ----------------------------------------------------------------------------------------
 
-void NavMapSetGroupPositions(void const* Data)
+void NavMapSetGroupPositions(void const* Data, unsigned int Size)
 {
     // FUN_0048d8a0 (cdecl). 0x0048d8a0..0x0048d8d3: erase(first, last) inline.
     G_NavMapGroupPositions.clear();
 
-    int Count = 0;
+    std::uint32_t Count = 0;
+    if (!Data || Size < sizeof(Count))
+        return;
     memcpy(&Count, Data, sizeof(Count));
+    if (Count == 0 || Count > (Size - sizeof(Count)) / sizeof(FGroupPositionRecord))
+        return;
     // 0x0048d8d9..0x0048d8e1: EBP = Data + 4 and it is never advanced inside the loop (the
     // only ADD EBP, 0x0048da9d, is on the grow path's scratch copy, and 0x0048dae8 reloads the
     // original). Retail therefore stores the FIRST record Count times -- kept as retail does.
-    FNavMapGroupMember const* const Record = reinterpret_cast<FNavMapGroupMember const*>(
-        static_cast<unsigned char const*>(Data) + sizeof(int));
+    FGroupPositionRecord Record;
+    memcpy(&Record, static_cast<unsigned char const*>(Data) + sizeof(Count), sizeof(Record));
     double const kNearOrigin = 128.0; // DAT_005d2ee0 (double)
-    for (int Index = 0; Index < Count; ++Index)
+    for (std::uint32_t Index = 0; Index < Count; ++Index)
     {
         FNavMapGroupMember Member;
-        if (Record->BaseId != 0)
+        if (Record.BaseId != 0)
         {
             // 0x0048d8f0..0x0048d986: docked -- the base's position (FUN_0048d780). Each |c|
             // against 128.0 with TEST AH,5 + JP (taken when not less, or unordered): the member
             // is kept unless all three components lie within 128 of the origin.
             float Pos[3];
-            NavMapBasePosition(Pos, Record->BaseId, Record->SystemId);
+            NavMapBasePosition(Pos, Record.BaseId, Record.SystemId);
             if (!(fabs(static_cast<double>(Pos[0])) < kNearOrigin) ||
                 !(fabs(static_cast<double>(Pos[1])) < kNearOrigin) ||
                 !(fabs(static_cast<double>(Pos[2])) < kNearOrigin))
@@ -577,9 +581,9 @@ void NavMapSetGroupPositions(void const* Data)
                 Member.Pos[0] = Pos[0];
                 Member.Pos[1] = Pos[1];
                 Member.Pos[2] = Pos[2];
-                Member.BaseId = Record->BaseId;
-                Member.SystemId = Record->SystemId;
-                Member.RepId = Record->RepId;
+                Member.BaseId = Record.BaseId;
+                Member.SystemId = Record.SystemId;
+                Member.RepId = Record.RepId;
                 G_NavMapGroupPositions.push_back(Member); // FUN_004a3680(last, 1, &rec)
             }
             continue;
@@ -587,16 +591,16 @@ void NavMapSetGroupPositions(void const* Data)
 
         // 0x0048d9a3..0x0048dc07: in space -- the record's own position under the same 128.0
         // test, BaseId 0, pushed back (the vector growth inline).
-        if (!(fabs(static_cast<double>(Record->Pos[0])) < kNearOrigin) ||
-            !(fabs(static_cast<double>(Record->Pos[1])) < kNearOrigin) ||
-            !(fabs(static_cast<double>(Record->Pos[2])) < kNearOrigin))
+        if (!(fabs(static_cast<double>(Record.Pos[0])) < kNearOrigin) ||
+            !(fabs(static_cast<double>(Record.Pos[1])) < kNearOrigin) ||
+            !(fabs(static_cast<double>(Record.Pos[2])) < kNearOrigin))
         {
-            Member.Pos[0] = Record->Pos[0];
-            Member.Pos[1] = Record->Pos[1];
-            Member.Pos[2] = Record->Pos[2];
+            Member.Pos[0] = Record.Pos[0];
+            Member.Pos[1] = Record.Pos[1];
+            Member.Pos[2] = Record.Pos[2];
             Member.BaseId = 0;
-            Member.SystemId = Record->SystemId;
-            Member.RepId = Record->RepId;
+            Member.SystemId = Record.SystemId;
+            Member.RepId = Record.RepId;
             G_NavMapGroupPositions.push_back(Member);
         }
     }
