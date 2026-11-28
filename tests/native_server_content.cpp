@@ -117,6 +117,39 @@ static void check_base_records()
     database->LocationMap.erase(room_id);
 }
 
+static void check_zone_property_flags(const std::filesystem::path& data)
+{
+    using Universe::ZonePropertyFlags;
+    static_assert(sizeof(ZonePropertyFlags) == 4);
+    constexpr ZonePropertyFlags inner_flags = 0x80000040u;
+    constexpr ZonePropertyFlags outer_flags = 0x00200000u;
+    const auto zone_id = CreateID("native_inner_zone");
+    const auto system_id = CreateID("native_zone_system");
+    {
+        std::ofstream universe(data / "native_universe.ini");
+        universe << "[System]\nnickname = native_zone_system\nmsg_id_prefix = nt\n"
+                    "file = native_system.ini\n";
+        std::ofstream system(data / "native_system.ini");
+        system << "[Zone]\nnickname = native_inner_zone\npos = 0, 0, 0\n"
+                  "shape = SPHERE\nsize = 100\nproperty_flags = -2147483584\n"
+                  "[Zone]\nnickname = native_outer_zone\npos = 0, 0, 0\n"
+                  "shape = SPHERE\nsize = 200\nproperty_flags = 2097152\n";
+    }
+    CHECK(Universe::Startup("native_universe.ini"));
+
+    ZonePropertyFlags props[2] = {0, 0x12345678u};
+    CHECK(pub::Zone::GetProperties(zone_id, props[0]) == 0);
+    CHECK(props[0] == inner_flags && props[1] == 0x12345678u);
+    CHECK(pub::Zone::GetProperties(0, props[0]) == -2);
+    CHECK(props[0] == inner_flags);
+
+    CHECK(pub::System::GetNestedProperties(system_id, Vector{0, 0, 0}, props[0]) == 0);
+    CHECK(props[0] == (inner_flags | outer_flags) && props[1] == 0x12345678u);
+    CHECK(pub::System::GetNestedProperties(system_id, Vector{150, 0, 0}, props[0]) == 0);
+    CHECK(props[0] == outer_flags && props[1] == 0x12345678u);
+    Universe::Shutdown();
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2) return 1;
@@ -168,6 +201,7 @@ int main(int argc, char** argv)
     DALib::OpenData(temporary);
     CHECK(DALib::Data);
     if (!DALib::Data) return 1;
+    check_zone_property_flags(temporary);
     // Exercise the real mission loader, not only the lower-level ELF loader.
     // Absolute ELF and retail DLL aliases must ignore the configured prefix;
     // relative mission names must keep using it, independent of cwd.

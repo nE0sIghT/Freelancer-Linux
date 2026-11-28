@@ -413,7 +413,7 @@ SERVER_API int __cdecl EnumerateZones(unsigned int const& SystemId, ZoneEnumerat
 // pub::System::GetNestedProperties — Server.dll ISystem zone-property query.
 // Content.dll FUN_06f9ac80 at 06f9adab. Body: src/Server/server_pub.cpp.
 SERVER_API int __cdecl GetNestedProperties(unsigned int const& SystemId, Vector const& Position,
-                                           unsigned long& OutProps);
+                                           Universe::ZonePropertyFlags& OutProps);
 
 // ?GetName@System@pub@@YAHIAAI@Z -- Server.dll .text:06cfb8e0: the system's name string id.
 // Content.dll FUN_06f89550 (06f89597, TARGET_SYSTEM). Body: src/Server/server_pub.cpp.
@@ -456,7 +456,7 @@ SERVER_API Vector __cdecl GetPos(unsigned int zone_id);
 SERVER_API int __cdecl GetOrientation(const unsigned int& zone_id, Matrix& out_matrix);
 // ?GetProperties@Zone@pub@@YAHIAAK@Z -- Server.dll .text:06cfbbe0. Content Cnd_InZone
 // (LAB_06ec2980 06ec2a3a).
-SERVER_API int __cdecl GetProperties(unsigned int zone_id, unsigned long& out_props);
+SERVER_API int __cdecl GetProperties(unsigned int zone_id, Universe::ZonePropertyFlags& out_props);
 // ?GetSystem@Zone@pub@@YAII@Z -- Server.dll .text:06cfb970 (0 for an unknown zone).
 // Content.dll TU27 FUN_06ef15b0 / FUN_06ef1c70. Body: server_pub.cpp:6426.
 SERVER_API unsigned int __cdecl GetSystem(unsigned int zone_id);

@@ -18,7 +18,9 @@
 #include "common_weighted_vector.h" // IZone::Population
 #include "common_tstring.h"         // TString<N> (ISystem::GetMsgIdPrefix, FSystemObject)
 
+#include <cstdint>
 #include <list>
+#include <type_traits>
 
 namespace Geometry { struct Sphere; struct Frustum; } // common_misc.h
 namespace CmnAsteroid { struct LootableZoneEntry; }   // common_casteroid.h
@@ -80,6 +82,9 @@ namespace Archetype
 namespace Universe
 {
     struct IZone;
+    // The published interface uses Windows unsigned long (a 32-bit mask).
+    using ZonePropertyFlags = std::conditional_t<sizeof(unsigned long) == 4,
+                                                 unsigned long, std::uint32_t>;
 
     // One jump connection of a system: the 0x20-byte record the universe loader pushes onto
     // SYSTEM+0x54's vector after every [Object] carrying a `goto` key (FUN_06337250
@@ -311,7 +316,7 @@ namespace Universe
         virtual Vector const& GetPos() const = 0;               // +0x10 063390a0  LEA +0x30
         virtual Matrix const& GetOrientation() const = 0;       // +0x14 062d1ae0  LEA +0x0c
         virtual unsigned GetShape() const = 0;                  // +0x18 0626c6b0  [+0x3c]
-        virtual unsigned long GetProperties() const = 0;        // +0x1c 062a6690  [+0x40]
+        virtual ZonePropertyFlags GetProperties() const = 0;        // +0x1c 062a6690  [+0x40]
         virtual bool Slot20() const = 0;                        // +0x20 063390b0  flags & 0x18000
         virtual Vector const& GetFogColor() const = 0;          // +0x24 063390c0  LEA +0x78 property_fog_color (formerly Slot24)
         virtual Vector GetSize() const = 0;                     // +0x28 063390d0  copy of +0x44

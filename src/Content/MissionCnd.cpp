@@ -1421,9 +1421,9 @@ bool CndInZone::Matches(pub::Controller::EMessage /*EventId*/, void const* /*Eve
     bool bMatched = false;
     for (unsigned int Index = 0; Index < ZoneCount; ++Index)
     {
-        unsigned long Properties;
-        pub::Zone::GetProperties(Zones[Index], Properties);
-        if ((ZoneFlags & Properties) != 0)
+        Universe::ZonePropertyFlags Properties;
+        if (pub::Zone::GetProperties(Zones[Index], Properties) == 0 &&
+            (ZoneFlags & Properties) != 0)
             bMatched = true;
     }
     // 06ec2a56-06ec2a72.

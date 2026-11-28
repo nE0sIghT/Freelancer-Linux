@@ -34,7 +34,7 @@ struct ZONE : Universe::IZone
     Vector const& GetPos() const override;
     Matrix const& GetOrientation() const override;
     unsigned GetShape() const override;
-    unsigned long GetProperties() const override;
+    Universe::ZonePropertyFlags GetProperties() const override;
     bool Slot20() const override;
     Vector const& GetFogColor() const override;
     Vector GetSize() const override;

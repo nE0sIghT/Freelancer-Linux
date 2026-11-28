@@ -6564,7 +6564,7 @@ SERVER_API bool __cdecl Intersect(unsigned int zone_id, const Vector& start, con
 
 // pub::Zone::GetProperties — retail 0x1bbe0
 // get_zone(id) → vtable+0x1c → ulong flags
-SERVER_API int __cdecl GetProperties(unsigned int zone_id, unsigned long& out_props) {
+SERVER_API int __cdecl GetProperties(unsigned int zone_id, Universe::ZonePropertyFlags& out_props) {
     // Retail 0x06cfbbe0 has no guard on the out-param at all; an earlier port carried
     // `if (!out_props) return -2;`, which -- out_props being a REFERENCE -- tested the
     // caller's current *value* and bailed out whenever it happened to be 0. Removed.
@@ -6572,7 +6572,7 @@ SERVER_API int __cdecl GetProperties(unsigned int zone_id, unsigned long& out_pr
     Universe::IZone const* zone = Universe::get_zone(zone_id);
     if (zone != nullptr) {
         // Line 21647: vtable+0x1c → PropertyFlags
-        out_props = (unsigned long)zone->PropertyFlags;
+        out_props = zone->GetProperties();
         return 0;
     }
     // Line 21651: return -2
@@ -6722,7 +6722,8 @@ SERVER_API int __cdecl GetName(unsigned int system_id, unsigned int& out_name_id
 //   06cfb88b .. 06cfb89b  sys = Universe::get_system(system_id); null -> -2
 //   06cfb89d .. 06cfb8be  a 16-byte stack sphere {position, radius 0}
 //   06cfb8c6 .. 06cfb8cd  out_props = ISystem slot 9 (vt+0x24)(&sphere); return 0
-SERVER_API int __cdecl GetNestedProperties(const unsigned int& system_id, const Vector& position, unsigned long& out_props) {
+SERVER_API int __cdecl GetNestedProperties(const unsigned int& system_id, const Vector& position,
+                                        Universe::ZonePropertyFlags& out_props) {
     Universe::ISystem const* sys = Universe::get_system(system_id);
     if (!sys) return -2;
     Geometry::Sphere Query;

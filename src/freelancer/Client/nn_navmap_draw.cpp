@@ -2173,7 +2173,7 @@ bool NeuroNetNavMap::BuildTerrainPatches()
     for (int ZoneIndex = 0; ZoneIndex < ZoneCount; ++ZoneIndex)
     {
         Universe::IZone const* const Zone = MapZones[static_cast<size_t>(ZoneIndex)];
-        unsigned long const Properties = Zone->GetProperties();
+        Universe::ZonePropertyFlags const Properties = Zone->GetProperties();
         if ((Properties & 0x3ffc0) == 0)
             continue;
         if (Field_0x87e == 0 && !IsZoneVisited(Zone, 1))

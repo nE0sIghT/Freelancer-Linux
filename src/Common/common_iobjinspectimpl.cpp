@@ -709,7 +709,7 @@ int IObjInspectImpl::get_dock_target(uint& OutDock) const
     return -3;
 }
 
-int IObjInspectImpl::get_zone_props(unsigned long& OutProps) const
+int IObjInspectImpl::get_zone_props(Universe::ZonePropertyFlags& OutProps) const
 {
     // Common.dll.c 0x5fdb0
     CSimple* S = InspectSimple(Object);

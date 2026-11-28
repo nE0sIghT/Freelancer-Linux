@@ -1261,7 +1261,7 @@ unsigned ZONE::GetShape() const
 }
 
 // 062a6690 (ICF): MOV EAX,[ECX+0x40].
-unsigned long ZONE::GetProperties() const
+Universe::ZonePropertyFlags ZONE::GetProperties() const
 {
     return PropertyFlags;
 }

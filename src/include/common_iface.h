@@ -297,7 +297,7 @@ struct IObjInspect
     virtual int get_base(uint& OutBase) const = 0;  // 35 +0x08C  HAAI@Z
     virtual int get_dock_target(uint& OutDock) const = 0;  // 36 +0x090  HAAI@Z
     virtual int get_power(float& OutPower) const = 0;  // 37 +0x094  HAAM@Z
-    virtual int get_zone_props(unsigned long& OutProps) const = 0;  // 38 +0x098  HAAK@Z
+    virtual int get_zone_props(Universe::ZonePropertyFlags& OutProps) const = 0;  // 38 +0x098  HAAK@Z
     virtual float get_scanner_interference() const = 0;  // 39 +0x09C  MXZ
     virtual int get_hold_left(float& OutHold) const = 0;  // 40 +0x0A0  HAAM@Z
     virtual int enumerate_cargo(CargoEnumerator* Enum) const = 0;  // 41 +0x0A4  HPAUCargoEnumerator@IObjInspect@@@Z
@@ -892,7 +892,7 @@ struct COMMON_API IObjInspectImpl : public IObjRW, public CBase
     int get_type(uint& OutType) const override;
     int get_base(uint& OutBase) const override;
     int get_dock_target(uint& OutDock) const override;
-    int get_zone_props(unsigned long& OutProps) const override;
+    int get_zone_props(Universe::ZonePropertyFlags& OutProps) const override;
     float get_scanner_interference() const override;
     int get_power(float& OutPower) const override;
     int get_reputation(float& OutRep, uint const& GroupId) const override;
