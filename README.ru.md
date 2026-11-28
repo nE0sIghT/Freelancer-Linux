@@ -39,7 +39,7 @@
   оформление окон в GNOME Wayland и отдельные символы отладки для диагностики.
 
 Источники, атрибуция и ограничения описаны
-в [руководстве по HD-возможностям](docs/hd_edition.md).
+в [руководстве по HD-возможностям](docs/ru/hd_edition.md).
 
 ## Запуск из AppImage
 
@@ -91,7 +91,7 @@ cmake --build --preset linux-core --parallel
   — опциональные HD-ресурсы и исправления.
 - [BC46 (FLSharp)](https://github.com/BC46/FLSharp) и
   [Callum McGing и участники flplusplus](https://github.com/TheStarport/flplusplus)
-  — функции, адаптированные для нативного клиента. [Источники и атрибуция](docs/hd_edition.md).
+  — функции, адаптированные для нативного клиента. [Источники и атрибуция](docs/ru/hd_edition.md).
 
 ## Лицензия
 

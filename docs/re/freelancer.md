@@ -159,7 +159,7 @@ height, and with a full-width viewport and a surface wider than 4:3 the frustum 
 width is added at the sides (`widescreen.h`, `hud_widescreen.*`). The selected render resolution
 determines the aspect. On Linux, SDL supplies the desktop mode for the game window's display.
 On Windows, setting the MSBuild property to 0 builds the 4:3 client.
-See [deviations.md](deviations.md) and the [HD Edition comparison](../ru/hd_edition.md).
+See [deviations.md](deviations.md) and the [HD features guide](../hd_edition.md).
 
 ## Code outside the Ghidra inventory
 
