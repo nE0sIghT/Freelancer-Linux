@@ -20,3 +20,6 @@
 extern wchar_t G_NnTextScratchA[0x1000]; // DAT_0066dc60
 extern wchar_t G_NnTextScratchB[0x1000]; // DAT_0066fc60
 extern int G_NnTextScratchCapacity;      // DAT_006119f8
+
+// Format IDS 1564 into scratch B; vanilla translations lack a percentage placeholder.
+void NnFormatReputationRequirement(wchar_t const* Text, int Percentage);

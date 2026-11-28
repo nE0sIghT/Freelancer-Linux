@@ -3,6 +3,7 @@
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
 // developed by Digital Anvil.
 // Author: Giperion.
+// Reputation display adapted from BC46/FLSharp; see third_party/flsharp/LICENSE.
 
 // Retail NN_Dealer -- see nn_dealer.h for the class, its vftable and layout.
 
@@ -738,6 +739,7 @@ void NnDealer::Update()
             // 00480402..004806d0: how many can be bought / taken.
             MaxCount = Field38c;
             float RankRequired = 0.0f; // [ESP+0x1c]
+            float RepRequired = 0.0f;  // [ESP+0x24] -- FLSharp DealerStack::repRequired
             // [ESP+0x18]: GetMaxBuyCount writes it; on the ship dealer's path retail leaves it
             // uninitialised unless a cap below sets it -- the port starts it at 0 (no message).
             int Reason = 0;
@@ -758,7 +760,7 @@ void NnDealer::Update()
                         // player's rank, the good's required feeling ([ESP+0x24]).
                         RankRequired = ClientMarketGetMinLevel(Market, GoodId); // FUN_00438160
                         int const Rank = GetPlayerRankLevelRetail();            // FUN_004c55d0
-                        float const FeelingRequired = ClientMarketGetMinRep(Market, GoodId); // FUN_004381c0
+                        RepRequired = ClientMarketGetMinRep(Market, GoodId); // FUN_004381c0
 
                         // 00480491..004804de: in single player, a rank in 0..0x3e6 below the
                         // requirement (FILD / FCOMP, TEST AH,5 + JP: only "less" is taken) --
@@ -771,7 +773,7 @@ void NnDealer::Update()
                             MaxCount = 0;
                         }
                         else if (static_cast<double>(BaseFeeling) <
-                                 static_cast<double>(FeelingRequired))
+                                 static_cast<double>(RepRequired))
                         {
                             Reason = 6;
                             MaxCount = 0;
@@ -878,7 +880,9 @@ void NnDealer::Update()
                 case 3: ShowErrorText(0x480, 0); break;
                 case 4: ShowErrorText(0x490, 0); break;
                 case 5: ShowErrorText(0x61b, static_cast<int>(RankRequired)); break; // ftol
-                case 6: ShowErrorText(0x61c, 0); break;
+                case 6:
+                    ShowErrorText(0x61c, static_cast<int>(RepRequired * 100.0f), true);
+                    break;
                 case 7: ShowErrorText(0x637, 0); break;
                 case 8: ShowErrorText(0x63f, 0); break;
                 case 9: ShowErrorText(0x3a4, 0); break;
@@ -1232,7 +1236,7 @@ intptr_t NnDealer::SetProperty(int Msg, uintptr_t A, uintptr_t B)
     }
 }
 
-void NnDealer::ShowErrorText(unsigned Ids, int Arg)
+void NnDealer::ShowErrorText(unsigned Ids, int Arg, bool bForceFormat)
 {
     // FUN_0047fd50 (RET 8). No control pointer is null-tested.
     ErrorHelp->SetProperty(1, 0, 0); // +0x9d4 shown
@@ -1254,7 +1258,7 @@ void NnDealer::ShowErrorText(unsigned Ids, int Arg)
     PlusMinus->SetProperty(1, 1, 0);          // +0x9d8
 
     // 0047fe80..0047fea0: no argument -- the ids goes to the control as is (property 0x1e).
-    if (Arg == 0)
+    if (Arg == 0 && !bForceFormat)
     {
         ErrorHelp->SetProperty(0x1e, Ids, 0);
         return;
@@ -1263,7 +1267,10 @@ void NnDealer::ShowErrorText(unsigned Ids, int Arg)
     // 0047fea3..0047fee4: the ids' string (FUN_004347e0, DAT_006119f8 wchars into
     // DAT_0066dc60) is the format of swprintf into DAT_0066fc60 (property 0x1d).
     GetIdsStringWWithRawFallback(Ids, G_NnTextScratchA, G_NnTextScratchCapacity);
-    swprintf(G_NnTextScratchB, 0x1000, G_NnTextScratchA, Arg);
+    if (Ids == 0x61c && bForceFormat)
+        NnFormatReputationRequirement(G_NnTextScratchA, Arg);
+    else
+        swprintf(G_NnTextScratchB, 0x1000, G_NnTextScratchA, Arg);
     ErrorHelp->SetProperty(0x1d, reinterpret_cast<uintptr_t>(G_NnTextScratchB), 0);
 }
 

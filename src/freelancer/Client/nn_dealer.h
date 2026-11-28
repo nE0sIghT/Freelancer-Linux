@@ -63,8 +63,8 @@ public:
 
     // FUN_0047fd50 (thiscall, RET 8) -- show ErrorHelp (+0x9d4) and hide the buy / sell and
     // quantity controls; the text is the ids itself when Arg is 0, otherwise the ids' string
-    // used as a swprintf format with Arg.
-    void ShowErrorText(unsigned Ids, int Arg);
+    // used as a swprintf format with Arg. Reputation requirements also format zero.
+    void ShowErrorText(unsigned Ids, int Arg, bool bForceFormat = false);
 
     // FUN_00482120 (thiscall, RET 8) -- select a row of the dealer's list: quantity back to 1,
     // the row's item on the ship model, the partner inventory's filter / hardpoint hint, and

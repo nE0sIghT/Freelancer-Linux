@@ -255,6 +255,11 @@ Native adaptations of FLSharp at
   `MissionCreatedSolars.ini` by base or object nickname, without requiring
   coordinates. Missing descriptions fall back to the solar archetype.
 
+Equipment and ship dealers show the required reputation as a percentage when
+an item is locked. Text Strings Revision's percentage placeholder is supported;
+original translations retain their text with the percentage appended. The
+selected ship's requirement follows the displayed row after sorting.
+
 Shared waypoint storage and camera/HUD layouts stay unchanged. Source notices
 are in `third_party/flsharp`.
 

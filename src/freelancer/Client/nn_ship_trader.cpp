@@ -3,6 +3,7 @@
 // This file was reconstructed by reverse engineering the binaries of Freelancer 1.1,
 // developed by Digital Anvil.
 // Author: Giperion.
+// Reputation display adapted from BC46/FLSharp; see third_party/flsharp/LICENSE.
 
 #include "nn_ship_trader.h"
 
@@ -900,8 +901,21 @@ void NnShipTrader::SelectRow(int Row)
     }
     else if (Status == 2)
     {
-        // 004b900a..004b904d: reputation (ids 0x61c).
-        ErrorHelp->SetProperty(0x1e, 0x61c, 0);
+        // Re-read the selected good after sorting rather than extending the row layout.
+        FClientMarket const* const Market =
+            GetClientLocationBaseMarket(GetClientLocationCurrentBase());
+        if (Market != nullptr)
+        {
+            GetIdsStringWWithRawFallback(0x61c, G_NnTextScratchA, G_NnTextScratchCapacity); // FUN_004347e0
+            NnFormatReputationRequirement(
+                G_NnTextScratchA,
+                static_cast<int>(ClientMarketGetMinRep(Market, RowGoodIds[Selected]) * 100.0f));
+            ErrorHelp->SetProperty(0x1d, PointerArg(G_NnTextScratchB), 0);
+        }
+        else
+        {
+            ErrorHelp->SetProperty(0x1e, 0x61c, 0);
+        }
         ErrorHelp->SetProperty(1, 0, 0);
         BuyButton->SetProperty(1, 1, 0);
         BuyText->SetProperty(1, 1, 0);

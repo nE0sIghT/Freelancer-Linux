@@ -8,6 +8,16 @@
 
 #include "nn_text_scratch.h"
 
+#include <cwchar>
+
 wchar_t G_NnTextScratchA[0x1000];
 wchar_t G_NnTextScratchB[0x1000];
 int G_NnTextScratchCapacity = 0x1000;
+
+void NnFormatReputationRequirement(wchar_t const* Text, int Percentage)
+{
+    if (std::wcsstr(Text, L"%d") != nullptr)
+        std::swprintf(G_NnTextScratchB, 0x1000, Text, Percentage);
+    else
+        std::swprintf(G_NnTextScratchB, 0x1000, L"%ls (%d%%)", Text, Percentage);
+}
