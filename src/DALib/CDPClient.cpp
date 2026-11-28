@@ -20,11 +20,11 @@
 // .data:065ca120 is seeded at DLL load by the static initializer LAB_065c19c0 (__xc table entry
 // .data:065ca004): CALL timeGetTime; MOV [065ca120],EAX.
 unsigned long CDPClient::m_dwLastMsgReceivedTime = timeGetTime();
-unsigned long CDPClient::m_dwPingSendTime = 0;
-unsigned long CDPClient::m_dwPingReceiveTime = 0;
+DWORD CDPClient::m_dwPingSendTime = 0;
+DWORD CDPClient::m_dwPingReceiveTime = 0;
 unsigned long CDPClient::m_dwPingSendCount = 0;
 unsigned long CDPClient::m_dwPingReceiveCount = 0;
-unsigned long CDPClient::m_dwPingLastTime = 0;
+DWORD CDPClient::m_dwPingLastTime = 0;
 unsigned long CDPClient::m_dwRoundTripTime = 0;
 unsigned long CDPClient::m_dwSourcePort = 0;
 unsigned long CDPClient::m_dwLinkQuality = 0xFF; // .data:065ca020 initialised to 0xFF

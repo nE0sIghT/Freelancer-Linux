@@ -204,11 +204,11 @@ protected:
     static HRESULT __stdcall HandleClientMsg(void* UserContext, DWORD dwMessageId, void* MsgData);
 
     static unsigned long m_dwLastMsgReceivedTime; // .data:065ca120
-    static unsigned long m_dwPingSendTime;        // .data:065ca1ac
-    static unsigned long m_dwPingReceiveTime;     // .data:065ca1b0
+    static DWORD m_dwPingSendTime;        // .data:065ca1ac
+    static DWORD m_dwPingReceiveTime;     // .data:065ca1b0
     static unsigned long m_dwPingSendCount;       // .data:065ca1b4
     static unsigned long m_dwPingReceiveCount;    // .data:065ca1b8
-    static unsigned long m_dwPingLastTime;        // .data:065ca1bc
+    static DWORD m_dwPingLastTime;        // .data:065ca1bc
     static unsigned long m_dwRoundTripTime;       // .data:065ca1c0
     static unsigned long m_dwSourcePort;          // .data:065ca1c4
     static unsigned long m_dwLinkQuality;         // .data:065ca020

@@ -54,12 +54,11 @@ namespace
     class FGenericMission : public FMissionScript
     {
     public:
-        // FUN_06ea1220 (06ea1220-06ea1449, RET 8). The ini path is the char array that
-        // follows the CreateParms (parms+0xc, FStory::OnLoad lays it out); no validation.
+        // FUN_06ea1220: FStory::OnLoad supplies the mission INI path.
         FGenericMission(unsigned int const* InControllerId, FStoryMissionCreateParms const* Parms)
             : FMissionScript(InControllerId, Parms)
         {
-            LoadMissionIni(reinterpret_cast<char const*>(Parms) + 0xc);
+            LoadMissionIni(Parms->GenericMissionPath);
         }
     };
 

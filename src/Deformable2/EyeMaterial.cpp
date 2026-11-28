@@ -419,13 +419,30 @@ FMaterialParamValue& FMaterialParamValue::operator=(const FMaterialParamValue& S
     return *this;
 }
 
+void FMaterialParamValue::ReadFloatWords(const void* Source)
+{
+    const int Count = Type == 2 ? 1 : Type;
+    std::uint32_t Words[4];
+    std::memcpy(Words, Source, Count * sizeof(Words[0]));
+    for (int Index = 0; Index < Count; ++Index)
+        Value[Index] = Words[Index];
+}
+
+void FMaterialParamValue::WriteFloatWords(void* Destination) const
+{
+    const int Count = Type == 2 ? 1 : Type;
+    std::uint32_t Words[4];
+    for (int Index = 0; Index < Count; ++Index)
+        Words[Index] = static_cast<std::uint32_t>(Value[Index]);
+    std::memcpy(Destination, Words, Count * sizeof(Words[0]));
+}
+
 void FMaterialParamValue::Set(int InType, unsigned long Arg)
 {
     // FUN_065ffab0, 065ffab0..fbed (jump table 065ffbf0).
     if (InType != Type)
         Clear();
     Type = InType;
-    const unsigned long* const Source = (const unsigned long*)(DwordToPointer(Arg));
     switch (InType)
     {
     case 1:
@@ -435,15 +452,9 @@ void FMaterialParamValue::Set(int InType, unsigned long Arg)
         Value[0] = Arg;
         break;
     case 2:
-        Value[0] = Source[0];
-        break;
-    case 4:
-        Value[3] = Source[3];
-        // fall through (065ffb36 -> fb3c)
     case 3:
-        Value[2] = Source[2];
-        Value[1] = Source[1];
-        Value[0] = Source[0];
+    case 4:
+        ReadFloatWords(DwordToPointer(Arg));
         break;
     case 5:
     case 7:
@@ -631,14 +642,16 @@ GENRESULT DACOM_API FEyeMaterialImpl::LoadFromFileSystem(void* FileSystem)
                 Result = MaterialFsReadDword(Fs, Entry->Key, &Cell.Value[0]);
                 break;
             case 2:
-                Result = MaterialFsReadFloat(Fs, Entry->Key,
-                                             (float*)(&Cell.Value[0]));
-                break;
             case 3:
             case 4:
-                Result = MaterialFsReadFloats(Fs, Entry->Key, (unsigned long)(Cell.Type),
-                                              (float*)(&Cell.Value[0]), nullptr);
+            {
+                float Words[4];
+                Result = Cell.Type == 2 ? MaterialFsReadFloat(Fs, Entry->Key, Words)
+                    : MaterialFsReadFloats(Fs, Entry->Key, Cell.Type, Words, nullptr);
+                if (Result >= 0)
+                    Cell.ReadFloatWords(Words);
                 break;
+            }
             case 5:
             case 7:
             {
@@ -692,55 +705,31 @@ GENRESULT DACOM_API FEyeMaterialImpl::SaveProperties(void* FileSystem)
         if ((Entry->Flags & 1) == 0)
         {
             FMaterialParamValue Cell(Entry->Value.Type);
-            const unsigned long* const Address =
-                (const unsigned long*)(GetParameterAddress(Index));
-            if (Address == nullptr)
+            if (GetParameterValue(Index, &Cell) < 0)
             {
                 Result = GR_GENERIC;
             }
             else
             {
-                switch (Cell.Type)
-                {
-                case 1:
-                case 2:
-                case 8:
-                case 9:
-                case 10:
-                    Cell.Value[0] = Address[0];
-                    break;
-                case 4:
-                    Cell.Value[3] = Address[3];
-                    // fall through (065fe716 -> e71d)
-                case 3:
-                    Cell.Value[2] = Address[2];
-                    Cell.Value[1] = Address[1];
-                    Cell.Value[0] = Address[0];
-                    break;
-                case 5:
-                case 7:
-                    Cell.DupString((const char*)(DwordToPointer(Address[0])));
-                    break;
-                case 6:
-                    Cell.SwapCom((IDAComponent*)(DwordToPointer(Address[0])));
-                    break;
-                default:
-                    break;
-                }
-
                 GENRESULT WriteResult = GR_OK;
                 switch (Cell.Type)
                 {
                 case 1:
-                case 2:
-                    WriteResult = MaterialFsWriteDword(Fs, Entry->Key, &Cell.Value[0]);
+                {
+                    const auto Word = static_cast<std::uint32_t>(Cell.Value[0]);
+                    WriteResult = MaterialFsWriteDword(Fs, Entry->Key, &Word);
                     break;
+                }
+                case 2:
                 case 3:
                 case 4:
+                {
+                    std::uint32_t Words[4];
+                    Cell.WriteFloatWords(Words);
                     WriteResult = MaterialFsWriteFloats(Fs, Entry->Key,
-                                                        (unsigned long)(Cell.Type),
-                                                        &Cell.Value[0]);
+                                                        Cell.Type == 2 ? 1 : Cell.Type, Words);
                     break;
+                }
                 case 5:
                 case 7:
                 {
@@ -1010,19 +999,15 @@ GENRESULT DACOM_API FEyeMaterialImpl::GetParameterValue(unsigned long Index, voi
     switch (Out->Type)
     {
     case 1:
-    case 2:
     case 8:
     case 9:
     case 10:
         Out->Value[0] = Address[0];
         break;
-    case 4:
-        Out->Value[3] = Address[3];
-        // fall through (065ff110 -> f116)
+    case 2:
     case 3:
-        Out->Value[2] = Address[2];
-        Out->Value[1] = Address[1];
-        Out->Value[0] = Address[0];
+    case 4:
+        Out->ReadFloatWords(Address);
         break;
     case 5:
     case 7:
@@ -1136,6 +1121,14 @@ GENRESULT __thiscall FEyeMaterialImpl::Setup()
     return UpdateTranslucency();
 }
 
+static float FloatFromMaterialWord(unsigned long Word)
+{
+    const auto Bits = static_cast<std::uint32_t>(Word);
+    float Result;
+    std::memcpy(&Result, &Bits, sizeof(Result));
+    return Result;
+}
+
 bool __thiscall FEyeMaterialImpl::ValueWithinDeclaredRange(unsigned long /*Index*/, void* Entry,
                                                         void* Value)
 {
@@ -1152,18 +1145,15 @@ bool __thiscall FEyeMaterialImpl::ValueWithinDeclaredRange(unsigned long /*Index
         Components = 4;
     else
         return true;
-    const float* const Min = (const float*)(&Desc->Min.Value[0]);
-    const float* const Max = (const float*)(&Desc->Max.Value[0]);
-    const float* const Candidate = (const float*)(&Cell->Value[0]);
-    int Component = 0;
-    while (Component < Components)
+    for (int Component = 0; Component < Components; ++Component)
     {
-        const double Test = (double)(Candidate[Component]);
-        if ((double)(Max[Component]) + (double)(G_ParamRangeSlack) <= Test)
+        const auto Test = FloatFromMaterialWord(Cell->Value[Component]);
+        const auto Min = FloatFromMaterialWord(Desc->Min.Value[Component]);
+        const auto Max = FloatFromMaterialWord(Desc->Max.Value[Component]);
+        if (static_cast<double>(Max) + G_ParamRangeSlack <= Test)
             return false;
-        if ((double)(Min[Component]) - (double)(G_ParamRangeSlack) >= Test)
+        if (static_cast<double>(Min) - G_ParamRangeSlack >= Test)
             return false;
-        Component += 1;
     }
     return true;
 }
@@ -1178,19 +1168,15 @@ GENRESULT __thiscall FEyeMaterialImpl::StoreParameterValue(unsigned long Index, 
         switch (Cell->Type)
         {
         case 1:
-        case 2:
         case 8:
         case 9:
         case 10:
             Address[0] = Cell->Value[0];
             break;
-        case 4:
-            Address[3] = Cell->Value[3];
-            // fall through (065ff58a -> f590)
+        case 2:
         case 3:
-            Address[2] = Cell->Value[2];
-            Address[1] = Cell->Value[1];
-            Address[0] = Cell->Value[0];
+        case 4:
+            Cell->WriteFloatWords(Address);
             break;
         case 5:
         case 7:

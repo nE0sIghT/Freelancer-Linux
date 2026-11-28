@@ -34,17 +34,6 @@ namespace
     // Retail DAT_06fcee14, last campaign controller created by Story.
     unsigned int GStoryMissionController = 0;
 
-    // FUN_06ea6900 builds its CreateParms at ESP+0x18 (vptr, PlayerId, StoryEvents) and
-    // copies GenericMission's second token into the adjacent local at ESP+0x24, which
-    // the GenericMission ctor reads as CreateParms+0xC. The adjacent buffer runs up to
-    // the INI_Reader::State local at ESP+0x60 (0x3c bytes).
-    struct FStoryOnLoadCreateParms final : pub::Controller::CreateParms
-    {
-        unsigned int PlayerId;
-        IStoryMissionEvents* StoryEvents;
-        char GenericMissionPath[0x3c];
-    };
-
     // Message 4 / 5 parameter blocks (HandleMessage 06ea6140 / 06ea6198).
     struct FStorySaveMessage
     {
@@ -370,7 +359,7 @@ namespace
                     strcpy(MissionName, Reader->get_value_string(0));
                     if (_stricmp(MissionName, "No_Mission") != 0)
                     {
-                        FStoryOnLoadCreateParms CreateParms;
+                        FStoryMissionCreateParms CreateParms;
                         if (_stricmp(MissionName, "GenericMission") == 0)
                             strcpy(CreateParms.GenericMissionPath, Reader->get_value_string(1));
                         CreateParms.PlayerId = PlayerId;

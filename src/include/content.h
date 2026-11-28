@@ -36,6 +36,7 @@ struct FStoryMissionCreateParms final : pub::Controller::CreateParms
 {
     unsigned int PlayerId;
     IStoryMissionEvents* StoryEvents;
+    char GenericMissionPath[0x3c]{};
 };
 
 extern "C" IDLL* __cdecl CreateInstance(unsigned int ControllerId, char const* Name,

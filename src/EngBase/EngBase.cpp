@@ -2718,22 +2718,8 @@ static unsigned long DACOM_API ChannelCreateTyped(void* ChannelThis, void* Owner
     {
         EngBaseFdump(kFdumpFatal, G_FdumpFileAnimComponent, 0x44D, "FATAL", "Unknown data type!\n");
         // Retail's invalid-type continuation reinterprets the owner as a channel.
-        const unsigned long bBound =
-            ((FTypedChannel*)Owner)->BindMap(BindA, BindB); // 06615a81
-        if ((bBound & 0xFF) == 0)
-        {
-            IDAComponent** Held =
-                (IDAComponent**)((unsigned char*)Owner + 0x24);
-            if (*Held != nullptr)                                // 06615ab5..c5
-            {
-                (*Held)->Release();
-                *Held = nullptr;
-            }
-            ::operator delete(Owner);                            // 06615acc FUN_066281d0
-            return 0xFFFFFFFF;
-        }
-        AnimationFromNested(ChannelThis, 8)->Channels->insert((FTypedChannel*)Owner);
-        return (unsigned long)((size_t)Owner);
+        return ChannelBindAndInsert(AnimationFromNested(ChannelThis, 8),
+                                    static_cast<FTypedChannel*>(Owner), BindA, BindB, 1);
     }
     // 0661597a..06615a40: operator new at the type's size, FUN_0661ad50 with the owner, the
     // class tail (type 1: +0x40 = EBX = -1, OR EBX,-1 at 0661595a).

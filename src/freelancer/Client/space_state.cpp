@@ -92,20 +92,21 @@ namespace
     unsigned G_PendingJumpSystem = 0;
     unsigned G_PendingJumpFlag = 0;
 
-    // The player's ship as a CEqObj through the watcher DAT_00679744: minus eight, the +0xc'd
-    // pointer's +0x4, ship class mask 0x503 -- the chain FUN_0054b230 walks twice. Null when any
-    // link is missing.
+    CEqObj* PlayerEquipmentObject(unsigned ClassMask)
+    {
+        auto* const ObjRW = static_cast<IObjRW*>(GetPlayerObjRW());
+        if (ObjRW == nullptr)
+            return nullptr;
+        CObject* const Object = static_cast<FClientGameobj*>(ObjRW)->GetObject();
+        if (Object == nullptr ||
+            (static_cast<unsigned>(Object->ObjectClass) & ClassMask) != ClassMask)
+            return nullptr;
+        return static_cast<CEqObj*>(Object);
+    }
+
     CEqObj* PlayerShipEqObj()
     {
-        void* const ObjRW = GetPlayerObjRW();
-        if (ObjRW == nullptr || ObjRW == reinterpret_cast<void*>(-0xc))
-            return nullptr;
-        CEqObj* const EqObj =
-            *reinterpret_cast<CEqObj**>(static_cast<unsigned char*>(ObjRW) + 0x10);
-        if (EqObj == nullptr ||
-            (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) != 0x503u)
-            return nullptr;
-        return EqObj;
+        return PlayerEquipmentObject(0x503u);
     }
 
     // FUN_00543f00 (cdecl, one caller 0x0054b40d): the docking port's camera hardpoint
@@ -144,8 +145,7 @@ namespace
             FGameCamera* const Cam = reinterpret_cast<FGameCamera*>(GetActiveSpaceCamera());
             Watchable const* const Watched = Cam->Watched.target();
             void const* const WatchedObjRW =
-                Watched != nullptr ? reinterpret_cast<unsigned char const*>(Watched) - 8
-                                   : nullptr;
+                static_cast<IObjRW const*>(Watched);
             // 0x0054b2e1..0x0054b325: the player's ship CEqObj (the chain above) -- and the
             // camera must be watching exactly that object.
             CEqObj* const EqObj = PlayerShipEqObj();
@@ -684,18 +684,9 @@ void SpaceAppArmDeathCamera()
 
     // 0x0054ba6b..0x0054babc: the player's object narrowed with mask 0x103 (a CEqObj); control
     // exclusion 3 set unless it already is.
-    void* const PlayerRW = GetPlayerObjRW();
-    if (PlayerRW != nullptr && PlayerRW != reinterpret_cast<void*>(-0xc))
-    {
-        CEqObj* const EqObj =
-            *reinterpret_cast<CEqObj**>(static_cast<unsigned char*>(PlayerRW) + 0x10);
-        if (EqObj != nullptr &&
-            (static_cast<unsigned>(EqObj->ObjectClass) & 0x103u) == 0x103u &&
-            !EqObj->is_control_excluded(3u))
-        {
-            EqObj->set_control_exclusion(3u);
-        }
-    }
+    CEqObj* const EqObj = PlayerEquipmentObject(0x103u);
+    if (EqObj != nullptr && !EqObj->is_control_excluded(3u))
+        EqObj->set_control_exclusion(3u);
 
     // 0x0054bac2..0x0054bade: "death" on the player's object (re-read).
     SwitchSpaceCameraMode("death", GetPlayerObjRW());
@@ -1263,21 +1254,10 @@ void DestroySpaceState(SpaceApp* State)
     G_bNnScreenUp = false;      // DAT_0067dcc8
     State->bDockingActive = 0;  // +0xbab
 
-    // 0x0054af48..0x0054af86: the player's ship through the watcher DAT_00679744 (minus eight),
-    // its CEqObj at ObjRW + 0x10 (the +0xc'd pointer's +0x4, with the -0xc sentinel), the ship
-    // class mask 0x503 at CObject + 0x4c; when control exclusion 7 is set it is cleared (0).
-    void* const ObjRW = GetPlayerObjRW();
-    if (ObjRW != nullptr && ObjRW != reinterpret_cast<void*>(-0xc))
-    {
-        CEqObj* const EqObj =
-            *reinterpret_cast<CEqObj**>(static_cast<unsigned char*>(ObjRW) + 0x10);
-        if (EqObj != nullptr &&
-            (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u &&
-            EqObj->is_control_excluded(7u))
-        {
-            EqObj->set_control_exclusion(0u);
-        }
-    }
+    // 0x0054af48..0x0054af86: clear control exclusion 7 on the player's ship.
+    CEqObj* const EqObj = PlayerShipEqObj();
+    if (EqObj != nullptr && EqObj->is_control_excluded(7u))
+        EqObj->set_control_exclusion(0u);
 
     // 0x0054af8d: controller + 0x08 (DAT_00678ba0) = 0.
     State->bCameraReady = 0;

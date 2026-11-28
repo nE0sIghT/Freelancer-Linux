@@ -40,6 +40,8 @@ struct FMaterialParamValue
     // FUN_065ffab0 (thiscall RET 8: Type, Arg). Arg is the value itself for 1/8/9/10, a pointer
     // to the value for 2/3/4, the string for 5/7 and the object for 6.
     void Set(int InType, unsigned long Arg);
+    void ReadFloatWords(const void* Source);
+    void WriteFloatWords(void* Destination) const;
 };
 
 static_assert(sizeof(FMaterialParamValue) == (sizeof(void*) == 4 ? 0x14 : 0x28), "material parameter cell is 0x14 bytes");
