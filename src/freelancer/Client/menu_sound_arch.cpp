@@ -301,6 +301,16 @@ namespace
     FStreamedSource* G_BackgroundMusic = nullptr;
     FStreamedSource* G_BackgroundAmbient = nullptr;
 
+    // A preferences preview owns its source and temporarily silences the
+    // other background channel. Its fades and playhead continue normally.
+    struct FVolumePreview
+    {
+        ISoundSource* Source = nullptr;
+        FStreamedSource* MutedBackground = nullptr;
+        unsigned NicknameId = 0;
+    };
+    FVolumePreview G_VolumePreview;
+
     // Sound::Source3D (vtable 0x005c9efc), retail sizeof 0x64 (pool DAT_00667a34). Slot 6 ("is
     // this 3D") is answered by the table the object carries: LAB_0043d8e0 returns true and sits
     // only here.
@@ -1430,6 +1440,11 @@ namespace
         float const SourceDb = Source->AttenuationDb;
         if (Source->Arch == nullptr)
             return;
+        if (Source == G_VolumePreview.MutedBackground)
+        {
+            DALib::Streamer->SetVolume(Source->StreamHandle, -9999);
+            return;
+        }
         double const ArchDb = static_cast<double>(Source->Arch->GetAttenuation());
         double Base = 0.0;
         double ModeDb = 0.0;
@@ -3151,6 +3166,56 @@ unsigned char BindClientBackgroundAmbient(void** OutSource)
     return BindSource(G_BackgroundAmbient, OutSource);
 }
 
+void StopClientVolumePreview()
+{
+    const auto Preview = std::exchange(G_VolumePreview, FVolumePreview{});
+    if (Preview.Source)
+    {
+        if (Preview.Source->IsActive())
+            Preview.Source->Stop();
+        Preview.Source->Release();
+    }
+    if (auto* Background = Preview.MutedBackground)
+    {
+        if (Background->IsActive())
+            StreamedApplyVolume(Background);
+        Background->Release();
+    }
+}
+
+void PlayClientVolumePreview(VolumePreview Kind, unsigned NicknameId)
+{
+    const bool Music = Kind == VolumePreview::Music;
+    auto* Background = Music ? G_BackgroundMusic : G_BackgroundAmbient;
+    if (Background && Background->IsActive() && !Background->IsPaused() && !Background->IsFinished())
+    {
+        StopClientVolumePreview();
+        return; // The live background already reflects the new volume.
+    }
+    if (G_VolumePreview.NicknameId == NicknameId && G_VolumePreview.Source &&
+        G_VolumePreview.Source->IsActive() && !G_VolumePreview.Source->IsFinished())
+        return;
+    StopClientVolumePreview();
+
+    const auto Sound = G_SoundArchs.find(NicknameId);
+    if (Sound == G_SoundArchs.end())
+        return; // The ambience sample is optional in DATA.
+    unsigned PlayKey[6]{}; // A one-shot can complete while the slider is held.
+    void* Handle = nullptr;
+    if (!PlayClientSoundArch(static_cast<Archetype::ISound*>(Sound->second), PlayKey, &Handle, 0))
+        return;
+    G_VolumePreview.Source = static_cast<ISoundSource*>(Handle);
+    G_VolumePreview.NicknameId = NicknameId;
+
+    auto* Other = Music ? G_BackgroundAmbient : G_BackgroundMusic;
+    if (Other && Other->IsActive() && !Other->IsPaused() && !Other->IsFinished())
+    {
+        Other->AddRef();
+        G_VolumePreview.MutedBackground = Other;
+        StreamedApplyVolume(Other);
+    }
+}
+
 unsigned char SetClientBackgroundMusic(unsigned NicknameId, unsigned Flags, float Fade)
 {
     return WriteBackgroundSource(&G_BackgroundMusic, NicknameId, Flags, Fade, 3);
@@ -3239,6 +3304,7 @@ float GetClientSoundDuckingDb()
 
 void StopAllClientSoundsExceptArch(void* KeepArch)
 {
+    StopClientVolumePreview();
     // FUN_00428430 (cdecl). 0x00428430..0x00428452: the background music (DAT_00667cb0) gets
     // vt+0x60 (Stop), then vt+8 (Release) on the reloaded global, which is then cleared.
     if (G_BackgroundMusic != nullptr)
@@ -3447,6 +3513,8 @@ void TickClientSoundMixer(void* Camera, float DeltaSeconds)
         if (Source->IsPaused() == 0 && Source->IsFinished() != 0)
             Source->Stop();
     }
+    if (G_VolumePreview.Source && !G_VolumePreview.Source->IsActive())
+        StopClientVolumePreview();
 }
 
 int CreateSoundArchWav(Archetype::ISound* Arch, void* ParentFs)

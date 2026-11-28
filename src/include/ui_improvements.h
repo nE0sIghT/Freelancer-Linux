@@ -14,6 +14,7 @@ enum Feature
     FullPilotNames,
     ExcludeGroupTargets,
     FactionlessCaption,
+    VolumePreviews,
     Count
 };
 
@@ -33,6 +34,7 @@ inline constexpr Option options[Count] = {
     {"full_pilot_names", "FREELANCER_FULL_PILOT_NAMES", "Full pilot names"},
     {"exclude_group_targets", "FREELANCER_EXCLUDE_GROUP_TARGETS", "Skip group members when targeting the closest enemy"},
     {"factionless_caption", "FREELANCER_FACTIONLESS_CAPTION", "Show “None” for ships without a faction"},
+    {"volume_previews", "FREELANCER_VOLUME_PREVIEWS", "Improved music and ambience previews"},
 };
 
 inline bool is_on(const char* value)

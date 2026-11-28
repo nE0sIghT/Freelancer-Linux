@@ -268,8 +268,8 @@ restored.
 
 Open **FLSharp…** in the launcher to enable waypoint labels, alignment of base
 information, mission object cards, reputation percentages, copy and paste,
-full pilot names, group exclusions when targeting the closest enemy, or the
-“No faction” caption.
+full pilot names, group exclusions when targeting the closest enemy, the
+“No faction” caption, or improved music and ambience previews.
 Each option starts off and is saved when you select **Play**. Subsequent
 launches with `--no-launcher` use the saved options.
 
@@ -315,8 +315,13 @@ rules as typed input.
 Interface/ambience slider previews already had start triggers. They now stop on
 release, page exit and revert/apply paths. Missing optional test archetypes are
 skipped after a single lookup rather than repeatedly requested while dragging.
-Vanilla DATA does not define both optional preview sounds, so this does not add
-audio assets or promise a new sample where no sound is defined.
+
+**Improved music and ambience previews** uses the live background track when
+available. If it has ended, the slider can play its preview sample once. The
+other background channel is muted for the preview and regains its current
+volume when the sample ends or you release the slider or leave the page.
+The original DATA includes a music sample. An ambience sample is only played
+if the installed DATA defines it.
 
 ### HD HUD DDS compatibility
 

@@ -36,6 +36,7 @@
 #include "player_spawn.h"          // GetPlayerConnectionId (DAT_00673344)
 #include "rich_text_win.h"
 #include "ui_scroll.h"
+#include "ui_improvements.h"
 #include "widescreen.h"            // port-only (FREELANCER_WIDESCREEN_SUPPORT)
 #include "win3d.h"
 #include "win3d_renderables.h"     // Win3DFlushBeforeOverlayDraw (FUN_0045a9f0)
@@ -198,6 +199,8 @@ NnPreferences::NnPreferences()
 
 NnPreferences::~NnPreferences()
 {
+    if (bSeedMode == 0 && CurPage == 3)
+        StopClientVolumePreview();
     // FUN_004a9600: the nine vectors (81c, 80c, 7fc, 554 .. 504) are freed, then the WinControl
     // dtor -- the std::vector members do it here.
 }
@@ -739,6 +742,8 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
                 StopUiSoundSlot(0x21);
             if (OptionsB[Index].Id == 0x584)
                 StopUiSoundSlot(0x22);
+            if (OptionsB[Index].Id == 0x539 || OptionsB[Index].Id == 0x584)
+                StopClientVolumePreview();
         }
         return 0;
     }
@@ -1401,6 +1406,7 @@ void NnPreferences::LeaveVideoPage()
 void NnPreferences::LeaveAudioPage()
 {
     // FUN_004aed70
+    StopClientVolumePreview();
     if (bDirty != 0)
     {
         ShowConfirmDialog(true);
@@ -2008,6 +2014,7 @@ void NnPreferences::TakeSnapshot()
     // FLSharp more_test_sounds: stop the interface/ambience previews too.
     StopUiSoundSlot(0x21);
     StopUiSoundSlot(0x22);
+    StopClientVolumePreview();
 }
 
 void NnPreferences::ShowConfirmDialog(bool bShow)
@@ -2304,8 +2311,13 @@ void NnPreferences::SetSliderOption(int Id, int Value, int Row)
         else if (Id == 0x584)
         {
             // 0x004b1938
-            if (Row >= 0 && IsAmbienceTestSoundAvailable())
-                PlayUiSoundSlotFlag1(0x22);
+            if (Row >= 0)
+            {
+                if (ui_improvements::enabled<ui_improvements::VolumePreviews>())
+                    PlayClientVolumePreview(VolumePreview::Ambience, CreateID(GetUiSoundSlotName(0x22)));
+                else if (IsAmbienceTestSoundAvailable())
+                    PlayUiSoundSlotFlag1(0x22);
+            }
         }
     }
     else
@@ -2363,6 +2375,11 @@ void NnPreferences::SetSliderOption(int Id, int Value, int Row)
             // 0x004b1785: the music preview plays only when no background music is bound.
             if (Row >= 0)
             {
+                if (ui_improvements::enabled<ui_improvements::VolumePreviews>())
+                {
+                    PlayClientVolumePreview(VolumePreview::Music, CreateID(GetUiSoundSlotName(0x20)));
+                    break;
+                }
                 void* Source = nullptr;
                 if (!BindClientBackgroundMusic(&Source)) // FUN_00428ba0
                     PlayUiSoundSlotFlag1(0x20);
@@ -2732,6 +2749,7 @@ void NnPreferences::Revert(bool bApply)
     // revert/apply exit as well (upstream StopMusicTestSound hook sites).
     StopUiSoundSlot(0x21);
     StopUiSoundSlot(0x22);
+    StopClientVolumePreview();
 }
 
 namespace

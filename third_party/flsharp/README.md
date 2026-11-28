@@ -40,6 +40,9 @@ Optional interface/ambience audio previews stop on slider release and options
 exit; unavailable test archetypes are checked once instead of retried each
 slider update. Adapted from `src/test_sounds.cpp` at
 `f58ed01823ab9bee9edf5ffe8ded54cf11780007` (BC46).
+The optional native music and ambience preview behavior follows the same source.
+The mixer applies temporary output muting and clears it on one-shot completion
+or an explicit stop.
 
 Missing ship archetypes in saves no longer dereference null during server
 save-directory scanning or client save-detail selection. Adapted from

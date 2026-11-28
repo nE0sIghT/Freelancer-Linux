@@ -115,6 +115,9 @@ int CountClientSoundArchSources(void* Arch);
 // FUN_00428ba0 / FUN_00428bc0: copy global BGM/ambient source.
 unsigned char BindClientBackgroundMusic(void** OutSource);
 unsigned char BindClientBackgroundAmbient(void** OutSource);
+enum class VolumePreview { Music, Ambience };
+void PlayClientVolumePreview(VolumePreview Kind, unsigned NicknameId);
+void StopClientVolumePreview();
 // FUN_004288e0 / FUN_00428a40 — DAT_00667cb0 / DAT_00667cb4 writers.
 unsigned char SetClientBackgroundMusic(unsigned NicknameId, unsigned Flags, float Fade);
 unsigned char SetClientBackgroundAmbient(unsigned NicknameId, unsigned Flags, float Fade);
