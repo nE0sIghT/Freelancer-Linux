@@ -26,13 +26,17 @@
 // INI_Reader name compare (is_header / is_value / get_value_bool) call.
 int CallDacomStricmp(const char* Left, const char* Right);
 
-static_assert(sizeof(INI_Reader::State) == 0xC08, "text INI_Reader::State is cursor+line+3x0x400");
-static_assert(offsetof(INI_Reader::State, Text) == 4 && offsetof(INI_Reader::State, Bini) == 4,
-              "both State views start after the cursor");
-static_assert(offsetof(INI_Reader::State::FBini, ValueIndex) == 4 &&
-                  offsetof(INI_Reader::State::FBini, ValueOffset) == 8 &&
-                  offsetof(INI_Reader::State::FBini, ParamsOffset) == 0xc,
-              "BINI get_state writes +4 dword, +8 word, +0xc dword, +0x10 dword");
+static_assert(sizeof(INI_Reader::State::FText) == 0xC04);
+static_assert(sizeof(void*) != 4 || sizeof(INI_Reader::State) == 0xC08,
+              "32-bit INI_Reader::State layout");
+static_assert(sizeof(void*) != 4 ||
+                  (offsetof(INI_Reader::State, Text) == 4 && offsetof(INI_Reader::State, Bini) == 4),
+              "Win32 State views start after the cursor");
+static_assert(sizeof(void*) != 4 ||
+                  (offsetof(INI_Reader::State::FBini, ValueIndex) == 4 &&
+                   offsetof(INI_Reader::State::FBini, ValueOffset) == 8 &&
+                   offsetof(INI_Reader::State::FBini, ParamsOffset) == 0xc),
+              "Win32 BINI snapshot layout");
 static_assert(offsetof(FBiniParam, Int) == 1, "BINI param payload follows the type byte");
 static_assert(sizeof(LineParser32) == 0x408, "LineParser32 is Buffer[0x400] + Length + Position");
 static_assert(sizeof(Vector) == 12, "Vector is 3 floats");
@@ -1130,19 +1134,17 @@ Vector INI_Reader::get_vector()
 
 void INI_Reader::get_state(State& Out) const
 {
-    // .text:06310f00. BINI writes five fields over the start of State: +0 tell(), +4 block -
-    // view, +8 the word value index, +0xc value - view, +0x10 params - view (null pointers
-    // give negative offsets, kept as such); nothing else in State is touched. Text: tell(),
-    // LineNum, and the three 0x400 buffers (REP MOVSD 0x100 dwords each).
+    // .text:06310f00. BINI stores the cursor, value index and offsets from
+    // the mapped view. Null pointers must round-trip as zero addresses.
     if (bBini)
     {
         // Pointer -> offset as integer arithmetic: a null pointer gives a negative offset.
-        std::uintptr_t const Base = (std::uintptr_t)Bini.View;
+        std::uintptr_t const Base = reinterpret_cast<std::uintptr_t>(Bini.View);
         Out.Cursor = Bini.tell();
-        Out.Bini.BlockOffset = (int)((std::uintptr_t)Bini.Block - Base);
+        Out.Bini.BlockOffset = static_cast<std::intptr_t>(reinterpret_cast<std::uintptr_t>(Bini.Block) - Base);
         Out.Bini.ValueIndex = Bini.ValueIndex;
-        Out.Bini.ValueOffset = (int)((std::uintptr_t)Bini.Value - Base);
-        Out.Bini.ParamsOffset = (int)((std::uintptr_t)Bini.Params - Base);
+        Out.Bini.ValueOffset = static_cast<std::intptr_t>(reinterpret_cast<std::uintptr_t>(Bini.Value) - Base);
+        Out.Bini.ParamsOffset = static_cast<std::intptr_t>(reinterpret_cast<std::uintptr_t>(Bini.Params) - Base);
         return;
     }
 
@@ -1155,13 +1157,12 @@ void INI_Reader::get_state(State& Out) const
 
 void INI_Reader::set_state(State const& In)
 {
-    // .text:06310fc0. BINI: seek(+0) inlined, then block / value / params = view + the saved
-    // offsets (even without a view: the offsets become the pointers) and the word index.
-    // Text: seek(+0) inlined, LineNum, the three buffers.
+    // .text:06310fc0. Restore the cursor before reconstructing the BINI
+    // pointers from the view and the saved offsets.
     if (bBini)
     {
         // Offset -> pointer as integer arithmetic (also without a view, as in retail).
-        std::uintptr_t const Base = (std::uintptr_t)Bini.View;
+        std::uintptr_t const Base = reinterpret_cast<std::uintptr_t>(Bini.View);
         Bini.seek(In.Cursor);
         Bini.Block = (BINI_Block const*)(Base + In.Bini.BlockOffset);
         Bini.ValueIndex = In.Bini.ValueIndex;

@@ -9,6 +9,7 @@
 #include "common_exports.h"
 
 #include <cmath>
+#include <cstdint>
 #include <string>
 
 // Common.dll INI_Reader (text + BINI) — Common.dll.c:146749–148523, Ini.cpp.
@@ -490,26 +491,24 @@ struct COMMON_API TextFile32 : public FileMap
 class INI_Reader
 {
 public:
-    // Text snapshot is cursor+line+3x0x400 = 0xC08 (get_state .text:06310f6b). BINI writes
-    // only the first 0x14 bytes: cursor, block-rel, word value index, value-rel, params-rel
-    // (.text:06310f0e..06310f64); the rest of the caller's State is left as it was, the two
-    // bytes after the word index included.
+    // Text snapshots hold a cursor, line number and three 0x400-byte buffers.
+    // BINI snapshots hold a cursor, value index and native-width offsets from the view.
     struct State
     {
         struct FText
         {
-            int LineNum;                // +0x004
-            char Header[0x400];         // +0x008
-            char ValueName[0x400];      // +0x408
-            char ValueParams[0x400];    // +0x808
+            int LineNum;
+            char Header[0x400];
+            char ValueName[0x400];
+            char ValueParams[0x400];
         };
         // Offsets from the BINI view; a null pointer is saved as a negative offset.
         struct FBini
         {
-            int BlockOffset;            // +0x004
-            short ValueIndex;           // +0x008
-            int ValueOffset;            // +0x00c
-            int ParamsOffset;           // +0x010
+            std::intptr_t BlockOffset;
+            short ValueIndex;
+            std::intptr_t ValueOffset;
+            std::intptr_t ParamsOffset;
         };
 
         unsigned int Cursor;            // +0x000, both modes
