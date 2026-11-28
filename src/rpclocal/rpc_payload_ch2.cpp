@@ -1000,7 +1000,7 @@ static bool DeliverGfMissionVendorWhyEmpty(const FPacketBase* Packet, IClient* C
 // The stack handle is an object with a destructor in retail: the senders zero it, fill
 // it, deep-copy it into the packet and run FUN_06d91340 on it on the way out -- and from
 // Unwind@06db24f0 (06d884a0 / 06d88530) / Unwind@06db25d0 (06d8c040) on a throw.
-static bool MarshalEquipVectorCommon(FPacketBase* Packet, unsigned int VectorArg, bool bAll) {
+static bool MarshalEquipVectorCommon(FPacketBase* Packet, FRpcArg VectorArg, bool bAll) {
     const EquipDescVector* Source = reinterpret_cast<const EquipDescVector*>(VectorArg);
     FRpcEquipWireHandle Handle;
     RpcEquipHandleFromVector(&Handle, Source, bAll);

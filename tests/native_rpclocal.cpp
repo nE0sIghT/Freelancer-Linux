@@ -1,5 +1,6 @@
 #include "rpc_payloads.h"
 #include "portable_utf16.h"
+#include "common_goods.h"
 #include "common_server.h"
 #include "linux_port/module_loader.h"
 #include <algorithm>
@@ -66,6 +67,42 @@ int main(int argc, char** argv)
         0x34, 0x12, 0, 0, 0x78, 0x56, 1, 0, 3, 0, 'H', 'p', 0
     };
     checkWirePacket(2, 0x3d, cargoUpdate, sizeof(cargoUpdate));
+    EquipDesc itemDesc;
+    itemDesc.Count = 2;
+    itemDesc.Health = 0.625f;
+    itemDesc.ArchId = 0x1234u;
+    itemDesc.Id = 0x5678u;
+    itemDesc.bEquipped = 1;
+    itemDesc.Hardpoint = "Hp";
+    EquipDescVector equipmentVector;
+    equipmentVector.add_equipment_item(itemDesc, false);
+    const auto checkEquipMarshal = [&](const FRpcArg* args, unsigned argCount,
+                                       const unsigned char* expected, unsigned size) {
+        const unsigned opcode = expected[0];
+        FPacketBase* packet = nullptr;
+        require(serializer.Allocate(2, opcode, &packet) == 0 && packet, "allocate equipment packet");
+        const auto* codec = RpcFindPayloadCodec(2, opcode);
+        require(codec && codec->Marshal(packet, args, argCount), "marshal native equipment vector");
+        unsigned char storage[64]{};
+        auto* output = storage;
+        unsigned encoded = 0;
+        require(packet->Encode(&output, sizeof(storage), &encoded) == 0 &&
+                encoded == size && std::memcmp(storage, expected, size) == 0,
+                "native equipment vector keeps the wire layout");
+        packet->Release();
+    };
+    const auto equipmentAddress = reinterpret_cast<FRpcArg>(&equipmentVector);
+    const FRpcArg equipArgs[] = {1u, equipmentAddress};
+    checkEquipMarshal(equipArgs, 2, equipmentBytes, sizeof(equipmentBytes));
+    unsigned char cargoBytes[sizeof(equipmentBytes)];
+    std::memcpy(cargoBytes, equipmentBytes, sizeof(cargoBytes));
+    cargoBytes[0] = 0x25;
+    checkEquipMarshal(equipArgs, 2, cargoBytes, sizeof(cargoBytes));
+    const unsigned session = 1;
+    const FRpcArg cargoArgs[] = {reinterpret_cast<FRpcArg>(&session), 0x89abcdefu,
+                               equipmentAddress, 1u};
+    const unsigned char filteredCargo[] = {0x3d, 2, 0xef, 0xcd, 0xab, 0x89, 1, 0, 0};
+    checkEquipMarshal(cargoArgs, 4, filteredCargo, sizeof(filteredCargo));
     const unsigned char collisionGroups[] = {0x36, 3, 1, 0, 0x34, 0x12, 0, 0, 0x40, 0x3f};
     checkWirePacket(3, 0x36, collisionGroups, sizeof(collisionGroups));
     const unsigned char missionObjectives[] = {
