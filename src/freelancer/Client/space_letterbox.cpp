@@ -158,6 +158,46 @@ int GetLetterboxBarHeight(float Amount)
 #endif
 }
 
+namespace
+{
+    Rect GetLetterboxBounds()
+    {
+        int Width = 0;
+        int Height = 0;
+        GetSurfaceSize(&Width, &Height);
+
+#ifdef FREELANCER_WIDESCREEN_SUPPORT
+        const double CinemaWidth = static_cast<double>(Height) * kCinemaAspect;
+        if (Width > CinemaWidth && Height > 0)
+        {
+            const int Side = static_cast<int>(
+                floor((Width - CinemaWidth) * 0.5 * G_LetterboxAmount + 0.5));
+            return Rect{Side, 0, Width - 2 * Side, Height};
+        }
+#endif
+        const int Bars = GetLetterboxBarHeight(G_LetterboxAmount);
+        return Rect{0, Bars, Width, Height - 2 * Bars};
+    }
+}
+
+#ifdef FREELANCER_WIDESCREEN_SUPPORT
+double GetLetterboxHorPlusScale(const void* Camera, long long ViewportWidth)
+{
+    int Width = 0;
+    int Height = 0;
+    GetSurfaceSize(&Width, &Height);
+    if (Camera == G_LetterboxLastCamera && G_LetterboxAmount > 0.0f &&
+        Height > 0 && Width > static_cast<double>(Height) * kCinemaAspect &&
+        ViewportWidth == GetLetterboxBounds().Width)
+    {
+        // Restore the authored horizontal FOV over the same transition as the side bars.
+        const double FullScale = WidescreenHorPlusScale(Width);
+        return 1.0 + (FullScale - 1.0) * (1.0 - G_LetterboxAmount);
+    }
+    return WidescreenHorPlusScale(ViewportWidth);
+}
+#endif
+
 void UpdateLetterbox(FSpaceCamera* Cam, float DeltaSeconds)
 {
     // FUN_0041a420. 0x0041a43d: CL is set to 1 before either branch, so merely BEING animated
@@ -177,22 +217,7 @@ void UpdateLetterbox(FSpaceCamera* Cam, float DeltaSeconds)
     if (!bStepped && !bCameraChanged)
         return;
 
-    int Width = 0;
-    int Height = 0;
-    GetSurfaceSize(&Width, &Height);
-
-    const int Bars = GetLetterboxBarHeight(G_LetterboxAmount);
-
-    // 0x0041a539 .. 0x0041a556: the rectangle is built as extents -- left 0, top `bars`, the
-    // full width, and the height less BOTH bars -- and converted to inclusive edges before it
-    // reaches the camera.
-    Rect Bounds;
-    Bounds.Left = 0;
-    Bounds.Top = Bars;
-    Bounds.Width = Width;
-    Bounds.Height = Height - Bars * 2;
-
-    const ViewRect View = Rect_to_ViewRect(Bounds);
+    const ViewRect View = Rect_to_ViewRect(GetLetterboxBounds());
 
     // 0x0041a586: the two-argument viewport setter, with the dead flag zero.
     SpaceCameraSetViewportEx(Cam, &View.Left, 0);
@@ -214,19 +239,7 @@ void UpdateRoomLetterbox(FRoomCamera* Cam, float DeltaSeconds)
     if (!bStepped && !bCameraChanged)
         return;
 
-    int Width = 0;
-    int Height = 0;
-    GetSurfaceSize(&Width, &Height);
-
-    const int Bars = GetLetterboxBarHeight(G_LetterboxAmount);
-
-    // 0x0041a250 .. 0x0041a27e: the same extents rectangle, converted by Rect_to_ViewRect.
-    Rect Bounds;
-    Bounds.Left = 0;
-    Bounds.Top = Bars;
-    Bounds.Width = Width;
-    Bounds.Height = Height - Bars * 2;
-
+    const Rect Bounds = GetLetterboxBounds();
     const ViewRect View = Rect_to_ViewRect(Bounds);
 
     // 0x0041a299: ICamera slot 6 (+0x18, GetHalfFovXDeg) -- read BEFORE the viewport is stored.
@@ -255,9 +268,7 @@ void UpdateRoomLetterbox(FRoomCamera* Cam, float DeltaSeconds)
     const double TanX =
         tan((static_cast<double>(HalfFovXDeg) + static_cast<double>(HalfFovXDeg)) * kPiOver360);
 #ifdef FREELANCER_WIDESCREEN_SUPPORT
-    // Port-only Hor+ (room_camera.cpp): +0x14 keeps the 4:3 angle; the full-width rectangle
-    // widens +0x24 and the X plane, so the bars only crop height.
-    const double TanXWide = TanX * WidescreenHorPlusScale(Bounds.Width);
+    const double TanXWide = TanX * GetLetterboxHorPlusScale(Cam, Bounds.Width);
 #else
     const double TanXWide = TanX;
 #endif

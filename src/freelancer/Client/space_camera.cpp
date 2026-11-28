@@ -31,7 +31,7 @@
 #include "globals.h"         // g_client.window (DAT_0067eca0), G_RenderSurfaceWidth/Height
 #include "player_behavior.h" // GetPlayerObjRW (the DAT_00679744 - 8 read, FUN_0054baf0)
 #include "star_sys.h"        // StarSysGetFogColor (FUN_005552e0)
-#include "widescreen.h"      // port-only Hor+ (FREELANCER_WIDESCREEN_SUPPORT)
+#include "space_letterbox.h"
 
 #include "dacom.h"
 #include "common_csys.h"     // Acquire3DMathEngine (FUN_005b73e0)
@@ -273,7 +273,8 @@ int SpaceCameraSetProperty(FSpaceCamera* Cam, const char* Key, const char* Value
 double SpaceCameraHorPlusScale(const FSpaceCamera* Cam)
 {
     // Inclusive edges, as FUN_0040fd60 counts them.
-    return WidescreenHorPlusScale(static_cast<long long>(Cam->Viewport[2]) - Cam->Viewport[0] + 1);
+    return GetLetterboxHorPlusScale(Cam, static_cast<long long>(Cam->Viewport[2]) -
+                                   Cam->Viewport[0] + 1);
 }
 #endif
 

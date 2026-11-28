@@ -14,7 +14,8 @@
 // What the bars actually are: the camera's VIEWPORT is narrowed vertically until the visible
 // rectangle has a 1.85 aspect -- the widescreen cinema ratio, held as a literal float at
 // .rdata 0x005c9020. Nothing is drawn; the letterbox simply stops the renderer from using the
-// top and bottom of the surface, and whatever was already there stays black.
+// top and bottom of the surface, and whatever was already there stays black. On an ultrawide
+// surface the viewport narrows horizontally and the camera returns to its authored angle.
 //
 // Retail's globals:
 //
@@ -49,6 +50,10 @@ void ForgetLetterboxCamera();
 bool IsLetterboxVisible();          // strictly positive amount
 float GetLetterboxAmount();
 float GetLetterboxTarget();
+
+#ifdef FREELANCER_WIDESCREEN_SUPPORT
+double GetLetterboxHorPlusScale(const void* Camera, long long ViewportWidth);
+#endif
 
 // FUN_0041a420. Advances the amount and, when anything changed, recomputes the camera's
 // viewport. Called once a frame from FGameCamera's update slot (0x0051b4b0) with the capped

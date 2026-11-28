@@ -11,7 +11,7 @@
 #include "common_text.h"
 #include "dacom.h"
 #include "globals.h"
-#include "widescreen.h"   // port-only Hor+ (FREELANCER_WIDESCREEN_SUPPORT)
+#include "space_letterbox.h"
 #include "x86math.h"
 
 #include <math.h>
@@ -80,8 +80,8 @@ namespace
     // +0x24 / the X plane / XScale take its tangent times this factor.
     double HorPlusScale(FRoomCamera const* Camera)
     {
-        return WidescreenHorPlusScale(static_cast<long long>(Camera->Viewport[2]) -
-                                      Camera->Viewport[0] + 1);
+        return GetLetterboxHorPlusScale(Camera, static_cast<long long>(Camera->Viewport[2]) -
+                                       Camera->Viewport[0] + 1);
     }
 #endif
 }
