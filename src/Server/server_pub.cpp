@@ -5548,9 +5548,9 @@ SERVER_API unsigned long __cdecl CharacterBehaviorCreate(const CharacterBehavior
 // pub::GF::CharacterBehaviorDestroy -- retail .text:06d18090 .. .text:06d180b0:
 // `CMP [param_1],-1 / JZ out`, FUN_06d14cc0(BaseDB, *param_1), *param_1 = -1.
 SERVER_API void __cdecl CharacterBehaviorDestroy(unsigned long* handle) {
-    if (*handle != 0xFFFFFFFF) {
+    if (*handle != kInvalidCharacterBehavior) {
         GetBaseDB()->destroy_behavior(*handle);
-        *handle = 0xFFFFFFFF;
+        *handle = kInvalidCharacterBehavior;
     }
 }
 

@@ -297,6 +297,7 @@ SERVER_API unsigned int __cdecl CharacterCreate(CharacterDescription const& Desc
 SERVER_API void __cdecl CharacterDestroy(unsigned int* Handle);
 // ?CharacterSetBehavior@GF@pub@@YAXIK@Z -- Server.dll .text:06d17fe0.
 SERVER_API void __cdecl CharacterSetBehavior(unsigned int CharacterId, unsigned long BehaviorHandle);
+constexpr unsigned long kInvalidCharacterBehavior = 0xffffffffUL;
 // ?CharacterBehaviorCreate@GF@pub@@YAKABUCharacterBehaviorDescription@@@Z -- Server.dll
 // .text:06d18000 (common_iface.h has the struct). Content.dll callers: the bar scene
 // creator FUN_06ea9640 (06ea9c2b), FUN_06f00b90. Body: src/Server/server_pub.cpp:5544.
