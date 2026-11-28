@@ -13,6 +13,9 @@ constexpr HRESULT ClassNotRegistered = static_cast<HRESULT>(0x80040154u);
 }
 namespace fl_port {
 HRESULT create_directplay_address(REFIID iid, void** output);
+#ifdef FL_NATIVE_DIRECTPLAY_SERVER
+HRESULT create_directplay_server(REFIID iid, void** output);
+#endif
 
 bool register_com_class(REFCLSID clsid, NativeComFactory factory)
 {
@@ -42,6 +45,10 @@ HRESULT WINAPI CoCreateInstance(REFCLSID clsid, void* outer, DWORD context, REFI
     auto factory = it != factories.end() ? it->second : nullptr;
     if (!factory && clsid == CLSID_DirectPlay8Address)
         factory = fl_port::create_directplay_address;
+#ifdef FL_NATIVE_DIRECTPLAY_SERVER
+    if (!factory && clsid == CLSID_DirectPlay8Server)
+        factory = fl_port::create_directplay_server;
+#endif
     if (!factory) return ClassNotRegistered;
     try {
         const HRESULT result = factory(iid,output);

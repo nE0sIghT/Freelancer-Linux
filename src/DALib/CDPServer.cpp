@@ -5,6 +5,9 @@
 // Author: Giperion.
 
 #include "dalib_net.h"
+#ifndef _WIN32
+#include "linux_port/native_com.h"
+#endif
 
 #include <list>
 
@@ -89,6 +92,27 @@ CDPServer::~CDPServer()
     if (Server != nullptr)
     {
         Server->Close(0);
+#ifndef _WIN32
+        // Shutdown no longer dispatches game messages, but owns queued
+        // buffers and every proxy created on behalf of this host.
+        while (auto* message = IncomingMsgs.GetNextMsg())
+        {
+            if (message->ReceiveBufferHandle)
+                Server->ReturnBuffer(message->ReceiveBufferHandle, 0);
+            delete message;
+        }
+        std::list<CDPClientProxy*> owned;
+        EnterCriticalSection(&g_ClientProxiesCs);
+        for (auto it = g_ClientProxies.begin(); it != g_ClientProxies.end();)
+        {
+            auto current = it++;
+            if ((*current)->Owner == this)
+                owned.splice(owned.end(), g_ClientProxies, current);
+        }
+        LeaveCriticalSection(&g_ClientProxiesCs);
+        for (auto* proxy : owned)
+            delete proxy;
+#endif
         Server->Release();
         Server = nullptr;
     }
@@ -388,6 +412,8 @@ HRESULT __stdcall CDPServer::HandleDPServerMsg(void* UserContext, DWORD dwMessag
     {
         DPNMSG_INDICATE_CONNECT* const Msg = (DPNMSG_INDICATE_CONNECT*)MsgData;
         CDPClientProxy* Proxy = Self->CreateClientProxy();
+        if (!Proxy)
+            return E_OUTOFMEMORY;
         Proxy->Owner = Self;
         Msg->pvPlayerContext = Proxy;
 
@@ -446,6 +472,9 @@ void CDPServer::DispatchMsgs()
 {
     if (!bHosting)
         return;
+#ifndef _WIN32
+    fl_port::pump_directplay_server(Server);
+#endif
 
     CDPMsgList Working;
     Working.Lock();
