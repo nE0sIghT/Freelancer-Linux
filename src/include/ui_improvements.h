@@ -15,6 +15,7 @@ enum Feature
     ExcludeGroupTargets,
     FactionlessCaption,
     VolumePreviews,
+    BarrelMuzzleFlashes,
     Count
 };
 
@@ -35,6 +36,7 @@ inline constexpr Option options[Count] = {
     {"exclude_group_targets", "FREELANCER_EXCLUDE_GROUP_TARGETS", "Skip group members when targeting the closest enemy"},
     {"factionless_caption", "FREELANCER_FACTIONLESS_CAPTION", "Show “None” for ships without a faction"},
     {"volume_previews", "FREELANCER_VOLUME_PREVIEWS", "Improved music and ambience previews"},
+    {"barrel_muzzle_flashes", "FREELANCER_BARREL_MUZZLE_FLASHES", "Muzzle flash on every barrel"},
 };
 
 inline bool is_on(const char* value)

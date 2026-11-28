@@ -74,3 +74,8 @@ pagination recurses. When a purchase exhausts dealer stock, the removed row's
 selection is cleared immediately. Adapted from `src/equip_stats.cpp` at
 `607fb19004774d5afa5d632d5ecda8c1e2c01577` (BC46). The native implementation
 uses list/selection state instead of upstream's timed two-pass dealer gate.
+
+The optional muzzle-flash setting plays a particle at each bound barrel in
+external views. Adapted from `src/flash_particles.cpp` at
+`f58ed01823ab9bee9edf5ffe8ded54cf11780007` (BC46). The port uses the native
+particle lifecycle and keeps the cockpit point light.

@@ -241,6 +241,7 @@ retail addresses are references, not a runtime dependency.
 | Third-person switch/tradelane stutter | `607fb19004774d5afa5d632d5ecda8c1e2c01577` | Adapted: reset solve receives one-frame displacement; observed lane movement supplies direction. Native cinematic guard, target watcher, low-FPS guard; camera configuration remains unchanged. |
 | Third-person camera motion depends on FPS | `03056fdc711b88102c3ddf43fde40d55c9457333` | Adapted: solver scales angular growth/interpolation limits by `60 * dt`; camera configuration and reset path preserved. initialization remains unscaled. |
 | Long pilot names | `d662526c610222bbc5641482eac64424f0a25204` | Vibe stores a 23-character display name. Information/comms/cargo-demand windows now use the full caption builder with short-name fallback; short-name fallback is retained. |
+| Muzzle flash on every barrel | `f58ed01823ab9bee9edf5ffe8ded54cf11780007` | Optional in the launcher. `CliLauncherPlayMuzzleFx` plays a particle at each bound barrel. The cockpit uses its original point light. |
 
 Source repository: https://github.com/BC46/FLSharp . Adapted code retains the
 MIT notice in `third_party/flsharp/LICENSE`. This is a first batch, not the full
@@ -270,7 +271,8 @@ restored.
 Open **FLSharp…** in the launcher to enable waypoint labels, alignment of base
 information, mission object cards, reputation percentages, copy and paste,
 full pilot names, group exclusions when targeting the closest enemy, the
-“No faction” caption, or improved music and ambience previews.
+“No faction” caption, improved music and ambience previews, or muzzle flashes
+on every barrel.
 Each option starts off and is saved when you select **Play**. Subsequent
 launches with `--no-launcher` use the saved options.
 

@@ -29,6 +29,7 @@
 #include "star_sys.h"             // StarSysNoteTargetChange (FUN_005532d0) -- launcher fire
 #include "character_select_equip.h" // FUN_004c45d0 / FUN_004c4320 -- launcher ammo
 #include "vis_effect_arch.h"
+#include "ui_improvements.h"
 
 #include "DALib.h"
 #include "dacom.h"
@@ -47,6 +48,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <new>
 #include <vector>
 
@@ -973,6 +975,41 @@ namespace
         return 0;
     }
 
+namespace
+{
+    // Only the game thread uses these. Keep the launcher's shared layout intact.
+    std::map<FCliLauncherFx*, std::vector<FParticleEffect*>> ExtraMuzzleEffects;
+
+    void RetireMuzzleEffect(FParticleEffect* Effect)
+    {
+        if (!Effect)
+            return;
+        ParticleEffectCleanupAlchemy(Effect);
+        ParticleEffectArmDeath(Effect);
+        ParticleEffectRelease(Effect);
+    }
+
+    FParticleEffect* PlayMuzzleParticle(FCliLauncherFx* Launcher, const CELauncher::Barrel* Barrel,
+                                       FEffectArch* Arch)
+    {
+        if (!Barrel)
+            return nullptr;
+        auto* Effect = ParticleEffectCreate();
+        if (!Effect)
+            return nullptr;
+        FTransform Transform;
+        MatrixCopyFromCommon(&Transform.Rotation, Barrel->Orient);
+        Transform.Translation.X = Barrel->Position.x;
+        Transform.Translation.Y = Barrel->Position.y;
+        Transform.Translation.Z = Barrel->Position.z;
+        ParticleEffectAttach(Effect, Launcher->Host, Barrel->EngineIndex, &Transform);
+        if (ParticleEffectStart(Effect, Arch) != 0)
+            return Effect;
+        ParticleEffectRelease(Effect);
+        return nullptr;
+    }
+}
+
 void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
 {
     // FUN_0052cfd0 (thiscall, plain RET) -- listing 0x0052cfd0..0x0052d278. Callers: the fire
@@ -981,7 +1018,6 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
 
     if (Launch == nullptr || Launch->IsDestroyed())
         return;
-    Vector const BarrelWs = Launch->GetBarrelPosWS(0);
     const auto Muzzle = Archetype::CliLauncherMuzzleEffects(
         Launch->Arch != nullptr ? Launch->Arch->Companion : nullptr);
 
@@ -1000,7 +1036,7 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
     if (IsFirstPersonCameraCurrent() && GetPlayerShipObject() == Launch->Owner)
     {
         // 0x0052d08e..0x0052d093: no light animation name -> nothing.
-        if (Muzzle.LightAnimation == nullptr)
+        if (Muzzle.LightAnimation == nullptr || !Launch->GetBarrelInfo(0))
             return;
 
         // 0x0052d099..0x0052d0a9, 0x0052d178: the animation looked up (FUN_00538e80).
@@ -1014,6 +1050,7 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
 
         // 0x0052d0af..0x0052d0f3: a white point light (four 0xff bytes) at the barrel with the
         // flash radius (FUN_00537af0).
+        const Vector BarrelWs = Launch->GetBarrelPosWS(0);
         float Pos3[3];
         Pos3[0] = BarrelWs.x;
         Pos3[1] = BarrelWs.y;
@@ -1048,44 +1085,32 @@ void CliLauncherPlayMuzzleFx(FCliLauncherFx* Launcher)
     if (Muzzle.FlashParticle.IsEmpty())
         return;
 
-    // 0x0052d1b4..0x0052d1d0: the previous muzzle effect -- FUN_004f8110, its vt+4, and
-    // FUN_004f7a90 -- then cleared.
-    if (Launcher->MuzzleEffect != nullptr)
-    {
-        FParticleEffect* const Prior = static_cast<FParticleEffect*>(Launcher->MuzzleEffect);
-        ParticleEffectCleanupAlchemy(Prior);
-        ParticleEffectArmDeath(Prior);
-        ParticleEffectRelease(Prior);
-        Launcher->MuzzleEffect = nullptr;
-    }
+    // 0x0052d1b4..0x0052d26a: replace the flash for the first barrel.
+    RetireMuzzleEffect(static_cast<FParticleEffect*>(Launcher->MuzzleEffect));
+    const auto* FirstBarrel = Launch->GetBarrelInfo(0);
+    auto* EffectArch = FirstBarrel ? FindEffectArch(&Muzzle.FlashParticle.Id) : nullptr;
+    Launcher->MuzzleEffect = PlayMuzzleParticle(Launcher, FirstBarrel, EffectArch);
 
-    // 0x0052d1d7..0x0052d1e8: CELauncher::GetBarrelInfo(0) (IAT 005c68b0, not tested); no
-    // engine part -> done.
-    CELauncher::Barrel const* const Barrel = Launch->GetBarrelInfo(0);
-    if (Barrel == nullptr)
+    // FLSharp's optional multi-barrel flash uses the same particle and muzzle transform.
+    if (!ui_improvements::enabled<ui_improvements::BarrelMuzzleFlashes>())
+        return;
+    const unsigned BarrelCount = Launch->GetProjectilesPerFire();
+    auto Existing = ExtraMuzzleEffects.find(Launcher);
+    if (Existing != ExtraMuzzleEffects.end())
+    {
+        for (auto* Effect : Existing->second)
+            RetireMuzzleEffect(Effect);
+        Existing->second.clear();
+        if (BarrelCount <= 1)
+            ExtraMuzzleEffects.erase(Existing);
+    }
+    if (BarrelCount <= 1)
         return;
 
-    // 0x0052d1ee..0x0052d216: FUN_0040f080 (not tested), then EffectAlloc(0x84) + FUN_004f8060(0)
-    // (null when the pool is empty) stored at +0x28.
-    FEffectArch* const EffectArch = FindEffectArch(&Muzzle.FlashParticle.Id);
-    FParticleEffect* const Effect = ParticleEffectCreate();
-    Launcher->MuzzleEffect = Effect;
-
-    // 0x0052d219..0x0052d24d: the barrel's orientation (+4, nine dwords) and position (+0x28)
-    // as the local transform, attached to the host at the barrel's part (FUN_004f7d20).
-    FTransform BarrelXform;
-    MatrixCopyFromCommon(&BarrelXform.Rotation, Barrel->Orient);
-    BarrelXform.Translation.X = Barrel->Position.x;
-    BarrelXform.Translation.Y = Barrel->Position.y;
-    BarrelXform.Translation.Z = Barrel->Position.z;
-    ParticleEffectAttach(Effect, Launcher->Host, Barrel->EngineIndex, &BarrelXform);
-
-    // 0x0052d252..0x0052d26a: vt+0 start(arch); false -> FUN_004f7a90 and +0x28 cleared.
-    if (ParticleEffectStart(Effect, EffectArch) == 0)
-    {
-        ParticleEffectRelease(Effect);
-        Launcher->MuzzleEffect = nullptr;
-    }
+    auto& Effects = ExtraMuzzleEffects[Launcher];
+    Effects.resize(BarrelCount - 1);
+    for (unsigned Barrel = 1; Barrel < BarrelCount; ++Barrel)
+        Effects[Barrel - 1] = PlayMuzzleParticle(Launcher, Launch->GetBarrelInfo(Barrel), EffectArch);
 }
 
 int CliShipActivateEquip(void* AdjustorThis, unsigned short const* HardpointId,
@@ -1736,6 +1761,24 @@ namespace
         return Xform;
     }
 
+    void DestroyExtraMuzzleEffects(FCliLauncherFx* Launcher, bool Detach)
+    {
+        const auto Found = ExtraMuzzleEffects.find(Launcher);
+        if (Found == ExtraMuzzleEffects.end())
+            return;
+        const auto Identity = IdentityTransform();
+        for (auto* Effect : Found->second)
+        {
+            if (!Effect)
+                continue;
+            if (Detach)
+                EffectAttach(Effect, nullptr, -1, &Identity);
+            Effect->Kill();
+            EffectRelease(Effect);
+        }
+        ExtraMuzzleEffects.erase(Found);
+    }
+
     // The companion "still running" test the launcher Update inlines twice (0x0052cd83..
     // 0x0052cdbb and 0x0052ce89..0x0052ceb9; FUN_00503330's predicate): a particle whose +8
     // bit 1 is clear, an active sound (vtable +0x14), or a light without anim keys (+0xd4).
@@ -1775,6 +1818,7 @@ FCliLauncherFx::~FCliLauncherFx()
         EffectRelease(Effect);
         MuzzleEffect = nullptr;
     }
+    DestroyExtraMuzzleEffects(this, true);
     // 0x0052cb73..0x0052cba4: the munition explosion (FUN_00536170), the const effect arch
     // (FUN_0040e990), then the one-shot and dry-fire sound archetypes (slot 4, +0x10) -- each
     // only when set; none of the pointers is cleared.
@@ -1829,6 +1873,7 @@ void FCliLauncherFx::DropOnDestroying()
         EffectRelease(Effect);
         MuzzleEffect = nullptr;
     }
+    DestroyExtraMuzzleEffects(this, false);
 }
 
 void FCliLauncherFx::notify(Event Code, void* Param)
