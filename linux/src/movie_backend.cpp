@@ -7,6 +7,7 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/adler32.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/imgutils.h>
 #include <libswresample/swresample.h>
@@ -43,6 +44,18 @@ struct VideoFrame {
 };
 
 constexpr std::size_t kVideoQueueDepth = 8;
+constexpr int kHdIntroWidth = 1440;
+constexpr int kHdIntroHeight = 960;
+constexpr int kHdIntroBorder = 176;
+
+bool is_hd_edition_intro(const AVCodecContext& codec, const AVPacket& first_packet) {
+  // HD Edition v0.7.1 uses the same encoded picture in the English file and
+  // in the remux with Russian audio. Identify it without relying on the filename.
+  return codec.codec_id == AV_CODEC_ID_VC1 &&
+      codec.width == kHdIntroWidth && codec.height == kHdIntroHeight &&
+      first_packet.size == 6368 &&
+      av_adler32_update(1, first_packet.data, first_packet.size) == 0xc828a9ea;
+}
 
 class MoviePlayer {
  public:
@@ -127,7 +140,13 @@ class MoviePlayer {
         continue;
       }
       AVCodecContext* codec = nullptr;
-      if (packet_->stream_index == video_index_) codec = video_codec_.get();
+      if (packet_->stream_index == video_index_) {
+        codec = video_codec_.get();
+        if (!seen_video_packet_) {
+          crop_hd_intro_ = is_hd_edition_intro(*codec, *packet_);
+          seen_video_packet_ = true;
+        }
+      }
       else if (packet_->stream_index == audio_index_) codec = audio_codec_.get();
       if (codec) {
         const int sent = avcodec_send_packet(codec, packet_.get());
@@ -181,6 +200,8 @@ class MoviePlayer {
     video_index_ = -1;
     audio_index_ = -1;
     input_eof_ = false;
+    seen_video_packet_ = false;
+    crop_hd_intro_ = false;
     video_flush_sent_ = false;
     audio_flush_sent_ = false;
     video_drained_ = false;
@@ -288,7 +309,11 @@ class MoviePlayer {
       std::fprintf(stderr, "movie: video conversion failed\n");
       return false;
     }
-    if (!sink_(sink_context_, bgra_.data(), frame_width, frame_height)) {
+    // Remove the encoded margins before the game renderer fits the picture.
+    const int border = crop_hd_intro_ && frame_width == kHdIntroWidth &&
+        frame_height == kHdIntroHeight ? kHdIntroBorder : 0;
+    const auto* picture = bgra_.data() + std::size_t(border) * strides[0];
+    if (!sink_(sink_context_, picture, frame_width, frame_height - 2 * border)) {
       std::fprintf(stderr, "movie: could not present frame in the game window\n");
       return false;
     }
@@ -393,6 +418,8 @@ class MoviePlayer {
   int last_queued_audio_ = -1;
   bool playing_ = false;
   bool input_eof_ = false;
+  bool seen_video_packet_ = false;
+  bool crop_hd_intro_ = false;
   bool video_flush_sent_ = false;
   bool audio_flush_sent_ = false;
   bool video_drained_ = false;
