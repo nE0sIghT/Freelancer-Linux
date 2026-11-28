@@ -587,11 +587,7 @@ namespace
             Watchable const* const Watched = Scanner->Scans.Entries[I].target();
             if (Watched == nullptr)
                 continue;
-            // The watcher points at the Watchable sub-object at IObjRW+8.
-            IObjRW const* const Target = reinterpret_cast<IObjRW const*>(
-                reinterpret_cast<unsigned char const*>(Watched) - 8);
-            if (Target == nullptr)
-                continue;
+            IObjRW const* const Target = static_cast<IObjRW const*>(Watched);
             // 005552a1..005552a8: PUSH target, PUSH player -> FUN_0045a490(player, target):
             // the target's attitude towards the player.
             if (GetAttitudeClass(PlayerObjRW(), Target) == -1)

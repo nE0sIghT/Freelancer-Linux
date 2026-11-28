@@ -386,17 +386,12 @@ bool SpaceSendCommand(FSpaceCommand* Command)
     if (Camera != nullptr)
     {
         FGameCamera* const GameCamera = reinterpret_cast<FGameCamera*>(Camera);
-        unsigned char* const Held = const_cast<unsigned char*>(
-            reinterpret_cast<unsigned char const*>(GameCamera->Watched.target()));
-        if (Held != nullptr)
-        {
-            FClientGameobj* const Object = reinterpret_cast<FClientGameobj*>(Held - 8);
-            // ManagerKind 1 is the ship bucket: the object is an FClientShipGameobj, whose
-            // slot 115 is FClientEquippedObj::Slot1cc (overridden by the ship).
-            if (Object != nullptr && Object->ManagerKind == 1)
-                static_cast<FClientShipGameobj*>(Object)->Slot1cc(
-                    reinterpret_cast<FCliEquipFirePacket const*>(Command));
-        }
+        auto* const Watched = const_cast<Watchable*>(GameCamera->Watched.target());
+        auto* const Object = static_cast<FClientGameobj*>(static_cast<IObjRW*>(Watched));
+        // ManagerKind 1 is the ship bucket, which overrides Slot1cc.
+        if (Object != nullptr && Object->ManagerKind == 1)
+            static_cast<FClientShipGameobj*>(Object)->Slot1cc(
+                reinterpret_cast<FCliEquipFirePacket const*>(Command));
     }
 
     // 0x0054bd1a: every path past the id test answers true.

@@ -21,30 +21,9 @@
 
 namespace
 {
-    // The "-8 Watchable adjustment" this whole cluster is built on. A
-    // BaseWatcher stores its target's Watchable sub-object, and IObjRW places
-    // Watchable at its own +0x08 (`struct IObjRW : IObjInspect, IObjAffect,
-    // Watchable`, common_iface.h), so subtracting 8 recovers the object.
-    // IObjInspect is IObjRW's first base, which is why retail can read the
-    // primary vtable straight out of the adjusted pointer (`MOV EDX,[ECX]`).
-    //
-    // Retail spells this out at every use as `if (p) p - 8 else 0`, then
-    // re-tests the result against 0 -- a dead second test, since the only way
-    // `p - 8` is null is a literal 0x8 sentinel (which BaseWatcher's
-    // `Watchable* const*` constructor does guard against, see
-    // common_goods.h). Reproduced as one guard.
     IObjInspect* RecoverObjInspect(Watchable const* Watched)
     {
-        if (Watched == nullptr)
-        {
-            return nullptr;
-        }
-        unsigned char* const Raw = reinterpret_cast<unsigned char*>(const_cast<Watchable*>(Watched)) - 8;
-        if (Raw == nullptr)
-        {
-            return nullptr;
-        }
-        return static_cast<IObjInspect*>(reinterpret_cast<IObjRW*>(Raw));
+        return static_cast<IObjRW*>(const_cast<Watchable*>(Watched));
     }
 
     // SystemManager+0x14FC: the owner's own FAiTarget record (SystemManager::SelfTarget).
