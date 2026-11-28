@@ -1204,7 +1204,9 @@ GENRESULT FSoundArchetype::FillFromPcm(const unsigned short* Fmt8, unsigned long
     LoopEnd = InLoopEnd;
     // 06ee1374..139b: unsigned DIVs with no zero guards, as retail.
     NumFrames = ByteCount / nBlockAlign;
-    DurationMs = (NumFrames * 1000) / nSamplesPerSec;
+    // The millisecond product can exceed 32 bits even for a short PCM recording.
+    DurationMs = static_cast<std::uint32_t>(
+        (static_cast<std::uint64_t>(NumFrames) * 1000) / nSamplesPerSec);
 
     // 06ee1385..13ed: WAVEFORMATEX {PCM, channels, rate, avg, align, bits, 0} where
     // bits = (align*8) IDIV channels, and the format's block align is NOT the input align but

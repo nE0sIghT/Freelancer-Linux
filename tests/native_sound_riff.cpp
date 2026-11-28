@@ -93,6 +93,20 @@ int main(int argc, char** argv)
         require(sound->DestroyArchetype(id) == GR_OK, "ordinary archetype destruction");
         system->Release();
     }
+    constexpr unsigned long rate = 44100;
+    constexpr unsigned long frames = rate * 100;
+    std::array<unsigned short, 4> format{1, 2, rate, 2};
+    std::vector<std::int16_t> samples(frames);
+    const int id = sound->CreateArchetypePcm(format.data(), samples.size() * sizeof(samples[0]),
+                                             0, frames, samples.data(), 0);
+    require(id > 0, "create 100 seconds of PCM");
+    ISoundArchetype* archetype{};
+    require(sound->QueryArchetype(id, reinterpret_cast<void**>(&archetype)) == GR_OK && archetype,
+            "query the long PCM archetype");
+    require(archetype->GetDurationMs() == 100000, "PCM duration preserves the complete frame count");
+    archetype->Release();
+    require(sound->DestroyArchetype(id) == GR_OK, "destroy the long PCM archetype");
+
     require(sound->ShutdownDevice() == GR_OK, "device shutdown"); sound->Release();
     require(manager->Shutdown() == GR_OK, "component teardown");
     fl_port::shutdown_directsound_factory(); fl_port::unload_module(*dacom);
