@@ -28,6 +28,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <malloc.h>
+#include <limits>
 #include <new>
 #include <memory>
 #include <string>
@@ -1885,25 +1886,30 @@ namespace
         return Entity->SubtitleControl;
     }
 
-    bool GrowPointerArray(void*** Array, int* Cap, int Needed, int ElemSize)
+    bool GrowPointerArray(FThornEvent**& Array, int& Capacity, int Count)
     {
-        if (Needed <= *Cap)
+        if (Count < Capacity)
             return true;
-        int NewCap = (*Cap == 0) ? 8 : (*Cap * 2);
-        while (NewCap < Needed)
-            NewCap = NewCap * 2;
-        unsigned char* NewBuf = new (std::nothrow) unsigned char[static_cast<unsigned int>(NewCap) *
-                                                                 static_cast<unsigned int>(ElemSize)];
-        if (NewBuf == nullptr)
+        constexpr int MaxCapacity = (std::numeric_limits<int>::max)();
+        if (Count == MaxCapacity)
             return false;
-        if (*Array != nullptr)
+
+        const int NewCapacity = Capacity == 0 ? 8 :
+            (Capacity <= MaxCapacity / 2 ? Capacity * 2 : MaxCapacity);
+        if (static_cast<size_t>(NewCapacity) >
+            (std::numeric_limits<size_t>::max)() / sizeof(FThornEvent*))
+            return false;
+        auto* const Storage = new (std::nothrow)
+            unsigned char[static_cast<size_t>(NewCapacity) * sizeof(FThornEvent*)];
+        if (Storage == nullptr)
+            return false;
+        if (Array != nullptr)
         {
-            std::memcpy(NewBuf, *Array,
-                        static_cast<unsigned int>(*Cap) * static_cast<unsigned int>(ElemSize));
-            delete[] reinterpret_cast<unsigned char*>(*Array);
+            std::memcpy(Storage, Array, static_cast<size_t>(Count) * sizeof(FThornEvent*));
+            delete[] reinterpret_cast<unsigned char*>(Array);
         }
-        *Array = reinterpret_cast<void**>(NewBuf);
-        *Cap = NewCap;
+        Array = reinterpret_cast<FThornEvent**>(Storage);
+        Capacity = NewCapacity;
         return true;
     }
 
@@ -5136,20 +5142,17 @@ void FThornScene::Clear()
 
 void FThornScene::GrowMaster()
 {
-    GrowPointerArray(reinterpret_cast<void***>(&Master_), &MasterCap_, MasterCount_ + 1,
-                     static_cast<int>(sizeof(FThornEvent*)));
+    GrowPointerArray(Master_, MasterCap_, MasterCount_);
 }
 
 void FThornScene::GrowPending()
 {
-    GrowPointerArray(reinterpret_cast<void***>(&Pending_), &PendingCap_, PendingCount_ + 1,
-                     static_cast<int>(sizeof(FThornEvent*)));
+    GrowPointerArray(Pending_, PendingCap_, PendingCount_);
 }
 
 void FThornScene::GrowActive()
 {
-    GrowPointerArray(reinterpret_cast<void***>(&Active_), &ActiveCap_, ActiveCount_ + 1,
-                     static_cast<int>(sizeof(FThornEvent*)));
+    GrowPointerArray(Active_, ActiveCap_, ActiveCount_);
 }
 
 FThornMonitorLinks::FThornMonitorLinks()
@@ -6439,47 +6442,38 @@ GENRESULT FThornScene::AddEventFromDesc(const FThornEventDesc* Desc, int* OutId)
     const int Type = Desc->Type;
     if (Type < kThornEventTypeMin || Type > kThornEventTypeMax)
         return GR_OK;
-    FThornEvent* Event = new FThornEvent(Type, Desc);
-
-    BindEventSceneAxes(Event);
-    // 39fe6 CMP / 39fe9 JA: scan past equal unsigned start-time keys.
-    int Pos = 0;
-    const unsigned int StartKey = static_cast<unsigned int>(Event->StartTimeMs);
-    while (Pos < MasterCount_ &&
-           static_cast<unsigned int>(Master_[Pos]->StartTimeMs) <= StartKey)
-        ++Pos;
-
-    // Retail drops its allocation unwind state at 39fa3, before growing
-    // MASTER. Do not add an event owner that deletes it on insertion failure.
     if (MasterCount_ == MasterCap_)
     {
-        // 3a012..3a047: grow by max(size, 1), without a minimum capacity.
-        const unsigned int Count = Master_ != nullptr ? static_cast<unsigned int>(MasterCount_) : 0u;
-        const unsigned int Growth = Count > 1u ? Count : 1u;
-        const unsigned int CapacityBits = Count + Growth;
-        const int NewCapacity = static_cast<int>(CapacityBits);
-        const unsigned int AllocationCount = NewCapacity < 0 ? 0u : CapacityBits;
-        FThornEvent** NewMaster = reinterpret_cast<FThornEvent**>(
-            new unsigned char[AllocationCount * static_cast<unsigned int>(sizeof(FThornEvent*))]);
-        for (int Index = 0; Index < Pos; ++Index)
-            NewMaster[Index] = Master_[Index];
-        NewMaster[Pos] = Event;
-        for (int Index = Pos; Index < MasterCount_; ++Index)
-            NewMaster[Index + 1] = Master_[Index];
-        // 3a0ae precedes capacity, end and begin publication, in that order.
+        constexpr int MaxCapacity = (std::numeric_limits<int>::max)();
+        if (MasterCount_ == MaxCapacity)
+            return GR_GENERIC;
+        const int NewCapacity = MasterCap_ == 0 ? 1 :
+            (MasterCap_ <= MaxCapacity / 2 ? MasterCap_ * 2 : MaxCapacity);
+        if (static_cast<size_t>(NewCapacity) >
+            (std::numeric_limits<size_t>::max)() / sizeof(FThornEvent*))
+            return GR_GENERIC;
+        auto* const Storage = new (std::nothrow)
+            unsigned char[static_cast<size_t>(NewCapacity) * sizeof(FThornEvent*)];
+        if (Storage == nullptr)
+            return GR_GENERIC;
+        if (MasterCount_ != 0)
+            std::memcpy(Storage, Master_, static_cast<size_t>(MasterCount_) * sizeof(FThornEvent*));
         delete[] reinterpret_cast<unsigned char*>(Master_);
+        Master_ = reinterpret_cast<FThornEvent**>(Storage);
         MasterCap_ = NewCapacity;
-        MasterCount_ = static_cast<int>((Master_ != nullptr ? static_cast<unsigned int>(MasterCount_) : 0u) + 1u);
-        Master_ = NewMaster;
     }
-    else
+    FThornEvent* Event = new FThornEvent(Type, Desc);
+    BindEventSceneAxes(Event);
+
+    int Pos = MasterCount_;
+    const auto StartKey = static_cast<unsigned int>(Event->StartTimeMs);
+    while (Pos > 0 && static_cast<unsigned int>(Master_[Pos - 1]->StartTimeMs) > StartKey)
     {
-        // 3a0fc..3a1ca: append or shift the occupied tail backwards.
-        for (int Index = MasterCount_; Index > Pos; --Index)
-            Master_[Index] = Master_[Index - 1];
-        Master_[Pos] = Event;
-        MasterCount_ = static_cast<int>(static_cast<unsigned int>(MasterCount_) + 1u);
+        Master_[Pos] = Master_[Pos - 1];
+        --Pos;
     }
+    Master_[Pos] = Event;
+    ++MasterCount_;
     *OutId = Event->UniqueId;
     return GR_OK;
 }
@@ -7062,16 +7056,17 @@ namespace
         char* Data;
         int Len;
         int Cap;
-        int StorageCapacity;
+        bool Failed;
 
         explicit FThornSaveBuf(IFileSystem* InFileSystem, int Capacity = 512)
             : FileSystemOwner(InFileSystem), Data(nullptr), Len(0), Cap(Capacity),
-              StorageCapacity(Capacity + 1)
+              Failed(false)
         {
             // Retain before allocation; the owner releases on constructor unwind.
             if (FileSystemOwner.FileSystem != nullptr)
                 FileSystemOwner.FileSystem->AddRef();
-            Data = new (std::nothrow) char[StorageCapacity];
+            Data = new (std::nothrow) char[static_cast<size_t>(Capacity) + 1];
+            Failed = Data == nullptr;
         }
 
         ~FThornSaveBuf() noexcept(false)
@@ -7088,95 +7083,72 @@ namespace
 
     int SaveBufFlush(FThornSaveBuf* Buf)
     {
-        // 2ca80: one write; its return value is ignored. A short write still
-        // discards the entire pending buffer, and is never retried.
+        if (Buf->Failed)
+            return -1;
         if (Buf->Len == 0)
             return 0;
+        const auto Bytes = static_cast<unsigned long>(Buf->Len);
         unsigned long Written = 0;
-        Buf->FileSystemOwner.FileSystem->Write(0, Buf->Data, static_cast<unsigned long>(Buf->Len),
-                               &Written, nullptr);
-        const int Result = Written == static_cast<unsigned long>(Buf->Len) ? 0 : -1;
+        Buf->Failed = Buf->FileSystemOwner.FileSystem->Write(
+                          0, Buf->Data, Bytes, &Written, nullptr) == 0 || Written != Bytes;
         Buf->Len = 0;
-        return Result;
-    }
-
-    int SaveBufSetCapacity(FThornSaveBuf* Buf, int Capacity)
-    {
-        const int Result = SaveBufFlush(Buf);
-        if (Result != 0)
-            return Result;
-        delete[] Buf->Data;
-        Buf->Data = nullptr;
-        Buf->Cap = Capacity;
-        Buf->StorageCapacity = Capacity;
-        Buf->Data = new (std::nothrow) char[static_cast<unsigned int>(Capacity)];
-        return 0;
+        return Buf->Failed ? -1 : 0;
     }
 
     int SaveBufAppendText(FThornSaveBuf* Buf, const char* Text)
     {
-        // Full FUN_06f2cda0: cache strlen before the single optional flush.
-        const unsigned int Length = static_cast<unsigned int>(std::strlen(Text));
-        int Result = 0;
-        if (static_cast<unsigned int>(Buf->Len) + Length > static_cast<unsigned int>(Buf->Cap))
-            Result = SaveBufFlush(Buf);
-
-        // After the callback, read the current destination and copy forwards
-        // through the current NUL, including it, even when flushing failed.
-        char* Destination = Buf->Data + static_cast<unsigned int>(Buf->Len);
-        const char* Cursor = Text;
-        char Byte;
-        do
+        if (Buf->Failed)
+            return -1;
+        size_t Length = std::strlen(Text);
+        const auto Capacity = static_cast<size_t>(Buf->Cap);
+        if (Length > Capacity - Buf->Len && SaveBufFlush(Buf) != 0)
+            return -1;
+        while (Length > Capacity)
         {
-            Byte = *Cursor;
-            ++Cursor;
-            *Destination = Byte;
-            ++Destination;
+            std::memcpy(Buf->Data, Text, Capacity);
+            Buf->Len = Buf->Cap;
+            if (SaveBufFlush(Buf) != 0)
+                return -1;
+            Text += Capacity;
+            Length -= Capacity;
         }
-        while (Byte != '\0');
-        Buf->Len = static_cast<int>(static_cast<unsigned int>(Buf->Len) + Length);
-        return Result;
+        std::memcpy(Buf->Data + Buf->Len, Text, Length);
+        Buf->Len += static_cast<int>(Length);
+        return 0;
     }
 
-    // FUN_06f2cbb0: direct bounded formatting, flush, retry, then grow.
     int SaveBufAppendVariadic(FThornSaveBuf* Buf, const char* Format, ...)
     {
+        if (Buf->Failed)
+            return -1;
+        char Text[512];
         va_list Args;
-        va_list Attempt;
+        va_list Copy;
         va_start(Args, Format);
-        va_copy(Attempt, Args);
-        int Written = _vsnprintf(Buf->Data + static_cast<unsigned int>(Buf->Len),
-            static_cast<unsigned int>(Buf->Cap) - static_cast<unsigned int>(Buf->Len),
-            Format, Attempt);
-        va_end(Attempt);
+        va_copy(Copy, Args);
+        const int Written = std::vsnprintf(Text, sizeof(Text), Format, Copy);
+        va_end(Copy);
         if (Written < 0)
         {
-            const int Result = SaveBufFlush(Buf);
-            if (Result != 0)
-            {
-                va_end(Args);
-                return Result;
-            }
-            va_copy(Attempt, Args);
-            Written = _vsnprintf(Buf->Data + static_cast<unsigned int>(Buf->Len),
-                static_cast<unsigned int>(Buf->Cap) - static_cast<unsigned int>(Buf->Len),
-                Format, Attempt);
-            va_end(Attempt);
-            while (Written < 0)
-            {
-                // 2cc18 ignores the resize return; no retry bound or abort latch.
-                SaveBufSetCapacity(Buf, static_cast<int>(static_cast<unsigned int>(Buf->Cap) * 2u));
-                va_copy(Attempt, Args);
-                Written = _vsnprintf(Buf->Data + static_cast<unsigned int>(Buf->Len),
-                    static_cast<unsigned int>(Buf->Cap) - static_cast<unsigned int>(Buf->Len),
-                    Format, Attempt);
-                va_end(Attempt);
-            }
+            va_end(Args);
+            Buf->Failed = true;
+            return -1;
         }
+        if (static_cast<size_t>(Written) < sizeof(Text))
+        {
+            va_end(Args);
+            return SaveBufAppendText(Buf, Text);
+        }
+        const auto Size = static_cast<size_t>(Written) + 1;
+        std::unique_ptr<char[]> LargeText(new (std::nothrow) char[Size]);
+        const int Formatted = LargeText ? std::vsnprintf(LargeText.get(), Size, Format, Args) : -1;
         va_end(Args);
-        Buf->Len = static_cast<int>(static_cast<unsigned int>(Buf->Len) +
-                                   static_cast<unsigned int>(Written));
-        return 0;
+        if (Formatted != Written)
+        {
+            Buf->Failed = true;
+            return -1;
+        }
+        return SaveBufAppendText(Buf, LargeText.get());
     }
 
     // 2ae63/82/a1/c1 and2af15/34 promote each retained raw float once.
@@ -7286,40 +7258,7 @@ namespace
 
     int SaveBufAppendStringValue(FThornSaveBuf* Buf, const char* Format, const char* Value)
     {
-        // 2cc90: dynamic scalar scratch; format and value lengths are DWORDs.
-        if (Value == nullptr)
-            Value = "NULL";
-        const unsigned int AllocationSize = static_cast<unsigned int>(std::strlen(Format)) +
-                                            static_cast<unsigned int>(std::strlen(Value)) + 2u;
-        char* Temporary = static_cast<char*>(::operator new(AllocationSize));
-        std::sprintf(Temporary, Format, Value);
-        const unsigned int Pending = static_cast<unsigned int>(Buf->Len);
-        const unsigned int FormattedLength = static_cast<unsigned int>(std::strlen(Temporary));
-        unsigned int Remaining = AllocationSize;
-        char* Cursor = Temporary;
-        int Result = 0;
-        if (Pending + FormattedLength > static_cast<unsigned int>(Buf->Cap))
-            Result = SaveBufFlush(Buf);
-
-        // Remaining is allocation size only on the first test (2cd17).
-        while (Remaining > static_cast<unsigned int>(Buf->Cap))
-        {
-            const unsigned int ChunkLength = static_cast<unsigned int>(Buf->Cap);
-            char* Destination = Buf->Data;
-            Buf->Len = static_cast<int>(ChunkLength);
-            std::strncpy(Destination, Cursor, ChunkLength);
-            Cursor += static_cast<unsigned int>(Buf->Len);
-            Remaining = static_cast<unsigned int>(std::strlen(Cursor));
-            Result = SaveBufFlush(Buf);
-        }
-        if (Remaining != 0)
-        {
-            const int Written = std::sprintf(Buf->Data + static_cast<unsigned int>(Buf->Len), "%s", Cursor);
-            Buf->Len = static_cast<int>(static_cast<unsigned int>(Buf->Len) +
-                                       static_cast<unsigned int>(Written));
-        }
-        ::operator delete(Temporary);
-        return Result;
+        return SaveBufAppendVariadic(Buf, Format, Value != nullptr ? Value : "NULL");
     }
 
     // Retail FUN_06f2c310.  Copy at most Capacity bytes, expanding the four
@@ -7379,16 +7318,7 @@ namespace
         else
             std::sprintf(Temporary, Token);
         *Started = '\x01'; // 2cb4c: publication follows the first formatting call.
-        const unsigned int Pending = static_cast<unsigned int>(Buf->Len);
-        const unsigned int Length = static_cast<unsigned int>(std::strlen(Temporary));
-        int Result = 0;
-        if (Pending + Length > static_cast<unsigned int>(Buf->Cap))
-            Result = SaveBufFlush(Buf);
-        const int Written = std::sprintf(Buf->Data + static_cast<unsigned int>(Buf->Len),
-                                         "%s", Temporary);
-        Buf->Len = static_cast<int>(static_cast<unsigned int>(Buf->Len) +
-                                   static_cast<unsigned int>(Written));
-        return Result;
+        return SaveBufAppendText(Buf, Temporary);
     }
 
     const char* LightTypeName(int Type)
@@ -8259,9 +8189,7 @@ GENRESULT FThornScene::SaveToFileSystem(void* FileSystem, IThornComContext* ComC
 
     SaveBufAppendLiteral(&Buf, "\r\n};\r\n");
 
-    // 2c216..2c233: final flush status is discarded, then return zero.
-    SaveBufFlush(&Buf);
-    return GR_OK;
+    return SaveBufFlush(&Buf) == 0 ? GR_OK : GR_GENERIC;
 }
 
 const char* ThornEventTypeDebugName(unsigned int Type)

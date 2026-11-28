@@ -20,6 +20,7 @@
 #include <cmath>
 #include <new>
 #include <memory>
+#include <limits>
 #include <map>
 #include <string>
 #include <cstdint>
@@ -2006,26 +2007,29 @@ namespace
         FileSystem->AddRef();
         std::unique_ptr<IFileSystem, FParserFileSystemRelease> Reference(FileSystem);
         const unsigned long Size = FileSystem->GetSize(0, 0);
-        if (Size < 1)
+        if (Size == 0 || Size > static_cast<unsigned long>((std::numeric_limits<int>::max)()))
         {
             FdumpLuaError(0x481, "LUA unable to read file \n");
-            return static_cast<GENRESULT>(-1);
+            return GR_GENERIC;
         }
-        char* Buffer = new char[Size + 1];
+        std::unique_ptr<char[]> Buffer(new (std::nothrow) char[Size]);
         unsigned long BytesRead = 0;
-        FileSystem->Read(0, Buffer, Size, &BytesRead, 0);
-        if (BytesRead != Size)
+        if (!Buffer || FileSystem->Read(0, Buffer.get(), Size, &BytesRead, 0) == 0 ||
+            BytesRead != Size)
         {
             FdumpLuaError(0x489, "LUA unable to read file \n");
-            delete[] Buffer;
-            return static_cast<GENRESULT>(-1);
+            return GR_GENERIC;
         }
-        // ReadFile::GetFileSysPath -> CopyPath writes a terminated string.
-        char ChunkName[80];
+        char ChunkName[80] = {};
         FileSystem->GetFileSysPath(ChunkName, sizeof(ChunkName));
         ChunkName[79] = '\0';
-        const int ParseResult = lua_dobuffer(Buffer, Size, ChunkName);
-        delete[] Buffer;
+        lua_pushnil();
+        lua_rawsetglobal("entities");
+        lua_pushnil();
+        lua_rawsetglobal("events");
+        lua_pushnil();
+        lua_rawsetglobal("duration");
+        const int ParseResult = lua_dobuffer(Buffer.get(), static_cast<int>(Size), ChunkName);
         if (ParseResult != 0)
         {
             FdumpLuaError(0x497, "LUA unable to parse file \n");
@@ -2034,9 +2038,11 @@ namespace
         G_TableEntryCount = 0;
         lua_beginblock();
         const lua_Object Entities = lua_getglobal("entities");
-        // Retail leaves this block open on the invalid-entities return.
-        if (lua_isnil(Entities) != 0 || lua_istable(Entities) == 0)
-            return static_cast<GENRESULT>(-1);
+        if (lua_istable(Entities) == 0)
+        {
+            lua_endblock();
+            return GR_GENERIC;
+        }
         lua_pushobject(Entities);
         lua_pushcfunction(CountTableEntry);
         lua_callfunction(lua_getglobal("foreach"));

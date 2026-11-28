@@ -323,16 +323,22 @@ namespace
             const bool bDefaultParser = LoadParser_ == nullptr;
             if (bDefaultParser)
                 LoadParser_ = ThornCreateLuaLoadParser(&Scene_);
+            if (LoadParser_ == nullptr)
+                return GR_GENERIC;
             GENRESULT Result = GR_GENERIC;
             const GENRESULT LoadResult = LoadParser_->Load(static_cast<IFileSystem*>(FileSystem));
             if (LoadResult >= 0)
             {
                 Scene_.SetDuration(static_cast<int>(LoadParser_->GetDuration()));
-                LoadParser_->Build(static_cast<IFileSystem*>(FileSystem),
-                                   static_cast<IScriptEngine*>(this), ComContext_);
-                Scene_.MarkLoaded();
-                Scene_.FinalizeLoad(static_cast<int>(LoadParser_->GetDuration()));
-                Result = GR_OK;
+                Result = LoadParser_->Build(static_cast<IFileSystem*>(FileSystem),
+                                             static_cast<IScriptEngine*>(this), ComContext_);
+                if (Result >= 0)
+                {
+                    Scene_.MarkLoaded();
+                    Scene_.FinalizeLoad(static_cast<int>(LoadParser_->GetDuration()));
+                }
+                else
+                    Scene_.Clear();
             }
             if (bDefaultParser)
             {
@@ -348,20 +354,22 @@ namespace
                 int CameraCount = 0;
                 int MonitorIndex = 0;
                 int CameraIndex = 0;
-                for (unsigned long Index = 0; Index < Scene_.EntityCount(); ++Index)
+                for (unsigned long Index = 0; Index < Scene_.LiveEntityCount(); ++Index)
                 {
                     const int Handle = static_cast<int>(reinterpret_cast<std::intptr_t>(
                         Slot7EntityHandle(static_cast<int>(Index))));
                     const FThornEntity* Entity = Scene_.EntityAt(Handle);
+                    if (Entity == nullptr)
+                        continue;
                     if (Entity->Snap.Type == kThornEntityMonitor)
                     {
                         ++MonitorCount;
-                        MonitorIndex = static_cast<int>(Index);
+                        MonitorIndex = Handle;
                     }
                     else if (Entity->Snap.Type == kThornEntityCamera)
                     {
                         ++CameraCount;
-                        CameraIndex = static_cast<int>(Index);
+                        CameraIndex = Handle;
                     }
                 }
                 if (MonitorCount == 1 && CameraCount == 1)
@@ -391,6 +399,8 @@ namespace
             const bool bDefaultParser = SaveParser_ == nullptr;
             if (bDefaultParser)
                 SaveParser_ = new(std::nothrow) FThornDefaultSaveParser(Scene_);
+            if (SaveParser_ == nullptr)
+                return GR_GENERIC;
             SaveParser_->SetEntityCount(static_cast<unsigned int>(Scene_.LiveEntityCount()));
             SaveParser_->SetEventCount(static_cast<unsigned int>(Scene_.EventCount()));
             SaveParser_->SetDuration(static_cast<unsigned int>(Scene_.DurationMs()));
@@ -640,8 +650,8 @@ namespace
 
         GENRESULT DACOM_API Slot44SavePath(const char* Path) override
         {
-            // LAB_06f38590: no null path gate, factory HRESULT controls Save;
-            // Release follows on both HRESULT paths, with no Win32 fallback.
+            if (Path == nullptr)
+                return GR_INVALID_PARMS;
             ScriptPath_ = Path;
             FFileSystemDesc Desc = {};
             Desc.Size = kFileSystemDescExtendedSize;
@@ -652,14 +662,12 @@ namespace
             Desc.Creation = 2;
             Desc.Flags = 0x08000080;
             Desc.Field30 = 0xFFFFFFFF;
-            IFileSystem* FileSystem;
+            IFileSystem* FileSystem = nullptr;
             ICOManager* Manager = DACOM_Acquire();
-            GENRESULT Result = Manager->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc),
-                                                       reinterpret_cast<void**>(&FileSystem));
-            if (Result >= 0)
-                Result = Slot5Save(FileSystem);
-            FileSystem->Release();
-            return Result;
+            const GENRESULT Result = Manager->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc),
+                                                            reinterpret_cast<void**>(&FileSystem));
+            std::unique_ptr<IFileSystem, FThornFileSystemRelease> Reference(FileSystem);
+            return Result >= 0 ? Slot5Save(FileSystem) : Result;
         }
 
         // IGeoTransformControl facet (+4, .rdata:06f5ad34). QueryInterface / AddRef /
