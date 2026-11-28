@@ -19,6 +19,7 @@
 #include "common_iface.h"
 #include "common_ini.h"
 #include "common_server.h"
+#include "server_gameobject.h" // FSubObjDamageEvent
 
 #include <cmath>
 #include <cstdlib>
@@ -1261,19 +1262,19 @@ bool CndHealthDec::Matches(pub::Controller::EMessage /*EventId*/, void const* Ev
     }
     if (bObjectMissing)
         return false;
-    unsigned int const* Parms = static_cast<unsigned int const*>(EventParms);
-    if (ObjectId != Parms[0])
+    auto const& Damage = *static_cast<FSubObjDamageEvent const*>(EventParms);
+    if (ObjectId != Damage.ObjId)
         return false;
-    if (Parms[3] != 0)
+    if (Damage.EquipType != 0)
         return false;
-    if (Parms[4] != 0)
+    if (Damage.CollisionGroupType != 0)
         return false;
-    float const NewHealth = *reinterpret_cast<float const*>(Parms + 8);
+    float const NewHealth = Damage.RelativeHealth;
     if (!(NewHealth < Health || NewHealth == Health))
         return false;
     if (AttackerLabel.Length == 0)
         return true;
-    return AttackerId == Parms[2];
+    return AttackerId == Damage.InflictorId;
 }
 
 // FUN_06ec2b60: +0x78/+0x7c = FUN_06f15b90 of the set labels.
@@ -2200,10 +2201,10 @@ bool CndProjHit::Matches(pub::Controller::EMessage /*EventId*/, void const* Even
         ShooterId = Mission->GetLabelObjectId(&ShooterLabel);
     if ((TargetId & GIdValueMask) == 0)
         return false;
-    unsigned int const* Parms = static_cast<unsigned int const*>(EventParms);
-    if (Parms[0] != TargetId)
+    auto const& Damage = *static_cast<FSubObjDamageEvent const*>(EventParms);
+    if (Damage.ObjId != TargetId)
         return false;
-    if ((ShooterId & GIdValueMask) != 0 && Parms[2] != ShooterId)
+    if ((ShooterId & GIdValueMask) != 0 && Damage.InflictorId != ShooterId)
         return false;
     ++Count;
     return Count >= Needed;
@@ -2264,15 +2265,15 @@ bool CndProjHitShipToLbl::Matches(pub::Controller::EMessage /*EventId*/, void co
 {
     if (EventParms == nullptr)
         return false;
-    unsigned int const* Parms = static_cast<unsigned int const*>(EventParms);
+    auto const& Damage = *static_cast<FSubObjDamageEvent const*>(EventParms);
     if (ShooterLabel.Length != 0)
         ShooterId = Mission->GetLabelObjectId(&ShooterLabel);
-    if (!Mission->HasObjectLabel(Parms[0], &TargetLabel))
+    if (!Mission->HasObjectLabel(Damage.ObjId, &TargetLabel))
         return false;
     if (ShooterLabel.Length != 0 && (ShooterId & GIdValueMask) == 0)
         ShooterId = Mission->GetLabelObjectId(&ShooterLabel);
     // 06ec24f3-06ec2507: a set shooter id must equal parms+8.
-    if ((ShooterId & GIdValueMask) != 0 && Parms[2] != ShooterId)
+    if ((ShooterId & GIdValueMask) != 0 && Damage.InflictorId != ShooterId)
         return false;
     ++Count;
     return Count >= Needed;

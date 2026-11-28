@@ -34,6 +34,7 @@
 #include "SystemInfo.h"         // FindSystemInfo (FUN_06f75f30), FSystemInfo, SendSpaceComm
 #include "Voices.h"             // FindVoiceLineDuration (FUN_06f67780)
 #include "common_server.h"
+#include "server_gameobject.h" // FSubObjDamageEvent
 #include "common_server_controller.h"   // pub::SetTimer, pub::Controller
 
 #include <algorithm>
@@ -3922,30 +3923,30 @@ void FGcsHandler1::HandleMessage(pub::Controller::EMessage MessageId, void const
     {
         // 06eea228-06eea2f8: {victim, system, attacker, ?, ?, kind, amount}: damage.
         // FCOMP 0.0f, TEST AH,0x41 / JNZ: only an amount above 0 (ordered).
-        float const Amount = *reinterpret_cast<float const*>(&Words[6]);
-        if (!(Amount > 0.0f))
+        auto const& Damage = *static_cast<FSubObjDamageEvent const*>(Parms);
+        if (!(Damage.Damage > 0.0f))
             return;
-        int const Kind = static_cast<int>(Words[5]);
+        int const Kind = static_cast<int>(Damage.Cause);
         if (Kind < 2 || (Kind > 5 && Kind != 7))
             return;
-        FSystemInfo* const System = FindSystemInfo(&Words[1]);
+        FSystemInfo* const System = FindSystemInfo(&Damage.SystemId);
         unsigned int VictimType = 0;
-        if (pub::SpaceObj::GetType(Words[0], VictimType) != 0)
+        if (pub::SpaceObj::GetType(Damage.ObjId, VictimType) != 0)
             return;
-        if (!IsGcsCommAllowed(6, System, Words[2], Words[0]))
+        if (!IsGcsCommAllowed(6, System, Damage.InflictorId, Damage.ObjId))
             return;
         // 06eea298-06eea2b6: the victim's relative health (status not tested) below 1.0
         // (FCOMP DAT_06fb5810, TEST AH,5 / JP: C0 alone).
         float Health = 0.0f;
         std::memcpy(&Health, &ParmsBits, sizeof(Health));
-        pub::SpaceObj::GetRelativeHealth(Words[0], Health);
+        pub::SpaceObj::GetRelativeHealth(Damage.ObjId, Health);
         if (!(Health < 1.0f))
             return;
-        RecordGcsComm(6, System, Words[2], Words[0]);
+        RecordGcsComm(6, System, Damage.InflictorId, Damage.ObjId);
         FGcsCombatDamageEvent Event;
         Event.System = System;
-        Event.ObjectA = Words[2];
-        Event.ObjectB = Words[0];
+        Event.ObjectA = Damage.InflictorId;
+        Event.ObjectB = Damage.ObjId;
         Event.Type = 6;
         Event.Health = Health;
         GGcsConversations.QueueConversation(&Event);

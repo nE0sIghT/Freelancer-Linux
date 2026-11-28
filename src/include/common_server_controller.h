@@ -44,7 +44,7 @@ enum class EMessage : int
     GroupMemberJoined     = 0x0a, // CPlayerGroup::AddMember 06d5b85b: &player
     CommComplete          = 0x0b, // IServerImpl::CommComplete 06cf08c9; Content Gcs resend 06ee8d38: 5 dwords (Cnd_CommComplete)
     ControllerDestroyed   = 0x0c, // pub::Controller::Destroy 06d43ffc (direct _SendMessage): &flid
-    ObjectDamaged         = 0x0d, // damage paths 06ceb607 06ceb951 06cebbac 06cebdf7 06d02e66 06d02fdd: FSubObjDamageEvent / FSolarHitEvent (Cnd_HealthDec, Cnd_ProjHit)
+    ObjectDamaged         = 0x0d, // damage paths 06ceb607 06ceb951 06cebbac 06cebdf7 06d02e66 06d02fdd: FSubObjDamageEvent (Cnd_HealthDec, Cnd_ProjHit)
     DockCancel            = 0x10, // Ship request cancel, type 0, 06d027e3 -> 06d02845: {ship, target, arg}
     DockComplete          = 0x11, // StarSystem complete_dock 06d0ca85: {ship, dock, system}
     DockRequest           = 0x12, // Ship request, type 0, 06d026e7: {ship, target, system, byte}

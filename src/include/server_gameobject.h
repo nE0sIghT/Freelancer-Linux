@@ -205,11 +205,9 @@ struct FObjectDestroyedEvent
     std::vector<EquipDesc> DroppedEquip;
 };
 
-// Controller message 0xd (FUN_06d43650): "a sub-object's hit points were
-// applied". Built on the stack by EqObj's four apply_*_entry slots
-// (root .text:06ceb576..06ceb603, equip .text:06ceb895..06ceb940, power
-// .text:06cebd66..06cebdf3, group .text:06cebae5..06cebb9b): nine dwords
-// zeroed, then filled per field below.
+// Controller message 0xd (FUN_06d43650). EqObj reports applied damage. Solar
+// also reports hits on an indestructible hull with zero damage, zero sub-object
+// types and full relative health.
 struct FSubObjDamageEvent
 {
     unsigned int ObjId;                      // +0x00  get_id()
@@ -223,6 +221,9 @@ struct FSubObjDamageEvent
     float RelativeHealth;                    // +0x20  Entry.HitPts / max hit points
 };
 static_assert(sizeof(FSubObjDamageEvent) == 0x24, "FSubObjDamageEvent is nine dwords");
+static_assert(offsetof(FSubObjDamageEvent, InflictorId) == 0x08);
+static_assert(offsetof(FSubObjDamageEvent, Cause) == 0x14);
+static_assert(offsetof(FSubObjDamageEvent, RelativeHealth) == 0x20);
 
 // Controller message 0x13 (FUN_06d43650): "this equipment is about to be
 // dropped as loot". Built by EqObj::destroy_equip (.text:06cea0b2..06cea109)

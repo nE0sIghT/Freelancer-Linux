@@ -6115,32 +6115,13 @@ void Solar::damage_sub_obj(FSubObjDamage const& Hit, DamageList& Damage)
     EqObj::damage_sub_obj(Hit, Damage);
 }
 
-// The 0x24-byte record Solar's two root-hit overrides hand to controller event
-// 0xd (.text:06d02df1 .. 06d02e5e / .text:06d02f68 .. 06d02fd5): nine dwords
-// zeroed, then the solar's id, its system's id, the DamageList's inflictor
-// (+0x14) and cause (+0x10), and 1.0f in the last one. +0x0c/+0x10/+0x18/
-// +0x1c stay zero on both paths.
-struct FSolarHitEvent
-{
-    unsigned int ObjId;        // +0x00  get_id()
-    unsigned int SystemId;     // +0x04  FUN_06d06cd0 on OwnerSystem
-    unsigned int InflictorId;  // +0x08  DamageList +0x14
-    unsigned int Zero0c;       // +0x0c
-    unsigned int Zero10;       // +0x10
-    unsigned int Cause;        // +0x14  DamageList +0x10
-    unsigned int Zero18;       // +0x18
-    unsigned int Zero1c;       // +0x1c
-    float Scale;               // +0x20  1.0f
-};
-static_assert(sizeof(FSolarHitEvent) == 0x24, "Solar root-hit event is 0x24 bytes");
-
 // +0x180 .text:06d02d90 (RET 8).
 //   .text:06d02d98 .. 06d02dba  CSolar +0x1a8 (bDestructible) set -> EqObj
 //                               body FUN_06ce9350 and return
 //   .text:06d02dd6 .. 06d02de7  a hit on a sub-object (Hit +8 !=
 //                               SUBOBJ_ID_ROOT, IAT 06d6401c) -> the same EqObj body
 //   root hit on an indestructible solar:
-//   .text:06d02ded .. 06d02e66  FSolarHitEvent (system id read first, then
+//   .text:06d02ded .. 06d02e66  FSubObjDamageEvent (system id read first, then
 //                               the inflictor, then get_id()) -> controller
 //                               event 0xd
 //   .text:06d02e6b .. 06d02e8a  CEqObj::get_behavior_interface on the
@@ -6164,43 +6145,22 @@ void Solar::munition_hit(FMunitionImpact const& Hit, DamageList& Damage)
         return;
     }
 
-    FSolarHitEvent Event = {};
+    FSubObjDamageEvent Event = {};
     Event.SystemId = OwnerSystem->SystemInfo->NicknameId;
     Event.InflictorId = Damage.InflictorId;
     Event.ObjId = get_id();
-    Event.Cause = static_cast<unsigned int>(Damage.Cause);
-    Event.Scale = 1.0f;
+    Event.Cause = Damage.Cause;
+    Event.RelativeHealth = 1.0f;
     Server_ControllerDispatch(0, pub::Controller::EMessage::ObjectDamaged, &Event);
 
-    IBehaviorManager* const Behavior = static_cast<CEqObj*>(csolar())->get_behavior_interface();
-    if (Behavior != nullptr)
-    {
-        // .text:06d02e94 .. 06d02ee9 --
-        // the 0xd record's nine dwords reordered into FBehaviorDamageEvent (common_iface.h):
-        // {system, inflictor, id, 0, 0, cause, 0, 0, 1.0f}; event {0, &payload} to
-        // IBehaviorManager::Slot00 (Common LAB_062d3f90).
-        FBehaviorDamageEvent Payload;
-        Payload.SystemId = Event.SystemId;
-        Payload.InflictorId = Event.InflictorId;
-        Payload.ObjId = Event.ObjId;
-        Payload.Cause = static_cast<int>(Event.Cause);
-        std::memcpy(&Payload.Damage, &Event.Zero18, sizeof(unsigned int));
-        std::memcpy(&Payload.RelativeDamage, &Event.Zero1c, sizeof(unsigned int));
-        Payload.RelativeHealth = Event.Scale;
-        Payload.EquipType = 0u;
-        Payload.CollisionGroupType = 0u;
-        FBehaviorManagerEvent DamageEvent;
-        DamageEvent.Type = 0;
-        DamageEvent.Data = &Payload;
-        Behavior->Slot00(&DamageEvent);
-    }
+    EqObj_NotifyBehaviorOfDamage(csolar()->get_behavior_interface(), Event, 0, 0);
 
     damage_power(Hit.Munition->EnergyDamage, Damage);
 }
 
 // +0x1fc .text:06d02f20 (RET 8). A destructible solar (CSolar +0x1a8) takes
 // EqObj's hull pass (FUN_06ce9550, .text:06d02f57). An indestructible one only
-// reports the blast: the FSolarHitEvent above to controller event 0xd
+// reports the blast: the FSubObjDamageEvent above to controller event 0xd
 // (.text:06d02f64 .. 06d02fdd, the system id read first) and the same type-0
 // behavior event (.text:06d02fe2 .. 06d03063) -- no damage at all. The Blast
 // itself is not read on that path.
@@ -6212,36 +6172,15 @@ void Solar::explosion_hit_hull(ExplosionDamageEvent const& Blast, DamageList& Ou
         return;
     }
 
-    FSolarHitEvent Event = {};
+    FSubObjDamageEvent Event = {};
     Event.SystemId = OwnerSystem->SystemInfo->NicknameId;
     Event.InflictorId = Out.InflictorId;
     Event.ObjId = get_id();
-    Event.Cause = static_cast<unsigned int>(Out.Cause);
-    Event.Scale = 1.0f;
+    Event.Cause = Out.Cause;
+    Event.RelativeHealth = 1.0f;
     Server_ControllerDispatch(0, pub::Controller::EMessage::ObjectDamaged, &Event);
 
-    IBehaviorManager* const Behavior = static_cast<CEqObj*>(csolar())->get_behavior_interface();
-    if (Behavior != nullptr)
-    {
-        // .text:06d0300e .. 06d03063 --
-        // the 0xd record's nine dwords reordered into FBehaviorDamageEvent (common_iface.h):
-        // {system, inflictor, id, 0, 0, cause, 0, 0, 1.0f}; event {0, &payload} to
-        // IBehaviorManager::Slot00 (Common LAB_062d3f90).
-        FBehaviorDamageEvent Payload;
-        Payload.SystemId = Event.SystemId;
-        Payload.InflictorId = Event.InflictorId;
-        Payload.ObjId = Event.ObjId;
-        Payload.Cause = static_cast<int>(Event.Cause);
-        std::memcpy(&Payload.Damage, &Event.Zero18, sizeof(unsigned int));
-        std::memcpy(&Payload.RelativeDamage, &Event.Zero1c, sizeof(unsigned int));
-        Payload.RelativeHealth = Event.Scale;
-        Payload.EquipType = 0u;
-        Payload.CollisionGroupType = 0u;
-        FBehaviorManagerEvent DamageEvent;
-        DamageEvent.Type = 0;
-        DamageEvent.Data = &Payload;
-        Behavior->Slot00(&DamageEvent);
-    }
+    EqObj_NotifyBehaviorOfDamage(csolar()->get_behavior_interface(), Event, 0, 0);
 }
 
 // .data:DAT_06d8d97c -- Solar.cpp's own lazily fetched math engine
