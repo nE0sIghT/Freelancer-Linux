@@ -712,6 +712,7 @@ void DestroyBtDetailPropertySchema()
     DestroyPropertyRecords(GBtDetailPropertySchema, 13);
 }
 
+#if !defined(__linux__)
 // The fourteenth Bt descriptor overlaps Atmosphere by one word. Keep each
 // aliased tag/payload write live during foreign Release, without forming a
 // second C++ record object over the first one's storage.
@@ -739,6 +740,7 @@ void AssignOverlappingZeroAddressMode(void* TypeAddress, unsigned long& Payload)
     std::memcpy(TypeAddress, &NewType, sizeof(NewType));
     Payload = 0;
 }
+#endif
 
 void InitializeBtDetailPropertySchema()
 {
@@ -796,6 +798,8 @@ void InitializeBtDetailPropertySchema()
     SetSinglePassPropertyRecord(GBtDetailPropertySchema[12], 0x20000, "Bt_flags", "DetailTexture U Address Mode",
                                 9, nullptr, 9, nullptr, 9, nullptr);
 
+    // The Linux schema exposes 13 descriptors in native storage.
+#if !defined(__linux__)
     // 06eb4d94/4d99: flags alias the Atmosphere construction guard; the
     // following words overlap record zero and are published in setter order.
     GbAtmospherePropertySchemaInitialized = false;
@@ -806,6 +810,7 @@ void InitializeBtDetailPropertySchema()
     AssignOverlappingZeroAddressMode(&Atmosphere.Callback, Atmosphere.Current.Type);
     AssignOverlappingZeroAddressMode(&Atmosphere.Current.Payload3, Atmosphere.Default.Type);
     AssignOverlappingZeroAddressMode(&Atmosphere.Default.Payload3, Atmosphere.Saved.Type);
+#endif
 }
 
 // LAB_06ebc3f0 / LAB_06eba540: each own raw PE table verified independently.
