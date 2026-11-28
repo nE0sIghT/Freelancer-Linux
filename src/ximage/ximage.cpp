@@ -14,6 +14,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include "portable_integer_conversion.h"
+
+#include <limits>
+#include <utility>
 #include <new>
 #include <stdarg.h>
 #include <stdio.h>
@@ -30,7 +34,7 @@ namespace
     const char kWarningFormat[] = "%s(%d) : WARNING:General:%s";                  // 06f84040
     const char kNoticeFormat[] = "%s(%d) : NOTICE:General:%s";                    // 06f840d4
     const char kSetLevelFailed[] = " failed to set texture level data ";          // 06f8401c
-    const char kAllocateFailed[] = "Failed to allocate %d by %d, %d bpp texture."; // 06f840a4
+    const char kAllocateFailed[] = "Failed to allocate %lu by %lu, %d bpp texture."; // 06f840a4
 
     // DAT_06f84150 (22 PixelFormat ids, returned by FUN_06f828f0).
     const unsigned long kFormatIds[22] = {
@@ -117,54 +121,37 @@ namespace
         FDUMP(0x100003, kNoticeFormat, kBigImageCpp, Line, kSetLevelFailed);
     }
 
-    // FUN_06f81a10: round up to a power of two (POT input stays, 0 -> 0). SAR, not SHR.
-    long RoundUpPot(unsigned long Value)
+    // FUN_06f81a10: round up to a power of two.
+    unsigned long RoundUpPot(unsigned long Value)
     {
-        long Work = (long)(Value);
-        long Out = 1;
-        if ((Work & (Work - 1)) == 0)
-        {
-            if (Work == 0)
-                return Out >> 1;
-            while (Work != 0)
-            {
-                Work = Work >> 1;
-                Out = Out << 1;
-            }
-            return Out >> 1;
-        }
-        if (Work == 0)
-            return Out;
-        while (Work != 0)
-        {
-            Work = Work >> 1;
-            Out = Out << 1;
-        }
-        return Out;
+        if (Value == 0)
+            return 0;
+        unsigned long Result = 1;
+        while (Result < Value)
+            Result <<= 1;
+        return Result;
     }
 
     // FUN_06f822d0: 0 for an empty rect; otherwise swap inverted edges and return 1.
     int NormalizeRect(RECT* Rect)
     {
-        const long Width = Rect->right - Rect->left;
-        if (Width == 0)
+        if (Rect->left == Rect->right || Rect->top == Rect->bottom)
             return 0;
-        const long Height = Rect->bottom - Rect->top;
-        if (Height == 0)
-            return 0;
-        if (Width < 0)
-        {
-            const long Left = Rect->left;
-            Rect->left = Rect->right;
-            Rect->right = Left;
-        }
-        if (Height <= 0)
-        {
-            const long Top = Rect->top;
-            Rect->top = Rect->bottom;
-            Rect->bottom = Top;
-        }
+        if (Rect->left > Rect->right)
+            std::swap(Rect->left, Rect->right);
+        if (Rect->top > Rect->bottom)
+            std::swap(Rect->top, Rect->bottom);
         return 1;
+    }
+
+    bool ValidImagePitch(unsigned long Width, unsigned long Height, unsigned long BytesPerPixel,
+                         unsigned long Pitch)
+    {
+        if (Width == 0 || Height == 0 || BytesPerPixel == 0 ||
+            Pitch > std::numeric_limits<std::uint32_t>::max() ||
+            Pitch > std::numeric_limits<std::size_t>::max() / Height)
+            return false;
+        return Width <= Pitch / BytesPerPixel;
     }
 
     // FUN_06f82740: smart-pointer reset (Release + null) of an interface slot.
@@ -178,11 +165,13 @@ namespace
         }
     }
 
-    GENRESULT CreateTexture(IRenderPipeline* Pipeline, long Width, long Height, std::uint32_t* Format,
+    GENRESULT CreateTexture(IRenderPipeline* Pipeline, unsigned long Width, unsigned long Height, std::uint32_t* Format,
                             void** OutHandle)
     {
         // OutHandle receives a pointer to RP8's 8-byte wrapper, not IDirect3DTexture8*.
         // Every retail call passes Levels = 1, Flags = 0.
+        if (Width > std::numeric_limits<int>::max() || Height > std::numeric_limits<int>::max())
+            return GR_INVALID_PARMS;
         return Pipeline->CreateTexture(
             static_cast<int>(Width), static_cast<int>(Height), Format, 1, 0, OutHandle);
     }
@@ -203,10 +192,10 @@ namespace
             nullptr, nullptr);
     }
 
-    long FtolLow(double Value)
+    std::int32_t FtolLow(double Value)
     {
         // MSVCRT _ftol: truncate toward zero into EDX:EAX; callers use EAX.
-        return (long)((long long)(Value));
+        return static_cast<std::int32_t>(PortableIntegerConversion::ToInt64Bits(&Value));
     }
 
     // 0x48-byte object (operator_new(0x48) @06f82445).
@@ -322,6 +311,10 @@ namespace
         // LAB_06f82060. Returns retail's EAX: 0 for an empty source rect, otherwise TilesX.
         GENRESULT DACOM_API Draw(const RECT* Src, const RECT* Dest) override
         {
+            if (Dest == nullptr)
+                return GR_INVALID_PARMS;
+            if (TileCount_ == 0)
+                return GR_OK;
             RECT Rect;
             if (Src != nullptr)
             {
@@ -344,18 +337,18 @@ namespace
 
             RebuildUv(&Rect);
 
-            const long SrcW = Rect.right - Rect.left;
+            const auto SrcW = static_cast<std::int64_t>(Rect.right) - Rect.left;
             if (SrcW == 0)
                 return 0;
-            const long SrcH = Rect.bottom - Rect.top;
+            const auto SrcH = static_cast<std::int64_t>(Rect.bottom) - Rect.top;
             if (SrcH == 0)
                 return 0;
 
             // 06f820f7..06f82139: FILD/FIDIV int by int, FSTP float.
             float DestX = (float)(Dest->left);
-            const float ScaleX = (float)((double)(Dest->right - Dest->left) /
+            const float ScaleX = (float)((static_cast<double>(Dest->right) - Dest->left) /
                                                     (double)(SrcW));
-            const float ScaleY = (float)((double)(Dest->bottom - Dest->top) /
+            const float ScaleY = (float)((static_cast<double>(Dest->bottom) - Dest->top) /
                                                     (double)(SrcH));
 
             const long TilesX = (long)(TilesX_);
@@ -482,13 +475,15 @@ namespace
             if (Width != Width_ || Height != Height_ || Pixels == nullptr || Format == nullptr)
                 return GR_INVALID_PARMS;
 
+            if (TileCount_ == 0)
+                return GR_OK;
+            const unsigned long Bpp = FormatBytes(Format);
+            if (!ValidImagePitch(Width, Height, Bpp, Pitch))
+                return GR_INVALID_PARMS;
             const unsigned long TileW = AbilityMaxWidth_;
             const unsigned long TileH = AbilityMaxHeight_;
             const long FullX = (long)(Width / TileW);
             const long FullY = (long)(Height / TileH);
-            const unsigned long Bpp = FormatBytes(Format);
-            if (TileCount_ == 0)
-                return GR_OK;
 
             const unsigned char* Base = (const unsigned char*)(Pixels);
             long Index = 0;
@@ -565,6 +560,8 @@ namespace
         GENRESULT Initialize(FBigImageDesc* Desc)
         {
             DrawTile_ = Desc->DrawTile;
+            if (Desc->SrcFormat == nullptr)
+                return GR_INVALID_PARMS;
 
             GENRESULT Result = GR_GENERIC;
             IRenderPipeline* Pipeline = Desc->Pipeline;
@@ -613,22 +610,32 @@ namespace
             const unsigned long SrcBpp = FormatBytes(SrcFormat);
             const unsigned long AltBpp = FormatBytes(&SourceFormat);
 
-            // Preserve wrapped byte sizing and the existing C-runtime allocation pair.
-            void* Buffer = std::malloc(SrcBpp * Width * Height);
+            auto Copy = [ImageSource, Width, Height](unsigned long Bpp, std::uint32_t Format)
+            {
+                if (Bpp == 0 || Width > std::numeric_limits<std::uint32_t>::max() / Bpp)
+                    return static_cast<void*>(nullptr);
+                const unsigned long Pitch = Width * Bpp;
+                if (!ValidImagePitch(Width, Height, Bpp, Pitch))
+                    return static_cast<void*>(nullptr);
+                void* Buffer = std::malloc(static_cast<std::size_t>(Pitch) * Height);
+                if (Buffer && ImageSource->CopyPixels(Format, Buffer, Pitch, 0) != GR_OK)
+                {
+                    std::free(Buffer);
+                    Buffer = nullptr;
+                }
+                return Buffer;
+            };
+            void* Buffer = Copy(SrcBpp, *SrcFormat);
             int bResult = 0;
-            if (ImageSource->CopyPixels(*SrcFormat, Buffer, SrcBpp * Width, 0) == GR_OK)
+            if (Buffer != nullptr)
             {
                 bResult = CreateTiles(SrcFormat, SrcFormat, Buffer, Width, Height, SrcBpp * Width);
             }
             else
             {
-                std::free(Buffer);
-                Buffer = std::malloc(AltBpp * Width * Height);
-                if (ImageSource->CopyPixels(SourceFormat, Buffer, AltBpp * Width, 0) != GR_OK)
-                {
-                    std::free(Buffer);
+                Buffer = Copy(AltBpp, SourceFormat);
+                if (Buffer == nullptr)
                     return 0;
-                }
                 bResult = CreateTiles(SrcFormat, &SourceFormat, Buffer, Width, Height, AltBpp * Width);
             }
             if (Buffer != nullptr)
@@ -639,7 +646,9 @@ namespace
         int CreateTiles(std::uint32_t* SrcFormat, std::uint32_t* DstFormat, const void* Pixels,
                         unsigned long Width, unsigned long Height, unsigned long Pitch)
         {
-            if (TextureLibrary_->PickGpuFormat(SrcFormat, &FormatId_) < 0)
+            if (SrcFormat == nullptr || DstFormat == nullptr ||
+                Width > std::numeric_limits<int>::max() || Height > std::numeric_limits<int>::max() ||
+                TextureLibrary_->PickGpuFormat(SrcFormat, &FormatId_) < 0)
                 return 0;
 
             const unsigned long TileW = AbilityMaxWidth_;
@@ -651,11 +660,15 @@ namespace
             Width_ = Width;
             const long FullY = (long)(Height / TileH);
             const unsigned long CountY = (unsigned long)(FullY) + ((Height % TileH != 0) ? 1u : 0u);
-            TileCount_ = CountY * CountX;
             Height_ = Height;
-            const unsigned long Bpp = FormatBytes(DstFormat);
-            if (TileCount_ == 0)
+            if (CountX == 0 || CountY == 0)
                 return 1;
+            const unsigned long Bpp = FormatBytes(DstFormat);
+            if (Pixels == nullptr || !ValidImagePitch(Width, Height, Bpp, Pitch) ||
+                CountX > std::numeric_limits<int>::max() / CountY ||
+                CountX > std::numeric_limits<std::size_t>::max() / (8 * sizeof(float)) / CountY)
+                return 0;
+            TileCount_ = CountY * CountX;
 
             Uvs_ = new (std::nothrow) float[TileCount_ * 8];
             Handles_ = new (std::nothrow) void*[TileCount_]{};
@@ -725,7 +738,7 @@ namespace
             const unsigned long RemY = Height % TileH;
             if (RemY != 0)
             {
-                const long PotY = RoundUpPot(RemY);
+                const unsigned long PotY = RoundUpPot(RemY);
                 Col = 0;
                 while (Col < FullX)
                 {
@@ -764,7 +777,7 @@ namespace
                     if (AbilitySquareOnly_ != 0)
                     {
                         // 06f8173b..06f81760: square side = max(POT(RemX), POT(RemY)), signed JLE.
-                        long Side = RoundUpPot(RemX);
+                        unsigned long Side = RoundUpPot(RemX);
                         if (Side <= PotY)
                             Side = PotY;
                         else
@@ -951,7 +964,9 @@ namespace
 
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Out) override
         {
-            FBigImageDesc* Big = (FBigImageDesc*)(Desc);
+            if (Desc == nullptr || Desc->interface_name == nullptr || Out == nullptr)
+                return GR_INVALID_PARMS;
+            FBigImageDesc* Big = reinterpret_cast<FBigImageDesc*>(Desc);
             if (Big->Size != sizeof(FBigImageDesc) || std::strcmp(Big->Name, Name_) != 0)
             {
                 *Out = nullptr;
