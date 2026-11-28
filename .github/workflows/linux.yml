@@ -20,7 +20,7 @@ jobs:
       matrix:
         preset: [portable, portable-asan, linux-x86]
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install foundation dependencies
         run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang g++-multilib python3
       - run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
@@ -61,7 +61,7 @@ jobs:
             "libavformat-dev$TARGET_PACKAGE_SUFFIX" "libavcodec-dev$TARGET_PACKAGE_SUFFIX" \
             "libavutil-dev$TARGET_PACKAGE_SUFFIX" "libswscale-dev$TARGET_PACKAGE_SUFFIX" \
             "libswresample-dev$TARGET_PACKAGE_SUFFIX"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - run: ctest --preset ${{ matrix.preset }} --timeout 40 --output-on-failure
