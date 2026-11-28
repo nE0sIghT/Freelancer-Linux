@@ -4342,7 +4342,13 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDes
 {
     void* const BindB = FirstBoneInstance(Instance);
     auto* const Invalid = reinterpret_cast<FIkListNode*>(static_cast<intptr_t>(-1));
+    constexpr FEngineJointWord LooseJoint = 6;
     std::vector<long> Chain;
+    const auto ReleaseChain = [&Chain]() {
+        if (G_Animation != nullptr)
+            for (long Registered : Chain)
+                G_Animation->HasAnyHandle(static_cast<unsigned long>(Registered));
+    };
     unsigned char bSphereAxis = 0;
     long Cursor = Aim->EndPart;
     if (Cursor != Aim->RootPart)
@@ -4350,24 +4356,29 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDes
         long Parent = 0;
         do
         {
+            void* const CursorInstance = IkJointInstance(Cursor);
+            const FEngineJointWord* Relative = G_Engine->GetInstanceRelative(CursorInstance);
+            // Aim channels hold four floats. A loose joint transfers seven in both directions.
+            if (Relative == nullptr || Relative[0] == LooseJoint)
+            {
+                ReleaseChain();
+                return Invalid;
+            }
             if (G_Animation != nullptr)
             {
                 unsigned char bBlocked = 0;
                 G_Animation->HasHandle((unsigned long)Cursor, &bBlocked);
                 if (bBlocked != 0)
                 {
-                    for (long Registered : Chain)
-                        G_Animation->HasAnyHandle(static_cast<unsigned long>(Registered));
+                    ReleaseChain();
                     FDUMP(0x100003, "%s(%d) : NOTICE:General:%s", G_FdumpFileDeformableObject, 0x44D,
                           G_StartAimBlocked);
-                    return (FIkListNode*)((intptr_t)-1);
+                    return Invalid;
                 }
                 G_Animation->RegisterHandle((unsigned long)Cursor);
             }
             Chain.push_back(Cursor);
-            void* const CursorInstance = (void*)((intptr_t)Cursor);
             Parent = (long)(intptr_t)(G_Engine->GetInstanceParent(CursorInstance));
-            const FEngineJointWord* Relative = G_Engine->GetInstanceRelative(CursorInstance);
             if (Relative[0] == 4)
             {
                 const float* Axis = (const float*)(Relative + 4);
@@ -4417,9 +4428,7 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const FDeformAimDes
 
     if (!SetIkJointCount(Event, static_cast<unsigned>(Count)))
     {
-        if (G_Animation != nullptr)
-            for (long Registered : Chain)
-                G_Animation->HasAnyHandle(static_cast<unsigned long>(Registered));
+        ReleaseChain();
         UnlinkListNode(Instance, Node);
         delete Event;
         delete Node;
