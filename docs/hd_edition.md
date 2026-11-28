@@ -4,6 +4,8 @@ The launcher installs optional HD assets into an existing game-data installation
 and configures native graphics features. Game data is not included in the
 AppImage. Windows plugin DLLs are not used: selected fixes are adapted to the
 native engine source.
+See the [source and license registry](hd_sources.md) for the pinned releases
+and native implementations.
 
 ## Available features
 
@@ -167,28 +169,6 @@ that agreement if an integration is selected. No SDK source or binaries were
 added to this repository or AppImage for this assessment.
 
 There is no DLSS toggle or bundled NVIDIA SDK in the current build.
-
-### Native fix inventory: first FLSharp candidates
-
-Upstream logic is mapped onto ordinary native functions; Windows hooks and
-retail addresses are references, not a runtime dependency.
-
-| Behavior | Pinned FLSharp change | Native landing/status |
-|---|---|---|
-| Closest Enemy skips hostile player group members | `fa0894c229e20e1b1901bada32d1c76163e3e6d1` | Adapted in `FClientShipGameobj::PickNextTarget`; Common hostility unchanged. Display-side targeting behavior only; Common hostility is unchanged. |
-| Formation list hotkey uses live behavior state | `78f5b1f2490e31600b810f00cb0e8209460a823d` | `HudTarget::OnEvent` case `0x59` opens the formation list directly; reconcile with native followers/leader handling before changing. |
-| Third-person switch/tradelane stutter | `607fb19004774d5afa5d632d5ecda8c1e2c01577` | Adapted: reset solve receives one-frame displacement; observed lane movement supplies direction. Native cinematic guard, target watcher, low-FPS guard; camera configuration remains unchanged. |
-| Third-person camera motion depends on FPS | `03056fdc711b88102c3ddf43fde40d55c9457333` | Adapted: solver scales angular growth/interpolation limits by `60 * dt`; camera configuration and reset path preserved. initialization remains unscaled. |
-| Long pilot names | `d662526c610222bbc5641482eac64424f0a25204` | Vibe stores a 23-character display name. Information/comms/cargo-demand windows now use the full caption builder with short-name fallback; short-name fallback is retained. |
-| Muzzle flash on every barrel | `f58ed01823ab9bee9edf5ffe8ded54cf11780007` | Optional in the launcher. `CliLauncherPlayMuzzleFx` plays a particle at each bound barrel. The cockpit uses its original point light. |
-| Group and trade-request cursor colors | `f58ed01823ab9bee9edf5ffe8ded54cf11780007` | Optional in the launcher. The targeting HUD uses the same pink and purple palette colors as the contact list. |
-| Multi-barrel firing sounds | `f58ed01823ab9bee9edf5ffe8ded54cf11780007` | Optional in the launcher. Each launcher contributes one emitter to the grouped firing sound. |
-| Player ship light sources | `f58ed01823ab9bee9edf5ffe8ded54cf11780007` | Optional in the launcher. `FCliLightEquipFx::Activate` recognizes the player during ship creation so mounted lights with positive intensity can illuminate nearby geometry. |
-
-Source repository: https://github.com/BC46/FLSharp . Adapted code retains the
-MIT notice in `third_party/flsharp/LICENSE`. This is a first batch, not the full
-JFLP/flplusplus/FLSharp inventory. Binary-only JFLP features require individual
-behavior specifications; no plugin DLLs are executed or shipped.
 
 ### English text revision
 
