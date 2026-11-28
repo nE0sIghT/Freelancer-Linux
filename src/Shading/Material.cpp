@@ -2808,27 +2808,6 @@ GENRESULT __thiscall FMaterial::Setup()
     return GR_OK;
 }
 
-static float ShadingPropertyFloat(unsigned long Bits)
-{
-    float Value = 0.0f;
-    std::memcpy(&Value, &Bits, sizeof(Value));
-    return Value;
-}
-
-static bool IsShadingPropertyValueWithinRange(unsigned long ValueBits, unsigned long MinimumBits,
-                                              unsigned long MaximumBits)
-{
-    // Compare widened bounds against the stored float without rounding the bounds.
-    static const unsigned long kRangeEpsilonBits = 0x34000000;
-    const double Value = ShadingPropertyFloat(ValueBits);
-    const double Epsilon = ShadingPropertyFloat(kRangeEpsilonBits);
-    const double Upper = (double)(ShadingPropertyFloat(MaximumBits)) + Epsilon;
-    if (Upper <= Value)
-        return false;
-    const double Lower = (double)(ShadingPropertyFloat(MinimumBits)) - Epsilon;
-    return !(Lower >= Value);
-}
-
 bool __thiscall FMaterial::ValueWithinDeclaredRange(unsigned long Index, void* Entry, void* Value)
 {
     // Require matching value types before checking the declared range.
@@ -2837,25 +2816,20 @@ bool __thiscall FMaterial::ValueWithinDeclaredRange(unsigned long Index, void* E
     if (Typed->Type != Record->Current.Type)
         return false;
 
-    if (Typed->Type == 2)
+    if (Typed->Type < 2 || Typed->Type > 4)
+        return true;
+
+    float Minimum[4]{}, Maximum[4]{}, Actual[4]{};
+    Record->Default.WritePackedWords(Minimum);
+    Record->Saved.WritePackedWords(Maximum);
+    Typed->WritePackedWords(Actual);
+    constexpr double Epsilon = 0x1p-23;
+    for (unsigned int Component = 0; Component < Typed->PackedWordCount(); ++Component)
     {
-        return IsShadingPropertyValueWithinRange(Typed->Payload0, Record->Default.Payload0,
-                                                 Record->Saved.Payload0);
-    }
-    if (Typed->Type == 3 || Typed->Type == 4)
-    {
-        const unsigned long ComponentCount = Typed->Type == 3 ? 3UL : 4UL;
-        const unsigned long* ValuePayload = &Typed->Payload0;
-        const unsigned long* MinimumPayload = &Record->Default.Payload0;
-        const unsigned long* MaximumPayload = &Record->Saved.Payload0;
-        for (unsigned long ComponentIndex = 0; ComponentIndex < ComponentCount; ++ComponentIndex)
+        if (static_cast<double>(Maximum[Component]) + Epsilon <= Actual[Component] ||
+            static_cast<double>(Minimum[Component]) - Epsilon >= Actual[Component])
         {
-            if (!IsShadingPropertyValueWithinRange(ValuePayload[ComponentIndex],
-                                                   MinimumPayload[ComponentIndex],
-                                                   MaximumPayload[ComponentIndex]))
-            {
-                return false;
-            }
+            return false;
         }
     }
     return true;
