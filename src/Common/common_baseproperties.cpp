@@ -110,7 +110,7 @@ void MissionVendorProperties::destroy()
 
 unsigned long MissionVendorProperties::get_key() const
 {
-    return (unsigned long)Key;
+    return static_cast<std::uint32_t>(Key);
 }
 
 // .text:0631add0: a jump table on MissionClass - 1 (0..5); anything else is null.
@@ -260,7 +260,7 @@ void MissionVendorAcceptance::unmarshal(MarshalBuffer* Buf)
 // 0x06261d90: MOV EAX,dword ptr [ECX] / RET.
 unsigned long MissionVendorAcceptance::get_key() const
 {
-    return (unsigned long)Key;
+    return static_cast<std::uint32_t>(Key);
 }
 
 // ---------------------------------------------------------------------------
@@ -342,7 +342,7 @@ void NewsBroadcastProperties::destroy()
 
 unsigned long NewsBroadcastProperties::get_key() const
 {
-    return (unsigned long)Key;
+    return static_cast<std::uint32_t>(Key);
 }
 
 // .text:0631b790
@@ -615,7 +615,7 @@ void AmbientScriptProperties::destroy()
 // 0x06261d90 (ICF-folded with BaseData::get_base_id and other first-dword getters).
 unsigned long AmbientScriptProperties::get_key() const
 {
-    return (unsigned long)Key;
+    return static_cast<std::uint32_t>(Key);
 }
 
 // .text:0631b8e0: destroy() inlined, then a memberwise copy with Name duplicated. With no self

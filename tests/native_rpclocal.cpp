@@ -1,6 +1,7 @@
 #include "rpc_payloads.h"
 #include "portable_utf16.h"
 #include "common_goods.h"
+#include "common_iface.h"
 #include "common_server.h"
 #include "linux_port/module_loader.h"
 #include <algorithm>
@@ -55,6 +56,40 @@ int main(int argc, char** argv)
                 "re-encode wire packet with unchanged wire bytes");
         packet->Release();
     };
+    constexpr int signedRecordKey = -0x76543211;
+    constexpr unsigned wireRecordKey = 0x89abcdef;
+    MissionVendorProperties offer;
+    MissionVendorAcceptance acceptance;
+    NewsBroadcastProperties news;
+    ScriptBehavior behavior;
+    offer.Key = acceptance.Key = news.Key = behavior.BehaviorId = signedRecordKey;
+    require(offer.get_key() == wireRecordKey && acceptance.get_key() == wireRecordKey &&
+            news.get_key() == wireRecordKey && behavior.get_key() == wireRecordKey,
+            "base record accessors preserve all 32 bits of the wire key");
+
+    const unsigned char ambientUpdate[] = {
+        0x1f, 2, 0x14, 0, 0, 0, 0xef, 0xcd, 0xab, 0x89, 0x78, 0x56, 0x34, 0x12,
+        1, 0, 0, 0, 0, 3, 0, 0, 0, 'b', 'a', 'r'
+    };
+    const AmbientScriptDescription ambientDesc{0x12345678, 1, 0, "bar", 0};
+    AmbientScriptProperties ambient;
+    ambient.init(ambientDesc);
+    ambient.Key = signedRecordKey;
+    unsigned char ambientWire[sizeof(ambientUpdate) - 6]{};
+    MarshalBuffer ambientBuffer;
+    ambientBuffer.use_write_buffer(ambientWire, sizeof(ambientWire));
+    ambient.marshal(&ambientBuffer);
+    require(ambientBuffer.get_num_written() == sizeof(ambientWire) &&
+            std::memcmp(ambientWire, ambientUpdate + 6, sizeof(ambientWire)) == 0,
+            "ambient update contains the expected property bytes");
+    checkWirePacket(2, 0x1f, ambientUpdate, sizeof(ambientUpdate));
+    AmbientScriptProperties receivedAmbient;
+    ambientBuffer.use_read_buffer(ambientWire, sizeof(ambientWire));
+    receivedAmbient.unmarshal(&ambientBuffer);
+    require(receivedAmbient.get_key() == wireRecordKey, "ambient record matches its wire key");
+    const unsigned char destroyAmbient[] = {0x19, 2, 0x78, 0x56, 0x34, 0x12, 0xef, 0xcd, 0xab, 0x89};
+    checkWirePacket(2, 0x19, destroyAmbient, sizeof(destroyAmbient));
+
     const unsigned char equipmentBytes[] = {
         0x24, 2, 1, 0, 2, 0, 0, 0, 0, 0, 0x20, 0x3f, 0x34, 0x12, 0, 0,
         0x78, 0x56, 1, 0, 3, 0, 'H', 'p', 0
