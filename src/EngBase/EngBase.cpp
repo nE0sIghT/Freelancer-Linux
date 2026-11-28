@@ -4189,52 +4189,18 @@ static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject*
     if (Time0 == Time1)
         return (GENRESULT)0xFFFFFFFE;
 
-    std::int32_t StartBits;
-    std::int32_t StopBits;
-    std::memcpy(&StartBits, &Time0, sizeof(StartBits));
-    std::memcpy(&StopBits, &DurEps, sizeof(StopBits));
-    long Start = StartBits;
-    long Stop = StopBits;
-    long Step = 1;
-    if (Time0 < Time1)
+    // The caller handles keys at the two endpoints with CollectAt.
+    const bool Forward = Time0 < Time1;
+    for (unsigned long Offset = 0; Offset < This->FrameCount; ++Offset)
     {
-        for (long Index = 0; Index < (long)(This->FrameCount); ++Index)
-        {
-            const double FrameTime = ChannelFrameTime(This, (unsigned long)Index);
-            if (FrameTime <= (double)Time0)
-                Start = Index;
-            if (!(FrameTime < (double)Time1))
-                break;
-            Stop = Index;
-        }
-        Start += 1;
-        Stop += 1;
-    }
-    else
-    {
-        Step = -1;
-        for (long Index = (long)(This->FrameCount) - 1; Index >= 0; --Index)
-        {
-            const double FrameTime = ChannelFrameTime(This, (unsigned long)Index);
-            if (FrameTime >= (double)Time0)
-                Start = Index;
-            if (!(FrameTime > (double)Time1))
-                break;
-            Stop = Index;
-        }
-        Start -= 1;
-        Stop -= 1;
-    }
-
-    while (Start != Stop)
-    {
+        const auto Index = Forward ? Offset : This->FrameCount - 1 - Offset;
+        const double FrameTime = ChannelFrameTime(This, Index);
+        if (Forward ? !(FrameTime < Time1) : !(FrameTime > Time1))
+            break;
+        if (Forward ? !(FrameTime > Time0) : !(FrameTime < Time0))
+            continue;
         if (*Count < Capacity)
-        {
-            const auto Index = static_cast<unsigned long>(Start);
-            OutKeys[*Count] = {static_cast<float>(ChannelFrameTime(This, Index)),
-                               ChannelRelocatedKey(This, Index)};
-        }
-        Start += Step;
+            OutKeys[*Count] = {static_cast<float>(FrameTime), ChannelRelocatedKey(This, Index)};
         *Count += 1;
     }
     return GR_OK;
