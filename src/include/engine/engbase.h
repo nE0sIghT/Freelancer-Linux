@@ -217,6 +217,11 @@ inline void* AsOpaqueDword(const char* Value)
 }
 
 struct FAnimBindOut;
+struct IChannelArchetype;
+
+using FAnimNameEnum = void (__cdecl*)(const char* Name, void* Context);
+using FAnimTrackEnum = void (__cdecl*)(IChannelArchetype* Track, void* Context);
+using FAnimObjectEnum = unsigned char (__cdecl*)(void* Channel, void* Context);
 
 struct IAnimation2 : IDAComponent
 {
@@ -225,11 +230,11 @@ struct IAnimation2 : IDAComponent
     // Duration/destroy/filter slots carry a playback ID encoded as void*.
     virtual float DACOM_API GetScriptDuration(void* PlaybackId) = 0;                    // 5
     virtual float DACOM_API GetNamedDuration(void* Script, const char* Name) = 0;       // 6
-    virtual GENRESULT DACOM_API EnumScriptNames(void* Callback, void* Script,
+    virtual GENRESULT DACOM_API EnumScriptNames(FAnimNameEnum Callback, void* Script,
                                                 void* Context) = 0;                     // 7
     // Callback(IChannelArchetype*, Context) cdecl once per channel of the named animation;
     // each archetype arrives AddRef'd (engbase FUN_06614d40). -2 for a miss, else 0.
-    virtual GENRESULT DACOM_API FindScriptName(void* Callback, void* Script,
+    virtual GENRESULT DACOM_API FindScriptName(FAnimTrackEnum Callback, void* Script,
                                               const char* Name, void* Context) = 0;    // 8
     // Root precedes Name; extra arguments remain heterogeneous DWORD carriers.
     virtual unsigned long DACOM_API PlayScript(void* Script, void* Root, const char* Name,
@@ -268,11 +273,11 @@ struct IAnimation2 : IDAComponent
                                                     int Count) = 0;                    // 31
     // Callback(name, Context) cdecl per "Animation\Script\<dir>" (engbase FUN_06611a40; the
     // callback is argument 1, not 3 -- freelancer.exe 0x00435272..0x00435282 agrees).
-    virtual unsigned long DACOM_API EnumFsScripts(void* Callback, void* FileSystem,
+    virtual unsigned long DACOM_API EnumFsScripts(FAnimNameEnum Callback, void* FileSystem,
                                                   void* Context) = 0;                  // 32
     virtual unsigned long DACOM_API HasScriptName(void* Script, const char* Name) = 0; // 33
     virtual unsigned long DACOM_API GetScriptNameCount(void* Script, std::uint32_t* Out) = 0; // 34
-    virtual unsigned long DACOM_API EnumObjects(void* Callback, unsigned long PlaybackId,
+    virtual unsigned long DACOM_API EnumObjects(FAnimObjectEnum Callback, unsigned long PlaybackId,
                                                  void* Context) = 0;                    // 35
     virtual unsigned long DACOM_API RegisterHandle(const void* Key) = 0;                 // 36
     virtual unsigned long DACOM_API HasHandle(const void* Key, unsigned char* Out) = 0; // 37

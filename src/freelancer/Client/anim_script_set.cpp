@@ -106,7 +106,7 @@ int FAnimScriptSet::Load(unsigned long NewScript)
     {
         // 0x00555c03..0x00555c1a: count the names.
         Count = 0;
-        DALib::Anim->EnumScriptNames(reinterpret_cast<void*>(&CountScriptName),
+        DALib::Anim->EnumScriptNames(CountScriptName,
                                      reinterpret_cast<void*>(Script), this);
         // 0x00555c1d..0x00555c39: one pointer and one float per name.
         auto NewNames = std::make_unique<char*[]>(Count);
@@ -115,7 +115,7 @@ int FAnimScriptSet::Load(unsigned long NewScript)
         Durations = NewDurations.release();
         FillCursor = 0;
         // 0x00555c40..0x00555c58: fill them.
-        DALib::Anim->EnumScriptNames(reinterpret_cast<void*>(&FillScriptName),
+        DALib::Anim->EnumScriptNames(FillScriptName,
                                      reinterpret_cast<void*>(LoadScript), this);
     }
     // 0x00555c5b..0x00555c64.

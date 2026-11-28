@@ -868,25 +868,23 @@ static FAnimScript* DACOM_API AnimationCreateEmptyScript(FAnimationObject* This)
     return AllocAnimScript();
 }
 
-static GENRESULT DACOM_API AnimationEnumScriptNames(FAnimationObject* This, void* Callback,
+static GENRESULT DACOM_API AnimationEnumScriptNames(FAnimationObject* This, FAnimNameEnum Callback,
                                                    FAnimScript* Script, void* Context)
 {
 
     (void)This;
     if (Callback == nullptr || !IsValidAnimScript(Script))
         return GR_OK;
-    using FnCb = void(__cdecl*)(const char*, void*);
-    FnCb Enum = (FnCb)Callback;
     FAnimNameMap::iterator It = Script->Names.begin();
     while (It != Script->Names.end())
     {
-        Enum(It->second.Name, Context);
+        Callback(It->second.Name, Context);
         ++It;
     }
     return GR_OK;
 }
 
-static GENRESULT DACOM_API AnimationFindScriptName(FAnimationObject* This, void* Callback,
+static GENRESULT DACOM_API AnimationFindScriptName(FAnimationObject* This, FAnimTrackEnum Callback,
                                                   FAnimScript* Script, const char* Name,
                                                   void* Context)
 {
@@ -897,15 +895,13 @@ static GENRESULT DACOM_API AnimationFindScriptName(FAnimationObject* This, void*
     FAnimNameEntry* Entry = FindAnimName(Script, DACOM_CRC::GetCRC32(Name));
     if (Entry == nullptr)
         return Miss;
-    using FnCb = void(__cdecl*)(void*, void*);
-    FnCb Enum = (FnCb)Callback;
     std::vector<FAnimTrack>::iterator Track = Entry->Tracks.begin();
     while (Track != Entry->Tracks.end())
     {
         if (Track->Channel != nullptr)
         {
             ChannelArchetypeAddRef(Track->Channel);
-            Enum((IChannelArchetype*)(Track->Channel), Context);
+            Callback((IChannelArchetype*)(Track->Channel), Context);
         }
         ++Track;
     }
@@ -915,7 +911,7 @@ static GENRESULT DACOM_API AnimationFindScriptName(FAnimationObject* This, void*
 static unsigned char FindPlaybackRecord(FAnimationObject* Animation, unsigned long Key,
                                         FAnimPlayback** Out)
 {
-    FAnimPlaybackMap::iterator It = Animation->Playbacks->find((long)Key);
+    const auto It = Animation->Playbacks->find(static_cast<std::int32_t>(Key));
     if (It == Animation->Playbacks->end())
         return 0;
     *Out = &It->second;
@@ -924,7 +920,7 @@ static unsigned char FindPlaybackRecord(FAnimationObject* Animation, unsigned lo
 
 static GENRESULT DACOM_API AnimationDestroyScript(FAnimationObject* This, unsigned long PlaybackId)
 {
-    FAnimPlaybackMap::iterator It = This->Playbacks->find((long)PlaybackId);
+    const auto It = This->Playbacks->find(static_cast<std::int32_t>(PlaybackId));
     if (It == This->Playbacks->end())
         return GR_OK;
     FAnimPlayback* Playback = &It->second;
@@ -1091,7 +1087,7 @@ static unsigned long DACOM_API AnimationGetFirstInstanceField(FAnimationObject* 
                                                             unsigned long PlaybackId,
                                                             const char** Out)
 {
-    FAnimPlaybackMap::iterator It = This->Playbacks->find((long)PlaybackId);
+    const auto It = This->Playbacks->find(static_cast<std::int32_t>(PlaybackId));
     if (It == This->Playbacks->end())
         return 0;
     FAnimNameMap& Names = It->second.Script->Names;
@@ -1184,7 +1180,7 @@ static unsigned long DACOM_API AnimationRemoveScriptNames(FAnimationObject* This
     return 0;
 }
 
-static unsigned long DACOM_API AnimationEnumFsScripts(FAnimationObject* This, void* Callback,
+static unsigned long DACOM_API AnimationEnumFsScripts(FAnimationObject* This, FAnimNameEnum Callback,
                                                     void* FileSystem, void* Context)
 {
     (void)This;
@@ -1202,15 +1198,13 @@ static unsigned long DACOM_API AnimationEnumFsScripts(FAnimationObject* This, vo
     const int FindHandle = FileSystemFindFirst(FileSystem, G_NameStar, &FindData);
     if (FindHandle != -1)
     {
-        using FnCb = void(__cdecl*)(const char*, void*);
-        FnCb Enum = (FnCb)Callback;
         do
         {
 
             if (FindData.cFileName[0] != '.' &&
                 (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
             {
-                Enum(FindData.cFileName, Context);
+                Callback(FindData.cFileName, Context);
             }
         } while (FileSystemFindNext(FileSystem, FindHandle, &FindData) != 0);
 
@@ -1222,18 +1216,16 @@ static unsigned long DACOM_API AnimationEnumFsScripts(FAnimationObject* This, vo
     return 0;
 }
 
-static unsigned long DACOM_API AnimationEnumObjects(FAnimationObject* This, void* Callback,
+static unsigned long DACOM_API AnimationEnumObjects(FAnimationObject* This, FAnimObjectEnum Callback,
                                                    unsigned long PlaybackId, void* Context)
 {
     FAnimPlayback* Playback = nullptr;
     if (FindPlaybackRecord(This, PlaybackId, &Playback) == 0)
         return 0xFFFFFFFF;
-    using FnEnum = unsigned char(__cdecl*)(void* Object, void* User);
-    FnEnum Enum = (FnEnum)Callback;
     std::vector<FTypedChannel*>::iterator Cursor = Playback->Typed.begin();
     while (Cursor != Playback->Typed.end())
     {
-        if (Enum(*Cursor, Context) == 0)
+        if (Callback(*Cursor, Context) == 0)
             break;
         ++Cursor;
     }
@@ -4716,6 +4708,15 @@ static unsigned long AnimationPlayScript(FAnimationObject* This, FAnimScript* Sc
     FAnimNameEntry* Entry = FindAnimName(Script, DACOM_CRC::GetCRC32(Name));
     if (Entry == nullptr || Entry->LongestChannel == nullptr)
         return 0xFFFFFFFF;
+    constexpr std::uint32_t InvalidPlayback = 0xFFFFFFFF;
+    const auto First = This->NextPlaybackId;
+    auto Id = First;
+    while (Id == InvalidPlayback || Id == 0 ||
+           This->Playbacks->find(static_cast<std::int32_t>(Id)) != This->Playbacks->end())
+    {
+        if (++Id == First)
+            return InvalidPlayback;
+    }
     FAnimPlayback Record;
     Record.Name = nullptr;                                         // FUN_06611f60
     Record.Root = (FEngineInstance*)((ptrdiff_t)(-1));
@@ -4731,9 +4732,8 @@ static unsigned long AnimationPlayScript(FAnimationObject* This, FAnimScript* Sc
         ++Cursor;
     }
     Script->AddRef(); // vtable +4 (066149cd..d0)
-    const unsigned long Id = This->NextPlaybackId;
     This->NextPlaybackId = Id + 1;
-    This->Playbacks->insert(FAnimPlaybackMap::value_type((long)Id, Record));
+    This->Playbacks->emplace(static_cast<std::int32_t>(Id), std::move(Record));
     return Id;
 }
 
@@ -7782,11 +7782,11 @@ float DACOM_API FAnimationObject::GetNamedDuration(void* Script, const char* Nam
 {
     return AnimationGetNamedDuration(this, (FAnimScript*)Script, Name);
 }
-GENRESULT DACOM_API FAnimationObject::EnumScriptNames(void* Callback, void* Script, void* Context)
+GENRESULT DACOM_API FAnimationObject::EnumScriptNames(FAnimNameEnum Callback, void* Script, void* Context)
 {
     return AnimationEnumScriptNames(this, Callback, (FAnimScript*)Script, Context);
 }
-GENRESULT DACOM_API FAnimationObject::FindScriptName(void* Callback, void* Script, const char* Name,
+GENRESULT DACOM_API FAnimationObject::FindScriptName(FAnimTrackEnum Callback, void* Script, const char* Name,
                                                      void* Context)
 {
     return AnimationFindScriptName(this, Callback, (FAnimScript*)Script, Name, Context);
@@ -7917,7 +7917,7 @@ unsigned long DACOM_API FAnimationObject::RemoveScriptNames(void* Script, const 
 {
     return AnimationRemoveScriptNames(this, (FAnimScript*)Script, Names, Count);
 }
-unsigned long DACOM_API FAnimationObject::EnumFsScripts(void* Callback, void* FileSystem, void* Context)
+unsigned long DACOM_API FAnimationObject::EnumFsScripts(FAnimNameEnum Callback, void* FileSystem, void* Context)
 {
     return AnimationEnumFsScripts(this, Callback, FileSystem, Context);
 }
@@ -7929,7 +7929,7 @@ unsigned long DACOM_API FAnimationObject::GetScriptNameCount(void* Script, std::
 {
     return AnimationGetScriptNameCount(this, (FAnimScript*)Script, Out);
 }
-unsigned long DACOM_API FAnimationObject::EnumObjects(void* Callback, unsigned long PlaybackId,
+unsigned long DACOM_API FAnimationObject::EnumObjects(FAnimObjectEnum Callback, unsigned long PlaybackId,
                                                        void* Context)
 {
     return AnimationEnumObjects(this, Callback, PlaybackId, Context);

@@ -95,7 +95,7 @@ static const unsigned long G_ChannelBlendFlag = 0x2;
 static const unsigned long G_ChannelHoldFlag = 0x4;
 
 // FUN_06616c10 06616d32: the first playback id IAnimation2::PlayScript hands out.
-static const unsigned long G_AnimFirstPlaybackId = 0xED;
+static constexpr std::uint32_t G_AnimFirstPlaybackId = 0xED;
 
 static const unsigned long G_InstanceFlagOwnedTransform = 2;
 
@@ -664,7 +664,7 @@ struct FAnimPlayback
 
 // Retail Animation+0x14: playback id -> record. FUN_06614580 / FUN_06612e70 compare the key
 // signed (`CMP ECX,EDX; JL` at 066145a9..ab).
-using FAnimPlaybackMap = std::map<long, FAnimPlayback>;
+using FAnimPlaybackMap = std::map<std::int32_t, FAnimPlayback>;
 
 // Animation exposes four facets sharing the aggregate's controlling unknown.
 struct FAnimation2Facet : IAnimation2
@@ -712,7 +712,7 @@ struct FAnimationObject : FAnimation2Facet, IAggregateComponent, FAnimationChann
 {
     // Retail +0x10: the next playback id. FUN_06616c10 seeds it with 0xED (06616d32);
     // LAB_06614920 hands out the current value and increments it (066149d3..e5).
-    unsigned long NextPlaybackId;
+    std::uint32_t NextPlaybackId;
     // Retail +0x14: the playback map (VC6 _Tree, 0x14 bytes). Held through a pointer for the
     // same reason as Channels and Mixers; allocated by AnimationFactoryCreateInstance.
     FAnimPlaybackMap* Playbacks;
@@ -739,8 +739,8 @@ struct FAnimationObject : FAnimation2Facet, IAggregateComponent, FAnimationChann
     GENRESULT DACOM_API CloseScript(void* Script) override;
     float DACOM_API GetScriptDuration(void* Script) override;
     float DACOM_API GetNamedDuration(void* Script, const char* Name) override;
-    GENRESULT DACOM_API EnumScriptNames(void* Callback, void* Script, void* Context) override;
-    GENRESULT DACOM_API FindScriptName(void* Callback, void* Script, const char* Name,
+    GENRESULT DACOM_API EnumScriptNames(FAnimNameEnum Callback, void* Script, void* Context) override;
+    GENRESULT DACOM_API FindScriptName(FAnimTrackEnum Callback, void* Script, const char* Name,
                                         void* Context) override;
     unsigned long DACOM_API PlayScript(void* Script, void* Root, const char* Name, void* ArgD,
                                          void* ArgE) override;
@@ -765,10 +765,10 @@ struct FAnimationObject : FAnimation2Facet, IAggregateComponent, FAnimationChann
     unsigned long DACOM_API AddScriptNames(void* Script, void* FileSystem, const char** Names,
                                            int Count) override;
     unsigned long DACOM_API RemoveScriptNames(void* Script, const char** Names, int Count) override;
-    unsigned long DACOM_API EnumFsScripts(void* Callback, void* FileSystem, void* Context) override;
+    unsigned long DACOM_API EnumFsScripts(FAnimNameEnum Callback, void* FileSystem, void* Context) override;
     unsigned long DACOM_API HasScriptName(void* Script, const char* Name) override;
     unsigned long DACOM_API GetScriptNameCount(void* Script, std::uint32_t* Out) override;
-    unsigned long DACOM_API EnumObjects(void* Callback, unsigned long PlaybackId,
+    unsigned long DACOM_API EnumObjects(FAnimObjectEnum Callback, unsigned long PlaybackId,
                                          void* Context) override;
     unsigned long DACOM_API RegisterHandle(const void* Key) override;
     unsigned long DACOM_API HasHandle(const void* Key, unsigned char* Out) override;

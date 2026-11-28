@@ -432,11 +432,11 @@ COMMON_API void __cdecl Add(int PlaybackId)
     // (+0x8c) EnumObjects(LAB_0627d700, PlaybackId, &vector); the callback push_backs every
     // typed channel and answers 1. The slot's own result is ignored.
     std::vector<void*> Channels;
-    DALib::Anim->EnumObjects((void*)&CollectChannel, (unsigned long)PlaybackId, &Channels);
+    DALib::Anim->EnumObjects(CollectChannel, (unsigned long)PlaybackId, &Channels);
 
     // 0627d9b2..0627da45. LastInstance (frame -0x64) starts at 0 (0627d9ba) and is written
-    // with every GetInstanceUserData result at 0627d9ff -- BEFORE the EngineInstanceId
-    // compare, so a non-matching instance still counts as the last one resolved.
+    // before the EngineInstanceId comparison, so a non-matching CObject still
+    // counts as the last object resolved.
     CObject* LastInstance = nullptr;
     for (std::vector<void*>::const_iterator ChanIt = Channels.begin(); ChanIt != Channels.end(); ++ChanIt)
     {
@@ -448,8 +448,10 @@ COMMON_API void __cdecl Add(int PlaybackId)
             continue;
         // 0627d9e6..0627d9ff: Engine+0x80 GetInstanceUserData(Header[3]).
         CObject* const Inst = (CObject*)DALib::Engine->GetInstanceUserData(Header.Instance);
+        // A bound joint can belong to an engine instance without a CObject.
+        if (Inst == nullptr)
+            continue;
         LastInstance = Inst;
-        // 0627da03..0627da08: [Inst+4] == Header[3], no null test.
         if (Inst->EngineInstanceId == reinterpret_cast<long>(Header.Instance))
         {
             // 0627da0a..0627da39: FUN_0627ea60 + FUN_0630cd00 push the CObject* onto the
