@@ -211,7 +211,7 @@ namespace DPNet
         FClient(ITransport& InTransport, IClientEvents& InEvents, const FLinkConfig& InConfig = FLinkConfig());
 
         // Sends one EnumQuery; repeat it as long as you want answers.
-        void EnumHosts(const FAddress& To, const FGuid* Application, const FBytes& UserData, uint32_t Now);
+        uint16_t EnumHosts(const FAddress& To, const FGuid* Application, const FBytes& UserData, uint32_t Now);
         bool Connect(const FAddress& Host, const FConnectRequest& Request, uint32_t SessId, uint32_t Now);
         bool Send(const uint8_t* Data, size_t Size, uint32_t Flags, void* UserContext, uint64_t* OutHandle, uint32_t Now);
         void Close(uint32_t Now);
@@ -222,6 +222,12 @@ namespace DPNet
         EState GetState() const { return State; }
         const FSendConnectInfo& GetSessionInfo() const { return Session; }
         const FLinkStats& GetLinkStats() const { return Link->GetStats(); }
+        void GetSendQueueInfo(uint32_t& Messages, uint32_t& Bytes) const
+        {
+            Messages = Bytes = 0;
+            if (Link && State == EState::Connected)
+                Link->GetQueueInfo(Messages, Bytes);
+        }
 
     private:
         void LinkTransmit(const uint8_t* Data, size_t Size) override;

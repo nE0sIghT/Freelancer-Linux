@@ -41,6 +41,7 @@ int main() {
         CriticalWarningFn = nullptr;
     }
     check(fl_port::unregister_com_class(CLSID_DirectPlay8Client),"unregister test factory");
-    check(startupClient.GetClient() == nullptr,"missing native provider remains unavailable");
+    check(startupClient.GetClient() != nullptr && activations == 3 && warnings == 1,
+          "the built-in provider is available after removing the failing override");
     return failures ? 1 : 0;
 }

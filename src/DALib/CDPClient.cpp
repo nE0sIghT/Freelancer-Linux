@@ -10,6 +10,9 @@
 
 #include "dalib_net.h"
 #include "CDPNetCodec.h"
+#if !defined(_WIN32)
+#include "linux_port/native_com.h"
+#endif
 
 #include <limits>
 #include <memory>
@@ -67,6 +70,15 @@ namespace
             return false;
         const DWORD value = static_cast<DWORD>(port);
         return SUCCEEDED(address.AddComponent(L"port", &value, sizeof(value), DPNA_DATATYPE_DWORD));
+    }
+
+    void ReleaseEnumResponse(DPNMSG_ENUM_HOSTS_RESPONSE* response)
+    {
+        response->pAddressSender->Release();
+        free(response->pApplicationDescription->pwszSessionName);
+        free(const_cast<DPN_APPLICATION_DESC*>(response->pApplicationDescription));
+        free(response->pvResponseData);
+        free(response);
     }
 }
 
@@ -126,7 +138,26 @@ bool CDPClient::EnsureNativeClient(bool reportFailure)
         return false;
     }
     Client = candidate;
+    fl_port::set_directplay_client_source_port(Client, m_dwSourcePort);
     return true;
+}
+
+void CDPClient::DiscardNativeMessages()
+{
+    const auto discard = [this](CDPMsgList& queue) {
+        while (auto* message = queue.GetNextMsg())
+        {
+            if (message->Type == kMsgEnumHostsResponse)
+                ReleaseEnumResponse(reinterpret_cast<DPNMSG_ENUM_HOSTS_RESPONSE*>(message->Data));
+            if (message->Type == kMsgReceive && message->ReceiveBufferHandle && Client)
+                Client->ReturnBuffer(message->ReceiveBufferHandle, 0);
+            delete message;
+        }
+    };
+    discard(IncomingMsgs);
+    discard(WorkingMsgs);
+    PendingConnectHandle = 0;
+    bConnected = false;
 }
 #endif
 
@@ -136,6 +167,9 @@ CDPClient::~CDPClient()
     if (GActiveClient == this)
         GActiveClient = nullptr;
 
+#if !defined(_WIN32)
+    Cleanup();
+#else
     if (Client != nullptr)
     {
         Client->CancelAsyncOperation(0, 0x8000);
@@ -149,6 +183,7 @@ CDPClient::~CDPClient()
         CoUninitialize();
         bCoInitialized = false;
     }
+#endif
 
     PendingConnectAttempts.clear();
 }
@@ -169,6 +204,14 @@ IDirectPlay8Client* CDPClient::GetClient()
 // PendingConnectAttempts / clearing GActiveClient (retail leaves those to ~CDPClient).
 void CDPClient::Cleanup()
 {
+#if !defined(_WIN32)
+    Close();
+    if (Client != nullptr)
+    {
+        Client->Release();
+        Client = nullptr;
+    }
+#else
     if (Client != nullptr)
     {
         Client->CancelAsyncOperation(0, 0x8000);
@@ -176,6 +219,7 @@ void CDPClient::Cleanup()
         Client->Release();
         Client = nullptr;
     }
+#endif
     if (bCoInitialized)
     {
         CoUninitialize();
@@ -188,8 +232,11 @@ bool CDPClient::AddConnectAttempt(const wchar_t* Host, wchar_t* Port)
 {
     if (bConnected)
         return false;
-    PendingConnectAttempts.emplace_back(Host != nullptr ? Host : L"",
-                                         Port != nullptr ? Port : L"2000");
+#if !defined(_WIN32)
+    PendingConnectAttempts.emplace_back(Host ? Host : L"", Port ? Port : L"");
+#else
+    PendingConnectAttempts.emplace_back(Host ? Host : L"", Port ? Port : L"2000");
+#endif
     return true;
 }
 
@@ -203,8 +250,8 @@ bool CDPClient::ProcessConnectAttempt()
     return ConnectToServer(Attempt.first.c_str(), Attempt.second.c_str());
 }
 
-// Host is a full DirectPlay URL; Port is retained for the API and is unused here.
-bool CDPClient::ConnectToServer(const wchar_t* Host, const wchar_t* /*Port*/)
+// The pending attempt carries a DirectPlay URL and the optional password.
+bool CDPClient::ConnectToServer(const wchar_t* Host, const wchar_t* Password)
 {
 #if !defined(_WIN32)
     if (!EnsureNativeClient(true)) return false;
@@ -218,8 +265,13 @@ bool CDPClient::ConnectToServer(const wchar_t* Host, const wchar_t* /*Port*/)
     if (!Host)
         return false;
     const auto HostAddr = MakeTcpAddress(CLSCTX_INPROC_SERVER, Host);
-    if (!HostAddr || !AddAddressPort(*HostAddr, m_dwSourcePort))
+    if (!HostAddr)
         return false;
+#if defined(_WIN32)
+    if (!AddAddressPort(*HostAddr, m_dwSourcePort))
+        return false;
+    (void)Password;
+#endif
     const auto DeviceAddr = MakeTcpAddress(CLSCTX_INPROC_SERVER);
     if (!DeviceAddr)
         return false;
@@ -227,6 +279,13 @@ bool CDPClient::ConnectToServer(const wchar_t* Host, const wchar_t* /*Port*/)
     DPN_APPLICATION_DESC AppDesc{};
     AppDesc.dwSize = sizeof(AppDesc);
     AppDesc.guidApplication = ApplicationGuid;
+#if !defined(_WIN32)
+    if (Password && *Password)
+    {
+        AppDesc.dwFlags |= DPNSESSION_REQUIREPASSWORD;
+        AppDesc.pwszPassword = const_cast<wchar_t*>(Password);
+    }
+#endif
 
     ConnectResult = DPNSUCCESS_PENDING;
     const HRESULT Hr = Client->Connect(&AppDesc, HostAddr.get(), DeviceAddr.get(), nullptr, nullptr, nullptr, 0,
@@ -242,6 +301,10 @@ void CDPClient::Close()
         Client->CancelAsyncOperation(0, 0x8000);
         Client->Close(0);
     }
+#if !defined(_WIN32)
+    DiscardNativeMessages();
+    PendingConnectAttempts.clear();
+#endif
 }
 
 // Retail DALib.dll.c CDPClient::CancelEnums @ 0x27c0.
@@ -491,7 +554,7 @@ HRESULT __stdcall CDPClient::HandleClientMsg(void* UserContext, DWORD dwMessageI
     case DPN_MSGID_RECEIVE:
     {
         // .text:065c1a11: retail reads Self->Client without a null check.
-        DPN_CONNECTION_INFO ConnInfo;
+        DPN_CONNECTION_INFO ConnInfo{};
         ConnInfo.dwSize = sizeof(DPN_CONNECTION_INFO);
         Self->Client->GetConnectionInfo(&ConnInfo, 0);
         const DWORD Now = timeGetTime();
@@ -541,6 +604,9 @@ HRESULT __stdcall CDPClient::HandleClientMsg(void* UserContext, DWORD dwMessageI
 void CDPClient::DispatchMsgs(unsigned long TimeoutMs)
 {
     static CDPNetCodec Codec;
+#if !defined(_WIN32)
+    fl_port::pump_directplay_client(Client);
+#endif
 
     if (bConnected && m_dwPingSendCount == m_dwPingReceiveCount)
     {
@@ -575,7 +641,7 @@ void CDPClient::DispatchMsgs(unsigned long TimeoutMs)
             else
                 OnReceive(Msg->Data, Msg->Size);
             // .text:065c1ebf: IDirectPlay8Client::ReturnBuffer (+0x3c), no null check on Client.
-            if (Msg->ReceiveBufferHandle != 0)
+            if (Client && Msg->ReceiveBufferHandle != 0)
                 Client->ReturnBuffer(Msg->ReceiveBufferHandle, 0);
             break;
         }
@@ -615,13 +681,7 @@ void CDPClient::DispatchMsgs(unsigned long TimeoutMs)
             // session name, the application desc, the response data (if any) and the copy.
             DPNMSG_ENUM_HOSTS_RESPONSE* const Response = (DPNMSG_ENUM_HOSTS_RESPONSE*)(Msg->Data);
             OnAddHost(Response);
-            Response->pAddressSender->Release();
-            // SDK exposes a const descriptor; this queue owns its malloc allocation.
-            free(Response->pApplicationDescription->pwszSessionName);
-            free((DPN_APPLICATION_DESC*)(Response->pApplicationDescription));
-            if (Response->pvResponseData != nullptr)
-                free(Response->pvResponseData);
-            free(Response);
+            ReleaseEnumResponse(Response);
             break;
         }        default:
             break;

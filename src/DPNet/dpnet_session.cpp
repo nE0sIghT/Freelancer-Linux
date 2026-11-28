@@ -580,7 +580,7 @@ namespace DPNet
     {
     }
 
-    void FClient::EnumHosts(const FAddress& To, const FGuid* Application, const FBytes& UserData, uint32_t InNow)
+    uint16_t FClient::EnumHosts(const FAddress& To, const FGuid* Application, const FBytes& UserData, uint32_t InNow)
     {
         Now = InNow;
         FEnumQuery Query;
@@ -595,6 +595,7 @@ namespace DPNet
         FBytes Out;
         Query.Write(Out);
         Transport.SendTo(To, Out.data(), Out.size());
+        return Query.EnumPayload;
     }
 
     bool FClient::Connect(const FAddress& InHost, const FConnectRequest& InRequest, uint32_t SessId, uint32_t InNow)

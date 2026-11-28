@@ -216,6 +216,7 @@ protected:
 private:
 #if !defined(_WIN32)
     bool EnsureNativeClient(bool reportFailure);
+    void DiscardNativeMessages();
 #endif
     IDirectPlay8Client* Client = nullptr;    // +0x04
     bool bConnected = false;                 // +0x08

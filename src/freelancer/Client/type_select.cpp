@@ -16,6 +16,9 @@
 #include "common_text.h"  // RenderDisplayList
 
 #include "space_camera.h"
+#if defined(__linux__)
+#include "linux_port/module_loader.h"
+#endif
 
 #include <math.h>
 #include <mmsystem.h>
@@ -224,6 +227,10 @@ unsigned char TypeSelect::ProbeMultiplayerAvailable()
     // base of G_LoginMgr (DAT_0067e7b8, login_mgr.h).
     if (G_LoginMgr.GetClient() == nullptr)
         return 0;
+#if defined(__linux__)
+    if (!fl_port::resolve_module_path("RemoteServer.dll", std::filesystem::current_path()))
+        return 0;
+#endif
     if (G_bSkipNetworkAliveProbe != 0 || IsNetworkAlive == nullptr)
         return 1;
     DWORD Flags = 0;
