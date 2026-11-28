@@ -9,6 +9,7 @@
 #include "dacom.h"
 #include "soundstreamer.h"
 #include "audio/dsound8.h"
+#include <cstdint>
 #include <mmreg.h>
 #include <msacm.h>
 #include <stddef.h>
@@ -84,8 +85,8 @@ struct FStreamingSound
     unsigned long PathCap;           // +0x08
     unsigned long PathPad;           // +0x0C
     IDAComponent* FileSystem;        // +0x10
-    unsigned long FileHandle;        // +0x14
-    unsigned long MapHandle;         // +0x18
+    std::uint32_t FileHandle;        // +0x14 ReadFile token
+    std::uint32_t MapHandle;         // +0x18 ReadFile token
     unsigned char* MappedView;       // +0x1C
     unsigned long MappedSize;        // +0x20
     unsigned long ReadCursor;        // +0x24
@@ -206,21 +207,21 @@ static_assert(offsetof(FSoundStreamer, Inner) == (sizeof(void*) == 4 ? 0x70 : 0x
 static_assert(sizeof(FStreamerInner) == (sizeof(void*) == 4 ? 0xc : 0x18));
 static_assert(sizeof(FSoundStreamer) == (sizeof(void*) == 4 ? 0x7c : 0xe8));
 static_assert(sizeof(ACMSTREAMHEADER) == (sizeof(void*) == 4 ? 0x54 : 0x68));
-static_assert(sizeof(FStreamingSound) == (sizeof(void*) == 4 ? 0x110 : 0x1d0));
+static_assert(sizeof(FStreamingSound) == (sizeof(void*) == 4 ? 0x110 : 0x1c8));
 static_assert(offsetof(FStreamingSound, FileSystem) == (sizeof(void*) == 4 ? 0x10 : 0x20));
-static_assert(offsetof(FStreamingSound, AcmStream) == (sizeof(void*) == 4 ? 0x28 : 0x50));
-static_assert(offsetof(FStreamingSound, AcmHeader) == (sizeof(void*) == 4 ? 0x2c : 0x58));
-static_assert(offsetof(FStreamingSound, State) == (sizeof(void*) == 4 ? 0x80 : 0xc0));
-static_assert(offsetof(FStreamingSound, DataPtr) == (sizeof(void*) == 4 ? 0x9c : 0xf8));
-static_assert(offsetof(FStreamingSound, DecodeHeap) == (sizeof(void*) == 4 ? 0xa8 : 0x110));
-static_assert(offsetof(FStreamingSound, Buffer) == (sizeof(void*) == 4 ? 0xb8 : 0x130));
-static_assert(offsetof(FStreamingSound, TrimSamples) == (sizeof(void*) == 4 ? 0xcc : 0x158));
-static_assert(offsetof(FStreamingSound, EncoderDelayBytes) == (sizeof(void*) == 4 ? 0xd0 : 0x160));
-static_assert(offsetof(FStreamingSound, FmtBlob) == (sizeof(void*) == 4 ? 0xd4 : 0x168));
+static_assert(offsetof(FStreamingSound, AcmStream) == (sizeof(void*) == 4 ? 0x28 : 0x48));
+static_assert(offsetof(FStreamingSound, AcmHeader) == (sizeof(void*) == 4 ? 0x2c : 0x50));
+static_assert(offsetof(FStreamingSound, State) == (sizeof(void*) == 4 ? 0x80 : 0xb8));
+static_assert(offsetof(FStreamingSound, DataPtr) == (sizeof(void*) == 4 ? 0x9c : 0xf0));
+static_assert(offsetof(FStreamingSound, DecodeHeap) == (sizeof(void*) == 4 ? 0xa8 : 0x108));
+static_assert(offsetof(FStreamingSound, Buffer) == (sizeof(void*) == 4 ? 0xb8 : 0x128));
+static_assert(offsetof(FStreamingSound, TrimSamples) == (sizeof(void*) == 4 ? 0xcc : 0x150));
+static_assert(offsetof(FStreamingSound, EncoderDelayBytes) == (sizeof(void*) == 4 ? 0xd0 : 0x158));
+static_assert(offsetof(FStreamingSound, FmtBlob) == (sizeof(void*) == 4 ? 0xd4 : 0x160));
 static_assert(sizeof(WAVEFORMATEX) == 0x12);
-static_assert(offsetof(FStreamingSound, PcmFormat) == (sizeof(void*) == 4 ? 0xd8 : 0x170));
-static_assert(offsetof(FStreamingSound, AlignedSize) == (sizeof(void*) == 4 ? 0xec : 0x188));
-static_assert(offsetof(FStreamingSound, BytesPerSec) == (sizeof(void*) == 4 ? 0xf0 : 0x190));
-static_assert(offsetof(FStreamingSound, EndMarkF4) == (sizeof(void*) == 4 ? 0xf4 : 0x198));
-static_assert(offsetof(FStreamingSound, EndMarkF8) == (sizeof(void*) == 4 ? 0xf8 : 0x1a0));
-static_assert(offsetof(FStreamingSound, SilenceBytes) == (sizeof(void*) == 4 ? 0xfc : 0x1a8));
+static_assert(offsetof(FStreamingSound, PcmFormat) == (sizeof(void*) == 4 ? 0xd8 : 0x168));
+static_assert(offsetof(FStreamingSound, AlignedSize) == (sizeof(void*) == 4 ? 0xec : 0x180));
+static_assert(offsetof(FStreamingSound, BytesPerSec) == (sizeof(void*) == 4 ? 0xf0 : 0x188));
+static_assert(offsetof(FStreamingSound, EndMarkF4) == (sizeof(void*) == 4 ? 0xf4 : 0x190));
+static_assert(offsetof(FStreamingSound, EndMarkF8) == (sizeof(void*) == 4 ? 0xf8 : 0x198));
+static_assert(offsetof(FStreamingSound, SilenceBytes) == (sizeof(void*) == 4 ? 0xfc : 0x1a0));

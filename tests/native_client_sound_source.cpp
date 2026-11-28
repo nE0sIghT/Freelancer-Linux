@@ -560,6 +560,13 @@ int main(int argc, char** argv)
             DALib::Streamer->DestroyStream(unavailable) == 0 &&
             DALib::Streamer->QueryStatus(unavailable) == 0, "invalid stream is safe to discard");
     const std::string rooted_wave = (fixtures / "acm_mono.wav").string();
+    HANDLE exclusive = CreateFileA(rooted_wave.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    require(exclusive != INVALID_HANDLE_VALUE, "open the existing WAV with exclusive access");
+    void* blocked_stream = DALib::Streamer->CreateStream("acm_mono.wav", DALib::Data, 0);
+    const int open_error = DALib::Data->GetFileSystemError();
+    require(CloseHandle(exclusive), "release exclusive access to the WAV");
+    require(blocked_stream == nullptr && open_error == ERROR_FILE_NOT_FOUND,
+            "failed nested open keeps its error through stream cleanup");
     void* rooted_stream = DALib::Streamer->CreateStream(rooted_wave.c_str(), nullptr, 0);
     require(IsValidSoundStreamHandle(rooted_stream), "streamer opens a WAV through an owned filesystem");
     require(DALib::Streamer->DestroyStream(rooted_stream) == 1, "owned filesystem stream is released");

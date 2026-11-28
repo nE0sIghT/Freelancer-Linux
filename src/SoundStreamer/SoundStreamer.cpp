@@ -22,6 +22,7 @@
 
 namespace
 {
+    constexpr std::uint32_t kInvalidReadFileToken = 0xffffffffu;
     FSoundStreamer* G_Streamer = nullptr;
     HACMDRIVERID G_FraunhoferDriverId = nullptr;
     HACMDRIVER G_FraunhoferDriver = nullptr;
@@ -209,8 +210,8 @@ namespace
         Stream->FileSystem = FileSystem;
         if (FileSystem != nullptr)
             FileSystem->AddRef();
-        Stream->FileHandle = 0xFFFFFFFF;
-        Stream->MapHandle = 0xFFFFFFFF;
+        Stream->FileHandle = kInvalidReadFileToken;
+        Stream->MapHandle = kInvalidReadFileToken;
         Stream->FactSamples = 0xFFFFFFFF;
         Stream->EncoderDelayBytes = -1;
     }
@@ -311,7 +312,7 @@ namespace
     {
         // 06ef28c0..28e3: map -1, or offset + size >u +0x20 -> 0; else +0x1C + offset (no view
         // test).
-        if (Stream->MapHandle == 0xFFFFFFFFu)
+        if (Stream->MapHandle == kInvalidReadFileToken)
             return nullptr;
         if (Offset + Size > Stream->MappedSize)
             return nullptr;
@@ -321,13 +322,13 @@ namespace
     // retail FUN_06ef2850
     unsigned char MapFileView(FStreamingSound* Stream)
     {
-        if (Stream->FileSystem == nullptr)
+        if (Stream->FileSystem == nullptr || Stream->FileHandle == kInvalidReadFileToken)
             return 0;
         IFileSystem* Fs = static_cast<IFileSystem*>(Stream->FileSystem);
         // +0x3C CreateFileMappingA-like, +0x40 MapViewOfFile-like, +0x28 GetSize
         const auto Map = static_cast<std::uint32_t>(
             Fs->CreateMapping(Stream->FileHandle, 0, 2, 0, 0, 0));
-        if (Map == 0 || Map == 0xFFFFFFFFu)
+        if (Map == 0 || Map == kInvalidReadFileToken)
             return 0;
         Stream->MapHandle = Map;
         Stream->MappedView = static_cast<unsigned char*>(Fs->MapReadOnlyView(Map));
@@ -354,8 +355,8 @@ namespace
         Desc.Creation = 3;
         Desc.Flags = 0x8000080;
         Desc.Field30 = 0xFFFFFFFF;
-        Stream->FileHandle = static_cast<IFileSystem*>(Stream->FileSystem) // +0x7C
-                                 ->OpenByDesc(&Desc);
+        const int Handle = static_cast<IFileSystem*>(Stream->FileSystem)->OpenByDesc(&Desc);
+        Stream->FileHandle = static_cast<std::uint32_t>(Handle);
     }
 
     // retail FUN_06ef1040 — play cursor, not the buffer pointer
@@ -1291,15 +1292,15 @@ void FSoundStreamer::ReleaseStreamResources(FStreamingSound* Stream)
     if (Stream->FileSystem != nullptr)
     {
         IFileSystem* Fs = static_cast<IFileSystem*>(Stream->FileSystem);
-        if (Stream->MapHandle != 0xFFFFFFFFu)
+        if (Stream->MapHandle != kInvalidReadFileToken)
         {
             Fs->CloseFile(Stream->MapHandle); // +0x10
-            Stream->MapHandle = 0xFFFFFFFF;
+            Stream->MapHandle = kInvalidReadFileToken;
         }
-        if (Stream->FileHandle != 0xFFFFFFFFu)
+        if (Stream->FileHandle != kInvalidReadFileToken)
         {
             Fs->CloseFile(Stream->FileHandle); // +0x10
-            Stream->FileHandle = 0xFFFFFFFF;
+            Stream->FileHandle = kInvalidReadFileToken;
         }
         Stream->FileSystem->Release();
         Stream->FileSystem = nullptr;
