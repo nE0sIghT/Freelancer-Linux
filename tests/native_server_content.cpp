@@ -14,6 +14,7 @@
 #include "linux_port/module_loader.h"
 
 #include <cstdio>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -89,12 +90,15 @@ static void check_gun_joint_limits(ICOManager* manager)
     class GunProbe final : public CEGun
     {
     public:
-        GunProbe(const Archetype::Gun* arch, Archetype::Munition& munition, void* root, void* pitch)
-            : CEGun(nullptr, 0, arch, false), Root(reinterpret_cast<long>(root))
+        GunProbe(CEqObj* owner, const Archetype::Gun* arch, Archetype::Munition& munition,
+                 void* root, void* pitch)
+            : CEGun(owner, 0, arch, false), Root(reinterpret_cast<long>(root))
         {
             Projectile = &munition;
             Projectile->AddRef();
-            Pitch.EngineIndex = reinterpret_cast<std::intptr_t>(pitch);
+            Pitch.Bind(this, reinterpret_cast<long>(pitch));
+            Barrels[0].EngineIndex = reinterpret_cast<long>(pitch);
+            Barrels[0].Orient = Matrix(1, 0, 0, 0, 1, 0, 0, 0, 1);
         }
 
         bool IsConnected() const override { return true; }
@@ -105,13 +109,29 @@ static void check_gun_joint_limits(ICOManager* manager)
     };
     DALib::Engine = engine;
     {
+        CSolar owner;
         Archetype::Gun gun_arch;
+        gun_arch.PowerUsage = 0;
+        gun_arch.RefireDelay = 0;
         Archetype::Munition munition;
-        GunProbe gun(&gun_arch, munition, root, pitch);
+        GunProbe gun(&owner, &gun_arch, munition, root, pitch);
         CHECK(gun.CanPointAt(Vector{0, 3, -10}, 0.01f));
         CHECK(gun.CanPointAt(Vector{0, -1, -10}, 0.01f));
         CHECK(!gun.CanPointAt(Vector{0, 5, -10}, 0.01f));
         CHECK(!gun.CanPointAt(Vector{0, -3, -10}, 0.01f));
+
+        const float old_cone = MUZZLE_CONE_ANGLE;
+        MUZZLE_CONE_ANGLE = 2.0f;
+        for (float angle : {-0.1f, 0.1f}) {
+            gun.Pitch.Desired = angle;
+            gun.Pitch.Tick(1.0f);
+            CHECK(std::abs(gun.Pitch.Current - angle) < 0.0001f);
+            CHECK(engine->UpdateInstance(root, 0, nullptr) == GR_OK);
+            const Vector target{0, std::sin(angle), -std::cos(angle)};
+            CHECK(gun.Fire(target) == FireOk);
+            CHECK(gun.Fire(Vector{0, -target.y, target.z}) == FireMuzzleCone);
+        }
+        MUZZLE_CONE_ANGLE = old_cone;
     }
     DALib::Engine = nullptr;
     engine->DestroyInstance(root);
