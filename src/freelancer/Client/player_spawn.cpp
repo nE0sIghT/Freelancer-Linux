@@ -392,7 +392,6 @@ FClientShipGameobj* SpawnPlayerShip()
     // +0x98 = 0, EquipDescVector at +0x9c, the collision group list at +0xac, +0xe8..+0xf0 = 0,
     // byte +0xf4 = 0. Value-initialisation zeroes every one of those.
     CShip::CreateParms Parms{};
-    InitCreateParmsScratchRetail(&Parms);
     Parms.DockingCount = 0;
     Parms.VibeId = 0xffffffffu;
 

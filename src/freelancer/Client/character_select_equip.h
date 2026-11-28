@@ -80,10 +80,6 @@ void SetPlayerLastPositionRetail(float const* Position);      // FUN_004c4a30
 float const* GetPlayerLastOrientationRetail();                // FUN_004c4a50
 void SetPlayerLastOrientationRetail(float const* Orientation); // FUN_004c4a60
 
-// Zero-init a CSimple::CreateParms-sized scratch (FUN_0052e0a0). Prefer CShip::CreateParms
-// default members for new code; kept for listing parity with FUN_0054b520.
-void InitCreateParmsScratchRetail(void* ParmsBytes);
-
 // Apply CharacterSelect response fields (FUN_005ab250 extract tail) from one record
 // of the character list (src/include/server_characterset.h). Returns false if
 // CharInfo is null. Does NOT call IServer::CharacterSelect / wait.

@@ -565,7 +565,6 @@ namespace
         // +0xec / +0xf0 = 0, byte +0xf4 = 0. Retail leaves +0x74..+0x90 and +0xb8..+0xe7 as
         // they lie; value-initialisation zeroes them, and CShip::init reads neither.
         CShip::CreateParms Parms{};
-        InitCreateParmsScratchRetail(&Parms);
         Parms.DockingCount = 0;
         Parms.VibeId = 0xffffffffu;
         Parms.SpaceCostume.PartIds[0] = 0;

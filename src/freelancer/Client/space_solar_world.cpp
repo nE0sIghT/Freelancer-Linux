@@ -54,7 +54,6 @@ bool SpawnWorldSolarFromObjectSection(INI_Reader& Reader)
     // = 0, and the anim list (+0xe4, FUN_0046ba60). Value-initialisation zeroes what retail
     // leaves unwritten (+0x74..+0x90); ReadObj fills the rest.
     CSolar::CreateParms Parms{};
-    InitCreateParmsScratchRetail(&Parms);
     Parms.DockingCount = 0;
     Parms.VibeId = 0xffffffffu;
     Parms.SpaceCostume.PartIds[0] = 0;
