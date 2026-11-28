@@ -206,20 +206,19 @@ typedef std::map<long, FEngineInstance*> FEngineInstanceMap;
 // Owns a lowercase name and the hardpoint's 0x48-byte payload.
 struct FHardpointRecord
 {
-    unsigned long Crc;
+    std::uint32_t Crc;
     char* Name;
     unsigned char Data[0x48];
 
-    FHardpointRecord(unsigned long InCrc, char const* InName);
+    FHardpointRecord(std::uint32_t InCrc, char const* InName);
     FHardpointRecord(FHardpointRecord const& Other);
     ~FHardpointRecord();
     FHardpointRecord& operator=(FHardpointRecord const& Other) = delete;
 };
 
-// Retail keeps one std::list of records per archetype handle, in a std::map keyed by the
-// handle as a signed int (FUN_06612e70 compares with JGE; the dtor prints it with %d).
+// Store the full archetype address as a signed key, matching the retail ordering.
 typedef std::list<FHardpointRecord> FHardpointList;
-typedef std::map<long, FHardpointList> FHardpointMap;
+typedef std::map<std::intptr_t, FHardpointList> FHardpointMap;
 
 // Engine-owned transform; only User is initialized by the constructor.
 struct FInstanceTransform : IInstanceTransform
@@ -823,7 +822,7 @@ struct FHardpointObject : IHardpoint, IEngineComponent
                                           void* Context) override;
     unsigned long DACOM_API ConnectHardpoints(void* InstA, FHardpointKey const* KeyA, void* InstB,
                                               FHardpointKey const* KeyB) override;
-    char const* DACOM_API FindHardpoint(void* Handle, unsigned long const* Crc) override;
+    char const* DACOM_API FindHardpoint(void* Handle, std::uint32_t const* Crc) override;
     int DACOM_API Initialize() override;
     int DACOM_API CreateArchetype(void* Arg1, void* Arg2) override;
     int DACOM_API DuplicateArchetype(void* Arg1, void* Arg2) override;

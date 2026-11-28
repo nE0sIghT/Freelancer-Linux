@@ -381,8 +381,9 @@ struct IRootData : IDAComponent
 struct FHardpointKey
 {
     char const* Name;
-    unsigned long Crc;
+    std::uint32_t Crc;
 };
+static_assert(offsetof(FHardpointKey, Crc) == sizeof(const char*));
 
 // Enumerates borrowed lowercase names in insertion order; callback result is discarded.
 typedef void(__cdecl* FHardpointEnumProc)(char const* Name, void* Context);
@@ -403,7 +404,7 @@ struct IHardpoint : IDAComponent
                                                       void* InstB,
                                                       FHardpointKey const* KeyB) = 0;     // 6
     // Lookup by a bare CRC; returns a borrowed lowercase name or nullptr.
-    virtual char const* DACOM_API FindHardpoint(void* Handle, unsigned long const* Crc) = 0; // 7
+    virtual char const* DACOM_API FindHardpoint(void* Handle, std::uint32_t const* Crc) = 0; // 7
 };
 
 // ChannelArchetype — 11 slots. Not in [Engine] INI.

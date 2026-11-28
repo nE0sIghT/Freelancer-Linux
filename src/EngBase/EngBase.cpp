@@ -345,7 +345,7 @@ static char* DuplicateLoweredName(char const* Name)
 }
 
 // FUN_06626310 (create_archetype, 0662604b) / FUN_066265e0 behind DAT_0662ace4 (add_hardpoint,
-FHardpointRecord::FHardpointRecord(unsigned long InCrc, char const* InName)
+FHardpointRecord::FHardpointRecord(std::uint32_t InCrc, char const* InName)
     : Crc(InCrc)
     , Name(DuplicateLoweredName(InName != nullptr ? InName : ""))
 {
@@ -393,8 +393,8 @@ static void HardpointDestruct(FHardpointObject* Object)
         char Message[0x2000];
         EngBaseFdump(kFdumpNotice, G_FdumpFileHardPoint, 0xC8, "NOTICE",
                      FormatFdumpMessage(Message,
-                                        "Hardpoint: dtor: Archetype %d has dangling hardpoints\n",
-                                        It->first));
+                                        "Hardpoint: dtor: Archetype %p has dangling hardpoints\n",
+                                        reinterpret_cast<void*>(It->first)));
     }
     Object->Engine = nullptr;
     Object->~FHardpointObject();
@@ -6802,15 +6802,15 @@ static GENRESULT DACOM_API EngineQueryEngineComponent(FEngineObject* This, std::
 }
 
 // The map key: retail stores the archetype handle as a signed int (FUN_06612e70, JGE).
-static long HardpointKeyOf(FArchetypeHandle* Handle)
+static std::intptr_t HardpointKeyOf(FArchetypeHandle* Handle)
 {
-    return (long)((intptr_t)Handle);
+    return reinterpret_cast<std::intptr_t>(Handle);
 }
 
 // The lookup every IHardpoint / IEngineComponent method of this object opens with (inline in
 static FHardpointMap::iterator HardpointLookup(FHardpointObject* This, FArchetypeHandle* Handle)
 {
-    const long Key = HardpointKeyOf(Handle);
+    const std::intptr_t Key = HardpointKeyOf(Handle);
     This->LookupCount += 1;
     if (This->bCacheValid != 0 && This->CachedNode->first == Key)
     {
@@ -6897,7 +6897,7 @@ static GENRESULT DACOM_API HardpointEnumerateHardpoints(FHardpointObject* This,
 // FUN_066269b0 / IHardpoint+0x1C (stdcall RET 0xC). No argument checks.
 static char const* DACOM_API HardpointFindHardpoint(FHardpointObject* This,
                                                    FArchetypeHandle* Handle,
-                                                   unsigned long const* Crc)
+                                                   std::uint32_t const* Crc)
 {
     FHardpointMap::iterator Entry = HardpointLookup(This, Handle);
     if (Entry == This->Archetypes.end())
@@ -7168,7 +7168,8 @@ static GENRESULT DACOM_API HardpointCreateArchetype(void* Nested, FArchetypeHand
                     }
                 }
                 {
-                    FHardpointRecord Temp(DACOM_CRC::GetCRC32(Inner.cFileName), Inner.cFileName);
+                    const auto Crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Inner.cFileName));
+                    FHardpointRecord Temp(Crc, Inner.cFileName);
                     Entry->second.push_back(Temp);
                 }
                 unsigned char* Data = Entry->second.back().Data;
@@ -7233,7 +7234,7 @@ static GENRESULT DACOM_API HardpointDestroyArchetype(void* Nested, FArchetypeHan
     FHardpointObject* Object = HardpointFromNested(Nested, 4);
     if (HardpointLookup(Object, Handle) == Object->Archetypes.end())
         return GR_OK;
-    const long Key = HardpointKeyOf(Handle);
+    const std::intptr_t Key = HardpointKeyOf(Handle);
     if (Object->bCacheValid != 0 && Object->CachedNode->first == Key)
         Object->bCacheValid = 0;
     Object->Archetypes.erase(Key);
@@ -7978,7 +7979,7 @@ unsigned long DACOM_API FHardpointObject::ConnectHardpoints(void* InstA, FHardpo
     return HardpointConnect(this, (FEngineInstance*)InstA, KeyA,
                                   (FEngineInstance*)InstB, KeyB);
 }
-char const* DACOM_API FHardpointObject::FindHardpoint(void* Handle, unsigned long const* Crc)
+char const* DACOM_API FHardpointObject::FindHardpoint(void* Handle, std::uint32_t const* Crc)
 {
     return HardpointFindHardpoint(this, (FArchetypeHandle*)Handle, Crc);
 }

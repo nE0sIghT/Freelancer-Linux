@@ -22,6 +22,36 @@ static void require(bool ok, const char* reason) {
     if (!ok) { std::fprintf(stderr, "engine aggregation: %s\n", reason); std::abort(); }
 }
 
+static void check_hardpoint_crc_width(IEngine* engine, IHardpoint* hardpoints)
+{
+    FEngineName name{"hardpoint_crc_fixture", 0x1c34};
+    void* archetype = engine->CreateCompoundArchetype(&name);
+    require(archetype && archetype != G_InvalidEngineHandle, "create hardpoint archetype");
+
+    constexpr std::uint32_t crc = 0xc3a42785;
+    FHardpointKey key{"hp_fixture", 0};
+    std::memset(reinterpret_cast<unsigned char*>(&key) + offsetof(FHardpointKey, Crc), 0,
+                sizeof(key) - offsetof(FHardpointKey, Crc));
+    key.Crc = crc;
+    unsigned char data[0x48]{};
+    data[0x44] = 0x7b;
+    require(hardpoints->AddHardpoint(archetype, &key, data) != 0,
+            "add a hardpoint record");
+
+    auto* crc_bytes = reinterpret_cast<unsigned char*>(&key) + offsetof(FHardpointKey, Crc);
+    std::memset(crc_bytes, 0xa5, sizeof(key) - offsetof(FHardpointKey, Crc));
+    std::memcpy(crc_bytes, &crc, sizeof(crc));
+    unsigned char found[sizeof(data)]{};
+    require(hardpoints->GetHardpoint(archetype, &key, found) != 0 &&
+                std::memcmp(data, found, sizeof(data)) == 0,
+            "hardpoint lookup reads only the four CRC bytes");
+    const std::uint32_t crc_words[]{crc, 0xa5a5a5a5};
+    const char* found_name = hardpoints->FindHardpoint(archetype, crc_words);
+    require(found_name && std::strcmp(found_name, key.Name) == 0,
+            "bare hardpoint CRC lookup reads a single word");
+    engine->ReleaseHandle(archetype);
+}
+
 static void check_renderer_result_width(IEngine* engine, IRenderer2* renderer,
                                         IFLAppearance* appearance)
 {
@@ -171,13 +201,8 @@ static void check_part_load_recovery(IDeformable* deform)
     const std::filesystem::path root(temporary);
     const auto body = root / "body.3d";
     const auto bone = body / "bone01.3db";
+    // A discoverable bone directory without its required transform file.
     std::filesystem::create_directories(bone);
-    const float boneToRoot[12]{1, 0, 0, 0, 1, 0, 0, 0, 1};
-    {
-        std::ofstream stream(bone / "Bone to root", std::ios::binary);
-        stream.write(reinterpret_cast<const char*>(boneToRoot), sizeof(boneToRoot));
-        require(stream.good(), "write synthetic bone");
-    }
 
     const std::string bodyPath = body.string();
     const std::string missingPath = (root / "missing.3d").string();
@@ -351,6 +376,7 @@ int main(int argc, char** argv) {
             require(added > 1 && held[i]->Release() == added - 1, "balanced delegated facet reference");
         }
         if (iteration == 0) {
+            check_hardpoint_crc_width(engine, static_cast<IHardpoint*>(held[0]));
             check_renderer_result_width(engine, static_cast<IRenderer2*>(held[2]),
                                         static_cast<IFLAppearance*>(held[3]));
             IMaterialLibrary* library = nullptr;
