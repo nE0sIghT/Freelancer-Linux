@@ -674,8 +674,8 @@ int FTextureLibrary::ReleaseEntryReference(FTextureEntry* Entry, bool bCleanup)
     if (Remaining > 0 || !bCleanup)
         return Remaining;
 
-    const unsigned long Key = DACOM_CRC::GetCRC32(Entry->GetName());
-    const std::map<unsigned long, FTextureEntry*>::iterator Found = CanonicalRecords.find(Key);
+    const auto Key = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Entry->GetName()));
+    const std::map<std::uint32_t, FTextureEntry*>::iterator Found = CanonicalRecords.find(Key);
     FTextureEntry* Indexed = Found->second; // Retail trusts the name-map lookup.
     DestroyEntry(Indexed);
     CanonicalRecords.erase(Found);
@@ -685,7 +685,7 @@ int FTextureLibrary::ReleaseEntryReference(FTextureEntry* Entry, bool bCleanup)
 void FTextureLibrary::StoreByNameCrc(FTextureEntry* Entry)
 {
     // FUN_06ec0e50: unique unsigned CRC key; duplicate insertion leaves payload.
-    Entry->Crc = DACOM_CRC::GetCRC32(Entry->GetName());
+    Entry->Crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Entry->GetName()));
     CanonicalRecords.insert(std::make_pair(Entry->Crc, Entry));
 }
 
@@ -1288,7 +1288,7 @@ GENRESULT FTextureLibrary::LoadTextureRecord(IFileSystem* RootFileSystem, FFileS
                                             FTextureEntry** Out, bool bRetain)
 {
     const char* ChildName = Desc->Path;
-    FTextureEntry* Existing = FindEntryByCrc(DACOM_CRC::GetCRC32(ChildName));
+    FTextureEntry* Existing = FindEntryByCrc(static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(ChildName)));
     if (Existing != nullptr)
     {
         *Out = Existing;
@@ -1424,9 +1424,9 @@ FTextureGroup* FTextureLibrary::FindGroup(int Id)
     return Found == GroupRecords.end() ? nullptr : &Found->second;
 }
 
-FTextureEntry* FTextureLibrary::FindEntryByCrc(unsigned long Crc)
+FTextureEntry* FTextureLibrary::FindEntryByCrc(std::uint32_t Crc)
 {
-    const std::map<unsigned long, FTextureEntry*>::iterator Found = CanonicalRecords.find(Crc);
+    const std::map<std::uint32_t, FTextureEntry*>::iterator Found = CanonicalRecords.find(Crc);
     return Found == CanonicalRecords.end() ? nullptr : Found->second;
 }
 
@@ -1561,7 +1561,7 @@ GENRESULT DACOM_API FTextureLibrary::GarbageCollect(int GroupId)
             GroupRecords.erase(Group);
         }
     }
-    for (std::map<unsigned long, FTextureEntry*>::iterator It = CanonicalRecords.begin();
+    for (std::map<std::uint32_t, FTextureEntry*>::iterator It = CanonicalRecords.begin();
          It != CanonicalRecords.end();)
     {
         FTextureEntry* Entry = It->second;
@@ -1638,7 +1638,7 @@ GENRESULT DACOM_API FTextureLibrary::GetGroupName(int Id, char* Buf, unsigned lo
 GENRESULT DACOM_API FTextureLibrary::FindOrCreateByName(const char* Name, void** OutTex)
 {
     // LAB_06ec2760 returns -1 on an existing CRC; only a miss creates then queries.
-    const unsigned long NameCrc = DACOM_CRC::GetCRC32(Name);
+    const auto NameCrc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Name));
     if (FindEntryByCrc(NameCrc) != nullptr)
         return GR_GENERIC;
     FTextureEntry* Entry;
@@ -1925,7 +1925,7 @@ GENRESULT DACOM_API FTextureLibrary::EnumTexture(int Id, int Index, void** OutRe
 {
     if (Id == 0)
     {
-        std::map<unsigned long, FTextureEntry*>::iterator It = CanonicalRecords.begin();
+        std::map<std::uint32_t, FTextureEntry*>::iterator It = CanonicalRecords.begin();
         unsigned int Ordinal = 0;
         while (It != CanonicalRecords.end() && Ordinal < (unsigned int)Index)
         {
@@ -2006,8 +2006,8 @@ GENRESULT DACOM_API FTextureLibrary::AllocateNewTextureId(int* OutId)
 GENRESULT DACOM_API FTextureLibrary::SetRecordName(void* Record, const char* Name)
 {
     // LAB_06ec28e0 probes the incoming name, then erases that node before renaming Record.
-    const unsigned long Key = DACOM_CRC::GetCRC32(Name);
-    const std::map<unsigned long, FTextureEntry*>::iterator Found = CanonicalRecords.find(Key);
+    const auto Key = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Name));
+    const std::map<std::uint32_t, FTextureEntry*>::iterator Found = CanonicalRecords.find(Key);
     FTextureEntry* Entry = (FTextureEntry*)Record;
     if (Found == CanonicalRecords.end() || Entry == nullptr)
         return GR_GENERIC;
@@ -2023,7 +2023,7 @@ GENRESULT DACOM_API FTextureLibrary::SetSubTexture(void* Record, int Index, int 
         return GR_GENERIC;
     FTextureEntry* Child = nullptr;
     const unsigned long Handle = (unsigned long)TextureId;
-    for (std::map<unsigned long, FTextureEntry*>::const_iterator It = CanonicalRecords.begin();
+    for (std::map<std::uint32_t, FTextureEntry*>::const_iterator It = CanonicalRecords.begin();
          It != CanonicalRecords.end(); ++It)
     {
         if (It->second->GpuHandle == Handle)
@@ -2065,7 +2065,7 @@ GENRESULT DACOM_API FTextureLibrary::ResolveTextureRecord(int Id, void** Out)
         return GR_GENERIC;
     FTextureEntry* Source = Playback->Source;
     AddRefEntryRecursive(Source);
-    for (std::map<unsigned long, FTextureEntry*>::const_iterator It = CanonicalRecords.begin();
+    for (std::map<std::uint32_t, FTextureEntry*>::const_iterator It = CanonicalRecords.begin();
          It != CanonicalRecords.end(); ++It)
     {
         if (It->second == Source)

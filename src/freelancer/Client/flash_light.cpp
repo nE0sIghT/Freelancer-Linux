@@ -496,11 +496,11 @@ void LoadFlashlightTextures()
     FTextureCrcQuery Query;
     // Raw retail bytes at 0x005db6f8 are "bulb\0"; Ghidra's DAT_ label shows only 'b'.
     Query.Name = "bulb";
-    Query.Crc = DACOM_CRC::GetCRC32("bulb");
+    Query.Crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32("bulb"));
     DALib::TextureLib->FindTextureByCrc(&Query, &G_FlashlightBulbTexture);
 
     Query.Name = "shine";
-    Query.Crc = DACOM_CRC::GetCRC32("shine");
+    Query.Crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32("shine"));
     DALib::TextureLib->FindTextureByCrc(&Query, &G_FlashlightShineTexture);
 
     DALib::TextureLib->GarbageCollect(Group);

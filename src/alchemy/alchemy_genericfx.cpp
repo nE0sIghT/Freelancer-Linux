@@ -465,7 +465,7 @@ namespace AlchemyImpl
             return;
         if (TexCrc == 0)
             return;
-        const FTextureCrcQuery Key{kTexInfoKeyName, TexCrc};
+        const FTextureCrcQuery Key{kTexInfoKeyName, static_cast<std::uint32_t>(TexCrc)};
         void* Record = nullptr;
         if (TexInfoLibrary()->FindTextureByCrc(&Key, &Record) < 0)
         {

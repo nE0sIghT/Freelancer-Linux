@@ -577,7 +577,7 @@ void ChatTextInputDisplay::Draw()
             Background.LibraryHandle = MiscUtilLoadTextureLibrary(Path.c_str());
             FTextureCrcQuery Query;
             Query.Name = Background.Name.c_str();
-            Query.Crc = DACOM_CRC::GetCRC32(Query.Name);
+            Query.Crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Query.Name));
             if (DALib::TextureLib->FindTextureByCrc(&Query, &Background.TextureId) == 0)
                 Background.bLoaded = 1;
         }

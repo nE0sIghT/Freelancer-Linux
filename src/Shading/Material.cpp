@@ -2766,7 +2766,7 @@ GENRESULT __thiscall FMaterial::Setup()
         {
             FTextureCrcQuery Query;
             Query.Name = Block->Name;
-            Query.Crc = DACOM_CRC::GetCRC32(Block->Name);
+            Query.Crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Block->Name));
             if (Library->FindTextureByCrc(&Query, &Record) >= 0)
             {
                 int FrameCount;

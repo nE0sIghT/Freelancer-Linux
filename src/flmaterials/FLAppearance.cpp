@@ -1020,7 +1020,7 @@ namespace
 
         FShadowTextureScope Texture((ITextureLibrary2*)Appearance->TextureLibrary_);
         unsigned long Handle = 0;
-        const FTextureCrcQuery Query{"efxshadow", DACOM_CRC::GetCRC32("efxshadow")};
+        const FTextureCrcQuery Query{"efxshadow", static_cast<std::uint32_t>(DACOM_CRC::GetCRC32("efxshadow"))};
         const GENRESULT Found = Texture.Library->FindTextureByCrc(&Query, &Texture.Record);
         if (Found < 0)
         {

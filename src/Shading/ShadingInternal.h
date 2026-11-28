@@ -560,7 +560,7 @@ struct FTextureEntry
 {
     int RefCount;
     unsigned long GpuHandle; // retail canonical record+8
-    unsigned long Crc;
+    std::uint32_t Crc;
     bool bHasName; // Distinguish retail null name from an allocated empty string.
     std::string FullName;
     char Name[128]; // Compatibility name mirror, identity uses FullName.

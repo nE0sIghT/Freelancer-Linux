@@ -97,7 +97,7 @@ bool TextureRefLoad(FTextureRef* Ref, char const* Name)
 
     FTextureCrcQuery Query;
     Query.Name = Name;
-    Query.Crc = DACOM_CRC::GetCRC32(Name);
+    Query.Crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Name));
     if (DALib::TextureLib->FindTextureByCrc(&Query, &Ref->Texture) != GR_OK)
     {
         FDUMP(0x100001, "%s(%d) : *** ERROR: texture (%s) is not defined", kShapeDbCpp, 0x24,
@@ -422,7 +422,7 @@ int FShapeDB::Load(char const* Path, IFileSystem* BaseDir)
                         void* Texture = nullptr;
                         FTextureCrcQuery Query;
                         Query.Name = Name.Data;
-                        Query.Crc = DACOM_CRC::GetCRC32(Name.Data);
+                        Query.Crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Name.Data));
                         if (Library->FindTextureByCrc(&Query, &Texture) != GR_OK)
                         {
                             Reader.log_link(kEmpty);
@@ -490,7 +490,7 @@ int FShapeDB::Load(char const* Path, IFileSystem* BaseDir)
                         void* Texture = nullptr;
                         FTextureCrcQuery Query;
                         Query.Name = Value;
-                        Query.Crc = DACOM_CRC::GetCRC32(Value);
+                        Query.Crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Value));
                         if (Library->FindTextureByCrc(&Query, &Texture) != GR_OK)
                         {
                             Reader.log_link(kEmpty);

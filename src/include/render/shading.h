@@ -210,7 +210,7 @@ static_assert(sizeof(FTexBlock) == (sizeof(void*) == 4 ? 0x2C : 0x48));
 struct FTextureCrcQuery
 {
     const char* Name;
-    unsigned long Crc;
+    std::uint32_t Crc;
 };
 static_assert(offsetof(FTextureCrcQuery, Crc) == sizeof(const char*));
 

@@ -146,7 +146,7 @@ public:
     std::uint32_t MaxTextureWidth; // QueryDeviceAbility(6), retail +0x34
     std::uint32_t MaxTextureHeight; // QueryDeviceAbility(7), retail +0x38
     std::map<int, FTextureGroup> GroupRecords; // retail signed-key tree +0x3c
-    std::map<unsigned long, FTextureEntry*> CanonicalRecords; // retail name tree +0x54
+    std::map<std::uint32_t, FTextureEntry*> CanonicalRecords; // retail name tree +0x54
     std::map<int, FTexturePlayback> PlaybackRecords;
     std::map<int, FTexturePlayback*> ActivePlayback;
     int NextPlaybackId; // retail +0x90, independent of group counter +0x50
@@ -157,7 +157,7 @@ public:
     FTexturePlayback* FindPlayback(int Id);
     int ReleasePlaybackReference(int Id);
     FTextureGroup* FindGroup(int Id);
-    FTextureEntry* FindEntryByCrc(unsigned long Crc);
+    FTextureEntry* FindEntryByCrc(std::uint32_t Crc);
     void AddRefEntryRecursive(FTextureEntry* Entry);
     unsigned long SelectTextureMipLevels(unsigned long* Width, unsigned long* Height);
     GENRESULT SelectTextureDimensions(unsigned long Width, unsigned long Height,

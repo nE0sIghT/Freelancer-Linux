@@ -7,6 +7,7 @@
 #include "d3dx8tex.h"
 #include "readfile.h"
 #include "render/shading.h"
+#include "system.h"
 #include <cfenv>
 #include <cstdio>
 #include <cstdlib>
@@ -52,6 +53,37 @@ static void check_alchemy_factories(ICOManager* manager)
     }
 }
 
+template<typename Query>
+static void write_crc_with_nonzero_padding(Query& query, const char* name)
+{
+    const auto crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(name));
+    auto* bytes = reinterpret_cast<unsigned char*>(&query) + offsetof(Query, Crc);
+    std::memset(bytes, 0xa5, sizeof(query) - offsetof(Query, Crc));
+    std::memcpy(bytes, &crc, sizeof(crc));
+}
+
+static void check_texture_crc(ICOManager* manager)
+{
+    FSystemAggDesc desc{sizeof(desc), "TextureLibrary", nullptr, nullptr, nullptr};
+    ITextureLibrary2* library = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&desc),
+                                    reinterpret_cast<void**>(&library)) == GR_OK && library,
+            "texture library factory");
+
+    constexpr char name[] = "crc_fixture_texture";
+    void* record = nullptr;
+    require(library->FindOrCreateByName(name, &record) == GR_OK && record,
+            "create named texture record");
+    FTextureCrcQuery query{name, 0};
+    write_crc_with_nonzero_padding(query, name);
+    void* found = nullptr;
+    require(library->FindTextureByCrc(&query, &found) == GR_OK && found == record,
+            "texture lookup reads only the four CRC bytes");
+    require(library->ReleaseTextureRecord(found) == GR_OK &&
+            library->ReleaseTextureRecord(record) == GR_OK, "texture record release");
+    library->Release();
+}
+
 static void check_material_animation_crc(ICOManager* manager)
 {
     char path[] = "/tmp/fl-mat-anim-XXXXXX";
@@ -85,10 +117,7 @@ static void check_material_animation_crc(ICOManager* manager)
     require(group != nullptr, "load named material animation");
 
     FMaterialAnimationQuery query{name, 0};
-    const auto crc = static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(name));
-    auto* bytes = reinterpret_cast<unsigned char*>(&query) + offsetof(FMaterialAnimationQuery, Crc);
-    std::memset(bytes, 0xa5, sizeof(query) - offsetof(FMaterialAnimationQuery, Crc));
-    std::memcpy(bytes, &crc, sizeof(crc));
+    write_crc_with_nonzero_padding(query, name);
     IImaInstance* instance = nullptr;
     require(library->CreateAnimationInstance(-1, &query, &instance) == GR_OK && instance,
             "material animation lookup reads only the four CRC bytes");
@@ -109,6 +138,7 @@ int main(int argc,char** argv)
         "RendComp.dll\nShading.dll\nflmaterials.dll\nalchemy.dll\nximage.dll\nDeformable2.dll\n";
     require(manager->SetINIConfig(config.c_str(),2) == GR_OK,"real component module initialization");
     check_alchemy_factories(manager);
+    check_texture_crc(manager);
     check_material_animation_crc(manager);
     for (const char* name:{"VMeshLibrary","TextureLibrary","MaterialLibrary","HUDIconMaterial","BigImage","Deformable"}) {
         unsigned count = 0;

@@ -23,7 +23,7 @@ namespace
     // member as it was.
     void FindTextureRecord(char const* Name, void** Out)
     {
-        const FTextureCrcQuery Query{nullptr, DACOM_CRC::GetCRC32(Name)};
+        const FTextureCrcQuery Query{nullptr, static_cast<std::uint32_t>(DACOM_CRC::GetCRC32(Name))};
         DALib::TextureLib->FindTextureByCrc(&Query, Out);
     }
 
