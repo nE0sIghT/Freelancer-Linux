@@ -13,7 +13,7 @@ native engine source.
 | Anisotropic filtering | Launcher AF selector; device limits are respected across material changes and display resets. |
 | Presentation | Launcher VSync and FPS-limit controls; explicit DXVK configuration takes precedence. |
 | Draw distance | **Draw distance…** in the launcher controls small objects and particle or beam detail independently. |
-| Postprocessing | Off, CAS sharpening, or an adapted HD Edition shader preset with optional bloom. |
+| Postprocessing | Separate switches for colour saturation, Fake HDR, bloom, tonemap, CAS sharpening and debanding. |
 | Widescreen | Aspect-aware cameras/HUD and live resolution changes. Individual scene assets can have their own aspect-ratio limits. |
 | HD assets | Optional interiors, character models, icons/HUD backgrounds, draw-distance data, music, movies and English text revision. |
 | Screenshots | Native PNG output through the Linux renderer. |
@@ -38,23 +38,21 @@ See the BSD license in `third_party/flplusplus`.
 
 ## Native postprocessing runtime
 
-**HD shader preset without bloom** keeps the core HD processing and omits
-MagicBloom, which also glows around briefing and loading text. An existing HD
-selection uses this version. Select **HD shader preset with bloom** to use the
-full preset.
+Open **Postprocessing** in the launcher to choose the effects. Clear all
+checkboxes to turn postprocessing off. Clearing **Bloom** keeps the other
+effects active and removes the glow around briefing and loading text. Existing
+settings keep the same enabled effects when opened in the new dialog.
 
 The i686 AppImage bundles the Vulkan layer
 [vkBasalt at 4f97f09ffe91900e6ca136cc26cf7966f8f6970d](https://github.com/DadSchoorse/vkBasalt/tree/4f97f09ffe91900e6ca136cc26cf7966f8f6970d).
-The launcher offers Off, CAS, and an adapted HD shader preset. HD shader sources
-and their original notices download on demand into the user's graphics cache;
-shader assets are not bundled in Git or AppImage. The layer and embedded compiler
-notices are bundled alongside its exact source archive.
+HD shader sources and their original notices download on demand into the user's
+graphics cache. The AppImage includes the layer and embedded compiler notices
+alongside its exact source archive.
 
-The adapted profile activates Colourfulness, FakeHDR, MagicBloom, Tonemap,
-built-in AMD CAS and Deband, in that order. Native CAS replaces the unsupported
-upstream CAS shader, Deband specifies 8-bit color, and MagicBloom omits the
-zero-intensity dirt texture while retaining its adaptation passes. The separate
-Off/CAS choices do not require downloading the HD shaders.
+The selected effects run in the order Colourfulness, FakeHDR, MagicBloom,
+Tonemap, built-in AMD CAS and Deband. Deband uses 8-bit color. MagicBloom
+retains its adaptation passes and skips the upstream zero-intensity dirt
+texture. CAS on its own works without downloading the HD shaders.
 
 The adapted profile does not promise visual parity with the Windows injector.
 Depth effects and multiple techniques are not supported;

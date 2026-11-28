@@ -217,14 +217,13 @@ disables these two launcher controls. `FREELANCER_VSYNC` (-1/0/1) and
 configured separately. Compositor/driver presentation behavior is still subject
 to the desktop environment.
 
-Postprocessing offers Off, built-in CAS, and an adapted HD shader preset.
+Postprocessing offers individual switches for the effects in the HD preset.
 The native i686 vkBasalt layer is bundled with its licenses. HD shader sources
 are downloaded on demand into `$XDG_DATA_HOME/freelancer/graphics/hd-45145d95`
-(default `~/.local/share/`) and retain their original notices. The pinned preset
-activates Colourfulness, FakeHDR, MagicBloom, Tonemap, CAS and Deband. Native CAS
-replaces the upstream CAS shader; Deband uses 8-bit color, and zero-intensity
-lens dirt is omitted. This is not the Windows ReShade injector or display HDR.
-Shader assets are not bundled.
+(default `~/.local/share/`) and retain their original notices. Choose among
+colour saturation, Fake HDR, bloom, tonemap, CAS sharpening and debanding.
+CAS alone works without the downloaded shaders. Fake HDR is a postprocessing
+effect for SDR output.
 
 Native RP8 has an optional `[RenderPipeline]` key in `DACOM.INI`:
 `TEXTURE_MAX_ANISOTROPY = 1` keeps original filtering; values such as 2, 4, 8

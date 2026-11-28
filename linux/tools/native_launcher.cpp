@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -589,6 +590,75 @@ std::filesystem::path shader_root() {
     return std::filesystem::absolute(std::filesystem::path(g_get_user_data_dir()) /
         "freelancer/graphics/hd-45145d95");
 }
+struct PostprocessingEffect {
+    const char* id;
+    const char* label;
+};
+constexpr PostprocessingEffect postprocessingEffects[] = {
+    {"Colourfulness", "Colour saturation"},
+    {"FakeHDR", "Fake HDR"},
+    {"MagicBloom", "Bloom"},
+    {"Tonemap", "Tonemap"},
+    {"cas", "CAS sharpening"},
+    {"Deband", "Deband"},
+};
+using EffectSelection = std::array<bool, std::size(postprocessingEffects)>;
+
+EffectSelection selected_effects(Launcher& app) {
+    if (g_key_file_has_key(app.config, "Launcher", "postprocessing_effects", nullptr)) {
+        const std::string saved = ":" + app.get("postprocessing_effects", "") + ":";
+        EffectSelection selection{};
+        for (std::size_t i = 0; i < selection.size(); ++i)
+            selection[i] = saved.find(std::string(":") + postprocessingEffects[i].id + ":") != std::string::npos;
+        return selection;
+    }
+    const auto previous = app.get("postprocessing", "off");
+    const bool hd = previous == "hd" || previous == "hd-bloom";
+    return {hd, hd, previous == "hd-bloom", hd, hd || previous == "cas", hd};
+}
+std::string effect_list(const EffectSelection& selection) {
+    std::string effects;
+    for (std::size_t i = 0; i < selection.size(); ++i) {
+        if (!selection[i]) continue;
+        if (!effects.empty()) effects += ':';
+        effects += postprocessingEffects[i].id;
+    }
+    return effects;
+}
+void update_postprocessing_button(Launcher& app) {
+    const auto selection = selected_effects(app);
+    const auto count = std::count(selection.begin(), selection.end(), true);
+    const std::string label = count == 0 ? "Off…" : std::to_string(count) +
+        (count == 1 ? " effect enabled…" : " effects enabled…");
+    gtk_button_set_label(GTK_BUTTON(app.postprocessing), label.c_str());
+}
+void select_postprocessing(GtkButton*, gpointer opaque) {
+    auto& app = *static_cast<Launcher*>(opaque);
+    auto* dialog = gtk_dialog_new_with_buttons("Postprocessing", GTK_WINDOW(app.window),
+        static_cast<GtkDialogFlags>(GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT),
+        "Cancel", GTK_RESPONSE_CANCEL, "Apply", GTK_RESPONSE_ACCEPT, nullptr);
+    gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
+    auto* content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+    gtk_container_set_border_width(GTK_CONTAINER(content), 12);
+    const auto selection = selected_effects(app);
+    std::array<GtkWidget*, std::size(postprocessingEffects)> checks{};
+    for (std::size_t i = 0; i < checks.size(); ++i) {
+        checks[i] = gtk_check_button_new_with_label(postprocessingEffects[i].label);
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(checks[i]), selection[i]);
+        if (std::strcmp(postprocessingEffects[i].id, "MagicBloom") == 0)
+            gtk_widget_set_tooltip_text(checks[i], "Bloom can brighten interface text.");
+        gtk_box_pack_start(GTK_BOX(content), checks[i], FALSE, FALSE, 0);
+    }
+    gtk_widget_show_all(dialog);
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        EffectSelection selected{};
+        for (std::size_t i = 0; i < checks.size(); ++i)
+            selected[i] = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checks[i]));
+        app.set("postprocessing_effects", effect_list(selected));
+        update_postprocessing_button(app);
+    }
+    gtk_widget_destroy(dialog);
+}
 bool external_dxvk_config() {
     return std::getenv("DXVK_CONFIG") || std::getenv("DXVK_CONFIG_FILE") ||
         std::filesystem::is_regular_file("dxvk.conf");
@@ -619,47 +689,44 @@ bool write_postprocessing_config(const std::string& path, const std::string& tex
     return false;
 }
 bool configure_postprocessing(Launcher& app) {
-    const auto choice = app.get("postprocessing", "off");
-    if (choice == "off") return true;
+    const auto effects = effect_list(selected_effects(app));
+    if (effects.empty()) return true;
     const auto payload = std::filesystem::path(app.executable).parent_path().parent_path();
     const auto layers = payload / "vulkan/explicit_layer.d";
     if (!std::filesystem::is_regular_file(layers / "vkBasalt.json")) {
         std::fputs("freelancer: this runtime has no postprocessing layer\n", stderr);
         return false;
     }
-    std::string configuration;
     const auto settings = std::filesystem::path(app.configPath).parent_path();
-    if (choice == "hd" || choice == "hd-bloom") {
-        configuration = (shader_root() / "vkBasalt.conf").string();
-        if (!std::filesystem::is_regular_file(configuration)) {
+    const auto configuration = (settings / "launcher-vkbasalt.conf").string();
+    std::string preset = "effects = " + effects + "\n";
+    if (effects == "cas") {
+        preset += "casSharpness = 0.8\n";
+    } else {
+        const auto cached = shader_root() / "vkBasalt.conf";
+        if (!std::filesystem::is_regular_file(cached)) {
             std::fputs("freelancer: open the launcher to install the HD shader preset\n", stderr);
             return false;
         }
-        if (choice == "hd") {
-            gchar* text = nullptr;
-            GError* error = nullptr;
-            if (!g_file_get_contents(configuration.c_str(), &text, nullptr, &error)) {
-                std::fprintf(stderr, "freelancer: %s\n", error->message);
-                g_clear_error(&error);
-                return false;
-            }
-            std::string preset(text);
-            g_free(text);
-            // The cached preset starts with the installer-generated effects list.
-            // MagicBloom runs after HUD composition and brightens its text too.
-            const std::string bloom = "MagicBloom:";
-            const auto position = preset.find(bloom);
-            if (position != std::string::npos && position < preset.find('\n'))
-                preset.erase(position, bloom.size());
-            configuration = (settings / "launcher-vkbasalt-hd.conf").string();
-            if (!write_postprocessing_config(configuration, preset))
-                return false;
-        }
-    } else if (choice == "cas") {
-        configuration = (settings / "launcher-vkbasalt.conf").string();
-        if (!write_postprocessing_config(configuration, "effects = cas\ncasSharpness = 0.8\n"))
+        gchar* text = nullptr;
+        GError* error = nullptr;
+        if (!g_file_get_contents(cached.c_str(), &text, nullptr, &error)) {
+            std::fprintf(stderr, "freelancer: %s\n", error->message);
+            g_clear_error(&error);
             return false;
-    } else return true;
+        }
+        // Keep shader paths and preset parameters, replacing the effects line.
+        const char* rest = std::strchr(text, '\n');
+        if (!g_str_has_prefix(text, "effects = ") || rest == nullptr) {
+            std::fputs("freelancer: invalid cached HD shader preset\n", stderr);
+            g_free(text);
+            return false;
+        }
+        preset += rest + 1;
+        g_free(text);
+    }
+    if (!write_postprocessing_config(configuration, preset))
+        return false;
     const char* oldPath = std::getenv("VK_ADD_LAYER_PATH");
     const std::string layerPath = layers.string() + (oldPath && *oldPath ? std::string(":") + oldPath : "");
     setenv("VK_ADD_LAYER_PATH", layerPath.c_str(), 1);
@@ -704,10 +771,8 @@ void start(GtkButton*, gpointer opaque) {
     app.set("vsync", sync ? sync : "-1");
     app.set("max_fps", std::to_string(gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(app.frameLimit))));
     if (app.postprocessing) {
-        const gchar* post = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.postprocessing));
-        app.set("postprocessing", post ? post : "off");
-        const auto postprocessing = app.get("postprocessing", "off");
-        if ((postprocessing == "hd" || postprocessing == "hd-bloom") &&
+        const auto effects = effect_list(selected_effects(app));
+        if (!effects.empty() && effects != "cas" &&
             !std::filesystem::is_regular_file(shader_root() / "vkBasalt.conf")) {
             const auto installer = std::filesystem::path(app.executable).parent_path().parent_path() /
                 "tools/install_hd_shaders.py";
@@ -958,14 +1023,10 @@ int main(int argc, char** argv) {
     const auto layerManifest = std::filesystem::path(app.executable).parent_path().parent_path() /
         "vulkan/explicit_layer.d/vkBasalt.json";
     if (std::filesystem::is_regular_file(layerManifest)) {
-        app.postprocessing = gtk_combo_box_text_new();
-        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "off", "Off");
-        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "cas", "CAS sharpening");
-        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "hd", "HD shader preset without bloom");
-        gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(app.postprocessing), "hd-bloom", "HD shader preset with bloom");
-        if (!gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.postprocessing), app.get("postprocessing", "off").c_str()))
-            gtk_combo_box_set_active_id(GTK_COMBO_BOX(app.postprocessing), "off");
-        gtk_widget_set_tooltip_text(app.postprocessing, "HD effects are downloaded on first use. Bloom can brighten interface text.");
+        app.postprocessing = gtk_button_new();
+        update_postprocessing_button(app);
+        g_signal_connect(app.postprocessing, "clicked", G_CALLBACK(select_postprocessing), &app);
+        gtk_widget_set_tooltip_text(app.postprocessing, "HD effects are downloaded on first use.");
         row(box, "Postprocessing", app.postprocessing);
     }
 
