@@ -368,17 +368,13 @@ namespace
                 {
                     if (!Scene_.HasEventType(kThornTypeSetCamera))
                     {
-                        int Desc[11] = {};
-                        Desc[0] = kThornTypeSetCamera;
-                        Desc[5] = -1;
-                        Desc[7] = MonitorIndex;
-                        Desc[8] = CameraIndex;
-                        // 38530..3856c constructs this heap event and never frees it.
-                        FThornEvent* Temporary = new(std::nothrow) FThornEvent(kThornTypeSetCamera, Desc);
-                        const void* TemporaryDesc = Temporary != nullptr
-                            ? &Temporary->SetCameraDesc : nullptr;
+                        FThornEventDesc Desc{};
+                        Desc.Type = kThornTypeSetCamera;
+                        Desc.UniqueId = -1;
+                        Desc.PrimaryIndex = MonitorIndex;
+                        Desc.SecondaryIndex = CameraIndex;
                         int EventId;
-                        Slot38AddEvent(TemporaryDesc, &EventId);
+                        Slot38AddEvent(&Desc, &EventId);
                     }
                 }
             }

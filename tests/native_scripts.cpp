@@ -1,5 +1,6 @@
 #include "dacom.h"
 #include "luaprofile.h"
+#include "readfile.h"
 #include "thorn_iface.h"
 #include "linux_port/module_loader.h"
 #include "msvcrt_numeric_format.h"
@@ -25,10 +26,47 @@ int main(int argc,char** argv)
     require(bool(dacom),"actual DACOM load");
     auto* manager = DACOM_Acquire();
     const auto config = "[DACOM]\nIgnoreDACOMEnv=true\nDllPath=" + directory.string() +
-        "\n[Libraries]\nx86math.dll\nluaprofile.dll\nThorn.dll\n";
+        "\n[Libraries]\nReadFile.dll\nx86math.dll\nluaprofile.dll\nThorn.dll\n";
     require(manager->SetINIConfig(config.c_str(),2) == GR_OK,"actual script module initialization");
     char temporary[] = "/tmp/fl-lua-XXXXXX";
     require(mkdtemp(temporary),"fixture directory");
+    const auto scene_path = std::filesystem::path(temporary) / "default-camera.thn";
+    {
+        std::ofstream scene(scene_path);
+        scene << "duration = 1\n"
+              << "entities = { camera = { type = CAMERA }, monitor = { type = MONITOR } }\n"
+              << "events = {}\n";
+    }
+    FFileSystemDesc file{};
+    file.Size = kFileSystemDescExtendedSize;
+    file.ComponentName = "FileSystem";
+    file.Implementation = "DOS";
+    file.Path = scene_path.c_str();
+    file.Access = GENERIC_READ;
+    file.ShareMode = FILE_SHARE_READ;
+    file.Creation = OPEN_EXISTING;
+    file.Flags = 0x08000080;
+    file.Field30 = 0xffffffffu;
+    IFileSystem* filesystem = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&file),
+                reinterpret_cast<void**>(&filesystem)) == GR_OK && filesystem,
+            "open scene through ReadFile");
+    FAGGDESC14 script_desc{sizeof(FAGGDESC14), "IScriptEngine", nullptr, nullptr, 0};
+    IScriptEngine* engine = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&script_desc),
+                reinterpret_cast<void**>(&engine)) == GR_OK && engine, "real Thorn engine");
+    require(engine->Slot4Load(filesystem) == GR_OK && engine->Slot14EventCount() == 1,
+            "scene with one camera and monitor gets a default event");
+    const auto* event = static_cast<const FThornEventDesc*>(engine->Slot15EventByIndex(0));
+    require(event && event->Type == kThornTypeSetCamera && event->StartMs == 0 && event->ParamCurve == nullptr &&
+                event->Field28 == 0, "default camera event uses a complete native descriptor");
+    const auto* monitor = static_cast<const FThornEntitySnap*>(engine->Slot9Entity(event->PrimaryIndex));
+    const auto* camera = static_cast<const FThornEntitySnap*>(engine->Slot9Entity(event->SecondaryIndex));
+    require(monitor && monitor->Type == kThornEntityMonitor &&
+                camera && camera->Type == kThornEntityCamera, "default event connects monitor to camera");
+    engine->Release();
+    filesystem->Release();
+
     ILua* objects[2]{};
     for (int i=0;i<2;++i) {
         FAGGDESC14 desc{sizeof(FAGGDESC14),"ILua",nullptr,nullptr,0};
