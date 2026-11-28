@@ -1,0 +1,87 @@
+--- a/src/wsi/sdl3/wsi_platform_sdl3_funcs.h
++++ b/src/wsi/sdl3/wsi_platform_sdl3_funcs.h
+@@ -1,4 +1,5 @@
+ SDL_PROC(const char*, SDL_GetError, (void))
++SDL_PROC(const char*, SDL_GetCurrentVideoDriver, (void))
+ SDL_PROC(SDL_DisplayID*, SDL_GetDisplays, (int*))
+ SDL_PROC(bool, SDL_GetDisplayBounds, (SDL_DisplayID, SDL_Rect*))
+ SDL_PROC(bool, SDL_GetDisplayUsableBounds, (SDL_DisplayID, SDL_Rect*))
+--- a/src/wsi/sdl3/wsi_window_sdl3.cpp
++++ b/src/wsi/sdl3/wsi_window_sdl3.cpp
+@@ -8,6 +8,7 @@
+ #include "../../util/util_string.h"
+ #include "../../util/log/log.h"
+
++#include <cstring>
+ #include <windows.h>
+ #include <SDL3/SDL_vulkan.h>
+
+@@ -96,15 +97,19 @@
+     if (!displayId)
+       return false;
+
+-    SDL_Rect bounds = { };
+-
+-    if (!SDL_GetDisplayUsableBounds(displayId, &bounds)) {
+-      Logger::err(str::format("SDL3 WSI: enterFullscreenMode: SDL_GetDisplayUsableBounds: ", SDL_GetError()));
+-      return false;
+-    }
+-
+-    if (!SDL_SetWindowPosition(window, bounds.x, bounds.y)) {
+-      Logger::warn(str::format("SDL3 WSI: enterFullscreenMode: SDL_SetWindowPosition: ", SDL_GetError()));
++    // Wayland leaves toplevel window positioning to the compositor.
++    const char* driver = SDL_GetCurrentVideoDriver();
++    if (!driver || std::strcmp(driver, "wayland") != 0) {
++      SDL_Rect bounds = { };
++      if (!SDL_GetDisplayUsableBounds(displayId, &bounds)) {
++        Logger::err(str::format("SDL3 WSI: enterFullscreenMode: SDL_GetDisplayUsableBounds: ", SDL_GetError()));
++        return false;
++      }
++
++      if (!SDL_SetWindowPosition(window, bounds.x, bounds.y))
++        Logger::warn(str::format("SDL3 WSI: enterFullscreenMode: SDL_SetWindowPosition: ", SDL_GetError()));
++    } else {
++      Logger::debug("SDL3 WSI: leaving fullscreen window placement to the Wayland compositor");
+     }
+
+     if (!applyFullscreenMode(displayId, window, ModeSwitch ? &pState->sdl3.fullscreenMode : nullptr))
+--- a/src/d3d8/d3d8_device.cpp
++++ b/src/d3d8/d3d8_device.cpp
+@@ -1369,7 +1369,9 @@
+       case D3DRS_LINEPATTERN:
+         static bool s_linePatternErrorShown;
+
+-        if (!std::exchange(s_linePatternErrorShown, true))
++        if (Value == 0)
++          Logger::debug("D3D8Device::SetRenderState: Ignoring default D3DRS_LINEPATTERN");
++        else if (!std::exchange(s_linePatternErrorShown, true))
+           Logger::warn("D3D8Device::SetRenderState: Unimplemented render state D3DRS_LINEPATTERN");
+
+         m_linePattern = bit::cast<D3DLINEPATTERN>(Value);
+@@ -1405,7 +1407,9 @@
+       case D3DRS_PATCHSEGMENTS:
+         static bool s_patchSegmentsErrorShown;
+
+-        if (!std::exchange(s_patchSegmentsErrorShown, true))
++        if (Value == 0)
++          Logger::debug("D3D8Device::SetRenderState: Default D3DRS_PATCHSEGMENTS");
++        else if (!std::exchange(s_patchSegmentsErrorShown, true))
+           Logger::warn("D3D8Device::SetRenderState: Unimplemented render state D3DRS_PATCHSEGMENTS");
+
+         return GetD3D9()->SetNPatchMode(bit::cast<float>(Value));
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -2681,8 +2681,12 @@
+         default:
+           static bool s_errorShown[256];
+
+-          if (!std::exchange(s_errorShown[State], true))
++          if ((State == D3DRS_CLIPPING && Value == TRUE)
++           || (State == D3DRS_POSITIONDEGREE && Value == D3DDEGREE_LINEAR)) {
++            Logger::debug(str::format("D3D9DeviceEx::SetRenderState: Ignoring default render state ", State));
++          } else if (!std::exchange(s_errorShown[State], true)) {
+             Logger::warn(str::format("D3D9DeviceEx::SetRenderState: Unhandled render state ", State));
++          }
+           break;
+       }
+     }

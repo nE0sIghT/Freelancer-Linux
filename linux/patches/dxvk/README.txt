@@ -9,6 +9,8 @@ The original source and these alterations retain the accompanying zlib license.
   retained by statically bundled libstdc++ when unloading native libraries.
 - sdl3-live-fullscreen-mode.patch: apply a new display mode to the existing
   SDL3 fullscreen window and synchronize it before resetting the back buffer.
+- quiet-default-render-states.patch: let the Wayland compositor place its
+  toplevels and log only non-default unsupported render states as warnings.
 
 Reference: https://github.com/doitsujin/dxvk/commit/9e57fa0b2c5b495ba1c890017d659935e5f1df65
 Original constructor: Jeff <alpyne.dreams@gmail.com>, commit

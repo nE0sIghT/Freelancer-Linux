@@ -6456,8 +6456,15 @@ GENRESULT DACOM_API FDirectX8::SetGammaFunction(unsigned int ChannelMask, float 
     // Gamma calculations retain double intermediates and float storage boundaries.
     if ((DeviceReady_ & 1) == 0)
     {
+#if defined(__linux__)
+        // The initial gamma setting is stored by the client before buffers exist
+        // and applied again once buffer creation succeeds.
+        Rp8Fdump(kFdumpNotice, 4819, "NOTICE",
+                 "gamma function deferred while render buffers are unavailable");
+#else
         Rp8Fdump(kFdumpWarning, 4819, "WARNING",
                  "set_gamma_function() called outside of create_buffers/destroy_buffers");
+#endif
         return GR_GENERIC;
     }
     if (Ability_[1] == 0)
