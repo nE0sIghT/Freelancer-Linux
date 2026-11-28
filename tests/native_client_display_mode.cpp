@@ -59,6 +59,32 @@ static void check_big_image_results()
     image->Release();
 }
 
+static void check_aim_projection()
+{
+    FSpaceCamera camera;
+    SpaceCameraConstruct(&camera);
+    const int viewport[]{0, 0, 3439, 1439};
+    const auto previousWidth = G_RenderSurfaceWidth;
+    const auto previousHeight = G_RenderSurfaceHeight;
+    G_RenderSurfaceWidth = 3440;
+    G_RenderSurfaceHeight = 1440;
+    require(SpaceCameraSetViewport(&camera, viewport), "set ultrawide aim viewport");
+    G_RenderSurfaceWidth = previousWidth;
+    G_RenderSurfaceHeight = previousHeight;
+    constexpr double radians = 0.017453292519943295;
+    const double tanY = std::tan(camera.GetFovYDeg() * radians);
+    const double tanX = tanY * camera.GetAspect();
+    for (const auto [x, y] : {std::pair{0, 0}, std::pair{1720, 0}, std::pair{3439, 1439},
+                              std::pair{1660, 712}, std::pair{1795, 192}, std::pair{1768, 1072}})
+    {
+        float ray[3];
+        camera.Unproject(ray, static_cast<float>(x), static_cast<float>(y));
+        require(ray[2] < 0.0f && std::abs(ray[0] / -ray[2] - (x / 1720.0 - 1.0) * tanX) < 1e-6 &&
+                    std::abs(ray[1] / -ray[2] - (1.0 - y / 720.0) * tanY) < 1e-6,
+                "aim ray follows the render projection at the cursor");
+    }
+}
+
 static void check_main_menu_caption_picking()
 {
     TextMsgButton button;
@@ -188,6 +214,7 @@ int main(int argc, char** argv)
         require(WidescreenHorPlusScale(width / 2) == 1.0,
             "embedded camera keeps the original field of view");
     }
+    check_aim_projection();
     // Xvfb's 24-bit desktop has no usable legacy 800x600x16 fullscreen rung.
     DisplaySettings legacy{};
     legacy.width = 773;
