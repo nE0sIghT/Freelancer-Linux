@@ -479,16 +479,8 @@ static void InitServerAccount(CPlayerAccount& ServerAccount, unsigned int& OutSe
 //     }
 //     fclose(f);
 //
-// So the file is read as raw UTF-16, not as text, and the destination is a
-// wchar_t[0x50] whose shipped default is L"Possible cheating detected: "
-// (.data:06d8d160, referenced from 0x06d461fc and 0x06d4f753).
-//
-// TODO(port): the CONSUMER is not ported. Retail's only other reference is at
-// 0x06d4f753, inside the anti-cheat report path that also FDUMPs
-// "LOG: Possible cheating detected (...)" at 0x06d4f6c0: it builds a rich-text
-// message out of COMMON.DLL TextNode/StyleNode nodes (0x06d4f6f0 onwards) with
-// this string as the leading run, and pushes it to the client. Until that is
-// ported nothing reads GCheatMessage.
+// The file stores UTF-16LE. PlayerData_ReportCheat uses the decoded text as
+// the first run of its notification. Keep the original limit of 0x4f units.
 // ---------------------------------------------------------------------------
 static wchar_t GCheatMessage[0x50] = L"Possible cheating detected: ";
 
@@ -511,18 +503,14 @@ static void LoadCheatMessage() {
         return;
     }
 
-    wchar_t Buffer[0x50];
-    size_t Count = fread(Buffer, 2, 0x50, File);
-    if (Count != 0) {
-        memcpy(GCheatMessage, Buffer, Count * 2);
-        if (Count < 0x4f) {
-            GCheatMessage[Count] = 0;
-            fclose(File);
-            return;
-        }
-        GCheatMessage[0x4f] = 0;
-    }
+    constexpr size_t MaxCodeUnits = sizeof(GCheatMessage) / sizeof(GCheatMessage[0]) - 1;
+    unsigned char Buffer[MaxCodeUnits * 2];
+    const size_t Count = fread(Buffer, 2, MaxCodeUnits, File);
     fclose(File);
+    if (Count != 0) {
+        const auto Text = PortableUtf16::Decode(PortableUtf16::ReadLE(Buffer, Count));
+        std::wmemcpy(GCheatMessage, Text.c_str(), Text.size() + 1);
+    }
 }
 
 // ---------------------------------------------------------------------------
