@@ -713,25 +713,21 @@ bool HUD_Status::Create(Win3D* NewParent, void* Data)
                                        nullptr, OpenHalf, 0, 1, 0, 0, 0x3ff, 0, 0);
     ToggleButton->SetProperty(0x36, 1, 0);
 
-    // 0x004dab0f..0x004dacc1: ten rows. Step = float(Index * 0.018f) (FILD, FMUL DAT_005d3ee8,
-    // FSTP dword). The number column is -0.199f (DAT_005d8768) - Step; the name and ammo
-    // columns are -0.199 (the double DAT_005d8750, FSUBR qword) - Step, stored once as a float
-    // and reused. The double subtraction rounds to the same float as the x87 extended one for
-    // all ten rows (checked offline, every Index 0..9).
-    // 0.016999999f is 0x3c8b4395 (the name columns); the ammo column's 0.017f is 0x3c8b4396.
+    // Leave a gap below the ship status frame above the first weapon row.
+    constexpr float WeaponListTop = -0.205f;
+    constexpr float WeaponRowStep = 0.018f;
     char ControlName[64];
     for (int Index = 0; Index < 10; ++Index)
     {
         sprintf(ControlName, "WeaponNumberText%d", Index);
-        float const Step = static_cast<float>(Index) * 0.018f;
-        float const NumberPos[3] = {0.27f, -0.199f - Step, 0.0f};
+        float const RowY = WeaponListTop - static_cast<float>(Index) * WeaponRowStep;
+        float const NumberPos[3] = {0.27f, RowY, 0.0f};
         WeaponNumberText[Index] = CreateTextControl(ControlName, "HudSmall", NumberPos, nullptr,
                                                     0.02f, 0.016999999f, 1.0f,
                                                     static_cast<unsigned>(0x515 + Index), 1, 0, 1);
         WeaponNumberText[Index]->SetProperty(0x24, 1, 0);
 
         sprintf(ControlName, "WeaponText%d", Index);
-        float const RowY = static_cast<float>(-0.199 - static_cast<double>(Step));
         float const TextPos[3] = {0.288f, RowY, 0.0f};
         WeaponText[Index] = CreateTextControl(ControlName, "HudSmall", TextPos, nullptr, 0.165f,
                                               0.016999999f, 1.0f, 0, 0, 0, 1);

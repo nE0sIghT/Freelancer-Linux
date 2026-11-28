@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wctype.h>
+#include <algorithm>
 #include <string>
 #if defined(__linux__)
 #include <SDL3/SDL.h>
@@ -126,6 +127,7 @@ BaseRichTextWin::BaseRichTextWin()
     DebugWin = nullptr;
     bDrawFrame = 0;
     bSkipUpload = 0;
+    bCenterCaptionInk = false;
     // DAT_00615170: 00 ff 00 ff.
     FrameColor[0] = 0x00;
     FrameColor[1] = 0xff;
@@ -371,6 +373,9 @@ void BaseRichTextWin::Draw()
         // Every drawn (non-black) pixel gets the A1 bit.
         if (Lines != 0)
         {
+            const int VisibleHeight = std::min(Surface.Height, PixelHeight + 1);
+            int FirstInkRow = Surface.Height;
+            int LastInkRow = -1;
             unsigned char* Row = Buffer;
             for (int Y = 0; Y < Surface.Height; ++Y)
             {
@@ -378,9 +383,38 @@ void BaseRichTextWin::Draw()
                 for (int X = 0; X < Surface.Width; ++X)
                 {
                     if (Pixels[X] != 0)
+                    {
                         Pixels[X] = static_cast<unsigned short>(Pixels[X] | 0x8000);
+                        if (bCenterCaptionInk && X <= PixelWidth)
+                        {
+                            FirstInkRow = std::min(FirstInkRow, Y);
+                            LastInkRow = Y;
+                        }
+                    }
                 }
                 Row += Pitch;
+            }
+            if (LastInkRow >= FirstInkRow && LastInkRow < VisibleHeight)
+            {
+                // The font line reserves descent space that these captions may not use.
+                const int InkHeight = LastInkRow - FirstInkRow + 1;
+                const int Shift = (VisibleHeight - InkHeight) / 2 - FirstInkRow;
+                const int ShiftRows = std::abs(Shift);
+                if (Shift != 0)
+                {
+                    const size_t ShiftBytes = static_cast<size_t>(ShiftRows) * Pitch;
+                    const size_t KeptBytes = static_cast<size_t>(VisibleHeight - ShiftRows) * Pitch;
+                    if (Shift > 0)
+                    {
+                        memmove(Buffer + ShiftBytes, Buffer, KeptBytes);
+                        memset(Buffer, 0, ShiftBytes);
+                    }
+                    else
+                    {
+                        memmove(Buffer, Buffer + ShiftBytes, KeptBytes);
+                        memset(Buffer + KeptBytes, 0, ShiftBytes);
+                    }
+                }
             }
         }
 
@@ -608,6 +642,12 @@ void BaseRichTextWin::SetAlignMode(int Mode)
     // FUN_00579a60: the layout flag is only normalised, the surface flag raised.
     AlignMode = Mode;
     bLayoutDirty = bLayoutDirty != 0 ? 1 : 0;
+    bSurfaceDirty = 1;
+}
+
+void BaseRichTextWin::SetCenterCaptionInk()
+{
+    bCenterCaptionInk = true;
     bSurfaceDirty = 1;
 }
 

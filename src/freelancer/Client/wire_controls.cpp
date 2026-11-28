@@ -744,6 +744,7 @@ void RichTextWireButtonControl::Init(char const* NewSoundName, float const* NewO
     TextWin->SetAutoScrollbar(false);                                     // FUN_005799f0
     TextWin->SetNeverHit(true);                                           // FUN_00579880
     TextWin->SetAlignMode(2);                                             // FUN_00579a60
+    TextWin->SetCenterCaptionInk();
 
     if (CaptionIds == 0)
         return;
