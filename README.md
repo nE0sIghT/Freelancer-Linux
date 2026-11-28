@@ -10,13 +10,11 @@ You need your own copy of Freelancer for the game data.
 
 ## Key features
 
-The Linux port adds the following features.
-
 - **Native Linux client and engine:** ELF binaries, SDL3 window/input and
   Vulkan rendering through native DXVK, without Wine or retail game DLLs.
-- **A launcher for everyday setup:** language, resolution, window/fullscreen,
-  MSAA, anisotropic filtering, VSync, frame limit, postprocessing and optional
-  FLSharp interface features.
+- **Desktop launcher.** Import game data from an original ISO, then choose
+  the language, resolution, window mode, MSAA, anisotropic filtering, VSync
+  and frame limit.
 - **Widescreen and ultrawide support:** aspect-aware camera/HUD adjustments
   and resolution changes without restarting the game.
 - **Optional HD components.** Download the HD Edition 0.7.1 graphics pack from
@@ -25,16 +23,19 @@ The Linux port adds the following features.
   reuse. Game assets are stored outside the AppImage.
 - **Native postprocessing.** Apply the adapted HD Edition shader preset with
   vkBasalt or choose individual effects, including CAS sharpening.
+- **Draw distance and detail.** The launcher exposes separate flplusplus-based
+  controls for draw distance and level of detail.
+- **Optional FLSharp improvements.** Enable named waypoints, reputation
+  requirements, clipboard shortcuts and music or ambience previews.
 - **English and Russian data:** resource text is loaded as data; the optional
   HD main intro retains the original Russian audio for Russian installations.
-- **Engine and usability fixes:** frame-time-aware camera motion, corrected
-  HUD/navigation behavior, Unicode clipboard shortcuts and selected FLSharp
-  fixes adapted directly to the source.
+- **Engine and usability fixes.** Frame-time-aware camera motion and fixes to
+  HUD and navigation behavior.
 - **AppImage distribution:** bundled game runtime dependencies, window
   decorations on GNOME Wayland and separate debug symbols for diagnostics.
 
-The main focus is single-player. Multiplayer integration is in progress. See the [HD feature guide](docs/hd_edition.md)
-for sources, attribution and implementation limits.
+The main focus is single-player. Multiplayer integration is in progress.
+See the [HD feature guide](docs/hd_edition.md) for sources and attribution.
 
 ## Run with AppImage
 
