@@ -78,8 +78,8 @@ public:
     // One loop_hash record: the two keys check_loop_hash stores, larger first.
     struct FLoopHashEntry
     {
-        int32_t Key0; // +0x00
-        int32_t Key1; // +0x04
+        std::intptr_t Key0;
+        std::intptr_t Key1;
     };
 
     IVP_Ledge_Mindist* mindist;      // +0x000

@@ -82,11 +82,13 @@ void IVP_Mindist_Minimize_Solver::init_mms_function_table()
 int32_t IVP_Mindist_Minimize_Solver::check_loop_hash(int32_t Status0, const IVP_Compact_Edge* Edge0, int32_t Status1,
                                                      const IVP_Compact_Edge* Edge1)
 {
-    int32_t Key0 = Status0 | static_cast<int32_t>(reinterpret_cast<intptr_t>(Edge0));
-    int32_t Key1 = Status1 | static_cast<int32_t>(reinterpret_cast<intptr_t>(Edge1));
+    // Status 0..3 uses the low two bits of each aligned edge address.
+    // These keys are compared directly, so keep the full address.
+    std::intptr_t Key0 = reinterpret_cast<std::intptr_t>(Edge0) | Status0;
+    std::intptr_t Key1 = reinterpret_cast<std::intptr_t>(Edge1) | Status1;
     if (Key0 < Key1)
     {
-        const int32_t Swap = Key0;
+        const std::intptr_t Swap = Key0;
         Key0 = Key1;
         Key1 = Swap;
     }
