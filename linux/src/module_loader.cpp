@@ -57,11 +57,11 @@ void* owned_symbol(void* handle, const char* name) {
   void* symbol = dlsym(handle, name);
 #if defined(__linux__)
   link_map* mapping = nullptr;
-  Dl_info owner{};
+  Dl_info info{};
+  void* owner = nullptr;
   // dlsym searches dependencies too. Match only exports of the selected module.
   if (!symbol || dlinfo(handle, RTLD_DI_LINKMAP, &mapping) != 0 || !mapping ||
-      dladdr(symbol, &owner) == 0 ||
-      owner.dli_fbase != reinterpret_cast<void*>(mapping->l_addr))
+      dladdr1(symbol, &info, &owner, RTLD_DL_LINKMAP) == 0 || owner != mapping)
     return nullptr;
 #endif
   return symbol;
@@ -303,9 +303,7 @@ FARPROC GetProcAddress(HMODULE handle, const char* name) {
     SetLastError(6);
     return nullptr;
   }
-  fl_port::ModuleHandle module;
-  module.native = handle;
-  auto result = fl_port::get_module_symbol(module, name);
+  const auto result = fl_port::owned_symbol(handle, name);
   if (!result) SetLastError(127);
   return reinterpret_cast<FARPROC>(result);
 }

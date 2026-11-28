@@ -1147,8 +1147,8 @@ namespace
         std::list<FLibraryRecord> Libraries; // +0x20 (count +0x24)
         IProfileParser* Parser;              // +0x28
         IDAComponent* ParserInner;           // +0x2c
-        char CurrentLibrary[0x104];          // +0x30
-        char* DllPath;                       // +0x134
+        const char* CurrentLibrary = "";     // Borrowed from the active AddLibrary call.
+        char* DllPath;
     };
 
     // Retail FUN_065b1f80.
@@ -1158,8 +1158,6 @@ namespace
         , ParserInner(nullptr)
         , DllPath(nullptr)
     {
-        CurrentLibrary[0] = '\0';
-
         IComponentFactory* Factory = new (std::nothrow) FProfileParserFactory("ProfileParser");
         RegisterComponent(Factory, "ProfileParser", (void*)((uintptr_t)0x80000000u));
         Factory->Release();
@@ -1320,9 +1318,17 @@ namespace
 #else
         _splitpath(FoundPath, nullptr, nullptr, FileName, nullptr);
 #endif
-        std::strcpy(CurrentLibrary, FileName);
-
-        HMODULE Module = LoadLibraryA(FoundPath);
+        HMODULE Module;
+        {
+            struct RestoreLibraryName
+            {
+                const char*& Current;
+                const char* Previous;
+                ~RestoreLibraryName() { Current = Previous; }
+            } Restore{CurrentLibrary, CurrentLibrary};
+            CurrentLibrary = FileName;
+            Module = LoadLibraryA(FoundPath);
+        }
         if (Module == nullptr)
         {
 #if defined(__linux__)
@@ -1348,7 +1354,6 @@ namespace
         Record.Module = Module;
         Record.Name = DuplicateString(FileName);
         Libraries.push_back(Record);
-        CurrentLibrary[0] = '\0';
         return GR_OK;
     }
 

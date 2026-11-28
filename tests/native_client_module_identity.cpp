@@ -41,6 +41,11 @@ int main(int argc, char** argv)
         require(second == first, "forwarded module filename reloads the same RPCLocal");
         auto proxy = reinterpret_cast<ClientGetter>(GetProcAddress(second, "GetClientInterface"));
         require(proxy && proxy() != GetClientInterface(), "real proxy and real client stay distinct");
+        fl_port::ModuleHandle elf_module;
+        elf_module.native = second;
+        require(fl_port::get_module_symbol(elf_module, "puts") != nullptr &&
+                !GetProcAddress(second, "puts") && GetLastError() == 127,
+                "Win32 lookup excludes exports of ELF dependencies");
 
         std::array<char, 5> short_path{'x', 'x', 'x', 'x', 'z'};
         SetLastError(0);
