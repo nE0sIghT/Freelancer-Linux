@@ -744,13 +744,11 @@ static void DestroyAnimationLists(FAnimationObject* Object)
 
 static unsigned long G_JointMapLength = 0;
 static unsigned long G_ObjectMapLength = 0;
-static unsigned long G_EventMapLength = 0;
 
 static void StoreAnimMapNameLengths()
 {
     G_JointMapLength = (unsigned long)(std::strlen(G_NameJointMap));
     G_ObjectMapLength = (unsigned long)(std::strlen(G_NameObjectMap));
-    G_EventMapLength = (unsigned long)(std::strlen(G_NameEventMap));
 }
 
 static unsigned long LoadAnimScriptNames(FAnimScript* Script, void* FileSystem)
@@ -957,7 +955,7 @@ static float DACOM_API AnimationGetNamedDuration(FAnimationObject* This, FAnimSc
     if (!IsValidAnimScript(Script))
         return -1.0f;
     FAnimNameEntry* Entry = FindAnimName(Script, DACOM_CRC::GetCRC32(Name));
-    if (Entry == nullptr)
+    if (Entry == nullptr || Entry->LongestChannel == nullptr)
         return -1.0f;
     float Duration = -1.0f;
     Entry->LongestChannel->GetDuration(&Duration);
@@ -4531,6 +4529,8 @@ static unsigned long PlaybackEvalTyped(FAnimPlayback* Playback, unsigned long Fl
 static unsigned long PlaybackEvalStoredTyped(FAnimPlayback* Playback)
 {
     FTypedChannel* Longest = Playback->LongestTyped;
+    if (Longest == nullptr)
+        return 0xFFFFFFFF;
     const FAnimPlayHeader Header{-2.0f, static_cast<std::uint32_t>(Longest->LoopFlags & 0xFE),
         Longest->Weight, 0.0f, Longest->Scale, Longest->Field_0x30, nullptr};
     return PlaybackBindAll(Playback, Header, 0);
@@ -4579,25 +4579,32 @@ static void PlaybackSetTypedTime(FAnimPlayback* Playback, float Time)
 // FUN_066129f0 thiscall RET 0: MOV EAX,[this+0x18]; FLD [EAX+0x1C] -- the longest channel's
 static float PlaybackStoredDuration(FAnimPlayback* Playback)
 {
-    return Playback->LongestTyped->Time;
+    return Playback->LongestTyped != nullptr ? Playback->LongestTyped->Time : -1.0f;
 }
 
-// FUN_06611290, thiscall on the track (unused), RET 0xC (FileSystem, Name, Out). No checks.
-static unsigned long ReadUtfNameCrc(void* FileSystem, const char* Name, char** Out)
+// FUN_06611290. Publish a name only after reading the complete UTF field.
+static bool ReadUtfNameCrc(IFileSystem* Fs, const char* Name, char*& Out, unsigned long& Crc)
 {
-    IFileSystem* Fs = AsFileSystem(FileSystem);
     FFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, Name, nullptr);
-    const int Handle = Fs->OpenByDesc(&Desc); // +0x7C
-    if (Handle != -1)
+    const int Handle = Fs->OpenByDesc(&Desc);
+    if (Handle == -1)
+        return false;
+
+    const unsigned long Size = Fs->GetSize(Handle, nullptr);
+    char* Text = Size != 0 && Size != 0xffffffffUL ? static_cast<char*>(std::malloc(Size)) : nullptr;
+    unsigned long BytesRead = 0;
+    const bool Complete = Text != nullptr &&
+        Fs->Read(Handle, Text, Size, &BytesRead, 0) != 0 && BytesRead == Size;
+    Fs->CloseFile(Handle);
+    if (!Complete || std::memchr(Text, 0, Size) == nullptr)
     {
-        const unsigned long Size = Fs->GetSize((unsigned long)Handle, 0); // +0x28
-        *Out = (char*)(std::malloc(Size));
-        unsigned long BytesRead = 0;
-        Fs->Read((unsigned long)Handle, *Out, Size, &BytesRead, 0); // +0x14
-        Fs->CloseFile((unsigned long)Handle); // +0x10
+        std::free(Text);
+        return false;
     }
-    return DACOM_CRC::GetCRC32(*Out);
+    Crc = DACOM_CRC::GetCRC32(Text);
+    Out = Text;
+    return true;
 }
 
 // FUN_06611350, thiscall on the track, RET 4 (FileSystem). No checks.
@@ -4613,9 +4620,12 @@ static void LoadChannelNode(FAnimTrack* Track, void* FileSystem)
     }
     AGGDESC Desc{sizeof(AGGDESC), G_NameChannelArchetype};
     ICOManager* Dacom = DACOM_Acquire();
-    if (Dacom->CreateInstance((AGGDESC*)(&Desc),
-                              (void**)(&Track->Channel)) == 0) // +0xC
-        Track->Channel->Load(FileSystem); // +0xC
+    if (Dacom->CreateInstance(&Desc, reinterpret_cast<void**>(&Track->Channel)) == GR_OK &&
+        Track->Channel != nullptr && Track->Channel->Load(FileSystem) != GR_OK)
+    {
+        Track->Channel->Release();
+        Track->Channel = nullptr;
+    }
     Fs->OpenNode(G_NameParentDot); // +0x60
 }
 
@@ -4650,53 +4660,55 @@ static void LoadAnimScriptMaps(FAnimNameEntry* Entry, const char* Name, void* Fi
         }
         if (FindData.cFileName[0] == '.')
             continue;
+        const bool Joint = std::strncmp(FindData.cFileName, G_NameJointMap, G_JointMapLength) == 0;
+        const bool Object = std::strncmp(FindData.cFileName, G_NameObjectMap, G_ObjectMapLength) == 0;
+        if (!Joint && !Object)
+            continue;
+
         FFileSystemDesc Desc;
         FillFileSystemDesc(&Desc, FindData.cFileName, nullptr);
         Desc.Field30 = (unsigned long)FindHandle;
         void* MapFs = nullptr;
-        Fs->CreateInstance((AGGDESC*)(&Desc), &MapFs); // +0xC
-        if (std::strncmp(FindData.cFileName, G_NameEventMap, G_EventMapLength) != 0)
+        const bool Opened = Fs->CreateInstance((AGGDESC*)(&Desc), &MapFs) == GR_OK && MapFs != nullptr;
+        Entry->Tracks.emplace_back();
+        FAnimTrack& Track = Entry->Tracks.back();
+        const char* FailedField = nullptr;
+        if (!Opened)
+            FailedField = "map";
+        else if (!ReadUtfNameCrc(AsFileSystem(MapFs), G_NameParentName, Track.ParentName, Track.ParentCrc))
+            FailedField = G_NameParentName;
+        else if (Joint && !ReadUtfNameCrc(AsFileSystem(MapFs), G_NameChildName, Track.ChildName, Track.ChildCrc))
+            FailedField = G_NameChildName;
+        else
         {
-            // 06611614..dc: resize(size + 1) with a zeroed track; 066116e1..fc: the new last
-            // element (+0x18 end - 0x14) is the one filled below.
-            // Appending a default track does not require copy assignment. The track
-            // owns names/channel refs and deliberately deletes that operation.
-            Entry->Tracks.emplace_back();
-            FAnimTrack* Track = &Entry->Tracks.back();
-            if (std::strncmp(FindData.cFileName, G_NameJointMap, G_JointMapLength) == 0)
-            {
-                Track->ParentCrc = ReadUtfNameCrc(MapFs, G_NameParentName, &Track->ParentName);
-                Track->ChildCrc = ReadUtfNameCrc(MapFs, G_NameChildName, &Track->ChildName);
-                LoadChannelNode(Track, MapFs);
-            }
-            else if (std::strncmp(FindData.cFileName, G_NameObjectMap, G_ObjectMapLength) == 0)
-            {
-                Track->ParentCrc = ReadUtfNameCrc(MapFs, G_NameParentName, &Track->ParentName);
-                LoadChannelNode(Track, MapFs);
-            }
-            else if (std::strncmp(FindData.cFileName, G_NameEventMap, G_EventMapLength) == 0)
-            {
-                LoadChannelNode(Track, MapFs);
-            }
-            if (Track->Channel != nullptr)
-            {
-                float Duration;
-                Track->Channel->GetDuration(&Duration); // +0x10
-                if (BestDuration < Duration)
-                {
-                    if (Entry->LongestChannel != nullptr)
-                    {
-                        Entry->LongestChannel->Release();
-                        Entry->LongestChannel = nullptr;
-                    }
-                    Entry->LongestChannel = Track->Channel;
-                    Entry->LongestChannel->AddRef();
-                    BestDuration = Duration;
-                }
-            }
+            LoadChannelNode(&Track, MapFs);
+            if (Track.Channel == nullptr)
+                FailedField = G_NameChannel;
         }
         if (MapFs != nullptr)
             ((IDAComponent*)MapFs)->Release();
+
+        if (FailedField != nullptr)
+        {
+            char Message[0x2000];
+            _snprintf(Message, sizeof(Message), "%s: could not read %s in %s",
+                      Name, FailedField, FindData.cFileName);
+            Message[sizeof(Message) - 1] = '\0';
+            EngBaseFdump(kFdumpWarning, G_FdumpFileAnim, 0x1A0, "WARNING", Message);
+            Entry->Tracks.pop_back();
+            continue;
+        }
+
+        float Duration;
+        Track.Channel->GetDuration(&Duration);
+        if (BestDuration < Duration)
+        {
+            if (Entry->LongestChannel != nullptr)
+                Entry->LongestChannel->Release();
+            BestDuration = Duration;
+            Entry->LongestChannel = Track.Channel;
+            Entry->LongestChannel->AddRef();
+        }
     } while (Fs->FindNext((unsigned long)FindHandle, // +0x4C
                         &FindData) != 0);
     Fs->GetFileSystemError(); // +0x78
@@ -4711,7 +4723,7 @@ static unsigned long DACOM_API AnimationPlayScript(FAnimationObject* This, FAnim
     if (!IsValidAnimScript(Script))
         return 0xFFFFFFFF;
     FAnimNameEntry* Entry = FindAnimName(Script, DACOM_CRC::GetCRC32(Name));
-    if (Entry == nullptr)
+    if (Entry == nullptr || Entry->LongestChannel == nullptr)
         return 0xFFFFFFFF;
     FAnimPlayback Record;
     Record.Name = nullptr;                                         // FUN_06611f60
