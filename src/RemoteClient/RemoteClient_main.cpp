@@ -14,6 +14,8 @@
 #include "common_server.h"
 #include "common_goods.h"
 
+#include <cwchar>
+
 static SLoginInfo GStaticLoginInfo = {};
 static SCreateCharacterInfo GStaticCreateCharacterInfo = {};
 
@@ -628,7 +630,11 @@ static void DispatchClientPacket(unsigned int ClientId, CDAPacket* Packet)
         case 0x39: // FLPACKET_CLIENT_CREATENEWCHAR
         {
             const FRpcCreateNewCharacterPacket* Wire = static_cast<const FRpcCreateNewCharacterPacket*>(reinterpret_cast<const FPacketBase*>(Packet));
-            wcscpy(GStaticCreateCharacterInfo.Name, Wire->Name);
+            constexpr auto Capacity = SCreateCharacterInfo::NameCapacity;
+            const auto Length = PortableUtf16::Length(Wire->Name, Capacity);
+            if (Length == Capacity)
+                break;
+            std::wmemcpy(GStaticCreateCharacterInfo.Name, Wire->Name, Length + 1);
             GStaticCreateCharacterInfo.Field_0x30 = Wire->Field_0x80;
             GStaticCreateCharacterInfo.Field_0x34 = Wire->Field_0x84;
             GStaticCreateCharacterInfo.Field_0x38 = Wire->Field_0x88;

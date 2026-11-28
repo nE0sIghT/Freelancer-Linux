@@ -264,7 +264,7 @@ bool PageCharacterCreate::Create(Win3D* NewParent, void* /*Payload*/)
     // (FUN_0057bdb0), " \t\r\n" and its terminator refused (FUN_0057c860(.., 5)), a fixed style
     // (FUN_0057bdd0(1)).
     CharacterName->Activate();
-    CharacterName->SetMaxLength(0x17);
+    CharacterName->SetMaxLength(SCreateCharacterInfo::NameCapacity - 1);
     CharacterName->AddFilterChars(kNameFilter, 5);
     CharacterName->SetFixedStyle(true);
 
@@ -438,7 +438,7 @@ void PageCharacterCreate::ShowSelection(bool bWithCostume)
 void PageCharacterCreate::ReadNameIntoSelection()
 {
     // FUN_0057c2c0(pick, 0x18): the typed name into the pick.
-    CharacterName->GetText(Selection->Name, 0x18);
+    CharacterName->GetText(Selection->Name, SCreateCharacterInfo::NameCapacity);
     // wcscmp with L"higeneko": equal -> wcscpy the hiragana over it, and the box refilled
     // (FUN_0057bff0, FUN_0057c0e0(pick, 0)).
     if (wcscmp(Selection->Name, kHigeneko) == 0)

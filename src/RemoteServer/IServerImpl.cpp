@@ -288,21 +288,19 @@ void IServerImpl::NewCharacterInfoReq(unsigned int SessionId) {
 }
 
 void IServerImpl::CreateNewCharacter(const SCreateCharacterInfo& Info, unsigned int SessionId) {
+    constexpr auto Capacity = SCreateCharacterInfo::NameCapacity;
+    const auto Length = PortableUtf16::Length(Info.Name, Capacity);
+    if (Length == Capacity || PortableUtf16::Encode({Info.Name, Length}).size() >= Capacity)
+        return;
+
     FPacketBase* Packet = nullptr;
     if (Serializer->Allocate(3, FLPACKET_CLIENT_CREATENEWCHAR, &Packet) == 0) {
-        wchar_t Name[64];
-        std::wcsncpy(Name, Info.Name, 64);
-        const unsigned int Field_0x80 = Info.Field_0x30;
-        const unsigned int Field_0x84 = Info.Field_0x34;
-        const unsigned int Field_0x88 = Info.Field_0x38;
-        const unsigned int Field_0x8c = Info.Field_0x3c;
-        Name[63] = L'\0';
         FRpcCreateNewCharacterPacket* TypedPacket = static_cast<FRpcCreateNewCharacterPacket*>(Packet);
-        memcpy(TypedPacket->Name, Name, sizeof(Name));
-        TypedPacket->Field_0x80 = Field_0x80;
-        TypedPacket->Field_0x84 = Field_0x84;
-        TypedPacket->Field_0x88 = Field_0x88;
-        TypedPacket->Field_0x8c = Field_0x8c;
+        std::wmemcpy(TypedPacket->Name, Info.Name, Length + 1);
+        TypedPacket->Field_0x80 = Info.Field_0x30;
+        TypedPacket->Field_0x84 = Info.Field_0x34;
+        TypedPacket->Field_0x88 = Info.Field_0x38;
+        TypedPacket->Field_0x8c = Info.Field_0x3c;
         this->PushToServer(Packet->AsRaw());
     }
 }

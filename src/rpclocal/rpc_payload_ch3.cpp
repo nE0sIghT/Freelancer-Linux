@@ -779,11 +779,12 @@ static bool MarshalCreateNewCharacter(FPacketBase* Packet, const FRpcArg* Args, 
     FPayloadClientCreateNewChar Wire;
 #if defined(__linux__)
     if (!Info) return false;
-    const auto length = PortableUtf16::Length(Info->Name, 24);
+    constexpr auto Capacity = SCreateCharacterInfo::NameCapacity;
+    const auto length = PortableUtf16::Length(Info->Name, Capacity);
     const auto name = PortableUtf16::Encode(std::wstring_view(Info->Name, length));
     // Native host storage is larger; the retail name budget remains 24 UTF-16
     // units including the terminator. Reject malformed host records.
-    if (length == 24 || name.size() >= 24) return false;
+    if (length == Capacity || name.size() >= Capacity) return false;
     std::fill(std::begin(Wire.Name), std::end(Wire.Name), char16_t{});
     std::copy(name.begin(), name.end(), Wire.Name);
 #else
@@ -805,9 +806,10 @@ static bool DeliverCreateNewCharacter(const FPacketBase* Packet, IServer* Server
 #if defined(__linux__)
     std::size_t length = 0;
     while (length < 64 && Wire.Name[length]) ++length;
-    if (length >= 24) return false;
+    constexpr auto Capacity = SCreateCharacterInfo::NameCapacity;
+    if (length >= Capacity) return false;
     const auto name = PortableUtf16::Decode(std::u16string_view(Wire.Name, length));
-    PortableUtf16::CopyHost(GStaticCreateCharacterInfo.Name, 24, name, 24);
+    PortableUtf16::CopyHost(GStaticCreateCharacterInfo.Name, Capacity, name, Capacity);
 #else
     wcscpy(GStaticCreateCharacterInfo.Name, Wire.Name);
 #endif

@@ -460,7 +460,8 @@ COMMON_API bool operator!=(CHARACTER_ID const& lhs, CHARACTER_ID const& rhs);
 // fields at +0x80; retail has them at +0x30, and there are four of them.
 // ---------------------------------------------------------------------------
 struct SCreateCharacterInfo {
-    wchar_t Name[24];         // +0x00 .. +0x2f
+    static constexpr unsigned int NameCapacity = 24; // UTF-16 units, including the terminator.
+    wchar_t Name[NameCapacity]; // +0x00 .. +0x2f in the original 16-bit wchar_t layout.
     // Proven 2026-09-24 (claude:srv-save-2) by Server.dll FUN_06d4b790, which
     // looks each one up in NewChar::TheDB (.text:06d4b8b1 .. .text:06d4b8fe),
     // against Common.dll's Load that fills those trees (.text:063149d0):

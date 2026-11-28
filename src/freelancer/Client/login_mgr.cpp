@@ -881,6 +881,13 @@ int CLoginMgr::CreateNewCharacter(SCreateCharacterInfo const& Info)
         return 0;
     }
 
+    // Keep the name's UTF-16 limit even when the editor uses 32-bit wchar_t.
+    constexpr auto NameCapacity = SCreateCharacterInfo::NameCapacity;
+    auto const NameLength = PortableUtf16::Length(Info.Name, NameCapacity);
+    if (NameLength == NameCapacity ||
+        PortableUtf16::Encode({Info.Name, NameLength}).size() >= NameCapacity)
+        return 4;
+
     // 0x005aa769..0x005aa7dd: +0x1d4 = 0 and the inlined OwnerList::free (the same body as
     // RequestCharacterInfo's).
     bCharacterInfoArrived = 0;

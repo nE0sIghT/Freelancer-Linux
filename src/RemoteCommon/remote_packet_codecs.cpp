@@ -869,7 +869,7 @@ void FRpcRequestLaunchPacket::Dump(std::ostream& Out) const {
 }
 
 FRpcCreateNewCharacterPacket::FRpcCreateNewCharacterPacket()
-    : FPacketBase(0x30039u) {}
+    : FPacketBase(0x30039u), Name{} {}
 
 FRpcCharacterIdPacketBase::FRpcCharacterIdPacketBase(unsigned int Id)
     : FPacketBase(Id) {
@@ -947,6 +947,7 @@ unsigned int FRpcCreateNewCharacterPacket::Encode(unsigned char** BufferHolder,
     FRpcWireStream Stream(*this, BufferHolder, Capacity);
     Stream.PutHeader();
     const auto NameLength = PortableUtf16::Length(Name, std::size(Name));
+    if (NameLength == std::size(Name)) return 0x16u;
     if (RpcEncodeWideString(*this, {Name, NameLength}) != 0) return 0x16u;
     if (!Stream.Put(&Field_0x80, 4u)) return 0x16u;
     if (!Stream.Put(&Field_0x84, 4u)) return 0x16u;
@@ -962,7 +963,7 @@ unsigned int FRpcCreateNewCharacterPacket::Decode(const unsigned char* Buffer,
     if (RpcDecodeWideString(*this, Units) != 0) return 0x17u;
     if (!Units.empty()) {
 #if defined(REMOTECLIENT_EXPORTS)
-        constexpr auto Capacity = 24u;
+        constexpr auto Capacity = SCreateCharacterInfo::NameCapacity;
 #else
         constexpr auto Capacity = 64u;
 #endif
