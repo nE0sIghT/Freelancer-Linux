@@ -188,17 +188,21 @@ tree prepared by `build_dxvk.py` for the DXVK notices. The container provides
 GTK 3 development libraries for both architectures. The manifest follows the
 ELF dependencies of the built libraries and includes the Bookworm Fontconfig
 configuration. Runtime-discovered GTK canberra and GIO dconf modules are
-included explicitly, together with their dependencies. Matching Bookworm X
+included explicitly, together with their dependencies. The bundle uses the
+matched ATK and AT-SPI client libraries from Debian Bookworm backports to
+connect to the desktop accessibility service. Matching Bookworm X
 locale/Compose data accompanies xkbcommon. AppRun sets module lookup paths and
 uses the bundled X locale directory unless `XLOCALEDIR` is already set; custom
 `XCOMPOSEFILE` and user Compose files keep their normal precedence.
 
 ```sh
 bash linux/appimage/build-libdecor.sh "$arch" "$build_dir/libdecor"
+bash linux/appimage/stage-atspi.sh "$arch" "$build_dir/atspi"
 python3 linux/tools/bookworm_appimage_inputs.py --architecture "$arch" \
   --sdl "$SDL_PREFIX" --ffmpeg "$FFMPEG_PREFIX" \
   --dxvk "$DXVK_PREFIX" --dxvk-source "$DXVK_SOURCE" \
-  --libdecor "$build_dir/libdecor/install" > appimage-dependencies.json
+  --libdecor "$build_dir/libdecor/install" --atspi "$build_dir/atspi/install" \
+  > appimage-dependencies.json
 ```
 
 The AppImage opens a GTK3 launcher before starting the game. It saves DATA,

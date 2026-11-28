@@ -70,6 +70,17 @@ def manifest(args):
         libraries[name] = str(libdecor / "lib/libdecor/plugins-1" / name)
     notices["libdecor/LICENSE"] = str(libdecor / "share/licenses/libdecor/LICENSE")
 
+    if args.atspi:
+        prefix = args.atspi.absolute()
+        for name, package in (
+            ("libatk-1.0.so.0", "libatk1.0-0"),
+            ("libatk-bridge-2.0.so.0", "libatk-bridge2.0-0"),
+            ("libatspi.so.0", "libatspi2.0-0"),
+        ):
+            libraries[name] = str(prefix / "usr/lib" / triplet / name)
+            notices[f"{package}/copyright"] = str(prefix / "usr/share/doc" / package / "copyright")
+        notices["atspi/SOURCE.txt"] = str(prefix / "SOURCE.txt")
+
     if args.vkbasalt:
         prefix = args.vkbasalt.absolute()
         libraries["libvkbasalt.so"] = str(prefix / "lib/libvkbasalt.so")
@@ -138,6 +149,7 @@ def main():
     parser.add_argument("--dxvk", type=Path, required=True)
     parser.add_argument("--dxvk-source", type=Path, required=True)
     parser.add_argument("--libdecor", type=Path, required=True)
+    parser.add_argument("--atspi", type=Path)
     parser.add_argument("--vkbasalt", type=Path)
     parser.add_argument("--host-allowlist", type=Path,
                         default=Path(__file__).resolve().parents[1] / "appimage/bookworm-host-libraries.txt")
