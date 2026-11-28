@@ -52,6 +52,8 @@
 
 ## Запуск из AppImage
 
+Скачайте `Freelancer-Linux-i686.AppImage` со [страницы релизов GitHub](https://github.com/nE0sIghT/Freelancer-Linux/releases).
+
 Для сборки i686 нужен Vulkan-драйвер с поддержкой 32-битных приложений.
 Импортируйте данные из оригинального ISO или со смонтированного диска.
 Установщику нужны Python 3, libarchive, libunshield и GNU UnRTF. Для показа

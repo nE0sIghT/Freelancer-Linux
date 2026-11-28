@@ -51,6 +51,8 @@ See the [HD feature guide](docs/hd_edition.md) for sources and attribution.
 
 ## Run with AppImage
 
+Download `Freelancer-Linux-i686.AppImage` from [GitHub Releases](https://github.com/nE0sIghT/Freelancer-Linux/releases).
+
 Use a Vulkan-compatible driver with 32-bit Vulkan support for the i686 build.
 Import the game from its original ISO or a mounted disc. The installer requires
 Python 3, libarchive, libunshield and GNU UnRTF. The license dialog uses
