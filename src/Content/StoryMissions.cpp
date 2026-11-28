@@ -31,21 +31,12 @@
 
 namespace
 {
+    using pub::Controller::FPlayerLoadMessage;
+    using pub::Controller::FPlayerSaveMessage;
+
 
 
     // Save message parms (msg 4) and load message parms (msg 5) of the mission overrides.
-    struct FMissionSaveParms
-    {
-        unsigned int PlayerId;
-        FILE* File;
-    };
-
-    struct FMissionLoadParms
-    {
-        unsigned int PlayerId;
-        INI_Reader* Reader;
-    };
-
     // Retail DAT_06fce968 / DAT_06fce964: base ids looked up by the Mission_01a ctor.
     unsigned int GLi0101BaseId = 0;
     unsigned int GLi0102BaseId = 0;
@@ -130,7 +121,7 @@ namespace
         if (MessageId == EMessage::PlayerSave)
         {
             // 06ea1c78-06ea1cdb.
-            FMissionSaveParms const* Save = static_cast<FMissionSaveParms const*>(MessageParms);
+            FPlayerSaveMessage const* Save = static_cast<FPlayerSaveMessage const*>(MessageParms);
             if (Save->PlayerId != PlayerState->PlayerId)
                 return;
             if (!pub::SinglePlayer())
@@ -145,7 +136,7 @@ namespace
         if (MessageId == EMessage::PlayerLoad)
         {
             // 06ea1ba3-06ea1c75.
-            FMissionLoadParms const* Load = static_cast<FMissionLoadParms const*>(MessageParms);
+            FPlayerLoadMessage const* Load = static_cast<FPlayerLoadMessage const*>(MessageParms);
             if (Load->PlayerId != PlayerState->PlayerId)
                 return;
             FMissionScript::HandleMissionMessage(EMessage::PlayerLoad, MessageParms);
@@ -248,7 +239,7 @@ namespace
         if (MessageId == EMessage::PlayerSave)
         {
             // 06ea226e-06ea22c8.
-            FMissionSaveParms const* Save = static_cast<FMissionSaveParms const*>(MessageParms);
+            FPlayerSaveMessage const* Save = static_cast<FPlayerSaveMessage const*>(MessageParms);
             if (Save->PlayerId != PlayerState->PlayerId)
                 return;
             if (!pub::SinglePlayer())
@@ -261,7 +252,7 @@ namespace
         if (MessageId == EMessage::PlayerLoad)
         {
             // 06ea2205-06ea226b.
-            FMissionLoadParms const* Load = static_cast<FMissionLoadParms const*>(MessageParms);
+            FPlayerLoadMessage const* Load = static_cast<FPlayerLoadMessage const*>(MessageParms);
             if (Load->PlayerId != PlayerState->PlayerId)
                 return;
             FMissionScript::HandleMissionMessage(EMessage::PlayerLoad, MessageParms);

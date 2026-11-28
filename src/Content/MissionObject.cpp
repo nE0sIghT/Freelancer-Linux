@@ -1513,12 +1513,14 @@ void FMissionObject::HandleMissionMessage(pub::Controller::EMessage MessageId,
     switch (MessageId)
     {
     case EMessage::PlayerSave:
+    {
         // 06f0f2f5-06f0f362 (save, parms = {player id, FILE*}): the mission's player in single
         // player with +0x18 clear -> the snapshot when the player has a ship (state +0x10), then
         // FUN_06f0ff90 and FUN_06f11f70 on the file.
         if (FindContentPlayerState(PlayerId) == nullptr)
             break;
-        if (Parms[0] != PlayerId)
+        auto const& Save = *static_cast<pub::Controller::FPlayerSaveMessage const*>(MessageParms);
+        if (Save.PlayerId != PlayerId)
             break;
         if (!pub::SinglePlayer())
             break;
@@ -1526,12 +1528,10 @@ void FMissionObject::HandleMissionMessage(pub::Controller::EMessage MessageId,
             break;
         if (PlayerState->ShipObject != nullptr)
             SnapshotMissionObjects();
-        {
-            FILE* File = static_cast<FILE* const*>(MessageParms)[1];
-            SaveMission(File);
-            SaveRandEncs(File);
-        }
+        SaveMission(Save.File);
+        SaveRandEncs(Save.File);
         break;
+    }
 
     case EMessage::PlayerLoad:
     {
@@ -1539,9 +1539,10 @@ void FMissionObject::HandleMissionMessage(pub::Controller::EMessage MessageId,
         // around FUN_06f106e0 (get_state, reset, load, set_state).
         if (FindContentPlayerState(PlayerId) == nullptr)
             break;
-        if (Parms[0] != PlayerId)
+        auto const& Load = *static_cast<pub::Controller::FPlayerLoadMessage const*>(MessageParms);
+        if (Load.PlayerId != PlayerId)
             break;
-        INI_Reader* Reader = static_cast<INI_Reader* const*>(MessageParms)[1];
+        INI_Reader* Reader = Load.Reader;
         INI_Reader::State Saved;
         Reader->get_state(Saved);
         Reader->reset();

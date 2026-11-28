@@ -34,19 +34,6 @@ namespace
     // Retail DAT_06fcee14, last campaign controller created by Story.
     unsigned int GStoryMissionController = 0;
 
-    // Message 4 / 5 parameter blocks (HandleMessage 06ea6140 / 06ea6198).
-    struct FStorySaveMessage
-    {
-        unsigned int PlayerId;
-        FILE* File;
-    };
-
-    struct FStoryLoadMessage
-    {
-        unsigned int PlayerId;
-        INI_Reader* Reader;
-    };
-
     class FStory : public IDLL, public IStoryMissionEvents
     {
     public:
@@ -379,9 +366,7 @@ namespace
                     }
                     if ((GStoryMissionController & 0x3fffffffu) != 0)
                     {
-                        FStoryLoadMessage LoadMessage;
-                        LoadMessage.PlayerId = PlayerId;
-                        LoadMessage.Reader = Reader;
+                        pub::Controller::FPlayerLoadMessage const LoadMessage{PlayerId, Reader};
                         pub::Controller::_SendMessage(GStoryMissionController, pub::Controller::EMessage::PlayerLoad, &LoadMessage);
                         pub::Controller::_SendMessage(GStoryMissionController, pub::Controller::EMessage::MissionStart, nullptr);
                     }
@@ -416,12 +401,12 @@ namespace
                 AdvanceMission();
             break;
         case pub::Controller::EMessage::PlayerSave:
-            if (static_cast<FStorySaveMessage const*>(MessageParms)->PlayerId == PlayerId)
-                OnSave(static_cast<FStorySaveMessage const*>(MessageParms)->File);
+            if (static_cast<pub::Controller::FPlayerSaveMessage const*>(MessageParms)->PlayerId == PlayerId)
+                OnSave(static_cast<pub::Controller::FPlayerSaveMessage const*>(MessageParms)->File);
             break;
         case pub::Controller::EMessage::PlayerLoad:
-            if (static_cast<FStoryLoadMessage const*>(MessageParms)->PlayerId == PlayerId)
-                OnLoad(static_cast<FStoryLoadMessage const*>(MessageParms)->Reader);
+            if (static_cast<pub::Controller::FPlayerLoadMessage const*>(MessageParms)->PlayerId == PlayerId)
+                OnLoad(static_cast<pub::Controller::FPlayerLoadMessage const*>(MessageParms)->Reader);
             break;
         case pub::Controller::EMessage::PlayerShipArchSet:
             if (FindContentPlayerState(PlayerId) != nullptr && MissionNum >= 15 &&

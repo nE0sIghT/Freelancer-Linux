@@ -634,9 +634,10 @@ bool FRmVignetteMachine::HandleAnyState(SMEventData const* Event)
     // 06f8c736-06f8c799: controller message 5 {player} of a mapped player -> slot 21.
     if (SMControllerEvent const* Controller = RmControllerOf(Event, EMessage::PlayerLoad))
     {
-        unsigned int const* PlayerId = static_cast<unsigned int const*>(Controller->DataPtr);
+        auto const& Load =
+            *static_cast<pub::Controller::FPlayerLoadMessage const*>(Controller->DataPtr);
         std::map<unsigned int, FContentPlayerState*>* PlayerMap = GetMissionPlayerMap();
-        std::map<unsigned int, FContentPlayerState*>::iterator It = PlayerMap->find(*PlayerId);
+        std::map<unsigned int, FContentPlayerState*>::iterator It = PlayerMap->find(Load.PlayerId);
         if (It == PlayerMap->end())
             return true;
         SetPlayerAttitudes(It->second);

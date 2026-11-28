@@ -8,7 +8,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include "server_exports.h"
+
+class INI_Reader;
 
 namespace pub {
 namespace Controller {
@@ -117,6 +120,19 @@ enum class EMessage : int
     NpcSystemEnter        = 0x100f, // never sent: a mission-trigger event made by Content 06ebab90 / 06eba8a4: {ship, system, object} (Cnd_NPCSystemEnter)
     NpcShipCreated        = 0x1010, // Content 06f60b25 06f73557: FContentNpcShip* by address
     TetherObject          = 0x1011, // Content tether_object_event 06f343e8 (also a mission-trigger tick, 06eb8fa7): {object, object, 0, 0} (Cnd_TetherBroke)
+};
+
+// In-process notifications. The open file or reader is borrowed for the dispatch.
+struct FPlayerSaveMessage
+{
+    unsigned int PlayerId;
+    std::FILE* File;
+};
+
+struct FPlayerLoadMessage
+{
+    unsigned int PlayerId;
+    INI_Reader* Reader;
 };
 
 // Content.dll StoryLauncher (LAB_06ea6f50) passes a polymorphic parameter object

@@ -403,14 +403,15 @@ bool FDestroyMission::Slot2(SMEventData const* Event, int const& State)
         if (Event->get_event_type() == 4 &&
             static_cast<EMessage>(Controller->ControllerId) == EMessage::PlayerSave)
         {
-            unsigned int const* Parms = static_cast<unsigned int const*>(Controller->DataPtr);
-            if (pub::SinglePlayer() && Parms[0] == PlayerState->PlayerId)
+            auto const& Save =
+                *static_cast<pub::Controller::FPlayerSaveMessage const*>(Controller->DataPtr);
+            if (pub::SinglePlayer() && Save.PlayerId == PlayerState->PlayerId)
             {
                 // 06eefa64-06eefa9f: with a running machine, only when the first one's slot
                 // 12 (CanSave, FUN_06f8a590) agrees.
                 if (RunningMachines.empty() || DmLookupMachine(RunningMachines[0])->CanSave())
                 {
-                    FILE* File = reinterpret_cast<FILE*>(static_cast<uintptr_t>(Parms[1]));
+                    FILE* File = Save.File;
                     fprintf(File, "[RandomMission]\n");
                     fprintf(File, "type = %s\n", "DestroyMission");
                     MissionData->Save(File);

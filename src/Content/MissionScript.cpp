@@ -1058,9 +1058,10 @@ void FMissionScript::HandleMissionMessage(EMessage MessageId, void const* Messag
     {
         // 06eb9384-06eb93d7: the save {player, FILE*}; skips the TU38 body when the gate fails.
         bBaseBody = false;
-        if (Parms[0] != PlayerId || !pub::SinglePlayer())
+        auto const& Save = *static_cast<pub::Controller::FPlayerSaveMessage const*>(MessageParms);
+        if (Save.PlayerId != PlayerId || !pub::SinglePlayer())
             break;
-        FILE* File = reinterpret_cast<FILE*>(static_cast<uintptr_t>(Parms[1]));
+        FILE* File = Save.File;
         fprintf(File, "\n[MissionState]\n");
         SaveMissionState(File);
         FMissionObject::HandleMissionMessage(MessageId, MessageParms);
@@ -1071,15 +1072,16 @@ void FMissionScript::HandleMissionMessage(EMessage MessageId, void const* Messag
     case EMessage::PlayerLoad:
     {
         // 06eb93dc-06eb9443: the load {player, INI_Reader*}.
+        auto const& Load = *static_cast<pub::Controller::FPlayerLoadMessage const*>(MessageParms);
         PlayerState = FindContentPlayerState(PlayerId);
         if (PlayerState == nullptr)
         {
             bPendingDestroy = 1;
             SetPlayer(0);
         }
-        else if (Parms[0] == PlayerId)
+        else if (Load.PlayerId == PlayerId)
         {
-            INI_Reader* Reader = reinterpret_cast<INI_Reader*>(static_cast<uintptr_t>(Parms[1]));
+            INI_Reader* Reader = Load.Reader;
             INI_Reader::State SavedState;
             Reader->get_state(SavedState);
             Reader->reset();

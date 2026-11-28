@@ -35,6 +35,9 @@
 
 namespace
 {
+    using pub::Controller::FPlayerLoadMessage;
+    using pub::Controller::FPlayerSaveMessage;
+
     // Retail DAT_06fcf430: total time accumulated from GameSupport heartbeats.
     double GGameSupportElapsed = 0.0;
 
@@ -47,18 +50,6 @@ namespace
     {
         unsigned int BaseId;
         unsigned int PlayerId;
-    };
-
-    struct FPlayerSaveMessage
-    {
-        unsigned int PlayerId;
-        FILE* File;
-    };
-
-    struct FPlayerLoadMessage
-    {
-        unsigned int PlayerId;
-        INI_Reader* Reader;
     };
 
     struct FLocationMessage

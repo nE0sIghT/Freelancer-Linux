@@ -1699,10 +1699,11 @@ bool FRandomMissionObject::Slot2(SMEventData const* Event, int const& State)
     if (Event->get_event_type() == 4 &&
         static_cast<EMessage>(Message->ControllerId) == EMessage::PlayerLoad)
     {
-        unsigned int const* Parms = static_cast<unsigned int const*>(Message->DataPtr);
-        if (PlayerStateMap.find(Parms[0]) == PlayerStateMap.end())
+        auto const& Load =
+            *static_cast<pub::Controller::FPlayerLoadMessage const*>(Message->DataPtr);
+        if (PlayerStateMap.find(Load.PlayerId) == PlayerStateMap.end())
             return true;
-        RejoinPlayer(Parms[0]);
+        RejoinPlayer(Load.PlayerId);
         return true;
     }
     if (Event->get_event_type() == 4 &&
