@@ -46,13 +46,13 @@ struct Launcher {
         g_key_file_set_string(config, "Launcher", key, value.c_str());
     }
 };
-// GTK's symbolic control icons use SVG. Discover our bundled loader before
-// GTK loads its resources; no host loader cache or persistent temp file is used.
-void initialize_pixbuf(const std::filesystem::path& executable) {
+// GTK's symbolic control icons use SVG. Load the bundled cache as GdkPixbuf's
+// default before SDL or GTK can initialize it from the host.
+bool initialize_pixbuf(const std::filesystem::path& executable) {
     const auto loader = executable.parent_path() / "libpixbufloader-svg.so";
-    if (!std::filesystem::is_regular_file(loader)) return;
+    if (!std::filesystem::is_regular_file(loader)) return true;
     gchar* directory = g_dir_make_tmp("freelancer-pixbuf-XXXXXX", nullptr);
-    if (!directory) return;
+    if (!directory) return false;
     const auto cache = std::filesystem::path(directory) / "loaders.cache";
     gchar* escaped = g_strescape(loader.c_str(), nullptr);
     const std::string text = std::string("\"") + escaped + "\"\n"
@@ -60,12 +60,22 @@ void initialize_pixbuf(const std::filesystem::path& executable) {
         "\"image/svg+xml\" \"image/svg\" \"image/svg-xml\" \"\"\n"
         "\"svg\" \"svgz\" \"svg.gz\" \"\"\n"
         "\" <svg\" \"*    \" 100\n\" <!DOCTYPE svg\" \"*             \" 100\n\n";
-    if (g_file_set_contents(cache.c_str(), text.c_str(), text.size(), nullptr))
-        gdk_pixbuf_init_modules(directory, nullptr);
+    const bool ready = g_file_set_contents(cache.c_str(), text.c_str(), text.size(), nullptr);
+    if (ready) {
+        gchar* previous = g_strdup(g_getenv("GDK_PIXBUF_MODULE_FILE"));
+        g_setenv("GDK_PIXBUF_MODULE_FILE", cache.c_str(), TRUE);
+        g_slist_free(gdk_pixbuf_get_formats());
+        if (previous)
+            g_setenv("GDK_PIXBUF_MODULE_FILE", previous, TRUE);
+        else
+            g_unsetenv("GDK_PIXBUF_MODULE_FILE");
+        g_free(previous);
+    }
     unlink(cache.c_str());
     rmdir(directory);
     g_free(escaped);
     g_free(directory);
+    return ready;
 }
 std::string saved_anisotropy(Launcher& app) {
     GKeyFile* profile = g_key_file_new();
@@ -1072,8 +1082,11 @@ int main(int argc, char** argv) {
     }
     // SDL video state is queried and released before any GTK display is
     // opened so the two libraries never share display-handling state.
+    if (!initialize_pixbuf(app.executable)) {
+        std::fputs("freelancer launcher: cannot initialize the bundled GTK loader cache\n", stderr);
+        return 2;
+    }
     const auto fullscreenModes = primaryFullscreenModes();
-    initialize_pixbuf(app.executable);
     if (!gtk_init_check(nullptr, nullptr)) {
         std::fputs("freelancer launcher: cannot open the display; use --no-launcher\n", stderr);
         return 2;
