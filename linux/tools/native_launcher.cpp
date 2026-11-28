@@ -635,20 +635,30 @@ std::string effect_list(const EffectSelection& selection) {
     }
     return effects;
 }
-void update_postprocessing_button(Launcher& app) {
-    const auto selection = selected_effects(app);
-    for (const auto& [label, id] : postprocessingPresets) {
-        if (selection == preset_effects(id)) {
-            const auto caption = std::string(label) + "…";
-            gtk_button_set_label(GTK_BUTTON(app.postprocessing), caption.c_str());
-            return;
-        }
+const std::pair<const char*, const char*>* matching_preset(const EffectSelection& selection) {
+    for (const auto& preset : postprocessingPresets) {
+        if (selection == preset_effects(preset.second))
+            return &preset;
     }
-    const auto count = std::count(selection.begin(), selection.end(), true);
-    const auto label = std::to_string(count) +
-        (count == 1 ? " effect enabled…" : " effects enabled…");
-    gtk_button_set_label(GTK_BUTTON(app.postprocessing), label.c_str());
+    return nullptr;
 }
+void update_postprocessing_button(Launcher& app) {
+    const auto* preset = matching_preset(selected_effects(app));
+    const auto caption = std::string(preset ? preset->first : "Custom") + "…";
+    gtk_button_set_label(GTK_BUTTON(app.postprocessing), caption.c_str());
+}
+struct PostprocessingControls {
+    GtkWidget* preset;
+    EffectControls checks{};
+    bool updating = false;
+
+    EffectSelection selection() const {
+        EffectSelection values{};
+        for (std::size_t i = 0; i < checks.size(); ++i)
+            values[i] = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checks[i]));
+        return values;
+    }
+};
 void select_postprocessing(GtkButton*, gpointer opaque) {
     auto& app = *static_cast<Launcher*>(opaque);
     auto* dialog = gtk_dialog_new_with_buttons("Postprocessing", GTK_WINDOW(app.window),
@@ -656,57 +666,64 @@ void select_postprocessing(GtkButton*, gpointer opaque) {
         "Cancel", GTK_RESPONSE_CANCEL, "Apply", GTK_RESPONSE_ACCEPT, nullptr);
     gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
     auto* content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
-    gtk_box_set_spacing(GTK_BOX(content), 8);
+    gtk_box_set_spacing(GTK_BOX(content), 6);
     gtk_container_set_border_width(GTK_CONTAINER(content), 12);
     add_project_link(content, "https://github.com/FLHDE/freelancer-hd-edition/releases/tag/0.7.1",
                      "Freelancer: HD Edition 0.7.1", "by the HD Edition team");
-    auto* description = gtk_label_new("Both HD presets include native CAS sharpening.");
-    gtk_widget_set_halign(description, GTK_ALIGN_START);
-    gtk_box_pack_start(GTK_BOX(content), description, FALSE, FALSE, 0);
-    auto* presets = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_pack_start(GTK_BOX(content), presets, FALSE, FALSE, 0);
-    auto* hdFrame = gtk_frame_new("HD Edition effects");
-    auto* nativeFrame = gtk_frame_new("Native sharpening");
-    auto* hdEffects = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    auto* nativeEffects = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_container_set_border_width(GTK_CONTAINER(hdEffects), 8);
-    gtk_container_set_border_width(GTK_CONTAINER(nativeEffects), 8);
-    gtk_container_add(GTK_CONTAINER(hdFrame), hdEffects);
-    gtk_container_add(GTK_CONTAINER(nativeFrame), nativeEffects);
-    gtk_box_pack_start(GTK_BOX(content), hdFrame, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(content), nativeFrame, FALSE, FALSE, 0);
 
+    PostprocessingControls controls{gtk_combo_box_text_new()};
+    auto* presetBox = GTK_COMBO_BOX_TEXT(controls.preset);
+    for (const auto& [label, id] : postprocessingPresets)
+        gtk_combo_box_text_append(presetBox, id, label);
+    gtk_combo_box_text_append(presetBox, "custom", "Custom");
     const auto selection = selected_effects(app);
-    EffectControls checks{};
-    for (std::size_t i = 0; i < checks.size(); ++i) {
+    const auto* preset = matching_preset(selection);
+    gtk_combo_box_set_active_id(GTK_COMBO_BOX(controls.preset), preset ? preset->second : "custom");
+    gtk_box_pack_start(GTK_BOX(content), controls.preset, FALSE, FALSE, 0);
+
+    auto* effects = gtk_grid_new();
+    gtk_grid_set_column_homogeneous(GTK_GRID(effects), TRUE);
+    gtk_grid_set_column_spacing(GTK_GRID(effects), 12);
+    gtk_box_pack_start(GTK_BOX(content), effects, FALSE, FALSE, 0);
+    int hdIndex = 0;
+    for (std::size_t i = 0; i < controls.checks.size(); ++i) {
         const auto& effect = postprocessingEffects[i];
         const bool native = std::strcmp(effect.id, "cas") == 0;
-        checks[i] = gtk_check_button_new_with_label(effect.label);
-        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(checks[i]), selection[i]);
+        auto* check = gtk_check_button_new_with_label(native ? "CAS sharpening (native)" : effect.label);
+        controls.checks[i] = check;
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(check), selection[i]);
         if (std::strcmp(effect.id, "MagicBloom") == 0)
-            gtk_widget_set_tooltip_text(checks[i], "Bloom can brighten interface text.");
-        if (native)
-            gtk_widget_set_tooltip_text(checks[i], "Included in both HD presets. Also available on its own.");
-        gtk_box_pack_start(GTK_BOX(native ? nativeEffects : hdEffects), checks[i], FALSE, FALSE, 0);
+            gtk_widget_set_tooltip_text(check, "Bloom can brighten interface text.");
+        if (native) {
+            gtk_widget_set_tooltip_text(check, "Included in both HD Edition presets.");
+            gtk_box_pack_start(GTK_BOX(content), check, FALSE, FALSE, 0);
+        } else {
+            gtk_grid_attach(GTK_GRID(effects), check, hdIndex % 2, hdIndex / 2, 1, 1);
+            ++hdIndex;
+        }
+        g_signal_connect(check, "toggled", G_CALLBACK(+[](GtkToggleButton*, gpointer data) {
+            auto& controls = *static_cast<PostprocessingControls*>(data);
+            if (controls.updating) return;
+            const auto* preset = matching_preset(controls.selection());
+            controls.updating = true;
+            gtk_combo_box_set_active_id(GTK_COMBO_BOX(controls.preset), preset ? preset->second : "custom");
+            controls.updating = false;
+        }), &controls);
     }
-    for (const auto& [label, id] : postprocessingPresets) {
-        auto* button = gtk_button_new_with_label(label);
-        g_object_set_data(G_OBJECT(button), "preset", const_cast<char*>(id));
-        g_signal_connect(button, "clicked", G_CALLBACK(+[](GtkButton* selected, gpointer data) {
-            const auto* preset = static_cast<const char*>(g_object_get_data(G_OBJECT(selected), "preset"));
-            const auto values = preset_effects(preset);
-            const auto& controls = *static_cast<const EffectControls*>(data);
-            for (std::size_t i = 0; i < controls.size(); ++i)
-                gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(controls[i]), values[i]);
-        }), &checks);
-        gtk_box_pack_start(GTK_BOX(presets), button, FALSE, FALSE, 0);
-    }
+    g_signal_connect(controls.preset, "changed", G_CALLBACK(+[](GtkComboBox* combo, gpointer data) {
+        auto& controls = *static_cast<PostprocessingControls*>(data);
+        const char* id = gtk_combo_box_get_active_id(combo);
+        if (controls.updating || !id || std::strcmp(id, "custom") == 0) return;
+        const auto values = preset_effects(id);
+        controls.updating = true;
+        for (std::size_t i = 0; i < controls.checks.size(); ++i)
+            gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(controls.checks[i]), values[i]);
+        controls.updating = false;
+    }), &controls);
+
     gtk_widget_show_all(dialog);
     if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-        EffectSelection selected{};
-        for (std::size_t i = 0; i < checks.size(); ++i)
-            selected[i] = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checks[i]));
-        app.set("postprocessing_effects", effect_list(selected));
+        app.set("postprocessing_effects", effect_list(controls.selection()));
         update_postprocessing_button(app);
     }
     gtk_widget_destroy(dialog);
