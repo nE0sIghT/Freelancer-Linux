@@ -7,6 +7,9 @@
 #include "Cargo.h"
 #include "FactionProps.h"
 #include "RandomMissionGen.h"
+#include "RandomEncounters.h"
+#include "RefHandle.h"
+#include "Encounters.h"
 #include "common_ini.h"
 #include "common_cequip.h"
 #include "common_misc.h"
@@ -20,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <vector>
 #include <string>
 #include <unistd.h>
@@ -29,6 +33,69 @@ extern char GDllPath[260];
 static int Checks, Failures;
 #define CHECK(expr) do { ++Checks; if (!(expr)) { \
     std::fprintf(stderr,"line %d: %s\n",__LINE__,#expr); ++Failures; } } while (0)
+
+static void check_saved_encounter_formations(const fl_port::ModuleHandle& content)
+{
+    using CreateParams = bool (*)(const char*, FRandEncParams**);
+    using CreatePopulator = bool (*)(const char*, FRandEncPopulator**);
+    auto createParams = reinterpret_cast<CreateParams>(
+        fl_port::get_module_symbol(content, "_Z19CreateRandEncParamsPKcPP14FRandEncParams"));
+    auto createPopulator = reinterpret_cast<CreatePopulator>(
+        fl_port::get_module_symbol(content, "_Z22CreateRandEncPopulatorPKcPP17FRandEncPopulator"));
+    auto* formations = static_cast<std::map<unsigned int, FFormation>*>(
+        fl_port::get_module_symbol(content, "GFormations"));
+    auto* classes = static_cast<std::map<unsigned int, std::vector<unsigned int>>*>(
+        fl_port::get_module_symbol(content, "GRmShipClasses"));
+    CHECK(createParams && createPopulator && formations && classes);
+    if (!createParams || !createPopulator || !formations || !classes)
+        return;
+
+    const auto formationId = CreateID("native_probe_formation");
+    const auto classId = CreateID("native_probe_class");
+    const auto [formation, insertedFormation] = formations->try_emplace(formationId);
+    const auto [shipClass, insertedClass] = classes->try_emplace(classId, std::vector<unsigned int>{42});
+    CHECK(insertedFormation && insertedClass);
+    constexpr char definition[] = "[MsnRandEnc]\n"
+                                  "formation = native_probe_formation, 1.5, 2, 4, native_probe_class, 0.75\n";
+    for (bool lane : {true, false}) {
+        const char* paramsName = lane ? "TLParams" : "SPParams";
+        TRefHandle<FRandEncParams> original, restored;
+        TRefHandle<FRandEncPopulator> populator;
+        if (!createParams(paramsName, &original.Pointer) || !createParams(paramsName, &restored.Pointer) ||
+            !createPopulator(lane ? "TLPzr" : "SPPzr", &populator.Pointer)) {
+            CHECK(false);
+            continue;
+        }
+        auto parse = [&](const char* data, std::size_t size, FRandEncParams* params) {
+            INI_Reader reader;
+            if (!reader.open_memory(data, size) || !reader.read_header()) {
+                CHECK(false);
+                return;
+            }
+            populator->Parse(&reader, params);
+            CHECK(params->Formations.size() == 1);
+            if (params->Formations.empty()) return;
+            const auto& row = params->Formations.front();
+            CHECK(row.Nickname.Id == formationId && row.Formation == &formation->second);
+            CHECK(row.Weight == 1.5f && row.MinCount == 2 && row.MaxCount == 4);
+            CHECK(row.ShipChoices.size() == 1 && row.ShipChoices.front().ShipClasses == shipClass->second &&
+                  row.ShipChoices.front().Weight == 0.75f);
+        };
+        parse(definition, sizeof(definition) - 1, original);
+        std::unique_ptr<FILE, decltype(&std::fclose)> file(std::tmpfile(), std::fclose);
+        CHECK(file);
+        if (!file) continue;
+        std::fputs("[RandomEncounter]\n", file.get());
+        original->Dump(file.get());
+        std::rewind(file.get());
+        char saved[4096];
+        const auto size = std::fread(saved, 1, sizeof(saved), file.get());
+        CHECK(size > 0 && size < sizeof(saved) && std::feof(file.get()));
+        parse(saved, size, restored);
+    }
+    if (insertedFormation) formations->erase(formation);
+    if (insertedClass) classes->erase(shipClass);
+}
 
 static void check_external_equipment_connector()
 {
@@ -371,6 +438,7 @@ int main(int argc, char** argv)
     auto content = fl_port::load_module(directory/"libContent.so");
     CHECK(content);
     if (content) {
+        check_saved_encounter_formations(*content);
         using Create = IDLL* (__cdecl*)(unsigned int, const char*, const void*);
         using Destroy = void (__cdecl*)(IDLL*);
         auto create = reinterpret_cast<Create>(fl_port::get_module_symbol(*content,"CreateInstance"));

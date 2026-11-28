@@ -34,12 +34,13 @@
 #include "msvcrt_compat.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
-#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string.h>
+#include <utility>
 
 // =======================================================================================
 // TU62 -- killable solars and vignette critical loot
@@ -363,31 +364,21 @@ FRmCriticalLoot* __cdecl PickCriticalLoot(unsigned int Faction, unsigned int Typ
 
 namespace
 {
-    // The "formation" lines of both dumps (06f81da4-06f81e3f, 06f80fda-06f8107b): Header with
-    // (nickname, +0x08, min, max), then ", %u, %f" (ship class id FUN_06f580d0, weight) per
-    // ship choice, then "\n". bNameAsNumber: the TL format prints get_string()'s pointer with
-    // %u.
-    void DumpRandEncFormations(FILE* File, FRandEncParams* Params, char const* Header,
-                               bool bNameAsNumber)
+    void DumpRandEncFormations(FILE* File, FRandEncParams const& Params, bool bLane)
     {
-        for (std::list<FRandEncFormation>::iterator It = Params->Formations.begin();
-             It != Params->Formations.end(); ++It)
+        for (FRandEncFormation const& Formation : Params.Formations)
         {
-            char const* const Name = It->Nickname.get_string();
-            if (bNameAsNumber)
-                std::fprintf(File, Header,
-                             static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(Name)),
-                             static_cast<double>(It->Field_0x08), It->MinCount, It->MaxCount);
+            if (bLane)
+                std::fprintf(File, "saved_formation = %u", Formation.Nickname.Id);
             else
-                std::fprintf(File, Header, Name, static_cast<double>(It->Field_0x08),
-                             It->MinCount, It->MaxCount);
-            for (std::list<FRandEncShipChoice>::iterator Choice = It->ShipChoices.begin();
-                 Choice != It->ShipChoices.end(); ++Choice)
+                std::fprintf(File, "formation = %s", Formation.Nickname.get_string());
+            std::fprintf(File, ", %f, %d, %d", static_cast<double>(Formation.Field_0x08),
+                         Formation.MinCount, Formation.MaxCount);
+            for (FRandEncShipChoice const& Choice : Formation.ShipChoices)
             {
-                ID_String ClassId;
-                ClassId.clear();
-                FindShipClassByMembers(&ClassId.Id, Choice->ShipClasses);
-                std::fprintf(File, ", %u, %f", ClassId.Id, static_cast<double>(Choice->Weight));
+                unsigned int ClassId = 0;
+                FindShipClassByMembers(&ClassId, Choice.ShipClasses);
+                std::fprintf(File, ", %u, %f", ClassId, static_cast<double>(Choice.Weight));
             }
             std::fprintf(File, "\n");
         }
@@ -518,46 +509,72 @@ namespace
         }
     }
 
-    // The formation values shared by both parses (SP "formation" 06f81365-06f8163e, TL
-    // "formation" / "saved_formation" 06f82ece-06f8323a); the caller has set the nickname id
-    // and the formation (FUN_06efd1a0). Value 1 float, values 2 / 3 the ship count range, then
-    // from value 4 pairs of (ship class name, weight) while is_value_empty is false: a known,
-    // non-empty ship class (FUN_06f58080 on CreateID of the name) adds a choice {its members,
-    // weight}. SP copies the name through a 0x40 string first (FUN_06ea9f40); TL skips a pair
-    // whose weight value is empty. The copy pushed into +0x44 (FUN_06f79c40 / FUN_06f83fb0 +
-    // FUN_06f7d6d0) gets +0x24 = value 1; the local's inner list is then erased.
-    void ParseRandEncFormationValues(INI_Reader* Reader, FRandEncParams* Params,
-                                     FRandEncFormation* Formation, bool bLaneRules)
+    enum class FormationRow { Lane, SavedLane, Space };
+
+    unsigned int ReadFormationNickname(INI_Reader* Reader, FormationRow Row)
     {
-        Formation->Field_0x08 = Reader->get_value_float(1);
-        Formation->MinCount = Reader->get_value_int(2);
-        Formation->MaxCount = Reader->get_value_int(3);
+        if (Row == FormationRow::SavedLane)
+            return static_cast<unsigned int>(Reader->get_value_int(0));
+
+        char const* const Name = Reader->get_value_string(0);
+        // Space-attack saves use the hexadecimal spelling from ID_String::get_string.
+        if (Row == FormationRow::Space && Reader->is_header("RandomEncounter") &&
+            Name[0] == '0' && Name[1] == 'x')
+        {
+            unsigned int Id = 0;
+            char const* const End = Name + std::strlen(Name);
+            auto const Result = std::from_chars(Name + 2, End, Id, 16);
+            if (Result.ec == std::errc{} && Result.ptr == End)
+                return Id;
+        }
+        return CreateID(Name);
+    }
+
+    // Both writers emit numeric ship class IDs. Named definition rows use ship class names.
+    void ParseRandEncFormationValues(INI_Reader* Reader, FRandEncParams* Params,
+                                     FormationRow Row)
+    {
+        FRandEncFormation Formation;
+        Formation.Nickname.Id = ReadFormationNickname(Reader, Row);
+        Formation.Formation = FindFormation(&Formation.Nickname.Id);
+        Formation.Field_0x08 = Reader->get_value_float(1);
+        Formation.MinCount = Reader->get_value_int(2);
+        Formation.MaxCount = Reader->get_value_int(3);
+        Formation.Weight = Formation.Field_0x08;
         for (unsigned int Index = 4; !Reader->is_value_empty(Index); Index += 2)
         {
-            unsigned int ClassId = 0;
-            if (bLaneRules)
+            if (Row != FormationRow::Space && Reader->is_value_empty(Index + 1))
+                continue;
+            std::vector<unsigned int> const* Members = nullptr;
+            if (Row == FormationRow::SavedLane)
             {
-                ClassId = CreateID(Reader->get_value_string(Index));
+                unsigned int const ClassId = static_cast<unsigned int>(Reader->get_value_int(Index));
+                Members = FindShipClass(&ClassId);
             }
-            else
+            else if (Row == FormationRow::Space)
             {
                 TString<0x40> ClassName;
                 ClassName = Reader->get_value_string(Index);
-                ClassId = CreateID(ClassName.Data);
+                unsigned int ClassId = CreateID(ClassName.Data);
+                Members = FindShipClass(&ClassId);
+                if (Members == nullptr && Reader->is_header("RandomEncounter"))
+                {
+                    char const* const End = ClassName.Data + ClassName.Length;
+                    auto const Result = std::from_chars(ClassName.Data, End, ClassId);
+                    if (Result.ec == std::errc{} && Result.ptr == End)
+                        Members = FindShipClass(&ClassId);
+                }
             }
-            std::vector<unsigned int>* const Members = FindShipClass(&ClassId);
+            else
+            {
+                unsigned int const ClassId = CreateID(Reader->get_value_string(Index));
+                Members = FindShipClass(&ClassId);
+            }
             if (Members == nullptr || Members->empty())
                 continue;
-            if (bLaneRules && Reader->is_value_empty(Index + 1))
-                continue;
-            FRandEncShipChoice Choice;
-            Choice.Weight = Reader->get_value_float(Index + 1);
-            Choice.ShipClasses = *Members;
-            Formation->ShipChoices.push_back(Choice);
+            Formation.ShipChoices.push_back({*Members, static_cast<float>(Reader->get_value_float(Index + 1))});
         }
-        FRandEncFormation Copy(*Formation);
-        Copy.Weight = Formation->Field_0x08;
-        Params->Formations.push_back(Copy);
+        Params->Formations.push_back(std::move(Formation));
     }
 
     // The "num_forms" line of both dumps (06f81e47-06f81e68, 06f81083-06f810a4): only with a
@@ -858,8 +875,7 @@ void FRandEncTLParams::Dump(FILE* File)
     std::fprintf(File, "encounter_type = %s\n", "TL_Attack");
     std::fprintf(File, "tl_attack_chance = %d\n", TlAttackChance);
     std::fprintf(File, "tl_attack_chance_read_in = %d\n", TlAttackChanceReadIn);
-    if (!Formations.empty())
-        DumpRandEncFormations(File, this, "saved_formation = %u, %f, %d, %d", true);
+    DumpRandEncFormations(File, *this, true);
     DumpRandEncNumForms(File, this);
     if (TargetTradelane != 0)
         std::fprintf(File, "target_tradelane = %u\n", TargetTradelane);
@@ -894,8 +910,7 @@ void FRandEncSPParams::Dump(FILE* File)
                      static_cast<double>(CumulativeTime));
     if (TargetShipName.Length != 0)
         std::fprintf(File, "target_ship_name = %s\n", TargetShipName.Data);
-    if (!Formations.empty())
-        DumpRandEncFormations(File, this, "formation = %s, %f, %d, %d", false);
+    DumpRandEncFormations(File, *this, false);
     DumpRandEncNumForms(File, this);
     for (std::list<FRandEncPosition>::iterator It = Positions.begin(); It != Positions.end(); ++It)
         std::fprintf(File, "formation_position = %f, %f, %f\n",
@@ -1196,24 +1211,9 @@ void FRandEncTLPopulator::Parse(INI_Reader* Reader, FRandEncParams* Params)
             }
             else if (Reader->is_value("formation") || Reader->is_value("saved_formation"))
             {
-                // 06f82ece-06f830e5: "formation" names both by value 0; "saved_formation" gives
-                // the ids as numbers (value 0 for both).
-                FRandEncFormation Formation;
-                Formation.Nickname.clear();
-                if (Reader->is_value("formation"))
-                {
-                    Formation.Nickname.Id = CreateID(Reader->get_value_string(0));
-                    unsigned int const FormationId = CreateID(Reader->get_value_string(0));
-                    Formation.Formation = FindFormation(&FormationId);
-                }
-                else
-                {
-                    Formation.Nickname.Id = static_cast<unsigned int>(Reader->get_value_int(0));
-                    unsigned int const FormationId =
-                        static_cast<unsigned int>(Reader->get_value_int(0));
-                    Formation.Formation = FindFormation(&FormationId);
-                }
-                ParseRandEncFormationValues(Reader, Lane, &Formation, true);
+                auto const Row = Reader->is_value("saved_formation") ? FormationRow::SavedLane :
+                                 FormationRow::Lane;
+                ParseRandEncFormationValues(Reader, Lane, Row);
             }
             else if (Reader->is_value("orientation"))
             {
@@ -1525,13 +1525,7 @@ void FRandEncSPPopulator::Parse(INI_Reader* Reader, FRandEncParams* Params)
             }
             else if (Reader->is_value("formation"))
             {
-                // 06f81365-06f813d6: value 0 is both the nickname and the formation.
-                FRandEncFormation Formation;
-                Formation.Nickname.clear();
-                Formation.Nickname.Id = CreateID(Reader->get_value_string(0));
-                unsigned int const FormationId = CreateID(Reader->get_value_string(0));
-                Formation.Formation = FindFormation(&FormationId);
-                ParseRandEncFormationValues(Reader, Space, &Formation, false);
+                ParseRandEncFormationValues(Reader, Space, FormationRow::Space);
             }
             else if (Reader->is_value("formation_position"))
             {
