@@ -22,7 +22,8 @@ list their grants and third-party credits individually in the manifest.
 | MSAA, AF, VSync, frame limit and screenshots | Native port implementations | RP8 selects supported color/depth sample counts and consumes the AF setting. DXVK handles presentation settings. The Linux renderer saves screenshots as PNG. |
 | Widescreen FOV, HUD positioning and display mode | HD Edition credits Jason Hood's JFLP, HudShift and Freelancer Advanced Widescreen HUD | The port implements aspect-aware camera and HUD behavior in `hud_widescreen` and live display changes in the client. |
 | NPC shields, loot, storyline loadouts, patrols and sun death zones | [HD Edition changelog][changes] and [installer options][options] | Host loadouts, mission spawns, `LoadLootProps` and `ZONE::GetDamage` consume these records. The changes are documented in the [gameplay scope](hd_edition.md#gameplay-options-in-hd-edition) and excluded from the graphics download. |
-| Per-scene THN/cutscene and other JFLP fixes | JFLP documentation and HD Edition credits. Individual source revisions and redistribution terms are unverified. | The port plays THN scenes through its native client and Thorn. Individual scene fixes require a verified source or an observable per-scene specification. |
+| THN scenes and ALE effects | [HD Edition changelog][changes] and the [Gas Miner menu scene][gasminer] in 0.7.1 | Thorn plays scripts from the installed DATA and Alchemy loads effect data. The graphics pack selects all 37 ALE files in the pinned DATA tree. The 126 THN scripts are outside that pack. |
+| JFLP scene and other runtime fixes | JFLP documentation and HD Edition credits. Individual source revisions and redistribution terms are unverified. | The native client and Thorn play the scenes. Individual JFLP fixes require a verified source or an observable per-scene specification. |
 
 HD Edition 0.7.1 contains `EXE/jflp.dll` (Git blob
 `77ab0614c01d3516d07a089f0f127f412a303b4b`). There is no verified source
@@ -78,6 +79,7 @@ are pinned independently. See also the
 [preset]: https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/EXE/ReShadePreset.ini
 [changes]: https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/CHANGELOG.md
 [options]: https://github.com/FLHDE/freelancer-hd-edition-installer/blob/4ebc926e4dad6ffa8143c11e1251ba89644d5ff8/mod_options.iss
+[gasminer]: https://github.com/FLHDE/freelancer-hd-edition/blob/45145d95bf1c675772373e510e1d535eedfdee37/DATA/SCRIPTS/INTRO/gasminer3.thn
 [jflp]: http://adoxa.altervista.org/freelancer/
 [flpp]: https://github.com/TheStarport/flplusplus/tree/e7a859301978e40fb915ac1d08384d437868e177
 [fsl]: https://github.com/BC46/FLSharp
