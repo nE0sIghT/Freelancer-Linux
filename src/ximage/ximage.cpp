@@ -905,13 +905,13 @@ namespace
         unsigned char Pad2_;
         std::uint32_t FormatId_;          // +0x30
         FBigImageDrawTile DrawTile_;      // +0x34
-        unsigned long AbilitySquareOnly_; // +0x38
-        unsigned long AbilityMaxWidth_;   // +0x3C
-        unsigned long AbilityMaxHeight_;  // +0x40
+        std::uint32_t AbilitySquareOnly_; // +0x38
+        std::uint32_t AbilityMaxWidth_;   // +0x3C
+        std::uint32_t AbilityMaxHeight_;  // +0x40
         unsigned long RefCount_;          // +0x44
     };
 
-    static_assert(sizeof(FBigImage) == (sizeof(void*) == 4 ? 0x48 : 0x88));
+    static_assert(sizeof(FBigImage) == (sizeof(void*) == 4 ? 0x48 : 0x80));
 
     // 0xC-byte factory (operator_new(0xc) @06f8232c): vptr 06f83070, RefCount, Name.
     class FBigImageFactory : public IComponentFactory

@@ -221,7 +221,7 @@ namespace
         {
             // 0x00424e2e. Local.width/height/color_bpp stay unset: every rung below writes them.
             Local.fullscreen = bFullscreen;
-            unsigned long VideoMemory = 0;
+            std::uint32_t VideoMemory = 0;
             DALib::Pipeline->QueryDeviceAbility(3, &VideoMemory);
             Width = 0x320;
             Height = 0x258;
@@ -238,7 +238,7 @@ namespace
 #endif
             )
             {
-                unsigned long Ability4 = 0;
+                std::uint32_t Ability4 = 0;
                 DALib::Pipeline->QueryDeviceAbility(4, &Ability4);
                 Format = 0x20;
                 if (Ability4 != 0)
@@ -514,7 +514,7 @@ namespace
         if (GetSkipMachineWarnings())
             goto Done;
         {
-            unsigned long Level = 0;
+            std::uint32_t Level = 0;
             DALib::Pipeline->QueryDeviceAbility(0xf, &Level);
             if (Level != 0)
             {

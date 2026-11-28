@@ -1010,7 +1010,7 @@ namespace
                              void* D)
     {
         (void)D;
-        unsigned long Ability = 0;
+        std::uint32_t Ability = 0;
         PipelineQueryDeviceAbility(Appearance->Pipeline_, 9, &Ability);
         if (Ability == 0)
             return (GENRESULT)-1;

@@ -149,11 +149,14 @@ int main(int argc, char** argv)
     require(fl_port::initialize_client_audio(error), "synthetic audio device");
     require(DALib::Startup(window, "DACOM.INI"), "actual DALib startup");
     require(DALib::Pipeline->Startup(nullptr) == GR_OK, "actual RP8 startup");
-    unsigned long memory = 1, tnl = 0;
-    require(DALib::Pipeline->QueryDeviceAbility(3, &memory) == GR_OK && memory == 0,
-        "native video memory is unknown before first device creation");
-    require(DALib::Pipeline->QueryDeviceAbility(4, &tnl) == GR_OK && tnl,
-        "actual hardware transform capability");
+    constexpr std::uint32_t guard = 0x12345678;
+    std::uint32_t ability[]{1, guard};
+    require(DALib::Pipeline->QueryDeviceAbility(3, ability) == GR_OK &&
+                ability[0] == 0 && ability[1] == guard,
+        "native video memory is unknown before device creation and occupies one word");
+    require(DALib::Pipeline->QueryDeviceAbility(4, ability) == GR_OK &&
+                ability[0] != 0 && ability[1] == guard,
+        "hardware transform capability occupies one word");
     const auto* textureDetail = FindPerfOption("high_detail_textures");
     unsigned long textureLimit = 0;
     textureDetail->Apply(0.f);

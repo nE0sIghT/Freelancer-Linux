@@ -3259,7 +3259,7 @@ GENRESULT DACOM_API FDirectX9::GetDeviceInfo(void* Out520)
 }
 
 // RP8: FDirectX8::QueryDeviceAbility
-GENRESULT DACOM_API FDirectX9::QueryDeviceAbility(unsigned int Index, unsigned long* Out)
+GENRESULT DACOM_API FDirectX9::QueryDeviceAbility(unsigned int Index, std::uint32_t* Out)
 {
     // FUN_06d083d2: startup check (line 0x6fc); Index > 0x14 (JA) or Out == 0 -> -2.
     const GENRESULT Ready =
@@ -4564,7 +4564,7 @@ GENRESULT DACOM_API FDirectX9::CreateTexture(int Width, int Height, unsigned int
     unsigned int WinningFormat = PfIndex(0);
     // 06d0d6e7: query_device_ability(5 = TEXTURE_SQUARE_ONLY) through the vtable (+0x20); the
     // result is not checked. Square-only and W != H -> both become the larger (signed JLE).
-    unsigned long bSquareOnly = 0;
+    std::uint32_t bSquareOnly = 0;
     QueryDeviceAbility(5, &bSquareOnly);
     if (Width != Height && bSquareOnly != 0)
     {

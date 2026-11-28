@@ -383,7 +383,7 @@ public:
     GENRESULT DACOM_API SetPipelineState(int Id, int Value) override;
     GENRESULT DACOM_API GetPipelineState(int Id, int* Out) override;
     GENRESULT DACOM_API GetDeviceInfo(void* Out520) override;
-    GENRESULT DACOM_API QueryDeviceAbility(unsigned int Index, unsigned long* Out) override;
+    GENRESULT DACOM_API QueryDeviceAbility(unsigned int Index, std::uint32_t* Out) override;
     GENRESULT DACOM_API GetDisplayModeCount(unsigned int* Out) override;
     GENRESULT DACOM_API GetDisplayModeEnum(unsigned int Index, void* Out) override;
     GENRESULT DACOM_API SelectMode(int* Mode, unsigned int* OutIndex) override;

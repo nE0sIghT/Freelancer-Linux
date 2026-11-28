@@ -85,10 +85,10 @@ static const int kBatchedSlot18 = 18; // +0x48
 // The pipeline is IRenderPipeline (rp8.dll), so these are ordinary virtual calls now --
 // the kPipeline* slot numbers above are kept only as the documented offset map, and the
 // arity of each one is whatever src/include/render/IRenderPipeline.h declares.
-inline GENRESULT PipelineQueryDeviceAbility(IRenderPipeline* Pipeline, unsigned long Index,
-                                            unsigned long* Out)
+inline GENRESULT PipelineQueryDeviceAbility(IRenderPipeline* Pipeline, unsigned int Index,
+                                            std::uint32_t* Out)
 {
-    return Pipeline->QueryDeviceAbility(static_cast<unsigned int>(Index), Out);
+    return Pipeline->QueryDeviceAbility(Index, Out);
 }
 
 inline GENRESULT PipelineSetModelview(IRenderPipeline* Pipeline, const float* Matrix12)

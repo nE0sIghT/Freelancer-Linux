@@ -198,7 +198,7 @@ namespace
     {
         // v > 0 and a pipeline: ask device ability 8; a non-zero answer keeps the raw value
         // in slot 0, every other path stores 0 (005b473a). The HRESULT is not examined.
-        unsigned long Ability = 0;
+        std::uint32_t Ability = 0;
         IRenderPipeline* Pipe = DALib::Pipeline;
         if (Value > 0.f && Pipe != nullptr)
         {
@@ -215,7 +215,7 @@ namespace
     void ApplyHighDetailTextures(float Value)  // LAB_005b4870 - DAT_0067ed14
     {
         // 005b4871..005b488b: DALib::Pipeline is dereferenced without a null check.
-        unsigned long VidMem = 0;
+        std::uint32_t VidMem = 0;
         IRenderPipeline* Pipe = DALib::Pipeline;
         bool bLowVidMem = Pipe->QueryDeviceAbility(3, &VidMem) >= 0
             && (VidMem & 0xfff00000u) < 0x01100000u;
@@ -420,8 +420,8 @@ namespace
     float ProbeMachineGraphicsLevel()
     {
         float GfxScore = 1.f;           // set before first query, as retail MOV 0x3f800000
-        unsigned long AbilityHwTnL = 0; // out of QueryDeviceAbility(4)
-        unsigned long AbilityVidMem = 0;
+        std::uint32_t AbilityHwTnL = 0; // out of QueryDeviceAbility(4)
+        std::uint32_t AbilityVidMem = 0;
 
         IRenderPipeline* Pipe = DALib::Pipeline;
         if (Pipe != nullptr)

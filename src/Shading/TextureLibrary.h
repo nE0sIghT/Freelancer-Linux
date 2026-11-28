@@ -142,9 +142,9 @@ public:
     FTextureLibraryController Controller; // retail non-delegating unknown @ +0x98
     IRenderPipeline* Pipeline;
     bool bCapabilitiesCached; // retail +0x2c
-    unsigned long bSquareTexturesOnly; // QueryDeviceAbility(5), retail +0x30
-    unsigned long MaxTextureWidth; // QueryDeviceAbility(6), retail +0x34
-    unsigned long MaxTextureHeight; // QueryDeviceAbility(7), retail +0x38
+    std::uint32_t bSquareTexturesOnly; // QueryDeviceAbility(5), retail +0x30
+    std::uint32_t MaxTextureWidth; // QueryDeviceAbility(6), retail +0x34
+    std::uint32_t MaxTextureHeight; // QueryDeviceAbility(7), retail +0x38
     std::map<int, FTextureGroup> GroupRecords; // retail signed-key tree +0x3c
     std::map<unsigned long, FTextureEntry*> CanonicalRecords; // retail name tree +0x54
     std::map<int, FTexturePlayback> PlaybackRecords;

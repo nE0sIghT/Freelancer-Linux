@@ -64,7 +64,7 @@ struct IRenderPipeline : IDAComponent
     // slot 7 FUN_06d082d1. Out holds the provider's native adapter descriptor.
     virtual GENRESULT DACOM_API GetDeviceInfo(void* OutAdapter) = 0;
     // slot 8 FUN_06d083d2
-    virtual GENRESULT DACOM_API QueryDeviceAbility(unsigned int Index, unsigned long* Out) = 0;
+    virtual GENRESULT DACOM_API QueryDeviceAbility(unsigned int Index, std::uint32_t* Out) = 0;
     // slot 9 FUN_06d08461
     virtual GENRESULT DACOM_API GetDisplayModeCount(unsigned int* Out) = 0;
     // slot 10 FUN_06d084f2
