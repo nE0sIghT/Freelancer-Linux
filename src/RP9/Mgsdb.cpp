@@ -480,8 +480,8 @@ unsigned long FMgsdbDatabase::ReadGuidWord()
     const int C = ReadHexDigit();
     if (C == -1)
         return 0xFFFFFFFF;
-    const unsigned long D = (unsigned long)ReadHexDigit();
-    if (D == 0xFFFFFFFF)
+    const int D = ReadHexDigit();
+    if (D == -1)
         return 0xFFFFFFFF;
     return ((unsigned long)A << 12) | ((unsigned long)B << 8) |
            ((unsigned long)C << 4) | D;
