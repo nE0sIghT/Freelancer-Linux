@@ -18,8 +18,9 @@ You need your own copy of Freelancer for the game data.
 - **Widescreen and ultrawide support:** aspect-aware camera/HUD adjustments
   and resolution changes without restarting the game.
 - **Optional HD components.** Download the HD Edition 0.7.1 graphics pack from
-  the launcher. HQ music, HD movies, draw-distance data and English text
-  corrections are separate choices. Disabled components stay cached for reuse
+  the launcher. HQ music, HD movies, the Gas Miner menu scene fix,
+  draw-distance data and English text corrections are separate choices.
+  Disabled components stay cached for reuse
   and can be deleted from the launcher. Game assets live outside the AppImage.
 - **Native postprocessing.** Apply the adapted HD Edition shader preset with
   vkBasalt and adjust individual effects, including bloom and CAS sharpening.
@@ -27,7 +28,8 @@ You need your own copy of Freelancer for the game data.
   controls for draw distance and level of detail.
 - **Optional FLSharp improvements.** Enable waypoint labels, reputation
   requirements, clipboard shortcuts, group and trade-request cursor colors,
-  improved audio previews, and multi-barrel muzzle flashes and firing sounds.
+  improved audio previews, player ship lights, mounted weapon animations,
+  and multi-barrel muzzle flashes and firing sounds.
   [All FLSharp options](docs/hd_edition.md#flsharp).
 - **English and Russian data:** resource text is loaded as data; the optional
   HD main intro retains the original Russian audio for Russian installations.
