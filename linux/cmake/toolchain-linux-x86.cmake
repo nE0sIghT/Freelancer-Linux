@@ -27,6 +27,8 @@ set(FL_LINUX_PORT_WARNING_FLAGS "-Wall -Wextra -Wconversion -Wno-unused-paramete
 
 # Resolve target dev packages rather than accidentally linking host x86_64 libs.
 set(FL_PKG_CONFIG_LIBDIR "" CACHE STRING "Override pkg-config search dirs for the i686 target")
+# Compiler and dependency probes re-enter this file in their own CMake projects.
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES FL_PKG_CONFIG_LIBDIR)
 if(FL_PKG_CONFIG_LIBDIR)
   set(ENV{PKG_CONFIG_LIBDIR} "${FL_PKG_CONFIG_LIBDIR}")
 elseif(EXISTS "/usr/lib/i386-linux-gnu/pkgconfig")

@@ -29,6 +29,8 @@ set(FL_LINUX_PORT_WARNING_FLAGS "-Wall -Wextra -Wconversion -Wno-unused-paramete
 # Resolve native x86_64 dev packages rather than the i686 multilib ones an
 # ambient PKG_CONFIG_LIBDIR (e.g. the i686 port environment) may point at.
 set(FL_PKG_CONFIG_LIBDIR "" CACHE STRING "Override pkg-config search dirs for the x86_64 target")
+# Compiler and dependency probes re-enter this file in their own CMake projects.
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES FL_PKG_CONFIG_LIBDIR)
 if(FL_PKG_CONFIG_LIBDIR)
   set(ENV{PKG_CONFIG_LIBDIR} "${FL_PKG_CONFIG_LIBDIR}")
 else()

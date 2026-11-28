@@ -54,6 +54,7 @@ bash "$src/linux/appimage/build-vkbasalt.sh" "$arch" "$work/vkbasalt" \
 
 cd "$src"
 cmake --preset "$preset" -B "$work/client" -DBUILD_TESTING=OFF \
+    -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 \
     -DFL_FFMPEG_ROOT="$work/ffmpeg/install" \
     -DFL_DXVK_D3D8_LIBRARY="$work/dxvk/install/lib/libdxvk_d3d8.so" \
     -DFL_PKG_CONFIG_LIBDIR="$work/sdl/install/lib/pkgconfig:/usr/lib/$triplet/pkgconfig:/usr/share/pkgconfig"
