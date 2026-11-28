@@ -89,6 +89,11 @@ only root native `.flres` resources, preserving other languages and non-text
 entries. Movies retain localized intro audio through native remuxing and keep
 the New Disc publisher bumper.
 
+Uncheck a component to restore the original files and keep the disabled
+component on disk. Checking it again uses the saved files if the game data
+and pack version still match. **Delete cached files** removes the disabled
+copy and frees its disk space.
+
 Installation, cancellation/error recovery and restoration use the same backend.
 Assets are downloaded on request rather than bundled with the client. Per-pack source pins
 and attribution/license text are kept in `hd_packs.json` and installed receipts.

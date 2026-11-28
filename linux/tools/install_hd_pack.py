@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install optional DATA packs with receipts and restoration of original files."""
+"""Install, disable, and remove optional HD packs without downloading them twice."""
 import argparse
 from contextlib import contextmanager
 import fcntl
@@ -61,51 +61,206 @@ def installation(game):
 
 
 def restore(game, receipt):
-    plan = json.loads((receipt / 'receipt.json').read_text())
+    plan = read_receipt(receipt)
     # Check the entire plan first; never overwrite edits made after installation.
     for entry in plan['files']:
         target = game / entry['target']
-        if target.exists() and digest(target) not in (entry['installed'], entry['original']):
+        current = digest(target) if target.exists() else None
+        if current is not None and current not in (entry['installed'], entry['original']):
             raise RuntimeError(f'File changed since HD installation: {target}')
+        if (entry['original'] is not None and current != entry['original']
+                and digest(receipt / entry['backup']) != entry['original']):
+            raise RuntimeError(f'Original backup does not match its receipt: {target}')
     for entry in reversed(plan['files']):
         target = game / entry['target']
         target.with_name(target.name + '.fl-hd-new').unlink(missing_ok=True)
+        temporary = target.with_name(target.name + '.fl-restore')
+        temporary.unlink(missing_ok=True)
         if entry['original'] is None:
             target.unlink(missing_ok=True)
         elif not target.exists() or digest(target) != entry['original']:
             target.parent.mkdir(parents=True, exist_ok=True)
-            temporary = target.with_name(target.name + '.fl-restore')
             shutil.copy2(receipt / entry['backup'], temporary)
             temporary.replace(target)
-    shutil.rmtree(receipt)
+    retire(receipt)
+
+
+def retire(directory):
+    # A completed transition is visible atomically, even if cleanup is interrupted.
+    with tempfile.TemporaryDirectory(prefix='.fl-hd-retired-', dir=directory.parent) as retired:
+        directory.rename(Path(retired) / 'pack')
+
+
+def read_receipt(directory):
+    return json.loads((directory / 'receipt.json').read_text())
+
+
+def check_id(pack_id):
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', pack_id):
+        raise ValueError('Invalid pack ID')
+
+
+def recover(game, state):
+    for retired in sorted(state.glob('.fl-hd-retired-*')):
+        shutil.rmtree(retired)
+    for orphan in sorted(state.glob('.fl-hd-cache-*')):
+        shutil.rmtree(orphan)
+    for pending in sorted(state.glob('.pending-*')):
+        if (pending / 'receipt.json').is_file():
+            restore(game, pending)
+        else:
+            shutil.rmtree(pending)
+    for disabling in sorted(state.glob('.disabling-*')):
+        pack_id = disabling.name.removeprefix('.disabling-')
+        check_id(pack_id)
+        active = state / pack_id
+        if active.exists():
+            restore(game, active)
+        disabling.rename(state / ('.cached-' + pack_id))
+
+
+def disable_pack(game, pack_id):
+    check_id(pack_id)
+    with installation(game) as (game, state):
+        recover(game, state)
+        active = state / pack_id
+        cached = state / ('.cached-' + pack_id)
+        if cached.is_dir() and not active.exists():
+            return
+        if not active.is_dir():
+            raise RuntimeError(f'Pack is not enabled: {pack_id}')
+        plan = read_receipt(active)
+        # A cache left after a completed enable may be discarded once the live
+        # files are verified and a fresh disabled copy is ready.
+        with tempfile.TemporaryDirectory(prefix='.fl-hd-cache-', dir=state) as directory:
+            staged = Path(directory) / 'pack'
+            staged.mkdir()
+            for index, entry in enumerate(plan['files']):
+                target = game / entry['target']
+                payload = staged / str(index)
+                shutil.copy2(target, payload)
+                if digest(payload) != entry['installed']:
+                    raise RuntimeError(f'File changed since HD installation: {target}')
+            atomic_json(staged / 'receipt.json', plan)
+            if cached.exists():
+                retire(cached)
+            staged.rename(state / ('.disabling-' + pack_id))
+        recover(game, state)
+
+
+def delete_cached_pack(game, pack_id):
+    check_id(pack_id)
+    with installation(game) as (game, state):
+        recover(game, state)
+        if (state / pack_id).exists():
+            raise RuntimeError(f'Disable the pack before deleting it: {pack_id}')
+        cached = state / ('.cached-' + pack_id)
+        if cached.is_dir():
+            retire(cached)
 
 
 def remove_pack(game, pack_id):
+    """Legacy CLI operation that uninstalls an enabled pack."""
+    check_id(pack_id)
     with installation(game) as (game, state):
-        if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', pack_id):
-            raise ValueError('Invalid pack ID')
+        recover(game, state)
         receipt = state / pack_id
         if not receipt.is_dir():
             raise RuntimeError(f'Pack is not installed: {pack_id}')
         restore(game, receipt)
 
 
+def apply_staged(game, state, pack, staged):
+    pack_id = pack['id']
+    pending = state / ('.pending-' + pack_id)
+    pending.mkdir()
+    plan = {'id': pack_id, 'repository': pack['repository'], 'commit': pack['commit'],
+            'attribution': pack.get('attribution', ''), 'files': []}
+    try:
+        # Save all originals before the first replacement, then journal the plan.
+        for index, (payload, target, relative) in enumerate(staged):
+            backup = str(index)
+            original = digest(target) if target.exists() else None
+            if original is not None:
+                shutil.copy2(target, pending / backup)
+            plan['files'].append({'target': relative, 'backup': backup,
+                                  'original': original, 'installed': digest(payload)})
+        atomic_json(pending / 'receipt.json', plan)
+        for payload, target, relative in staged:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_name(target.name + '.fl-hd-new')
+            shutil.copy2(payload, temporary)
+            temporary.replace(target)
+        pending.rename(state / pack_id)
+    except BaseException:
+        if (pending / 'receipt.json').is_file():
+            restore(game, pending)
+        elif pending.exists():
+            shutil.rmtree(pending)
+        raise
+
+
+def pack_items(game, pack):
+    return [item for item in pack['files']
+            if not (item.get('preserve_new_disc_logo') and (game / 'languages/ru').is_dir())]
+
+
+def target_paths(game, pack, item):
+    format = item.get('format', 'file')
+    if format == 'frc':
+        relative = Path(item['target'])
+        if (relative.is_absolute() or '..' in relative.parts or
+            len(relative.parts) != 2 or relative.parts[0] != 'RESOURCES' or
+            relative.suffix != '.flres'):
+            raise ValueError('FRC output must be a native RESOURCES/*.flres pack')
+    elif format == 'file':
+        relative = data_relative(item['target'])
+    else:
+        raise ValueError(f'Unknown pack file format: {format}')
+    yield game, variant_path(game, relative)
+    languages = game / 'languages'
+    if format == 'file' and pack.get('localized_assets', False) and languages.is_dir():
+        for root in languages.iterdir():
+            if (root / 'DATA').is_dir():
+                yield root, variant_path(root, relative)
+
+
+def enable_cached(game, state, pack, cached):
+    plan = read_receipt(cached)
+    for key in ('id', 'repository', 'commit'):
+        if plan[key] != pack[key]:
+            raise RuntimeError('Cached pack uses a different version. Delete it before downloading again.')
+    expected_targets = {target.relative_to(game).as_posix()
+                        for item in pack_items(game, pack)
+                        for _, target in target_paths(game, pack, item)}
+    if expected_targets != {entry['target'] for entry in plan['files']}:
+        raise RuntimeError('Game or language layout changed. Delete the cached pack to download it again.')
+    staged = []
+    for index, entry in enumerate(plan['files']):
+        target = game / entry['target']
+        original = digest(target) if target.exists() else None
+        if original != entry['original']:
+            raise RuntimeError(f'Original file changed while the pack was disabled: {target}')
+        payload = cached / str(index)
+        if digest(payload) != entry['installed']:
+            raise RuntimeError(f'Cached file does not match its receipt: {target}')
+        staged.append((payload, target, entry['target']))
+    apply_staged(game, state, pack, staged)
+    retire(cached)
+
+
 def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: None):
+    pack_id = pack['id']
+    check_id(pack_id)
     with installation(game) as (game, state):
-        pack_id = pack['id']
-        if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', pack_id):
-            raise ValueError('Invalid pack ID')
-        receipt = state / pack_id
-        if receipt.exists():
-            raise RuntimeError(f'Remove the existing pack before reinstalling: {pack_id}')
-        # Recover only our unfinished transactions, under the same installation lock.
-        for pending in sorted(state.glob('.pending-*')):
-            if (pending / 'receipt.json').is_file():
-                restore(game, pending)
-            else:
-                shutil.rmtree(pending)
-        items = [item for item in pack['files']
-                 if not (item.get('preserve_new_disc_logo') and (game / 'languages/ru').is_dir())]
+        recover(game, state)
+        if (state / pack_id).exists():
+            raise RuntimeError(f'Disable the existing pack before reinstalling: {pack_id}')
+        cached = state / ('.cached-' + pack_id)
+        if cached.is_dir():
+            enable_cached(game, state, pack, cached)
+            return
+        items = pack_items(game, pack)
         total = sum(item['size'] for item in items)
         done = 0
         with tempfile.TemporaryDirectory(prefix='.fl-hd-download-', dir=game) as directory:
@@ -114,16 +269,7 @@ def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: Non
             targets = set()
             for index, item in enumerate(items):
                 format = item.get('format', 'file')
-                if format not in ('file', 'frc'):
-                    raise ValueError(f'Unknown pack file format: {format}')
-                if format == 'frc':
-                    relative = Path(item['target'])
-                    if (relative.is_absolute() or '..' in relative.parts or
-                        len(relative.parts) != 2 or relative.parts[0] != 'RESOURCES' or
-                        relative.suffix != '.flres'):
-                        raise ValueError('FRC output must be a native RESOURCES/*.flres pack')
-                else:
-                    relative = data_relative(item['target'])
+                paths = list(target_paths(game, pack, item))
                 payload = work / str(index)
                 url = ('https://raw.githubusercontent.com/' + pack['repository'] + '/' +
                        pack['commit'] + '/' + quote(item['path'], safe='/'))
@@ -140,13 +286,7 @@ def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: Non
                         progress(done, total)
                 if remaining or blob.hexdigest() != item['blob']:
                     raise RuntimeError(f'Download does not match the pinned pack: {item["path"]}')
-                roots = [game]
-                if format != 'frc' and pack.get('localized_assets', False):
-                    languages = game / 'languages'
-                    if languages.is_dir():
-                        roots.extend(p for p in languages.iterdir() if (p / 'DATA').is_dir())
-                for root in roots:
-                    target = variant_path(root, relative)
+                for root, target in paths:
                     target_key = target.relative_to(game).as_posix()
                     if target_key.lower() in targets:
                         raise RuntimeError(f'Duplicate target in pack: {target_key}')
@@ -167,32 +307,7 @@ def install_pack(game, pack, *, opener=urlopen, progress=lambda done, total: Non
                         helper = Path(__file__).resolve().parent.parent / 'bin/remux-intro'
                         subprocess.run([helper, payload, target, selected], check=True)
                     staged.append((selected, target, target_key))
-            pending = state / ('.pending-' + pack_id)
-            pending.mkdir()
-            plan = {'id': pack_id, 'repository': pack['repository'], 'commit': pack['commit'],
-                    'attribution': pack.get('attribution', ''), 'files': []}
-            try:
-                # Save all originals before the first replacement, then journal the plan.
-                for index, (payload, target, relative) in enumerate(staged):
-                    backup = str(index)
-                    original = digest(target) if target.exists() else None
-                    if original is not None:
-                        shutil.copy2(target, pending / backup)
-                    plan['files'].append({'target': relative, 'backup': backup,
-                                          'original': original, 'installed': digest(payload)})
-                atomic_json(pending / 'receipt.json', plan)
-                for payload, target, relative in staged:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    temporary = target.with_name(target.name + '.fl-hd-new')
-                    shutil.copy2(payload, temporary)
-                    temporary.replace(target)
-                pending.rename(receipt)
-            except BaseException:
-                if (pending / 'receipt.json').is_file():
-                    restore(game, pending)
-                elif pending.exists():
-                    shutil.rmtree(pending)
-                raise
+            apply_staged(game, state, pack, staged)
         progress(total, total)
 
 
@@ -203,12 +318,22 @@ def main():
     operation = parser.add_mutually_exclusive_group(required=True)
     operation.add_argument('--install')
     operation.add_argument('--remove')
+    operation.add_argument('--disable')
+    operation.add_argument('--delete-cache')
+    operation.add_argument('--recover', action='store_true')
     args = parser.parse_args()
     def cancelled(signum, frame):
         raise SystemExit(130)
     signal.signal(signal.SIGTERM, cancelled)
     try:
-        if args.remove:
+        if args.recover:
+            with installation(args.game) as (game, state):
+                recover(game, state)
+        elif args.disable:
+            disable_pack(args.game, args.disable)
+        elif args.delete_cache:
+            delete_cached_pack(args.game, args.delete_cache)
+        elif args.remove:
             remove_pack(args.game, args.remove)
         else:
             catalog = json.loads(args.catalog.read_text())

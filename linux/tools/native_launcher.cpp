@@ -379,6 +379,26 @@ void add_project_link(GtkWidget* panel, const char* url, const char* name, const
     g_signal_connect_object(project, "activate-link", G_CALLBACK(open_project_link), status,
                             G_CONNECT_DEFAULT);
 }
+std::filesystem::path hd_game_path(const std::filesystem::path& data) {
+    auto path = data.lexically_normal();
+    if (!path.has_filename()) path = path.parent_path();
+    auto game = path.parent_path();
+    if (game.parent_path().filename() == "languages") game = game.parent_path().parent_path();
+    return game.empty() ? "." : game;
+}
+bool hd_recovery_needed(const std::filesystem::path& game) {
+    std::error_code error;
+    for (const auto& item : std::filesystem::directory_iterator(game / ".freelancer-hd", error)) {
+        const auto name = item.path().filename().string();
+        if (name.rfind(".pending-", 0) == 0 || name.rfind(".disabling-", 0) == 0)
+            return true;
+    }
+    return false;
+}
+std::string hd_installer(const Launcher& app) {
+    return (std::filesystem::path(app.executable).parent_path().parent_path() /
+            "tools/install_hd_pack.py").string();
+}
 void select_packs(GtkButton*, gpointer opaque) {
     auto& app = *static_cast<Launcher*>(opaque);
     const auto payload = std::filesystem::path(app.executable).parent_path().parent_path();
@@ -389,8 +409,7 @@ void select_packs(GtkButton*, gpointer opaque) {
         gtk_label_set_text(GTK_LABEL(app.status), error->message);
         g_clear_error(&error); g_key_file_free(index); return;
     }
-    auto game = std::filesystem::path(gtk_entry_get_text(GTK_ENTRY(app.data))).parent_path();
-    if (game.parent_path().filename() == "languages") game = game.parent_path().parent_path();
+    const auto game = hd_game_path(gtk_entry_get_text(GTK_ENTRY(app.data)));
     auto* dialog = gtk_dialog_new_with_buttons("HD components", GTK_WINDOW(app.window),
         GTK_DIALOG_MODAL, "Cancel", GTK_RESPONSE_CANCEL, "Apply", GTK_RESPONSE_ACCEPT, nullptr);
     gtk_window_set_default_size(GTK_WINDOW(dialog), 560, -1);
@@ -399,40 +418,66 @@ void select_packs(GtkButton*, gpointer opaque) {
     gtk_container_set_border_width(GTK_CONTAINER(content), 16);
     add_project_link(content, "https://github.com/FLHDE/freelancer-hd-edition",
                      "Freelancer: HD Edition", "by the HD Edition team");
-    auto* description = gtk_label_new("Checked components will be installed. Uncheck a component to restore original files.");
+    auto* description = gtk_label_new(
+        "Check a component to enable it. Unchecking restores the original files and keeps the download.");
     gtk_label_set_line_wrap(GTK_LABEL(description), TRUE);
     gtk_box_pack_start(GTK_BOX(content), description, FALSE, FALSE, 8);
     auto* list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_box_pack_start(GTK_BOX(content), list, FALSE, FALSE, 0);
     gsize count = 0;
     gchar** groups = g_key_file_get_groups(index, &count);
-    struct Choice { std::string id; GtkWidget* toggle; bool installed; };
+    constexpr int deleteResponse = 1000;
+    struct Choice { std::string id; GtkWidget* toggle; bool enabled; };
+    const auto state = game / ".freelancer-hd";
     std::vector<Choice> choices;
     for (gsize n = 0; n < count; ++n) {
         gchar* title = g_key_file_get_string(index, groups[n], "title", nullptr);
         if (!title) continue;
         const guint64 bytes = g_key_file_get_uint64(index, groups[n], "total_bytes", nullptr);
         gchar* size = g_format_size(bytes);
-        const std::string label = std::string(title) + " — " + size;
+        const std::string id = groups[n];
+        const bool disabling = std::filesystem::is_directory(state / (".disabling-" + id));
+        const bool enabled = !disabling && std::filesystem::is_regular_file(state / id / "receipt.json");
+        const bool cached = !enabled && (disabling ||
+            std::filesystem::is_directory(state / (".cached-" + id)));
+        const std::string label = std::string(title) + " — " + size + (cached ? " (cached)" : "");
         auto* toggle = gtk_check_button_new_with_label(label.c_str());
         gchar* details = g_key_file_get_string(index, groups[n], "description", nullptr);
         if (details) gtk_widget_set_tooltip_text(toggle, details);
-        const bool installed = std::filesystem::is_regular_file(game / ".freelancer-hd" / groups[n] / "receipt.json");
-        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(toggle), installed);
-        gtk_box_pack_start(GTK_BOX(list), toggle, FALSE, FALSE, 0);
-        choices.push_back({groups[n], toggle, installed});
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(toggle), enabled);
+        auto* option = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+        gtk_box_pack_start(GTK_BOX(option), toggle, TRUE, TRUE, 0);
+        if (cached) {
+            auto* remove = gtk_button_new_with_label("Delete cached files");
+            g_object_set_data(G_OBJECT(remove), "pack-response",
+                              GINT_TO_POINTER(deleteResponse + static_cast<int>(choices.size())));
+            g_signal_connect(remove, "clicked", G_CALLBACK(+[](GtkButton* button, gpointer dialog) {
+                const int response = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button), "pack-response"));
+                gtk_dialog_response(GTK_DIALOG(dialog), response);
+            }), dialog);
+            gtk_box_pack_start(GTK_BOX(option), remove, FALSE, FALSE, 0);
+        }
+        gtk_box_pack_start(GTK_BOX(list), option, FALSE, FALSE, 0);
+        choices.push_back({id, toggle, enabled});
         g_free(title); g_free(size); g_free(details);
     }
     gtk_widget_show_all(dialog);
-    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+    const int response = gtk_dialog_run(GTK_DIALOG(dialog));
+    const auto installer = hd_installer(app);
+    if (response == GTK_RESPONSE_ACCEPT) {
         std::vector<std::vector<std::string>> jobs;
         for (const auto& choice : choices) {
             const bool selected = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(choice.toggle));
-            if (selected == choice.installed) continue;
-            jobs.push_back({"python3", (payload / "tools/install_hd_pack.py").string(),
-                "--game", game.string(), selected ? "--install" : "--remove", choice.id});
+            if (selected == choice.enabled) continue;
+            jobs.push_back({"python3", installer, "--game", game.string(),
+                selected ? "--install" : "--disable", choice.id});
         }
         if (!jobs.empty()) run_jobs(app, std::move(jobs), "Selected HD components applied.");
+    } else if (response >= deleteResponse &&
+               static_cast<std::size_t>(response - deleteResponse) < choices.size()) {
+        const auto& choice = choices[response - deleteResponse];
+        run_jobs(app, {{"python3", installer, "--game", game.string(),
+                       "--delete-cache", choice.id}}, "Cached files deleted.");
     }
     gtk_widget_destroy(dialog);
     g_strfreev(groups);
@@ -578,6 +623,13 @@ void start(GtkButton*, gpointer opaque) {
         gtk_label_set_text(GTK_LABEL(app.status), "Choose an installed DATA directory.");
         return;
     }
+    const auto game = hd_game_path(data);
+    if (hd_recovery_needed(game)) {
+        run_jobs(app, {{"python3", hd_installer(app), "--game", game.string(), "--recover"}},
+                 "HD component files recovered.");
+        app.launchAfterJob = app.installer != nullptr;
+        return;
+    }
     app.set("data", data);
     app.set("language", gtk_combo_box_get_active(GTK_COMBO_BOX(app.language)) == 1 ? "ru" : "en");
     app.set("fullscreen", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app.fullscreen)) ? "true" : "false");
@@ -706,7 +758,23 @@ int main(int argc, char** argv) {
     app.explicitLanguage = !requestedLanguage.empty();
     app.configPath = std::string(g_get_user_config_dir()) + "/freelancer/launcher.ini";
     g_key_file_load_from_file(app.config, app.configPath.c_str(), G_KEY_FILE_KEEP_COMMENTS, nullptr);
-    if (bypass) return play_saved(app);
+    if (bypass) {
+        const auto game = hd_game_path(app.explicitData ? requestedData : app.get("data", ""));
+        if (hd_recovery_needed(game)) {
+            const auto installer = hd_installer(app);
+            GError* error = nullptr;
+            auto* process = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, &error,
+                "python3", installer.c_str(), "--game", game.c_str(), "--recover", nullptr);
+            const bool ok = process && g_subprocess_wait_check(process, nullptr, &error);
+            g_clear_object(&process);
+            if (!ok) {
+                std::fprintf(stderr, "freelancer launcher: %s\n", error->message);
+                g_clear_error(&error);
+                return 1;
+            }
+        }
+        return play_saved(app);
+    }
     // SDL video state is queried and released before any GTK display is
     // opened so the two libraries never share display-handling state.
     const auto fullscreenModes = primaryFullscreenModes();
