@@ -334,9 +334,8 @@ GENRESULT DACOM_API FMaterialLibrary::LoadFromFileSystem(void* FileSystem, void*
                             "Unable to load material '%s' as type '%s'\n", ChildName, Type);
                         FDUMP(0x100003, "%s(%d) : NOTICE:General:%s",
                               SourceFile, 0x1C1, Message);
-                        unsigned long Record[2] = {
-                            (unsigned long)ChildName, Crc};
-                        RemoveMaterial(0, Record);
+                        const FMaterialCrcQuery Query{ChildName, static_cast<std::uint32_t>(Crc)};
+                        RemoveMaterial(0, &Query);
                     }
                 }
             }
@@ -558,10 +557,10 @@ GENRESULT DACOM_API FMaterialLibrary::FindOrCreate(const char* Name, const char*
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialLibrary::FindMaterialByCrc(void* Query, IMaterial** Out)
+GENRESULT DACOM_API FMaterialLibrary::FindMaterialByCrc(const FMaterialCrcQuery* Query, IMaterial** Out)
 {
     // LAB_06ecd5c0: a miss leaves the caller's output untouched.
-    const unsigned long Crc = ((unsigned long*)Query)[1];
+    const unsigned long Crc = Query->Crc;
     FCrcSlot* Slot = FindByCrc(Crc);
     if (Slot == nullptr)
         return (GENRESULT)-1;
@@ -570,9 +569,9 @@ GENRESULT DACOM_API FMaterialLibrary::FindMaterialByCrc(void* Query, IMaterial**
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialLibrary::AddMaterial(int GroupId, void* Record, IMaterial* Material)
+GENRESULT DACOM_API FMaterialLibrary::AddMaterial(int GroupId, const FMaterialCrcQuery* Record, IMaterial* Material)
 {
-    const unsigned long Crc = ((unsigned long*)Record)[1];
+    const unsigned long Crc = Record->Crc;
     FMaterialGroup* Group = nullptr;
     if (GroupId != 0)
     {
@@ -601,9 +600,9 @@ GENRESULT DACOM_API FMaterialLibrary::AddMaterial(int GroupId, void* Record, IMa
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialLibrary::RemoveMaterial(unsigned long GroupId, void* Record)
+GENRESULT DACOM_API FMaterialLibrary::RemoveMaterial(unsigned long GroupId, const FMaterialCrcQuery* Record)
 {
-    const unsigned long Crc = ((unsigned long*)Record)[1];
+    const unsigned long Crc = Record->Crc;
     FCrcSlot* Slot = FindByCrc(Crc);
     GENRESULT Result = GR_OK;
     if (GroupId != 0)

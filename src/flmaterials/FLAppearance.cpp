@@ -385,10 +385,8 @@ namespace
             return;
         }
 
-        unsigned long CrcStruct[2];
-        CrcStruct[0] = (unsigned long)(Name);
-        CrcStruct[1] = DACOM_CRC::GetCRC32(Name);
-        Materials->RemoveMaterial(0, CrcStruct);
+        const FMaterialCrcQuery Query{Name, DACOM_CRC::GetCRC32(Name)};
+        Materials->RemoveMaterial(0, &Query);
     }
 
     void CreateOverrides(IDAComponent* Library)

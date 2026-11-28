@@ -650,12 +650,6 @@ unsigned long DACOM_API FTriMeshArch::FRenderableFacet::Release()
 
 // The query IMaterialLibrary Slot16 takes: only +4 is read; retail's +0 is the address of
 // "???" (DAT_06c37330).
-struct FTriMeshMaterialQuery
-{
-    const char* Name;
-    unsigned long Crc;
-};
-
 // formerly Slot3
 int DACOM_API FTriMeshArch::FHookFacet::HookUpMaterials()
 {
@@ -673,9 +667,7 @@ int DACOM_API FTriMeshArch::FHookFacet::HookUpMaterials()
         bool bBound = false;
         if (Group->MaterialCrc != 0)
         {
-            FTriMeshMaterialQuery Query;
-            Query.Name = "???";
-            Query.Crc = Group->MaterialCrc;
+            const FMaterialCrcQuery Query{"???", static_cast<std::uint32_t>(Group->MaterialCrc)};
             if (Group->Material != nullptr)
             {
                 Group->Material->Release();

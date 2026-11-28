@@ -360,6 +360,13 @@ struct FMaterialLibraryRecord
     IMaterial* Material;
 };
 
+struct FMaterialCrcQuery
+{
+    const char* Name;
+    std::uint32_t Crc;
+};
+static_assert(offsetof(FMaterialCrcQuery, Crc) == sizeof(const char*));
+
 struct IMaterialLibrary : IDAComponent
 {
     // 3 +0x0C 06ecd1d0: prepend a compiled mapping rule; Key 0 matches
@@ -390,10 +397,10 @@ struct IMaterialLibrary : IDAComponent
     virtual GENRESULT DACOM_API FindOrCreate(const char* Name, const char* Type,
                                              IDAComponent* AggregateOuter, IMaterial** Out) = 0; // 15 +0x3C
     // 16 +0x40 RET 0xC LAB_06ecd5c0: query+4 CRC lookup, AddRef, no create. Miss → −1.
-    virtual GENRESULT DACOM_API FindMaterialByCrc(void* Query, IMaterial** Out) = 0;
+    virtual GENRESULT DACOM_API FindMaterialByCrc(const FMaterialCrcQuery* Query, IMaterial** Out) = 0;
     // Add to the material map and, for nonzero GroupId, to the group.
-    virtual GENRESULT DACOM_API AddMaterial(int GroupId, void* Record, IMaterial* Material) = 0;
-    virtual GENRESULT DACOM_API RemoveMaterial(unsigned long GroupId, void* Record) = 0; // 18 +0x48 RET 0xC
+    virtual GENRESULT DACOM_API AddMaterial(int GroupId, const FMaterialCrcQuery* Record, IMaterial* Material) = 0;
+    virtual GENRESULT DACOM_API RemoveMaterial(unsigned long GroupId, const FMaterialCrcQuery* Record) = 0; // 18 +0x48 RET 0xC
     // 19 +0x4C LAB_06ecd830: group-tree size plus reserved group zero.
     virtual GENRESULT DACOM_API GetGroupCount(unsigned long* OutCount) = 0;
     // Enumerate group IDs, including the reserved group zero.

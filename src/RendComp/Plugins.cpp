@@ -1242,20 +1242,14 @@ public:
     // formerly Slot3
     int DACOM_API HookUpMaterials() override
     {
-        struct FMaterialQuery
-        {
-            const char* Name;
-            unsigned long Crc;
-        };
         if (Library == nullptr)
             return -1;
         unsigned char bFailed = 0;
         for (unsigned long Index = 0; Index < Sides; ++Index)
         {
             IMaterial* Previous = Materials[Index];
-            FMaterialQuery Query;
-            Query.Name = MaterialNames[Index];
-            Query.Crc = DACOM_CRC::GetCRC32(Query.Name);
+            const char* Name = MaterialNames[Index];
+            const FMaterialCrcQuery Query{Name, DACOM_CRC::GetCRC32(Name)};
             if (Library->FindMaterialByCrc(&Query, &Materials[Index]) != 0)
             {
                 Materials[Index] = nullptr;
