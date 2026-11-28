@@ -43,6 +43,7 @@
 #include "engine/engbase.h"
 #include "soundmanager.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
@@ -1360,6 +1361,11 @@ unsigned CliShipFireWeapons(void* AdjustorThis, unsigned short const* HardpointI
         }
     }
 
+    const bool FixMultibarrelSounds = ui_improvements::enabled<ui_improvements::MultibarrelSounds>();
+    const auto SoundContribution = [FixMultibarrelSounds](CELauncher const* Launch) {
+        const unsigned Barrels = Launch->GetProjectilesPerFire();
+        return static_cast<int>(FixMultibarrelSounds ? std::min(Barrels, 1u) : Barrels);
+    };
     // 0x00534d01..0x00534e39: every remembered launcher, in order, gathers the later ones that
     // share its one-shot sound (FUN_0052cf80): their projectiles-per-fire add up, their barrel-0
     // world positions add up and they drop out; the summed position times 1.0 (DAT_005c75dc) /
@@ -1370,7 +1376,9 @@ unsigned CliShipFireWeapons(void* AdjustorThis, unsigned short const* HardpointI
         if (Launcher == nullptr)
             continue;
         CELauncher* const Launch = Launcher->LaunchEquip();
-        int ShotCount = static_cast<int>(Launch->GetProjectilesPerFire());
+        int ShotCount = SoundContribution(Launch);
+        if (ShotCount == 0)
+            continue;
         Vector Pos = Launch->GetBarrelPosWS(0);
         ID_String const SoundId = Launcher->OneShotSoundId();
         for (unsigned J = I + 1; J < FiredCount; ++J)
@@ -1379,7 +1387,10 @@ unsigned CliShipFireWeapons(void* AdjustorThis, unsigned short const* HardpointI
             if (Other == nullptr || Other->OneShotSoundId().Id != SoundId.Id)
                 continue;
             CELauncher* const OtherLaunch = Other->LaunchEquip();
-            ShotCount = ShotCount + static_cast<int>(OtherLaunch->GetProjectilesPerFire());
+            const int Contribution = SoundContribution(OtherLaunch);
+            if (Contribution == 0)
+                continue;
+            ShotCount += Contribution;
             Vector const OtherPos = OtherLaunch->GetBarrelPosWS(0);
             Fired[J] = nullptr;
             Pos.x = Pos.x + OtherPos.x;

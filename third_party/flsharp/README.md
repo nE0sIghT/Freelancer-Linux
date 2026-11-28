@@ -84,3 +84,7 @@ The optional targeting cursor colors use the contact palette for group
 members and incoming trade requests. Adapted from `src/cursor_colors.cpp`
 at `f58ed01823ab9bee9edf5ffe8ded54cf11780007` (BC46). The tint is applied
 while drawing the selected cursor sprite.
+
+The optional multi-barrel firing sound fix counts one emitter per launcher
+when averaging firing positions and setting attenuation. Adapted from
+`src/projectiles.cpp` at `f58ed01823ab9bee9edf5ffe8ded54cf11780007` (BC46).

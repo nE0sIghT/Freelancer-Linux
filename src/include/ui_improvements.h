@@ -17,6 +17,7 @@ enum Feature
     VolumePreviews,
     BarrelMuzzleFlashes,
     CursorColors,
+    MultibarrelSounds,
     Count
 };
 
@@ -39,6 +40,7 @@ inline constexpr Option options[Count] = {
     {"volume_previews", "FREELANCER_VOLUME_PREVIEWS", "Improved music and ambience previews"},
     {"barrel_muzzle_flashes", "FREELANCER_BARREL_MUZZLE_FLASHES", "Muzzle flash on every barrel"},
     {"cursor_colors", "FREELANCER_CURSOR_COLORS", "Group and trade-request cursor colors"},
+    {"multibarrel_sounds", "FREELANCER_MULTIBARREL_SOUNDS", "Fix multi-barrel firing sounds"},
 };
 
 inline bool is_on(const char* value)
