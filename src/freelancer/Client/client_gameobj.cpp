@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "client_gameobj.h"
+#include "ui_improvements.h"
 
 #include "DALib.h"
 #include "cli_projectile_fx.h"   // CliEffectListClear / FCliEquipFirePacket / fire-host ports
@@ -2890,7 +2891,8 @@ IObjRW* FClientShipGameobj::PickNextTarget(int ConnectionId)
         // multiplayer group member. Keep this exclusion local to selection;
         // do not change the shared AI/reputation predicate.
         CObject const* const OtherObj = Other->cobject();
-        if (Other->is_player() && Ship->GroupId != 0 && OtherObj != nullptr &&
+        if (ui_improvements::enabled<ui_improvements::ExcludeGroupTargets>() &&
+            Other->is_player() && Ship->GroupId != 0 && OtherObj != nullptr &&
             (static_cast<unsigned>(OtherObj->ObjectClass) & 0x503u) == 0x503u &&
             static_cast<CShip const*>(OtherObj)->GroupId == Ship->GroupId)
             continue;

@@ -12,6 +12,8 @@ enum Feature
     ReputationRequirements,
     ClipboardShortcuts,
     FullPilotNames,
+    ExcludeGroupTargets,
+    FactionlessCaption,
     Count
 };
 
@@ -29,6 +31,8 @@ inline constexpr Option options[Count] = {
     {"reputation_requirements", "FREELANCER_REPUTATION_REQUIREMENTS", "Show required reputation as a percentage"},
     {"clipboard_shortcuts", "FREELANCER_CLIPBOARD_SHORTCUTS", "Copy and paste shortcuts"},
     {"full_pilot_names", "FREELANCER_FULL_PILOT_NAMES", "Full pilot names"},
+    {"exclude_group_targets", "FREELANCER_EXCLUDE_GROUP_TARGETS", "Skip group members when targeting the closest enemy"},
+    {"factionless_caption", "FREELANCER_FACTIONLESS_CAPTION", "Show “None” for ships without a faction"},
 };
 
 inline bool is_on(const char* value)

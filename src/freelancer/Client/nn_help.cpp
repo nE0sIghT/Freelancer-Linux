@@ -744,7 +744,7 @@ void NnHelp::ShowObjectInfo(IObjRW* Object)
                 unsigned Group = Ship->get_group_name();
                 // FLSharp blank_faction_fix: show localized "None" for fc_uk_grp
                 // in Current Information, without changing faction identities.
-                if (Group == 197510)
+                if (ui_improvements::enabled<ui_improvements::FactionlessCaption>() && Group == 197510)
                     Group = 3022;
                 if (Group != 0)
                 {

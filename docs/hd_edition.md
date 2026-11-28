@@ -237,7 +237,8 @@ restored.
 
 Open **FLSharp…** in the launcher to enable waypoint labels, alignment of base
 information, mission object cards, reputation percentages, copy and paste,
-or full pilot names.
+full pilot names, group exclusions when targeting the closest enemy, or the
+“No faction” caption.
 Each option starts off and is saved when you select **Play**. Subsequent
 launches with `--no-launcher` use the saved options.
 
