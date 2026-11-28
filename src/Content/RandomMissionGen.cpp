@@ -788,8 +788,8 @@ void FRmOfferText::Build(bool bOfferGroupSingular, bool bHostileGroupSingular, F
 
 // FUN_06f99560 (RET 8). Value Index names the objective; the text is inserted uniquely
 // (FUN_06fa0590) as an empty FRmParamText and then parsed from Index + 1 (vtable slot 1),
-// so a repeated objective re-parses the existing text. An unknown name uses the stack
-// slot holding this ([ESP+0x14] = the saved ECX) as the key. Always returns 0.
+// so a repeated objective re-parses the existing text. Only recognized objective
+// names have a destination in BuildObjectives. Always returns 0.
 char FRmObjectiveText::Parse(INI_Reader* Reader, unsigned int Index)
 {
     char const* Name = Reader->get_value_string(Index);
@@ -827,7 +827,7 @@ char FRmObjectiveText::Parse(INI_Reader* Reader, unsigned int Index)
     else if (_stricmp(Name, "jettison_loot") == 0)
         Objective = 0xd;
     else
-        Objective = static_cast<int>(reinterpret_cast<intptr_t>(this));
+        return 0;
 
     std::pair<std::map<int, FRmParamText>::iterator, bool> Inserted =
         Texts.insert(std::make_pair(Objective, FRmParamText()));

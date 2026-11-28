@@ -335,6 +335,9 @@ int main(int argc, char** argv)
       file << "[RankAndFormationSizeToDifficulty]\nNPCRank = 3, 1.25, 2.5\n"; }
     { std::ofstream file(missions/"DIFF2MONEY.INI");
       file << "[Diff2Money]\nDiff2Money = 1.0, 100\nDiff2Money = 3.0, 500\n"; }
+    { std::ofstream file(missions/"VIGNETTEPARAMS.INI");
+      file << "[DataNode]\nnode_id = 1\nobjective_text = custom_objective, 101\n"
+              "objective_text = destroy_loot, 102\n"; }
     DALib::OpenData(temporary);
     CHECK(DALib::Data);
     if (!DALib::Data) return 1;
@@ -379,6 +382,14 @@ int main(int argc, char** argv)
             fl_port::get_module_symbol(*content,"GRmDiff2Money"));
         CHECK(ranks && ranks->count(3) == 1 && ranks->at(3) == std::vector<float>({1.25f,2.5f}));
         CHECK(money && money->size() == 2 && money->at(1.f) == 100 && money->at(3.f) == 500);
+        const auto generator = static_cast<FRandomMissionGenerator* const*>(
+            fl_port::get_module_symbol(*content, "GRandomMissionGenerator"));
+        CHECK(generator && *generator && (*generator)->Nodes.count(1) == 1);
+        if (generator && *generator && (*generator)->Nodes.count(1) == 1) {
+            const auto& objectives = (*generator)->Nodes.at(1).Params.ObjectiveText.Texts;
+            CHECK(objectives.size() == 1 && objectives.count(10) == 1 &&
+                  objectives.at(10).StrId == 102);
+        }
         using LoadFaction = void (*)(INI_Reader*);
         using PickVoice = bool (*)(const FFactionProps*, unsigned int, unsigned int*);
         auto loadFaction = reinterpret_cast<LoadFaction>(
