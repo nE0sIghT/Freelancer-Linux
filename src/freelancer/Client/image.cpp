@@ -345,9 +345,9 @@ bool Image::LoadBmp(char const* Path)
                 GreenBits = CountMaskBits(Dib.dsBitfields[1]);
                 BlueBits = CountMaskBits(Dib.dsBitfields[2]);
             }
-            unsigned long ImageFormat = 0;
+            std::uint32_t ImageFormat = 0;
             PixelFormatFind(&ImageFormat, BitCount, RedBits, GreenBits, BlueBits, 0);
-            unsigned long TargetFormat = 0;
+            std::uint32_t TargetFormat = 0;
             PixelFormatFind(&TargetFormat, 0x20, 8, 8, 8, 0);
 
             // Descriptor +0x10 is the 32-bit target format, +0x14 the DIB's own (the header
@@ -437,7 +437,7 @@ bool Image::LoadTga(char const* Path)
             unsigned char const* const Header = Mapped.View;
 
             // 0x0056558b..0x005655ef: the header's format, seeded with FUN_005b7010(0).
-            unsigned long ImageFormat = static_cast<unsigned long>(PixelFormatFromD3D(0));
+            std::uint32_t ImageFormat = static_cast<std::uint32_t>(PixelFormatFromD3D(0));
             unsigned char const Type = static_cast<unsigned char>(Header[2] & 7);
             if (Type == 1 && Header[1] == 1)
                 PixelFormatFind(&ImageFormat, 8, 0, 0, 0, 0);
@@ -459,7 +459,7 @@ bool Image::LoadTga(char const* Path)
                 long const Height = static_cast<long>(TgaShort(Header + 0xe));
                 unsigned long const Pitch =
                     ((Bpp + 7) >> 3) * static_cast<unsigned long>(Width);
-                unsigned long TargetFormat = 0;
+                std::uint32_t TargetFormat = 0;
                 PixelFormatFind(&TargetFormat, 0x20, 8, 8, 8, 8);
 
                 // 0x00565671..0x00565696: the pixels follow the 0x12-byte header, the id field

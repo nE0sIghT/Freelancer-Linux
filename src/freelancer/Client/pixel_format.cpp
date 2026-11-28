@@ -69,7 +69,7 @@ FPixelFormatDesc* PixelFormatGetDesc(int Id)
     return &G_PixelFormatDescs[Id];
 }
 
-bool PixelFormatFind(unsigned long* OutId, unsigned long Bpp, unsigned long RedBits,
+bool PixelFormatFind(std::uint32_t* OutId, unsigned long Bpp, unsigned long RedBits,
                      unsigned long GreenBits, unsigned long BlueBits, unsigned long AlphaBits)
 {
     // FUN_005b7050: walk descriptors 0..8 from FUN_005b7030(0), stride 0x4c.
@@ -94,6 +94,6 @@ bool PixelFormatFind(unsigned long* OutId, unsigned long Bpp, unsigned long RedB
         *OutId = Desc->Id;
         return true;
     }
-    *OutId = static_cast<unsigned long>(PixelFormatFromD3D(0));
+    *OutId = static_cast<std::uint32_t>(PixelFormatFromD3D(0));
     return false;
 }

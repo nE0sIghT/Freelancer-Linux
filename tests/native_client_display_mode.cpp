@@ -30,7 +30,7 @@ static void require(bool ok, const char* message)
 static void check_big_image_results()
 {
     std::uint32_t pixels[6]{};
-    unsigned long format = 0;
+    std::uint32_t format = 0;
     PixelFormatFind(&format, 32, 8, 8, 8, 0);
     FBigImageDesc desc{sizeof(FBigImageDesc), "BigImage", DALib::Pipeline, nullptr,
                        &format, &format, pixels, 3, 2, 3 * sizeof(pixels[0]), nullptr};
@@ -45,6 +45,17 @@ static void check_big_image_results()
     const float color[]{1.f, 0.5f, 0.f};
     require(image->SetColor(color) == image, "image color setter returns the full interface pointer");
     require(image->GetTileCount() == 1, "image fits on one tile");
+    require(image->SetFromBuffer(pixels, &format, 3, 2, 3 * sizeof(pixels[0])) == GR_OK,
+            "update a tiled image using a 32-bit format ID");
+
+    const std::uint32_t compressedFormat = 10;
+    std::uint32_t result[]{0, 0xface};
+    require(DALib::TextureLib->PickGpuFormat(&compressedFormat, result) == GR_OK &&
+                result[0] == compressedFormat && result[1] == 0xface,
+            "selecting a compressed format writes one word");
+    require(DALib::TextureLib->PeekNextGroupId(result) == GR_OK &&
+                result[0] > 0 && result[1] == 0xface,
+            "querying the next texture group ID writes one word");
     image->Release();
 }
 

@@ -289,7 +289,7 @@ struct ITextureLibrary2 : IDAComponent
     virtual GENRESULT DACOM_API GetWrapMode(int Id, int* Out) = 0;
     virtual GENRESULT DACOM_API AdvanceTime(int Id, float DeltaSeconds) = 0;
     // 38 +0x98 LAB_06ec2240: peek next group id.
-    virtual GENRESULT DACOM_API PeekNextGroupId(unsigned long* Out) = 0;
+    virtual GENRESULT DACOM_API PeekNextGroupId(std::uint32_t* Out) = 0;
     // 39 +0x9C LAB_06ec2260: ordinal 0 maps to reserved id 0; later ordinals
     // enumerate the named-group tree and return its stored id.
     virtual GENRESULT DACOM_API EnumGroup(int Index, int* OutId) = 0;
@@ -298,7 +298,7 @@ struct ITextureLibrary2 : IDAComponent
     virtual GENRESULT DACOM_API EnumTexture(int Id, int Index, void** OutRecord) = 0; // 41 +0xA4
     virtual GENRESULT DACOM_API AddSubTexture(int GroupId, void* Record) = 0;
     virtual GENRESULT DACOM_API RemoveSubTexture(int GroupId, void* Record) = 0;
-    virtual GENRESULT DACOM_API PickGpuFormat(const unsigned long* Src, unsigned long* OutId) = 0; // 44 +0xB0 RET 0xC
+    virtual GENRESULT DACOM_API PickGpuFormat(const std::uint32_t* Src, std::uint32_t* OutId) = 0; // 44 +0xB0 RET 0xC
     // 45 +0xB4 FUN_06ec1950: allocate a fresh unnamed group with no playback members.
     virtual GENRESULT DACOM_API AllocateNewTextureId(int* OutId) = 0;
 };

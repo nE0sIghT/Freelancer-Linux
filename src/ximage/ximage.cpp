@@ -83,15 +83,9 @@ namespace
     }
 
     // Every caller turns the bit count into bytes the same way: (bits + 7) >> 3.
-    unsigned long FormatBytes(const unsigned long* Format)
+    unsigned long FormatBytes(const std::uint32_t* Format)
     {
         return (FormatBits(*Format) + 7u) >> 3;
-    }
-
-    // FUN_06f81a70 thiscall RET 4: *this = *param (one dword). Used to pass a PixelFormat by value.
-    void CopyDword(unsigned long* Dest, const unsigned long* Src)
-    {
-        *Dest = *Src;
     }
 
     // FUN_06f81a40: _vsnprintf(Buffer, 0x2000, Format, ...) then return Buffer.
@@ -184,16 +178,13 @@ namespace
         }
     }
 
-    GENRESULT CreateTexture(IRenderPipeline* Pipeline, long Width, long Height, unsigned long* Format,
+    GENRESULT CreateTexture(IRenderPipeline* Pipeline, long Width, long Height, std::uint32_t* Format,
                             void** OutHandle)
     {
         // OutHandle receives a pointer to RP8's 8-byte wrapper, not IDirect3DTexture8*.
         // Every retail call passes Levels = 1, Flags = 0.
-        unsigned int PipelineFormat = static_cast<unsigned int>(*Format);
-        const GENRESULT Result = Pipeline->CreateTexture(
-            static_cast<int>(Width), static_cast<int>(Height), &PipelineFormat, 1, 0, OutHandle);
-        *Format = PipelineFormat;
-        return Result;
+        return Pipeline->CreateTexture(
+            static_cast<int>(Width), static_cast<int>(Height), Format, 1, 0, OutHandle);
     }
 
     GENRESULT DestroyTexture(IRenderPipeline* Pipeline, void* Handle)
@@ -202,17 +193,14 @@ namespace
     }
 
     GENRESULT SetTextureLevelData(IRenderPipeline* Pipeline, void* Handle, unsigned long SrcW,
-                                  unsigned long SrcH, unsigned long Pitch, unsigned long* Format,
+                                  unsigned long SrcH, unsigned long Pitch, std::uint32_t* Format,
                                   const void* Pixels)
     {
         // Every retail call: level 0, trailing two arguments 0.
-        unsigned int PipelineFormat = static_cast<unsigned int>(*Format);
-        const GENRESULT Result = Pipeline->SetTextureLevelData(
+        return Pipeline->SetTextureLevelData(
             Handle, 0, (int)(SrcW), (int)(SrcH),
-            (unsigned int)(Pitch), &PipelineFormat, Pixels,
+            (unsigned int)(Pitch), Format, Pixels,
             nullptr, nullptr);
-        *Format = PipelineFormat;
-        return Result;
     }
 
     long FtolLow(double Value)
@@ -240,7 +228,7 @@ namespace
             , Pad0_(0)
             , Pad1_(0)
             , Pad2_(0)
-            , FormatId_((unsigned long)(FormatIdToIndex(0)))
+            , FormatId_(static_cast<std::uint32_t>(FormatIdToIndex(0)))
             , DrawTile_(nullptr)
             , AbilitySquareOnly_(0)
             , AbilityMaxWidth_(0)
@@ -487,7 +475,7 @@ namespace
         }
 
         // LAB_06f81a80: re-upload pixels into the existing tiles (same order as FUN_06f81180).
-        GENRESULT DACOM_API SetFromBuffer(const void* Pixels, unsigned long* Format,
+        GENRESULT DACOM_API SetFromBuffer(const void* Pixels, std::uint32_t* Format,
                                           unsigned long Width, unsigned long Height,
                                           unsigned long Pitch) override
         {
@@ -611,9 +599,9 @@ namespace
         }
 
     private:
-        int LoadFromImageSource(IBigImageSource* ImageSource, unsigned long* SrcFormat)
+        int LoadFromImageSource(IBigImageSource* ImageSource, std::uint32_t* SrcFormat)
         {
-            unsigned long SourceFormat = (unsigned long)(FormatIdToIndex(0));
+            std::uint32_t SourceFormat = static_cast<std::uint32_t>(FormatIdToIndex(0));
             if (ImageSource->GetFormat(&SourceFormat) != GR_OK)
                 return 0;
 
@@ -627,10 +615,8 @@ namespace
 
             // Preserve wrapped byte sizing and the existing C-runtime allocation pair.
             void* Buffer = std::malloc(SrcBpp * Width * Height);
-            unsigned long CopiedFormat = 0;
-            CopyDword(&CopiedFormat, SrcFormat);
             int bResult = 0;
-            if (ImageSource->CopyPixels(CopiedFormat, Buffer, SrcBpp * Width, 0) == GR_OK)
+            if (ImageSource->CopyPixels(*SrcFormat, Buffer, SrcBpp * Width, 0) == GR_OK)
             {
                 bResult = CreateTiles(SrcFormat, SrcFormat, Buffer, Width, Height, SrcBpp * Width);
             }
@@ -638,8 +624,7 @@ namespace
             {
                 std::free(Buffer);
                 Buffer = std::malloc(AltBpp * Width * Height);
-                CopyDword(&CopiedFormat, &SourceFormat);
-                if (ImageSource->CopyPixels(CopiedFormat, Buffer, AltBpp * Width, 0) != GR_OK)
+                if (ImageSource->CopyPixels(SourceFormat, Buffer, AltBpp * Width, 0) != GR_OK)
                 {
                     std::free(Buffer);
                     return 0;
@@ -651,7 +636,7 @@ namespace
             return bResult;
         }
 
-        int CreateTiles(unsigned long* SrcFormat, unsigned long* DstFormat, const void* Pixels,
+        int CreateTiles(std::uint32_t* SrcFormat, std::uint32_t* DstFormat, const void* Pixels,
                         unsigned long Width, unsigned long Height, unsigned long Pitch)
         {
             if (TextureLibrary_->PickGpuFormat(SrcFormat, &FormatId_) < 0)
@@ -918,7 +903,7 @@ namespace
         unsigned char Pad0_;
         unsigned char Pad1_;
         unsigned char Pad2_;
-        unsigned long FormatId_;          // +0x30
+        std::uint32_t FormatId_;          // +0x30
         FBigImageDrawTile DrawTile_;      // +0x34
         unsigned long AbilitySquareOnly_; // +0x38
         unsigned long AbilityMaxWidth_;   // +0x3C

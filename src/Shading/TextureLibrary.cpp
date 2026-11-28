@@ -329,7 +329,7 @@ namespace
         return false;
     }
 
-    bool MatchSourcePixelFormat(unsigned long* OutFormat, unsigned long Bits,
+    bool MatchSourcePixelFormat(std::uint32_t* OutFormat, unsigned long Bits,
                                 unsigned long Red, unsigned long Green, unsigned long Blue,
                                 unsigned long Alpha)
     {
@@ -350,7 +350,7 @@ namespace
         return false;
     }
 
-    bool GetTgaSourceFormat(const unsigned char* Blob, unsigned long* OutFormat)
+    bool GetTgaSourceFormat(const unsigned char* Blob, std::uint32_t* OutFormat)
     {
         const unsigned char Type = Blob[2] & 7;
         if (Type == 1 && Blob[1] == 1)
@@ -372,7 +372,7 @@ namespace
             (Bits == 8 || Bits == 15 || Bits == 16 || Bits == 24 || Bits == 32);
     }
 
-    bool DecodeTgaTexture(const unsigned char* Blob, unsigned long* OutFormat,
+    bool DecodeTgaTexture(const unsigned char* Blob, std::uint32_t* OutFormat,
                           unsigned char* Palette, unsigned char** OutPixels)
     {
         // FUN_06ebf2b0: native source pixels, palette and byte-oriented origin branches.
@@ -928,7 +928,7 @@ namespace
               Line, Message);
     }
 
-    unsigned long D3dFormatToTextureFormat(unsigned long Format)
+    std::uint32_t D3dFormatToTextureFormat(unsigned long Format)
     {
         // FUN_06ed0b60 searches all 22 entries, including ordinary RGB formats.
         for (int Index = 0; Index < kPixelFormatFourCcCount; ++Index)
@@ -1019,7 +1019,7 @@ GENRESULT FTextureLibrary::LoadDdsTexture(IFileSystem* FileSystem, const char* N
         TextureDdsWarning(0x215, "load_dds_mips: %s: couldnt load dds info!", Name);
         return GR_GENERIC;
     }
-    unsigned long SourceFormat = D3dFormatToTextureFormat(Info.Format);
+    std::uint32_t SourceFormat = D3dFormatToTextureFormat(Info.Format);
     // DDS header words are little-endian DWORDs on disk, regardless of host ABI.
     const auto HeaderWord = [&Map](std::size_t Offset) {
         const auto* Bytes = Map.View + Offset;
@@ -1056,9 +1056,8 @@ GENRESULT FTextureLibrary::LoadDdsTexture(IFileSystem* FileSystem, const char* N
     unsigned long DestinationWidth;
     unsigned long DestinationHeight;
     SelectTextureDimensions(Width, Height, &DestinationWidth, &DestinationHeight);
-    unsigned long TargetFormat = D3dFormatToTextureFormat(0);
-    PickGpuFormat(&SourceFormat, &TargetFormat);
-    unsigned int GpuFormat = TargetFormat;
+    std::uint32_t GpuFormat = D3dFormatToTextureFormat(0);
+    PickGpuFormat(&SourceFormat, &GpuFormat);
     void* Handle = nullptr;
     if (Pipeline->CreateTexture(DestinationWidth, DestinationHeight, &GpuFormat, Levels, 0, &Handle) < 0)
     {
@@ -1073,14 +1072,13 @@ GENRESULT FTextureLibrary::LoadDdsTexture(IFileSystem* FileSystem, const char* N
     const unsigned long BytesPerPixel = HeaderWord(0x58) >> 3;
     for (unsigned long Index = 0; Index < Skip; ++Index)
         Cursor.Advance();
-    unsigned int UploadFormat = SourceFormat;
     for (unsigned long Level = 0; Level < Levels; ++Level)
     {
         // Retail divides the linear byte size by the WIDTH block count.
         const unsigned long Pitch = bPitch ? BytesPerPixel * Cursor.Width
             : Cursor.Bytes / ((Cursor.Width + 3) >> 2);
         if (Pipeline->SetTextureLevelData(Handle, Level, Cursor.Width, Cursor.Height, Pitch,
-                                          &UploadFormat, Cursor.Pixels, nullptr, nullptr) < 0)
+                                          &SourceFormat, Cursor.Pixels, nullptr, nullptr) < 0)
         {
             TextureDdsWarning(0x25f, "load_dds_mips: %s: dx couldnt load mip %d !", Name,
                               (int)(Skip + Level));
@@ -1211,7 +1209,7 @@ GENRESULT FTextureLibrary::LoadTgaTexture(IFileSystem* FileSystem, const char* N
             Name, Count, LargestIndex);
 
     void* Handle = nullptr;
-    unsigned long SourceFormat = 0;
+    std::uint32_t SourceFormat = 0;
     unsigned long Skip = 0;
     int Levels = 0;
     const unsigned char* Header = Maps[0].View;
@@ -1231,12 +1229,11 @@ GENRESULT FTextureLibrary::LoadTgaTexture(IFileSystem* FileSystem, const char* N
                     Skip = Count - 1;
             }
         }
-        unsigned long TargetFormat = 0;
-        PickGpuFormat(&SourceFormat, &TargetFormat);
+        std::uint32_t GpuFormat = 0;
+        PickGpuFormat(&SourceFormat, &GpuFormat);
         unsigned long DestinationWidth;
         unsigned long DestinationHeight;
         SelectTextureDimensions(Width, Height, &DestinationWidth, &DestinationHeight);
-        unsigned int GpuFormat = TargetFormat;
         if (Pipeline->CreateTexture(DestinationWidth, DestinationHeight, &GpuFormat,
                                      Levels, 0, &Handle) < 0)
             TextureTgaWarning(0x104, "load_tga_mips: %s: failed to create texture!", Name);
@@ -1251,16 +1248,15 @@ GENRESULT FTextureLibrary::LoadTgaTexture(IFileSystem* FileSystem, const char* N
             TextureTgaWarning(0x11b, "load_tga_mips: %s: mip invalid!", Name);
             continue;
         }
-        unsigned long UploadFormat = 0;
+        std::uint32_t UploadFormat = 0;
         unsigned char Palette[256 * (0xff >> 3)]; // Byte-sized palette depth: at most 31 bytes/entry.
         unsigned char* Pixels = nullptr;
         DecodeTgaTexture(Blob, &UploadFormat, Palette, &Pixels);
         const int Width = (short)ReadU16(Blob, 12);
         const int Height = (short)ReadU16(Blob, 14);
         const unsigned long Pitch = ((TextureFormatDescriptor(UploadFormat)->BitsPerPixel + 7) >> 3) * Width;
-        unsigned int Format = UploadFormat;
         const GENRESULT Result = Pipeline->SetTextureLevelData(Handle, Level, Width, Height, Pitch,
-            &Format, Pixels, nullptr, UploadFormat == 1 ? Palette : nullptr);
+            &UploadFormat, Pixels, nullptr, UploadFormat == 1 ? Palette : nullptr);
         delete[] Pixels;
         if (Result < 0)
             TextureTgaWarning(0x125, "load_tga_mips: %s: dx couldnt load mip %d !", Name, Skip);
@@ -1520,20 +1516,20 @@ GENRESULT DACOM_API FTextureLibrary::FindTextureByCrc(const FTextureCrcQuery* Qu
     return GR_OK;
 }
 
-GENRESULT DACOM_API FTextureLibrary::PickGpuFormat(const unsigned long* Src, unsigned long* OutId)
+GENRESULT DACOM_API FTextureLibrary::PickGpuFormat(const std::uint32_t* Src, std::uint32_t* OutId)
 {
     // LAB_06ec37f0 directly forwards to FUN_06ebf110.
-    const int SrcId = (int)*Src;
+    const auto SrcId = static_cast<int>(*Src);
     if (SrcId >= 10 && SrcId <= 14)
     {
-        *OutId = (unsigned long)SrcId;
+        *OutId = *Src;
         return GR_OK;
     }
     for (size_t Index = 0; Index < GFormatMaps.size(); ++Index)
     {
         if (FormatMapRowMatches(GFormatMaps[Index], SrcId))
         {
-            *OutId = (unsigned long)FourCcToFormatId(GFormatMaps[Index].FourCc);
+            *OutId = static_cast<std::uint32_t>(FourCcToFormatId(GFormatMaps[Index].FourCc));
             return GR_OK;
         }
     }
@@ -1906,10 +1902,10 @@ GENRESULT DACOM_API FTextureLibrary::AdvanceTime(int Id, float DeltaSeconds)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FTextureLibrary::PeekNextGroupId(unsigned long* Out)
+GENRESULT DACOM_API FTextureLibrary::PeekNextGroupId(std::uint32_t* Out)
 {
     // LAB_06ec2240 reads tree size +0x4c, not allocation counter +0x50.
-    *Out = (unsigned long)GroupRecords.size() + 1u;
+    *Out = static_cast<std::uint32_t>(GroupRecords.size() + 1);
     return GR_OK;
 }
 

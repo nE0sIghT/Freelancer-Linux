@@ -58,5 +58,5 @@ FPixelFormatDesc* PixelFormatGetDesc(int Id);
 //
 // Retail quirk kept: the blue width is compared against the descriptor's RED width
 // (.text:005b709c CMP EDX,ECX with ECX still [EAX+8]), not its blue width.
-bool PixelFormatFind(unsigned long* OutId, unsigned long Bpp, unsigned long RedBits,
+bool PixelFormatFind(std::uint32_t* OutId, unsigned long Bpp, unsigned long RedBits,
                      unsigned long GreenBits, unsigned long BlueBits, unsigned long AlphaBits);

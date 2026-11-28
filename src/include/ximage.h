@@ -20,10 +20,10 @@ struct IRenderPipeline;
 // Retail provider identity and its remaining methods are unrecovered.
 struct IBigImageSource : IDAComponent
 {
-    virtual GENRESULT DACOM_API CopyPixels(unsigned long Format, void* Buffer,
+    virtual GENRESULT DACOM_API CopyPixels(std::uint32_t Format, void* Buffer,
                                            unsigned long Pitch, int Arg4) = 0; // +0x0c; TODO: Arg4 meaning
     virtual GENRESULT DACOM_API GetSize(unsigned long* Width, unsigned long* Height) = 0; // +0x10
-    virtual GENRESULT DACOM_API GetFormat(unsigned long* Format) = 0; // +0x14
+    virtual GENRESULT DACOM_API GetFormat(std::uint32_t* Format) = 0; // +0x14
 };
 
 // DestXy has four floats, UvQuad has eight; TextureHandle is an opaque RP8 handle.
@@ -37,8 +37,8 @@ struct FBigImageDesc
     const char* Name;             // +0x04 "BigImage"
     IRenderPipeline* Pipeline;  // +0x08
     IBigImageSource* ImageSource; // +0x0C optional external image provider
-    unsigned long* SrcFormat;     // +0x10 requested texture format
-    unsigned long* DstFormat;     // +0x14 input pixel format
+    std::uint32_t* SrcFormat;     // +0x10 requested texture format
+    std::uint32_t* DstFormat;     // +0x14 input pixel format
     const void* Pixels;           // +0x18
     unsigned long Width;          // +0x1C
     unsigned long Height;         // +0x20
@@ -61,7 +61,7 @@ struct IBigImage2 : IDAComponent
     virtual IBigImage2* DACOM_API SetColor(const float* Rgb) = 0;             // +0x1C three floats; returns this
     virtual std::uint32_t DACOM_API GetTileCount() = 0;                      // +0x20
     virtual GENRESULT DACOM_API GetTile(int Index, void** OutHandle, RECT* OutRect) = 0; // +0x24
-    virtual GENRESULT DACOM_API SetFromBuffer(const void* Pixels, unsigned long* Format,
+    virtual GENRESULT DACOM_API SetFromBuffer(const void* Pixels, std::uint32_t* Format,
                                               unsigned long Width, unsigned long Height,
                                               unsigned long Pitch) = 0; // +0x28 RET 0x18; fail parms −2
     // formerly Slot11; TODO: original operation purpose.

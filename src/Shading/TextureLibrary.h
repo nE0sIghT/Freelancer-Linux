@@ -126,13 +126,13 @@ public:
     GENRESULT DACOM_API SetWrapMode(int Id, int Mode) override;
     GENRESULT DACOM_API GetWrapMode(int Id, int* Out) override;
     GENRESULT DACOM_API AdvanceTime(int Id, float DeltaSeconds) override;
-    GENRESULT DACOM_API PeekNextGroupId(unsigned long* Out) override;
+    GENRESULT DACOM_API PeekNextGroupId(std::uint32_t* Out) override;
     GENRESULT DACOM_API EnumGroup(int Index, int* OutId) override;
     GENRESULT DACOM_API GetSubCount(int Id, int* Out) override;
     GENRESULT DACOM_API EnumTexture(int Id, int Index, void** OutRecord) override;
     GENRESULT DACOM_API AddSubTexture(int GroupId, void* Record) override;
     GENRESULT DACOM_API RemoveSubTexture(int GroupId, void* Record) override;
-    GENRESULT DACOM_API PickGpuFormat(const unsigned long* Src, unsigned long* OutId) override;
+    GENRESULT DACOM_API PickGpuFormat(const std::uint32_t* Src, std::uint32_t* OutId) override;
     GENRESULT DACOM_API AllocateNewTextureId(int* OutId) override;
 
     FTexLibAggregate Aggregate; // +4

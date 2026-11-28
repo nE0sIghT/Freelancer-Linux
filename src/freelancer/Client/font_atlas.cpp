@@ -92,7 +92,7 @@ FFontAtlasPage* CreateAtlasPage(unsigned NeedW, unsigned NeedH)
     memset(Page, 0, sizeof(*Page));
 
     // 0x00412d1f..0x00412d3c: FUN_005b7050 -- the id of a 16-bit 5/5/5/1 format.
-    unsigned long Format = 0;
+    std::uint32_t Format = 0;
     PixelFormatFind(&Format, 0x10, 5, 5, 5, 1);
 
     // 0x00412d41..0x00412dcb: both sizes to a power of two (x > 0x40 ? 0x80 : 1, doubled until
@@ -105,9 +105,8 @@ FFontAtlasPage* CreateAtlasPage(unsigned NeedW, unsigned NeedH)
 
     // 0x00412dd4..0x00412e21: DALib::Pipeline vt+0xb4 CreateTexture(w, h, &format, 1, 0, page)
     // -- the handle lands in +0; a failure is reported, the page deleted, 0 returned.
-    unsigned Format32 = static_cast<unsigned>(Format);
     GENRESULT const Gr = DALib::Pipeline->CreateTexture(
-        static_cast<int>(TexW), static_cast<int>(TexH), &Format32, 1u, 0u, &Page->Texture);
+        static_cast<int>(TexW), static_cast<int>(TexH), &Format, 1u, 0u, &Page->Texture);
     if (Gr != GR_OK)
     {
         FDUMP(0x100002, "%s(%d) : *** WARNING: %s",
