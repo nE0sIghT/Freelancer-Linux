@@ -18,7 +18,7 @@ void FMaterialBatcher::ResetScratch()
     ScratchBuffer = nullptr;
     BufferSize = 0;
     FrameValue = 0;
-    PendingFrameValue = 0;
+    ScratchOverflow.clear();
 }
 
 void FMaterialBatcher::InitializeScratch(unsigned long Size)
@@ -30,22 +30,27 @@ void FMaterialBatcher::InitializeScratch(unsigned long Size)
         ScratchBuffer = new unsigned char[Size];
         BufferSize = Size;
     }
-    FrameValue = 0;
-    PendingFrameValue = 0;
 }
 
 void* FMaterialBatcher::AllocateScratch(std::size_t Size, std::size_t Alignment)
 {
     // The byte arena can hold an odd number of indices before a native descriptor.
     const std::size_t Offset = (FrameValue + Alignment - 1) & ~(Alignment - 1);
-    FrameValue = Offset + Size;
-    return ScratchBuffer + Offset;
+    if (ScratchBuffer != nullptr && Offset >= FrameValue &&
+        Offset <= BufferSize && Size <= BufferSize - Offset)
+    {
+        FrameValue = Offset + Size;
+        return ScratchBuffer + Offset;
+    }
+    auto Storage = std::make_unique<unsigned char[]>(Size);
+    auto* Address = Storage.get();
+    ScratchOverflow.push_back(std::move(Storage));
+    return Address;
 }
 
 unsigned short* FMaterialBatcher::CloneIndices(const unsigned short* Source, unsigned long Count)
 {
-    // FUN_06eca3d0: wrap the byte count in a DWORD, then copy every byte.
-    const unsigned long Bytes = Count * 2;
+    const std::size_t Bytes = Count * sizeof(unsigned short);
     auto* Dest = static_cast<unsigned short*>(AllocateScratch(Bytes, alignof(unsigned short)));
     // REP MOVS with zero count performs no memory access.
     if (Bytes != 0)
@@ -62,7 +67,7 @@ void FMaterialBatcher::CloneVertexStream(const FRpVertexStream& Source, FRpVerte
     Dest.Count = Source.Count;
     if (Source.Base != nullptr)
     {
-        const unsigned long Bytes = Source.Count * Source.Stride;
+        const std::size_t Bytes = static_cast<std::size_t>(Source.Count) * Source.Stride;
         auto* Copy = static_cast<unsigned char*>(AllocateScratch(Bytes, alignof(float)));
         Dest.Base = Copy;
         std::memcpy(Copy, Source.Base, Bytes);
@@ -71,7 +76,7 @@ void FMaterialBatcher::CloneVertexStream(const FRpVertexStream& Source, FRpVerte
         Dest.Base = nullptr;
     if (Source.IndexArray != nullptr)
     {
-        const unsigned long Bytes = IndexCount * sizeof(FRpVertexIndex);
+        const std::size_t Bytes = IndexCount * sizeof(FRpVertexIndex);
         auto* Copy = static_cast<FRpVertexIndex*>(AllocateScratch(Bytes, alignof(FRpVertexIndex)));
         Dest.IndexArray = Copy;
         std::memcpy(Copy, Source.IndexArray, Bytes);
@@ -133,9 +138,11 @@ struct FBatchTriangle
 
 static int CompareBatchKeys(float A, float B, bool bAscending)
 {
-    // Ascending TEST AH,05 + JP falls through only for less; descending
-    // TEST AH,41 + JNZ falls through only for greater. TEST AH,44 + JP
-    // yields +1 for unordered, 0 for equal, +1 for the remaining order.
+    // Give unordered depths a consistent position in either sort order.
+    if (std::isnan(A))
+        return std::isnan(B) ? 0 : 1;
+    if (std::isnan(B))
+        return -1;
     if (bAscending ? A < B : A > B)
         return -1;
     return A == B ? 0 : 1;
@@ -179,7 +186,7 @@ static float ComputeBatchDepth(const FBatchRecord& Record)
 {
     if ((Record.Flags & 0x20) != 0)
     {
-        const unsigned long Bits = (unsigned long)Record.Unused;
+        const auto Bits = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(Record.Unused));
         float Depth;
         std::memcpy(&Depth, &Bits, sizeof(Depth));
         return -Depth;
@@ -187,7 +194,9 @@ static float ComputeBatchDepth(const FBatchRecord& Record)
     const FRpVertexSrcDesc& Source = *Record.Context.SourceVertices;
     const unsigned char* Cursor = Source.Position.Base;
     const uintptr_t End = (uintptr_t)Cursor +
-                          Source.Position.Count * Source.Position.Stride;
+                          static_cast<std::size_t>(Source.Position.Count) * Source.Position.Stride;
+    if (Source.Position.Count == 0 || Cursor == nullptr)
+        return 0.0f;
     double Sum = 0.0;
     while ((uintptr_t)Cursor != End)
     {
@@ -197,7 +206,7 @@ static float ComputeBatchDepth(const FBatchRecord& Record)
     return (float)(Sum / (double)Source.Position.Count);
 }
 
-void FMaterialBatcher::BuildBatchDispatch(FBatchBin* Bin, FBatchDispatch* Dispatch)
+FBatchDispatch* FMaterialBatcher::BuildBatchDispatch(FBatchBin* Bin, FBatchDispatch* Dispatch)
 {
     // FUN_06ec9da0: query once per ordered material group, release after its list.
     for (std::map<IMaterial*, std::list<FBatchQueuedRecord>>::iterator Group = Bin->Queue.begin();
@@ -208,13 +217,14 @@ void FMaterialBatcher::BuildBatchDispatch(FBatchBin* Bin, FBatchDispatch* Dispat
         Material->GetRenderFlags(&MaterialFlags);
         IBatchedMaterial* Batched = nullptr;
         if (Material->QueryInterface(Iids::BatchedMaterial,
-                                     (void**)&Batched) >= 0)
+                                     (void**)&Batched) >= 0 && Batched != nullptr)
         {
             for (std::list<FBatchQueuedRecord>::iterator Item = Group->second.begin();
                  Item != Group->second.end(); ++Item)
             {
                 Dispatch->MaterialFlags = MaterialFlags;
                 Dispatch->Record = &Item->Retail;
+                Batched->AddRef();
                 Dispatch->Batched = Batched;
                 Dispatch->Material = Material;
                 Dispatch->Key = ComputeBatchDepth(Item->Retail);
@@ -224,6 +234,7 @@ void FMaterialBatcher::BuildBatchDispatch(FBatchBin* Bin, FBatchDispatch* Dispat
                 Batched->Release();
         }
     }
+    return Dispatch;
 }
 
 FMaterialBatcherController::FMaterialBatcherController(FMaterialBatcher* InOwner)
@@ -286,7 +297,6 @@ FMaterialBatcher::FMaterialBatcher()
       Field78(nullptr),
       Field7C(nullptr),
       FrameValue(0),
-      PendingFrameValue(0),
       Controller(this),
       ControllingUnknown(&Controller)
 {
@@ -442,8 +452,9 @@ GENRESULT FMaterialBatcher::StartupFromOuter()
     else
         RpIndexBuffer->Release();
 
-    BufferSize = ReadBatcherProfileUnsigned(Manager, Parser, "BufferSize", 0x100000);
-    InitializeScratch(BufferSize);
+    for (const auto& Bin : Bins)
+        ClearBin(Bin.get());
+    InitializeScratch(ReadBatcherProfileUnsigned(Manager, Parser, "BufferSize", 0x100000));
     const GENRESULT BaseResult = Library.InitializeBase(Outer);
     if (BaseResult < 0)
     {
@@ -455,22 +466,17 @@ GENRESULT FMaterialBatcher::StartupFromOuter()
     Bin1SortOrder = ReadBatcherProfileUnsigned(Manager, Parser, "Bin1SortOrder", 2);
     BinOrder[0] = 0;
     FBatchBin* FirstBin = new FBatchBin();
-    // LAB_06ec8b3c overwrites the old pointer without destroying its descriptor.
-    // Keep that ownership behavior on repeated Startup, including allocation order.
-    Bins[0].release();
     Bins[0].reset(FirstBin);
     Bins[0]->RecordCount = 0;
     Bins[0]->Pad0 = -1;
     Bins[0]->SortKind = 1;
     BinOrder[1] = 1;
     FBatchBin* SecondBin = new FBatchBin();
-    Bins[1].release();
     Bins[1].reset(SecondBin);
     Bins[1]->RecordCount = 0;
     Bins[1]->Pad0 = 1;
     Bins[1]->SortKind = Bin1SortOrder;
     SelectedBin = Bins[0].get();
-    PendingFrameValue = FrameValue;
     if (Parser != nullptr)
         Parser->Release();
     return GR_OK;
@@ -576,30 +582,34 @@ void FMaterialBatcher::FlushOne(FBatchBin* Bin, unsigned char Clear)
 
 void FMaterialBatcher::ProcessQueuedBin(FBatchBin* Bin)
 {
-    auto* Dispatch = static_cast<FBatchDispatch*>(
-        AllocateScratch(Bin->RecordCount * sizeof(FBatchDispatch), alignof(FBatchDispatch)));
-    BuildBatchDispatch(Bin, Dispatch);
+    if (Bin->RecordCount == 0)
+        return;
+    std::vector<FBatchDispatch> Items(Bin->RecordCount);
+    auto* Dispatch = Items.data();
+    const auto Count = BuildBatchDispatch(Bin, Dispatch) - Dispatch;
+    if (Count == 0)
+        return;
     const bool bSortTriangles = Bin->SortKind == 4 || Bin->SortKind == 5;
     if (Bin->SortKind == 2 || Bin->SortKind == 4)
-        std::qsort(Dispatch, Bin->RecordCount, sizeof(FBatchDispatch), CompareBatchDispatchAscending);
+        std::qsort(Dispatch, Count, sizeof(FBatchDispatch), CompareBatchDispatchAscending);
     else if (Bin->SortKind == 3 || Bin->SortKind == 5)
-        std::qsort(Dispatch, Bin->RecordCount, sizeof(FBatchDispatch), CompareBatchDispatchDescending);
+        std::qsort(Dispatch, Count, sizeof(FBatchDispatch), CompareBatchDispatchDescending);
 
     IBatchedMaterial* Active = nullptr;
     void* PreviousContext = nullptr;
     void* ActiveField78 = nullptr;
-    for (unsigned long Index = 0; Index < Bin->RecordCount; ++Index)
+    for (std::ptrdiff_t Index = 0; Index < Count; ++Index)
     {
         FBatchDispatch& Item = Dispatch[Index];
         FBatchRecord& Record = *Item.Record;
-        if (bSortTriangles)
+        if (bSortTriangles && Record.PrimType == D3DPT_TRIANGLELIST &&
+            Record.Field != 0 && Record.Field % 3 == 0 && Record.Context.Indices != nullptr)
         {
             const unsigned long TriangleCount = Record.Field / 3;
             const FRpVertexSrcDesc& Source = *Record.Context.SourceVertices;
             const float* Positions = (const float*)Source.Position.Base;
             const FRpVertexIndex* Remap = Source.Position.IndexArray;
-            auto* Triangles = static_cast<FBatchTriangle*>(
-                AllocateScratch(TriangleCount * sizeof(FBatchTriangle), alignof(FBatchTriangle)));
+            std::vector<FBatchTriangle> Triangles(TriangleCount);
             const unsigned short* Indices = Record.Context.Indices + Record.Zero;
             for (unsigned long TriangleIndex = 0; TriangleIndex < TriangleCount; ++TriangleIndex)
             {
@@ -617,9 +627,9 @@ void FMaterialBatcher::ProcessQueuedBin(FBatchBin* Bin)
                 Triangle.Key = (float)(Depth * (double)0.3333333432674408f);
             }
             if (Bin->SortKind == 4)
-                std::qsort(Triangles, TriangleCount, sizeof(FBatchTriangle), CompareBatchTriangleAscending);
+                std::qsort(Triangles.data(), TriangleCount, sizeof(FBatchTriangle), CompareBatchTriangleAscending);
             else if (Bin->SortKind == 5)
-                std::qsort(Triangles, TriangleCount, sizeof(FBatchTriangle), CompareBatchTriangleDescending);
+                std::qsort(Triangles.data(), TriangleCount, sizeof(FBatchTriangle), CompareBatchTriangleDescending);
             if ((Record.InternalFlags & 1) == 0)
             {
                 Record.Context.Indices = static_cast<unsigned short*>(
@@ -670,6 +680,8 @@ void FMaterialBatcher::ProcessQueuedBin(FBatchBin* Bin)
     }
     if (PreviousContext != nullptr)
         Active->Teardown(PreviousContext);
+    for (std::ptrdiff_t Index = 0; Index < Count; ++Index)
+        Dispatch[Index].Batched->Release();
 }
 
 GENRESULT DACOM_API FMaterialBatcher::ClearRules()
@@ -761,6 +773,7 @@ GENRESULT DACOM_API FMaterialBatcher::FlushBin(unsigned long Index, unsigned cha
         // 92ac/92b7 reload the indexed descriptor after foreign callbacks.
         Bins[Index]->RecordCount = 0;
         ClearBin(Bins[Index].get());
+        RewindScratchIfIdle();
     }
     return GR_OK;
 }
@@ -781,7 +794,7 @@ GENRESULT DACOM_API FMaterialBatcher::FlushAll(unsigned char Clear)
             ClearBin(Bin);
     }
     if (Clear != 0)
-        FrameValue = PendingFrameValue;
+        RewindScratchIfIdle();
     return GR_OK;
 }
 
@@ -867,19 +880,30 @@ GENRESULT DACOM_API FMaterialBatcher::Submit(IMaterial* Material, void* Context,
         Record.Context.Indices = IndexSource;
     else
     {
-        const uintptr_t IndexAddress = (uintptr_t)IndexSource + Count * 2;
-        Record.Context.Indices = CloneIndices((const unsigned short*)IndexAddress, Zero);
+        const auto* Indices = Field == 0 ? IndexSource : IndexSource + Zero;
+        Record.Context.Indices = CloneIndices(Indices, Field);
         Record.InternalFlags |= 1;
         Record.Zero = 0;
     }
     return GR_OK;
 }
 
+void FMaterialBatcher::RewindScratchIfIdle()
+{
+    for (const auto& Bin : Bins)
+    {
+        if (Bin && Bin->RecordCount != 0)
+            return;
+    }
+    FrameValue = 0;
+    ScratchOverflow.clear();
+}
+
 GENRESULT DACOM_API FMaterialBatcher::ClearBins()
 {
     for (unsigned long Index = 0; Index < 2; ++Index)
         ClearBin(Bins[Index].get());
-    FrameValue = PendingFrameValue;
+    RewindScratchIfIdle();
     return GR_OK;
 }
 

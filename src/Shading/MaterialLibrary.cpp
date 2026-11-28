@@ -722,165 +722,18 @@ struct FGlobalMaterialRecord
 
 static_assert(sizeof(FGlobalMaterialRecord) == 8, "global material record stride");
 
-// Private game record storage, independent of the compiler's vector layout.
-// Byte counts preserve 32-bit shifts/wrap; each record includes uninitialized padding.
-struct FGlobalMaterialRecordBuffer
+static std::vector<FGlobalMaterialRecord>& GlobalMaterialRecords()
 {
-    unsigned char* Data;
-    unsigned long SizeBytes;
-    unsigned long CapacityBytes;
-
-    unsigned long Size() const
-    {
-        return Data != nullptr ? (unsigned long)((long)SizeBytes >> 3) : 0;
-    }
-
-    unsigned long Capacity() const
-    {
-        return Data != nullptr ? (unsigned long)((long)CapacityBytes >> 3) : 0;
-    }
-
-    FGlobalMaterialRecord* Record(unsigned long Index) const
-    {
-        return (FGlobalMaterialRecord*)((uintptr_t)Data + Index * 8UL);
-    }
-};
-
-static FGlobalMaterialRecordBuffer GGlobalMaterialRecords = {};
-static unsigned char GGlobalMaterialRecordsInitialized = 0;
-
-static void DestroyGlobalMaterialRecords()
-{
-    // FUN_06ecf780: release storage and clear it; the lazy guard stays set.
-    delete[] GGlobalMaterialRecords.Data;
-    GGlobalMaterialRecords.Data = nullptr;
-    GGlobalMaterialRecords.SizeBytes = 0;
-    GGlobalMaterialRecords.CapacityBytes = 0;
-}
-
-static FGlobalMaterialRecordBuffer& GlobalMaterialRecords()
-{
-    // FUN_06ecf670: set the guard BEFORE allocation, also on failure/reentry.
-    // Register teardown only after the five records have been published.
-    if ((GGlobalMaterialRecordsInitialized & 1) == 0)
-    {
-        GGlobalMaterialRecordsInitialized |= 1;
-        GGlobalMaterialRecords.Data = nullptr;
-        GGlobalMaterialRecords.SizeBytes = 0;
-        GGlobalMaterialRecords.CapacityBytes = 0;
-        FGlobalMaterialRecord Empty;
-        Empty.bActive = 0;
-        Empty.Value = UINT32_MAX;
-        unsigned char* Data = new unsigned char[5 * sizeof(FGlobalMaterialRecord)];
-        for (unsigned long Index = 0; Index < 5; ++Index)
-        {
-            unsigned char* Destination = (unsigned char*)((uintptr_t)Data + Index * 8UL);
-            if (Destination != nullptr)
-                std::memcpy(Destination, &Empty, 8);
-        }
-        delete[] GGlobalMaterialRecords.Data;
-        GGlobalMaterialRecords.CapacityBytes = 5 * 8;
-        GGlobalMaterialRecords.SizeBytes = 5 * 8;
-        GGlobalMaterialRecords.Data = Data;
-        std::atexit(DestroyGlobalMaterialRecords);
-    }
-    return GGlobalMaterialRecords;
-}
-
-static unsigned char* GlobalRecordAddress(unsigned char* Data, unsigned long Offset)
-{
-    return (unsigned char*)((uintptr_t)Data + Offset);
-}
-
-static void CopyGlobalRecordBytes(unsigned char* Destination, const unsigned char* Source,
-                                 unsigned long SizeBytes)
-{
-    // 69f0/fa80: two DWORDs per record, including compiler padding.
-    for (unsigned long Offset = 0; Offset != SizeBytes; Offset += 8)
-    {
-        unsigned char* Target = GlobalRecordAddress(Destination, Offset);
-        if (Target != nullptr)
-            std::memcpy(Target, (const unsigned char*)((uintptr_t)Source + Offset), 8);
-    }
-}
-
-static void FillGlobalRecords(unsigned char* Destination, unsigned long Count,
-                              const FGlobalMaterialRecord& Value)
-{
-    for (unsigned long Index = 0; Index < Count; ++Index)
-    {
-        unsigned char* Target = GlobalRecordAddress(Destination, Index * 8UL);
-        if (Target != nullptr)
-            std::memcpy(Target, &Value, 8);
-    }
-}
-
-static void ReserveGlobalRecords(FGlobalMaterialRecordBuffer& Records, unsigned long Capacity)
-{
-    // daa0..db7e: signed allocation count, unsigned 32-bit byte multiplication.
-    const unsigned long AllocationCount = (long)Capacity < 0 ? 0 : Capacity;
-    unsigned char* Data = new unsigned char[AllocationCount * 8UL];
-    CopyGlobalRecordBytes(Data, Records.Data, Records.SizeBytes);
-    delete[] Records.Data;
-    Records.CapacityBytes = Capacity * 8UL;
-    Records.SizeBytes = Records.Size() * 8UL;
-    Records.Data = Data;
-}
-
-static void AppendGlobalRecords(FGlobalMaterialRecordBuffer& Records, unsigned long Count,
-                                const FGlobalMaterialRecord& Value)
-{
-    // df00 has only two retail callers (dbc6, f4f9), both insert at end.
-    const unsigned long Available = (unsigned long)((long)(Records.CapacityBytes - Records.SizeBytes) >> 3);
-    if (Available >= Count)
-    {
-        FillGlobalRecords(GlobalRecordAddress(Records.Data, Records.SizeBytes), Count, Value);
-        Records.SizeBytes += Count * 8UL;
-        return;
-    }
-    const unsigned long Size = Records.Size();
-    const unsigned long Growth = Size > Count ? Size : Count;
-    const unsigned long Capacity = Size + Growth;
-    const unsigned long AllocationCount = (long)Capacity < 0 ? 0 : Capacity;
-    unsigned char* Data = new unsigned char[AllocationCount * 8UL];
-    CopyGlobalRecordBytes(Data, Records.Data, Records.SizeBytes);
-    FillGlobalRecords(GlobalRecordAddress(Data, Records.SizeBytes), Count, Value);
-    delete[] Records.Data;
-    Records.CapacityBytes = Capacity * 8UL;
-    Records.SizeBytes = (Size + Count) * 8UL;
-    Records.Data = Data;
-}
-
-static void ResizeGlobalRecords(FGlobalMaterialRecordBuffer& Records, unsigned long Size)
-{
-    const unsigned long OldSize = Records.Size();
-    if (OldSize < Size)
-    {
-        FGlobalMaterialRecord Empty;
-        Empty.bActive = 0;
-        Empty.Value = UINT32_MAX;
-        AppendGlobalRecords(Records, Size - OldSize, Empty);
-    }
-    else if (Records.Data != nullptr && Size < OldSize)
-    {
-        // e150 caller passes last=end: no tail copy, only the end changes.
-        Records.SizeBytes = Size * 8UL;
-    }
+    static std::vector<FGlobalMaterialRecord> Records(5, {0, {}, UINT32_MAX});
+    return Records;
 }
 
 void ActivateMaterialGlobalRecord(unsigned long Index)
 {
-    // Each f440 activation reacquires the buffer after intervening registrations.
-    FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
-    if (Records.Size() <= Index)
-    {
-        if (Records.Capacity() <= Index && Records.Capacity() < Index + 6)
-            ReserveGlobalRecords(Records, Index + 6);
-        ResizeGlobalRecords(Records, Index + 1);
-    }
-    FGlobalMaterialRecord* Record = Records.Record(Index);
-    Record->Value = 1;
-    Record->bActive = 1;
+    auto& Records = GlobalMaterialRecords();
+    if (Index >= Records.size())
+        Records.resize(Index + 1, {0, {}, UINT32_MAX});
+    Records[Index] = {1, {}, 1};
 }
 
 void InitializeMaterialGlobalRecords()
@@ -893,49 +746,39 @@ void InitializeMaterialGlobalRecords()
 
 unsigned long GetMaterialGlobalRecordValue(unsigned long Index)
 {
-    return GlobalMaterialRecords().Record(Index)->Value;
+    const auto& Records = GlobalMaterialRecords();
+    return Index < Records.size() ? Records[Index].Value : UINT32_MAX;
 }
 
 GENRESULT DACOM_API FMaterialLibrary::SetGlobalRecord(unsigned long Index,
                                                        const std::uint32_t* Value)
 {
-    // Full daa0..dc05: no range/input guard, including wrapping resize/erase.
-    FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
-    if (Records.Size() <= Index)
-    {
-        if (Records.Capacity() <= Index && Records.Capacity() < Index + 6)
-            ReserveGlobalRecords(Records, Index + 6);
-        ResizeGlobalRecords(Records, Index + 1);
-    }
-    FGlobalMaterialRecord* Record = Records.Record(Index);
-    Record->Value = *Value;
-    Record->bActive = 1;
+    auto& Records = GlobalMaterialRecords();
+    if (Value == nullptr || Index >= Records.max_size())
+        return GR_INVALID_PARMS;
+    if (Index >= Records.size())
+        Records.resize(Index + 1, {0, {}, UINT32_MAX});
+    Records[Index] = {1, {}, *Value};
     return GR_OK;
 }
 
 GENRESULT DACOM_API FMaterialLibrary::SetGlobalRecordValue(unsigned long Index,
                                                             const std::uint32_t* Value)
 {
-    FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
-    auto* RecordValue = reinterpret_cast<std::uint32_t*>((uintptr_t)Records.Data +
-        Index * sizeof(FGlobalMaterialRecord) + offsetof(FGlobalMaterialRecord, Value));
-    // 06ecdc1c-06ecdc30: only the computed address is tested.
-    if (RecordValue == nullptr)
-        return (GENRESULT)-1;
-    *RecordValue = *Value;
+    auto& Records = GlobalMaterialRecords();
+    if (Value == nullptr || Index >= Records.size())
+        return GR_GENERIC;
+    Records[Index].Value = *Value;
     return GR_OK;
 }
 
 GENRESULT DACOM_API FMaterialLibrary::GetGlobalRecordValue(unsigned long Index,
                                                             std::uint32_t* OutValue)
 {
-    FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
-    const auto* RecordValue = reinterpret_cast<const std::uint32_t*>((uintptr_t)Records.Data +
-        Index * sizeof(FGlobalMaterialRecord) + offsetof(FGlobalMaterialRecord, Value));
-    // 06ecdc4c-06ecdc60: the caller's output is mandatory on success.
-    if (RecordValue == nullptr)
-        return (GENRESULT)-1;
-    *OutValue = *RecordValue;
+    const auto& Records = GlobalMaterialRecords();
+    if (OutValue == nullptr || Index >= Records.size())
+        return GR_GENERIC;
+    *OutValue = Records[Index].Value;
     return GR_OK;
 }
 

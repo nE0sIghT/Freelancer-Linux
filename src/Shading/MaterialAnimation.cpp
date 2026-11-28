@@ -6,6 +6,10 @@
 
 #include "MaterialAnimation.h"
 
+#include <cmath>
+#include <limits>
+#include <memory>
+
 static FImaInstance* GImaHead = nullptr;
 static FImaInstance* GImaTail = nullptr;
 static unsigned long GImaCount = 0;
@@ -51,15 +55,14 @@ static void ClearKeyBlock(FMaKeyBlock* Block)
 {
     if (Block == nullptr)
         return;
-    // These buffers use raw byte allocation, not array new.
     if (Block->Deltas != nullptr)
     {
-        operator delete(Block->Deltas);
+        delete[] Block->Deltas;
         Block->Deltas = nullptr;
     }
     if (Block->Keys != nullptr)
     {
-        operator delete(Block->Keys);
+        delete[] Block->Keys;
         Block->Keys = nullptr;
     }
     Block->Count = 0;
@@ -79,73 +82,73 @@ static void InitializeMaFileDesc(FFileSystemDesc* Desc, const char* Name)
     Desc->Field30 = 0xFFFFFFFF;
 }
 
-static void ParseMaKeys(void* FileSystem, FMaKeyBlock* Block)
+template<class Record>
+static bool ReadMaRecords(IFileSystem* FileSystem, const char* Name, Record* Out,
+                          unsigned long Count)
 {
-    // FUN_06ec6a60..6cb3: scalar reads commit only on success with four bytes;
-    // array reads retain their published allocation regardless of read result/size.
-    IFileSystem* Fs = AsFileSystem(FileSystem);
+    if (Count == 0 || Count > std::numeric_limits<unsigned long>::max() / sizeof(Record))
+        return false;
+    const unsigned long Size = Count * sizeof(Record);
     FFileSystemDesc Desc;
-    unsigned long BytesRead;
-    std::uint32_t Scalar;
-    InitializeMaFileDesc(&Desc, "MACount");
-    int Handle = Fs->OpenByDesc(&Desc);
-    if (Handle != -1)
+    InitializeMaFileDesc(&Desc, Name);
+    const int Handle = FileSystem->OpenByDesc(&Desc);
+    if (Handle == -1)
+        return false;
+    unsigned long ReadBytes = 0;
+    const bool Complete = FileSystem->GetSize(Handle, nullptr) >= Size &&
+        FileSystem->Read(Handle, Out, Size, &ReadBytes, 0) && ReadBytes == Size;
+    FileSystem->CloseFile(Handle);
+    return Complete;
+}
+
+template<class Element>
+static std::unique_ptr<Element[]> ReadMaArray(IFileSystem* FileSystem, const char* Name,
+                                          std::uint32_t Count)
+{
+    if (Count > std::numeric_limits<unsigned long>::max() / sizeof(Element))
+        return std::unique_ptr<Element[]>{};
+    FFileSystemDesc Desc;
+    InitializeMaFileDesc(&Desc, Name);
+    const int Handle = FileSystem->OpenByDesc(&Desc);
+    if (Handle == -1)
+        return std::unique_ptr<Element[]>{};
+    const unsigned long Size = Count * sizeof(Element);
+    std::unique_ptr<Element[]> Data;
+    if (FileSystem->GetSize(Handle, nullptr) >= Size)
     {
-        const int ReadResult = Fs->Read(Handle, &Scalar, sizeof(Scalar), &BytesRead, 0);
-        if (ReadResult != 0 && BytesRead == sizeof(Scalar))
-            Block->Count = Scalar;
-        Fs->CloseFile(Handle);
+        Data = std::make_unique<Element[]>(Count);
+        unsigned long ReadBytes = 0;
+        if (!FileSystem->Read(Handle, Data.get(), Size, &ReadBytes, 0) || ReadBytes != Size)
+            Data.reset();
     }
-    if (Block->Count == 0)
+    FileSystem->CloseFile(Handle);
+    return Data;
+}
+
+static void ParseMaKeys(IFileSystem* FileSystem, FMaKeyBlock* Block)
+{
+    std::uint32_t Count = 0;
+    if (!ReadMaRecords(FileSystem, "MACount", &Count, 1) || Count == 0)
         return;
+    std::uint32_t Flags = 0;
+    if (!ReadMaRecords(FileSystem, "MAFlags", &Flags, 1))
+        Flags = 0;
 
-    InitializeMaFileDesc(&Desc, "MAFlags");
-    Handle = Fs->OpenByDesc(&Desc);
-    if (Handle != -1)
-    {
-        const int ReadResult = Fs->Read(Handle, &Scalar, sizeof(Scalar), &BytesRead, 0);
-        if (ReadResult != 0 && BytesRead == sizeof(Scalar))
-            Block->Flags = Scalar;
-        Fs->CloseFile(Handle);
-    }
-
-    unsigned long DeltaCount = Block->Count;
-    InitializeMaFileDesc(&Desc, "MADeltas");
-    Handle = Fs->OpenByDesc(&Desc);
-    if (Handle != -1)
-    {
-        if (DeltaCount == 0)
-            DeltaCount = Fs->GetSize(Handle, 0) / 0x14;
-        const unsigned long DeltaBytes = DeltaCount * 0x14;
-        // The wrapped byte size may be smaller than a whole array of records.
-        FMaDelta* Deltas = (FMaDelta*)operator new(DeltaBytes);
-        if (Deltas != nullptr)
-        {
-            Block->Deltas = Deltas;
-            Fs->Read(Handle, Deltas, DeltaBytes, &BytesRead, 0);
-        }
-        Fs->CloseFile(Handle);
-    }
-
-    // The MAKeys branch is independent of MADeltas open/allocation/read success.
-    if (Block->Count <= 1)
+    auto Deltas = ReadMaArray<FMaDelta>(FileSystem, "MADeltas", Count);
+    if (!Deltas)
         return;
-    unsigned long KeyCount = Block->Count - 1;
-    InitializeMaFileDesc(&Desc, "MAKeys");
-    Handle = Fs->OpenByDesc(&Desc);
-    if (Handle != -1)
+    for (std::uint32_t Index = 0; Index < Count; ++Index)
     {
-        if (KeyCount == 0)
-            KeyCount = Fs->GetSize(Handle, 0) >> 4;
-        const unsigned long KeyBytes = KeyCount << 4;
-        FMaKey* Keys = (FMaKey*)operator new(KeyBytes);
-        if (Keys != nullptr)
-        {
-            Block->Keys = Keys;
-            Fs->Read(Handle, Keys, KeyBytes, &BytesRead, 0);
-        }
-        Fs->CloseFile(Handle);
+        if (!std::isfinite(Deltas[Index].Duration) || Deltas[Index].Duration <= 0.0f)
+            return;
     }
+    auto Keys = Count > 1 ? ReadMaArray<FMaKey>(FileSystem, "MAKeys", Count - 1) : nullptr;
+    if (Count > 1 && !Keys)
+        return;
+    Block->Count = Count;
+    Block->Flags = Flags;
+    Block->Deltas = Deltas.release();
+    Block->Keys = Keys.release();
 }
 
 FImaData::FImaData() : NameCrc(0), RefCount(1)
@@ -256,13 +259,14 @@ void FImaInstance::AttachData(FImaData* NewData)
         Data = nullptr;
     }
     Data = NewData;
+    ResetTime();
     if (Data != nullptr)
         Data->AddRef();
 }
 
 FMaKeyBlock* DACOM_API FImaInstance::GetKeyBlock()
 {
-    return Data->KeyBlock();
+    return Data != nullptr ? Data->KeyBlock() : nullptr;
 }
 
 void DACOM_API FImaInstance::ResetTime()
@@ -274,7 +278,7 @@ void DACOM_API FImaInstance::ResetTime()
 void DACOM_API FImaInstance::Tick(float Dt)
 {
     // 06ec72b7 TEST AH,0x41 / JNZ: not-greater (including unordered) returns.
-    if (Data == nullptr || !(Dt > 0.0f))
+    if (Data == nullptr || !(Dt > 0.0f) || !std::isfinite(Dt))
         return;
     FMaKeyBlock* Block = GetKeyBlock();
     if (Block->Count == 0)
@@ -302,7 +306,9 @@ unsigned char DACOM_API FImaInstance::FillUvMatrix(float* Out)
     Out[5] = 1.0f;
     Out[10] = 1.0f;
     Out[15] = 1.0f;
-    FMaKeyBlock* Block = Data->KeyBlock();
+    FMaKeyBlock* Block = GetKeyBlock();
+    if (Block == nullptr || Block->Count == 0)
+        return 0;
 
     // DAT_06ed1284 = float 0: Frame==0 initializes all four key values to 0.
     float KeyA = 0.0f;
@@ -493,9 +499,8 @@ void* DACOM_API FMaterialAnimation::LoadAnimationGroup(void* FileSystem)
                 IFileSystem* ChildFs = nullptr;
                 const GENRESULT Result = Fs->CreateInstance(
                     (AGGDESC*)&Desc, (void**)&ChildFs);
-                if (Result >= 0)
+                if (Result >= 0 && ChildFs != nullptr)
                 {
-                    // ParseMaKeys always succeeds in retail, including missing key files.
                     ParseMaKeys(ChildFs, Data->KeyBlock());
                     if (Group == nullptr)
                         Group = new FMatAnimLoadGroup();

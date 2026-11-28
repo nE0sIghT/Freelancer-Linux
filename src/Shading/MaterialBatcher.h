@@ -115,7 +115,8 @@ public:
     IRPVertexBuffer* RpVertexBuffer;
     IRPIndexBuffer* RpIndexBuffer;
     unsigned char* ScratchBuffer; // Owned byte arena for copied streams.
-    unsigned long BufferSize;      // retail owner +0x84 capacity
+    std::size_t BufferSize;
+    std::vector<std::unique_ptr<unsigned char[]>> ScratchOverflow;
     unsigned long Bin1SortOrder;
     std::unique_ptr<FBatchBin> Bins[2];
     unsigned long BinOrder[2];     // retail this+0x60/+0x64
@@ -124,7 +125,6 @@ public:
     void* Field78;                 // retail this+0x78, slots 16/17 (plain)
     void* Field7C;                 // retail this+0x7C, slots 18/19 (plain)
     std::size_t FrameValue;        // Byte cursor including alignment padding.
-    std::size_t PendingFrameValue; // Saved cursor for frame rewind.
     FMaterialBatcherController Controller; // retail nondelegating unknown @ +0x94
     IDAComponent* ControllingUnknown; // retail +90, distinct from initialized Outer+50
 
@@ -140,6 +140,7 @@ public:
     void ParseBatchedMaterials();
     void FlushOne(FBatchBin* Bin, unsigned char Clear);
     void ProcessQueuedBin(FBatchBin* Bin);
-    void BuildBatchDispatch(FBatchBin* Bin, FBatchDispatch* Dispatch);
+    FBatchDispatch* BuildBatchDispatch(FBatchBin* Bin, FBatchDispatch* Dispatch);
+    void RewindScratchIfIdle();
     void ClearBin(FBatchBin* Bin);
 };

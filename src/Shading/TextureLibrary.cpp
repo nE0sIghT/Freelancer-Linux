@@ -5,7 +5,6 @@
 // Author: Giperion.
 
 #include "portable_integer_conversion.h"
-#include "portable_vector_load.h"
 #include "TextureLibrary.h"
 #include "TexturePlaybackMath.h"
 #include "msvcrt_compat.h" // MsvcrtAtoi: retail MSVCRT.DLL wraps mod 2^32, the UCRT saturates
@@ -16,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <vector>
 #include <d3dx8tex.h>
 
@@ -789,70 +789,61 @@ GENRESULT FTextureLibrary::LoadLegacyTextureRecord(IFileSystem* RootFileSystem,
     std::uint32_t TextureCount = 0;
     if (!ReadTextureProperty(TextureFileSystem, "Texture count", &TextureCount, sizeof(TextureCount)))
         return (GENRESULT)-8;
-    std::vector<FTextureEntry*> Children;
-    Children.reserve(TextureCount);
-    for (unsigned long Index = 0; Index < TextureCount; ++Index)
-    {
-        const std::string ChildName = std::string(Name) + "_" + std::to_string(Index);
-        FFileSystemDesc Desc = MakeTextureDescriptor(ChildName.c_str());
-        FTextureEntry* Child;
-        if (LoadTextureRecord(RootFileSystem, &Desc, &Child, true) < 0)
-        {
-            for (size_t ChildIndex = 0; ChildIndex < Children.size(); ++ChildIndex)
-            {
-                if (Children[ChildIndex] != nullptr)
-                    ReleaseEntryReference(Children[ChildIndex], true);
-            }
-            return GR_GENERIC;
-        }
-        Children.push_back(Child);
-    }
     float FramesPerSecond = 24.0f;
     float StoredFramesPerSecond;
-    if (ReadTextureProperty(TextureFileSystem, "FPS", &StoredFramesPerSecond, 4))
+    if (ReadTextureProperty(TextureFileSystem, "FPS", &StoredFramesPerSecond, sizeof(float)))
         FramesPerSecond = StoredFramesPerSecond;
+
     std::uint32_t FrameCount = 0;
-    // Retail's late-property failures deliberately do not release earlier child refs.
-    if (!ReadTextureProperty(TextureFileSystem, "Frame count", &FrameCount, sizeof(FrameCount)))
+    if (!ReadTextureProperty(TextureFileSystem, "Frame count", &FrameCount, sizeof(FrameCount)) ||
+        FrameCount == 0 || FrameCount > std::numeric_limits<unsigned long>::max() / sizeof(FTextureFrame))
         return GR_GENERIC;
-    FTextureFrame DefaultFrame = {};
-    DefaultFrame.Uv[2] = 1.0f;
-    DefaultFrame.Uv[3] = 1.0f;
-    std::vector<FTextureFrame> Frames(FrameCount, DefaultFrame);
-    unsigned long FrameBytes = FrameCount * static_cast<std::uint32_t>(sizeof(FTextureFrame));
     FFileSystemDesc RectDesc = MakeTextureDescriptor("Frame rects");
     const int RectHandle = TextureFileSystem->OpenByDesc(&RectDesc);
     if (RectHandle == -1)
         return GR_GENERIC;
-    if (FrameBytes == 0)
-        FrameBytes = TextureFileSystem->GetSize((unsigned long)RectHandle, 0);
-    unsigned long BytesRead = 0;
-    const int ReadResult = TextureFileSystem->Read((unsigned long)RectHandle,
-                                                  Frames.data(), FrameBytes, &BytesRead, 0);
-    TextureFileSystem->CloseFile((unsigned long)RectHandle);
-    if (ReadResult == 0 || BytesRead != FrameBytes)
+    const unsigned long FrameBytes = static_cast<unsigned long>(FrameCount) * sizeof(FTextureFrame);
+    std::vector<FTextureFrame> Frames;
+    bool Complete = false;
+    if (TextureFileSystem->GetSize(RectHandle, nullptr) >= FrameBytes)
+    {
+        Frames.resize(FrameCount);
+        unsigned long BytesRead = 0;
+        Complete = TextureFileSystem->Read(RectHandle, Frames.data(), FrameBytes, &BytesRead, 0) &&
+            BytesRead == FrameBytes;
+    }
+    TextureFileSystem->CloseFile(RectHandle);
+    if (!Complete)
         return GR_GENERIC;
+    for (const auto& Frame : Frames)
+    {
+        if (Frame.ChildIndex >= TextureCount)
+            return GR_GENERIC;
+    }
+
+    std::vector<FTextureEntry*> Children;
+    Children.reserve(TextureCount);
+    for (std::uint32_t Index = 0; Index < TextureCount; ++Index)
+    {
+        const std::string ChildName = std::string(Name) + "_" + std::to_string(Index);
+        FFileSystemDesc Desc = MakeTextureDescriptor(ChildName.c_str());
+        FTextureEntry* Child = nullptr;
+        if (LoadTextureRecord(RootFileSystem, &Desc, &Child, true) < 0 || Child == nullptr)
+        {
+            for (auto* Loaded : Children)
+                ReleaseEntryReference(Loaded, true);
+            return GR_GENERIC;
+        }
+        Children.push_back(Child);
+    }
     FTextureEntry* Entry = new FTextureEntry();
     Entry->SetName(Name);
-    *Out = Entry;
-    Entry->Frames.resize(FrameCount, DefaultFrame);
-    for (unsigned long Index = 0; Index < FrameCount; ++Index)
-    {
-        const FTextureFrame* Source = &Frames[Index];
-        FTextureFrame* Destination = &Entry->Frames[Index];
-        Destination->ChildIndex = Source->ChildIndex;
-        PortableVectorLoad::CopyFour(Destination->Uv, Source->Uv);
-    }
+    Entry->Frames = std::move(Frames);
     Entry->TileRate = FramesPerSecond;
-    Entry->Children.resize(TextureCount, nullptr);
-    for (unsigned long Index = 0; Index < TextureCount; ++Index)
-    {
-        if (Children[Index] != nullptr)
-        {
-            Entry->Children[Index] = Children[Index];
-            ReleaseEntryReference(Children[Index], false);
-        }
-    }
+    Entry->Children = std::move(Children);
+    for (auto* Child : Entry->Children)
+        ReleaseEntryReference(Child, false);
+    *Out = Entry;
     StoreByNameCrc(Entry);
     if (bRetain && *Out != nullptr)
         AddRefEntryRecursive(*Out);
@@ -1458,7 +1449,7 @@ static GENRESULT ReadPlaybackFrame(FTexturePlayback* Playback, unsigned int Fram
     }
     unsigned int Selected = Frame;
     if (Selected == 0xffffffffu)
-        Selected = Count <= 1 ? 0 : Playback->CurrentFrame;
+        Selected = Playback->CurrentFrame < Count ? Playback->CurrentFrame : 0;
     else if (Selected >= Count)
         Selected = Count - 1;
     const FTextureFrame& Value = Playback->Source->Frames[Selected];
