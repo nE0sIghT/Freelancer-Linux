@@ -537,16 +537,16 @@ void IVP_PopulateContactAxisSetup(IVP_PairContactAxisSetup* Setup, IVP_Core* Cor
     // Flags+1, i.e. Flags & 0x300) -- combined here as a single mask.
     if ((CoreB->Flags & 0xc) != 0 || (CoreB->Flags & 0x300) != 0)
     {
-        Setup->CoreA() = CoreB;
-        Setup->CoreB() = CoreA;
+        Setup->CoreA = CoreB;
+        Setup->CoreB = CoreA;
     }
     else
     {
-        Setup->CoreA() = CoreA;
-        Setup->CoreB() = CoreB;
+        Setup->CoreA = CoreA;
+        Setup->CoreB = CoreB;
     }
-    IVP_Core* CX = Setup->CoreA();
-    IVP_Core* CY = Setup->CoreB();
+    IVP_Core* CX = Setup->CoreA;
+    IVP_Core* CY = Setup->CoreB;
 
     // Step 2 (06355ddb-06355e1e): y, z, x differences, each FSTP float; then
     // FUN_06347e90 on the three slots, return value FSTP to +0x30. Slot +0x0c
@@ -663,7 +663,7 @@ void IVP_ComputeContactAxisEnergies(IVP_PairContactAxisSetup* Setup)
         Setup->Field[0x0c], Setup->Field[0x0d], Setup->Field[0x0e], Setup->Field[0x0f], Setup->Field[0x10]);
     Setup->Field[0x17] = (float)(Result2);
 
-    Setup->Field[0x1a] = (float)(Result2 + Setup->Field[0x16]);
+    Setup->EnergySum = (float)(Result2 + Setup->Field[0x16]);
 }
 
 // ---------------------------------------------------------------------------
@@ -682,7 +682,7 @@ void IVP_ApplyContactAxisImpulses(IVP_PairContactAxisSetup* Setup, float Scale)
     const float Temp2 = (float)(IVP_SolveContactAxisRoot(
         Setup->Field[0x0c], Setup->Field[0x0f], Setup->Field[0x10], Scale * Setup->Field[0x17]));
 
-    IVP_Core* CoreA = Setup->CoreA();
+    IVP_Core* CoreA = Setup->CoreA;
     if ((CoreA->Flags & 0xc) == 0) // 0635609d TEST byte [CX],0xc; JNZ 06356117
     {
         // 063560a2-063560dd: X = Temp2 * +0x3c stays on the stack; each
@@ -704,7 +704,7 @@ void IVP_ApplyContactAxisImpulses(IVP_PairContactAxisSetup* Setup, float Scale)
     Setup->Field[1] = Setup->Field[1] * -1.0f;
     Setup->Field[2] = Setup->Field[2] * -1.0f;
 
-    IVP_Core* CoreB = Setup->CoreB();
+    IVP_Core* CoreB = Setup->CoreB;
     // 06356145-06356177: X2 = Temp2 * +0x40 is spilled as float (0635614c).
     const float X2 = Temp2 * Setup->Field[0x10];
     CoreB->SpeedChange.z = (float)((double)(Setup->Field[2]) * X2 + CoreB->SpeedChange.z);
@@ -733,7 +733,7 @@ float IVP_ComputeAndApplyContactAxisImpulse(IVP_ListManager_CorePairEntry* Entry
     // 063561dd-063561fc: Cap = +0x68 * 0.1f stays on the stack; FCOMP of the
     // budget against it, TEST AH,0x41; JNZ keeps the budget on not-greater or
     // unordered, otherwise the budget slot gets float(Cap).
-    const float EnergySum = Setup.Field[0x1a];
+    const float EnergySum = Setup.EnergySum;
     const double Cap = (double)(EnergySum) * kBudgetCapFraction;
     if (Budget > Cap)
         Budget = (float)(Cap);

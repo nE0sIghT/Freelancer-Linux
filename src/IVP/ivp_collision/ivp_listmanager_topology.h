@@ -54,14 +54,8 @@
 //     and IVP_ResolvePairRecordSideMaterialSlots (FUN_06358bb0, already
 //     ported, ivp_mindist_limiter.cpp).
 //
-// Items 3235-3240 (FUN_06355d20/d60, FUN_06356000/050, FUN_063561c0) are a
-// self-contained scalar-math sub-cluster (restitution/impulse-split
-// formulas) operating on a byte-identical-to-retail scratch layout whose
-// OWNING CLASS was not independently identified this pass (some slots hold
-// EITHER a float or a reinterpreted object pointer depending on a runtime
-// branch -- see IVP_PairContactAxisSetup's own comment below for why this is
-// deliberately kept as a raw float array rather than a typed struct). Ported
-// as free functions taking that raw buffer.
+// Items 3235-3240 are the restitution and impulse-split calculations for
+// a contact pair. They share IVP_PairContactAxisSetup below.
 //
 // Items 3245/3246/3247 (FUN_06356510/560/5c0) are the do_simulation_controller
 // slots of the friction system's two embedded controller handles and live in
@@ -70,6 +64,8 @@
 
 #include "../ivp_physics/ivp_mindist.h"
 #include "../ivp_physics/ivp_core.h"
+
+#include <cstddef>
 
 // FUN_063557c0 (decomp-tracker item 3227, already ported): union-find
 // "get master core" walk over IVP_Core::MergedCoreWhichReplacedIt.
@@ -172,39 +168,19 @@ void IVP_ListManager_TickCorePairBudget(IVP_ListManager_CorePairEntry* Entry);
 // ---------------------------------------------------------------------------
 // Items 3235-3240/3243: scalar restitution/impulse-axis math sub-cluster.
 // ---------------------------------------------------------------------------
-// RESOLVED (d229:cluster-06355200 followup pass, 2026-09-10): slots 0x18/0x19
-// (bytes 0x60/0x64) ARE `IVP_Core*` in every real path -- FUN_06355db0's own
-// entry code (Common.dll.txt:06355db6-06355dd8) dereferences its raw 2nd
-// argument as `*(uint32_t*)Arg` and tests bits 0xc/0x300 against it (the
-// SAME "kinematic-ish core Flags" test used throughout this whole cluster,
-// e.g. IVP_ListManager_FindDisconnectedCore's `(Core->Flags&0xc)!=0` gate),
-// picking which of the two incoming Core*s lands in slot 0x18 vs 0x19; later
-// consumers (FUN_06356050) dereference the SAME slots as `IVP_Core*` too
-// (`TEST byte[Core],0xc`, then `Core+0x74`/`Core+0x84` == IVP_Core::
-// RotSpeedChange/SpeedChange, already declared, ivp_core.h). No literal-float
-// call site was ever found. The owning class of the REST of the buffer
-// (indices 0x00-0x17 and 0x1A, an intermediate per-pair-axis scratch
-// composed from IVP_Core+0x94/+0xa4/+0xa8/+0xf4 -- offsets not otherwise
-// examined by this pass) was still not independently identified as a NAMED
-// class, so it stays a raw float buffer (byte-exact transliteration, not a
-// semantic model) rather than a guessed layout for THAT part.
-//
-// SIZE CORRECTED this pass: FUN_063561c0's own `SUB ESP,0x6c` (Common.dll.txt
-// :063561c6) is the real total scratch extent passed as `this` to
-// FUN_06355db0/FUN_06356000/FUN_06356050 -- 0x6c bytes (27 floats, indices
-// 0x00-0x1A inclusive), ONE float wider than this struct's original 0x68/26-
-// element size (FUN_06356000 writes index 0x1A == Setup+0x68, one past the
-// old declared end -- Common.dll.txt:06356041 `FSTP float ptr [ESI+0x68]`).
+// Contact-axis scratch shared by FUN_06355db0, FUN_06356000 and FUN_06356050.
+// Field preserves the original float indices. The two core pointers and
+// the energy sum follow the float slots in the original order.
 struct IVP_PairContactAxisSetup
 {
-    float Field[0x1B]; // indices 0x00-0x1A, matching Ghidra's own param_1_00[N] indexing 1:1
-
-    // Field[0x18]/[0x19] are IVP_Core* (see class comment above) -- accessors
-    // spare every caller from repeating the reinterpret_cast.
-    IVP_Core*& CoreA() { return *reinterpret_cast<IVP_Core**>(&Field[0x18]); }
-    IVP_Core*& CoreB() { return *reinterpret_cast<IVP_Core**>(&Field[0x19]); }
+    float Field[0x18];
+    IVP_Core* CoreA;
+    IVP_Core* CoreB;
+    float EnergySum;
 };
-static_assert(sizeof(IVP_PairContactAxisSetup) == 0x6C, "IVP_PairContactAxisSetup must match retail's 0x6C-byte scratch extent (FUN_063561c0's own SUB ESP,0x6c)");
+static_assert(offsetof(IVP_PairContactAxisSetup, CoreA) == 0x60);
+static_assert(offsetof(IVP_PairContactAxisSetup, EnergySum) == 0x60 + 2 * sizeof(void*));
+static_assert(sizeof(void*) != 4 || sizeof(IVP_PairContactAxisSetup) == 0x6c);
 
 // FUN_06355d20 (item 3235). Pure scalar math, zero external state:
 // (A - sqrt(|A*A - (D+D)*(B+C)|)) * (1/(B+C)). The result is left on the x87
@@ -218,7 +194,7 @@ double IVP_SolveContactAxisEnergySplit(float A, float B, float C, float D, float
 
 // FUN_06355db0 (item 3237, 175 insns, medium). Populates Setup from the two
 // participant Cores (CoreA/CoreB, resolved this pass -- see the class
-// comment above): picks which of the two lands in Setup->CoreA()/CoreB()
+// comment above): picks which of the two lands in Setup->CoreA and Setup->CoreB
 // based on CoreB's own kinematic-ish Flags test (swap if CoreB is
 // kinematic-ish, matching retail's own bit-for-bit branch), then computes a
 // per-pair scratch: the normalised relative linear speed (IVP_Core::Speed,
@@ -229,8 +205,8 @@ double IVP_SolveContactAxisEnergySplit(float A, float B, float C, float D, float
 void IVP_PopulateContactAxisSetup(IVP_PairContactAxisSetup* Setup, IVP_Core* CoreA, IVP_Core* CoreB);
 
 // FUN_06356000 (item 3238). Calls IVP_SolveContactAxisEnergySplit twice
-// (once per axis-pair, Field[0x11..0x15] and Field[0x0c..0x10]) and combines
-// the two results into Field[0x1a]'s neighbor slots.
+// (once per axis-pair, Field[0x11..0x15] and Field[0x0c..0x10]), stores
+// the results in Field[0x16..0x17] and sets EnergySum.
 void IVP_ComputeContactAxisEnergies(IVP_PairContactAxisSetup* Setup);
 
 // FUN_06356050 (item 3239, 115 insns, medium). Applies the two energy
