@@ -8,6 +8,7 @@ extern "C" {
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 static void require(int result, const char* operation) {
     if (result >= 0) return;
@@ -55,6 +56,13 @@ struct Output {
     }
 };
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--check-runtime") {
+        if (!av_find_input_format("asf") || !av_guess_format("asf", nullptr, nullptr)) {
+            std::fputs("Localized HD intro: FFmpeg requires both reading and writing ASF\n", stderr);
+            return 1;
+        }
+        return 0;
+    }
     if (argc != 4) { std::fprintf(stderr, "Usage: remux-intro HD_VIDEO LOCALIZED_MOVIE OUTPUT.wmv\n"); return 2; }
     try {
         av_log_set_level(AV_LOG_ERROR);

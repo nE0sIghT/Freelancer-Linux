@@ -56,7 +56,7 @@ def main():
     stage = args.stage.resolve()
     if not stage.is_dir():
         raise SystemExit(f"missing staged tree: {stage}")
-    for relative in ("bin/freelancer", "bin/import-game-resources"):
+    for relative in ("bin/freelancer", "bin/import-game-resources", "bin/remux-intro"):
         path = require_file(stage / relative, "verified stage executable")
         require_elf_architecture(path, architecture)
     for relative in ("tools/install_game_data.py", "tools/generate_eula_text.py",
@@ -78,6 +78,11 @@ def main():
                         args.max_glibc_version)
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
         raise SystemExit(str(exc)) from exc
+
+    runtime_env = os.environ.copy()
+    runtime_env["LD_LIBRARY_PATH"] = str(stage / "bin")
+    subprocess.run([str(stage / "bin/remux-intro"), "--check-runtime"],
+                   env=runtime_env, check=True)
 
     appimagetool = require_file(args.appimagetool, "appimagetool")
     runtime = require_file(args.runtime, "Type 2 runtime")
