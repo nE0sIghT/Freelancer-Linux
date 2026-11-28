@@ -610,8 +610,7 @@ EffectSelection preset_effects(const std::string& preset) {
     return {hd, hd, preset == "hd-bloom", hd, hd || preset == "cas", hd};
 }
 constexpr std::pair<const char*, const char*> postprocessingPresets[] = {
-    {"HD Edition preset with Bloom", "hd-bloom"},
-    {"HD Edition preset without Bloom", "hd"},
+    {"HD Edition preset", "hd"},
     {"CAS only", "cas"},
     {"Off", "off"},
 };
@@ -637,7 +636,8 @@ std::string effect_list(const EffectSelection& selection) {
 }
 const std::pair<const char*, const char*>* matching_preset(const EffectSelection& selection) {
     for (const auto& preset : postprocessingPresets) {
-        if (selection == preset_effects(preset.second))
+        if (selection == preset_effects(preset.second) ||
+            (std::strcmp(preset.second, "hd") == 0 && selection == preset_effects("hd-bloom")))
             return &preset;
     }
     return nullptr;
@@ -695,7 +695,7 @@ void select_postprocessing(GtkButton*, gpointer opaque) {
         if (std::strcmp(effect.id, "MagicBloom") == 0)
             gtk_widget_set_tooltip_text(check, "Bloom can brighten interface text.");
         if (native) {
-            gtk_widget_set_tooltip_text(check, "Included in both HD Edition presets.");
+            gtk_widget_set_tooltip_text(check, "Included in the HD Edition preset.");
             gtk_box_pack_start(GTK_BOX(content), check, FALSE, FALSE, 0);
         } else {
             gtk_grid_attach(GTK_GRID(effects), check, hdIndex % 2, hdIndex / 2, 1, 1);
