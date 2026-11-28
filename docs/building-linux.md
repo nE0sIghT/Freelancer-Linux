@@ -209,7 +209,10 @@ The AppImage opens a GTK3 launcher before starting the game. It saves DATA,
 language, fullscreen/windowed mode and resolution in
 `$XDG_CONFIG_HOME/freelancer/launcher.ini` (default `~/.config/freelancer/`).
 The resolution list includes actual primary-display fullscreen modes, practical
-windowed sizes and a valid saved custom geometry. SDL enumeration finishes and
+windowed sizes and a valid saved custom geometry. For fullscreen, select a mode
+offered by the display. A manually supplied mode outside that list can use a
+different drawable size, even when the game keeps the requested back buffer.
+SDL enumeration finishes and
 releases its process state before GTK opens the launcher window.
 Explicit `--data`, `--language` and retail display switches retain priority.
 `--no-launcher` starts with saved selections; `--help`, `--version`,
