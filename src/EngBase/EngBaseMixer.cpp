@@ -444,7 +444,7 @@ float* FMixerOverlay::SampleDisplacement(float* Out, float Dt) // formerly Slot0
 bool FAnimBindLess::operator()(const FAnimBindOut& Left, const FAnimBindOut& Right) const
 {
     if (Left.Kind != Right.Kind)                                 // 06612b29..3b SETL: signed
-        return (long)(Left.Kind) < (long)(Right.Kind);
+        return static_cast<std::int32_t>(Left.Kind) < static_cast<std::int32_t>(Right.Kind);
     if (Left.Kind == 0 || Left.Kind == 1)                        // 06612b31 / 06612b49: SETL
         return (ptrdiff_t)(Left.Instance) < (ptrdiff_t)(Right.Instance);
     if (Left.Kind == 2)                                          // 06612b5f..6a: SBB, unsigned

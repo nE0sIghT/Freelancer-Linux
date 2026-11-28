@@ -52,16 +52,25 @@ static void check_channel_binding(IChannel* channel)
 {
     struct Owner final : IChannelOwner
     {
-        int DACOM_API Apply(float*, unsigned long, void*, float) override { return 0; }
+        int DACOM_API Apply(float*, unsigned long, const FAnimBindOut*, float) override { return 0; }
     } owner;
     int sink{}, context{}, target{};
-    const FAnimBindOut input{2, &sink, &context, reinterpret_cast<FEngineInstance*>(&target)};
+    FAnimBindOut input{2, &sink, &context, reinterpret_cast<FEngineInstance*>(&target)};
+    constexpr auto padding_start = sizeof(input.Kind);
+    constexpr auto padding_size = offsetof(FAnimBindOut, Extra) - padding_start;
+    std::memset(reinterpret_cast<unsigned char*>(&input) + padding_start, 0xa5, padding_size);
     const unsigned long key = channel->CreateTyped(&owner, 4, &input, nullptr);
     require(key != 0 && key != 0xffffffffUL, "create typed animation channel");
     FAnimBindOut output{};
-    require(channel->GetHeader(&output, key) == &output && output.Kind == input.Kind &&
+    auto* padding = reinterpret_cast<unsigned char*>(&output) + padding_start;
+    std::memset(padding, 0x5a, padding_size);
+    require(channel->GetHeader(&output, key) == &output && output.Kind == 2 &&
             output.Extra == input.Extra && output.Typed == input.Typed &&
             output.Instance == input.Instance, "channel binding preserves all three pointers");
+    for (std::size_t i = 0; i < padding_size; ++i)
+        require(padding[i] == 0x5a, "channel binding writes a single kind word");
+    require(channel->SetUser(key, 0x3f400000) == GR_OK && channel->GetUser(key) == 0.75f,
+            "channel user value keeps the 32-bit float representation");
     require(channel->Destroy(key) == 0, "destroy typed animation channel");
     require(channel->GetHeader(&output, key) == &output && output.Kind == 2 &&
             !output.Extra && !output.Typed &&

@@ -686,7 +686,7 @@ struct FAnimationChannelFacet : IChannel
     unsigned long DACOM_API StopGraph(unsigned long Key) override;
     float DACOM_API GetDuration(unsigned long Key) override;
     unsigned long DACOM_API Blend(unsigned long Key, float Duration) override;
-    GENRESULT DACOM_API SetUser(unsigned long Key, unsigned long User) override;
+    GENRESULT DACOM_API SetUser(unsigned long Key, std::uint32_t User) override;
     float DACOM_API GetUser(unsigned long Key) override;
     GENRESULT DACOM_API SetOverlayPos(unsigned long Key, float* Pos) override;
     GENRESULT DACOM_API SetOverlayExtra(unsigned long Key, float* Extra) override;
@@ -755,10 +755,10 @@ struct FAnimationObject : FAnimation2Facet, IAggregateComponent, FAnimationChann
     unsigned long DACOM_API FilterObjects(void* Filter) override;
     unsigned long DACOM_API HasObject(unsigned long PlaybackId, void* Object) override;
     unsigned long DACOM_API TouchMapped(unsigned long PlaybackId, float* Pos, float* Extra) override;
-    unsigned long DACOM_API GetFirstInstanceField(unsigned long PlaybackId, unsigned long* Out) override;
+    unsigned long DACOM_API GetFirstInstanceField(unsigned long PlaybackId, const char** Out) override;
     unsigned long DACOM_API GetDurationIfNamed(unsigned long PlaybackId, float* Out) override;
     unsigned long DACOM_API GetNamedDurationOut(void* Script, const char* Name, float* Out) override;
-    unsigned long DACOM_API FindObject(unsigned long PlaybackId, void* Query) override;
+    unsigned long DACOM_API FindObject(unsigned long PlaybackId, const FAnimBindOut* Query) override;
     unsigned long DACOM_API MixerWalk(unsigned long PlaybackId, float Time) override;
     unsigned long DACOM_API MixerWalkAll(float Time) override;
     void* DACOM_API CreateEmptyScript() override;

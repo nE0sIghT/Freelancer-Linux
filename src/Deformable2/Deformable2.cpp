@@ -3367,10 +3367,10 @@ static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, unsigned long Matc
 // LAB_065fb540, the IK event's only table slot (06601340): EngBase's FUN_0661b420 calls it on
 // the channel owner with (sampled value, channel key, bind descriptor, time). The key is a
 // FTypedChannel pointer and the bind descriptor is &FTypedChannel::Binding (FAnimBindOut).
-int DACOM_API FIkEvent::Apply(float* Sampled, unsigned long ChannelKey, void* BindDesc, float Time)
+int DACOM_API FIkEvent::Apply(float* Sampled, unsigned long ChannelKey, const FAnimBindOut* BindDesc,
+                             float Time)
 {
-    return IkApply(this, Sampled, ChannelKey,
-                   (const FAnimBindOut*)BindDesc, Time);
+    return IkApply(this, Sampled, ChannelKey, BindDesc, Time);
 }
 
 // FUN_065fbf40 (thiscall, RET 0), 065fbf40..bfb5: vtable = 06601340 (the compiler's own reset
@@ -4754,10 +4754,10 @@ static GENRESULT DACOM_API StubRet8(void* /*This*/, void* /*A*/);
 void DACOM_API FDeformInstance::OnKeys(unsigned long ChannelKey, void* Context,
                                        FChannelKeyBatch* Batch)
 {
-    // FUN_065f5210 (RET 0x10), 065f5210..5281: +0x18 null -> return (EAX = that 0). Cookie (the
+    // The external sink receives the borrowed playback name as its event key.
     if (UserAt18 == nullptr)
         return;
-    unsigned long Cookie = 0;
+    const char* Name = nullptr;
     FIkListNode* Node = ListHead;
     while (Node != nullptr)
     {
@@ -4767,13 +4767,14 @@ void DACOM_API FDeformInstance::OnKeys(unsigned long ChannelKey, void* Context,
                 (unsigned long)((ptrdiff_t)Node->Event);
             if (G_Animation->HasObject(Handle, reinterpret_cast<void*>(ChannelKey)) != 0)
             {
-                G_Animation->GetFirstInstanceField(Handle, &Cookie);
+                G_Animation->GetFirstInstanceField(Handle, &Name);
                 break;
             }
         }
         Node = Node->Next;
     }
-    UserAt18->OnKeys(Cookie, Context, Batch);
+    UserAt18->OnKeys(static_cast<unsigned long>(reinterpret_cast<std::uintptr_t>(Name)),
+                     Context, Batch);
 }
 
 // IChannelSink slot 1. LAB_065f5290 (RET 0xC), 065f5290..52a4: +0x18 null -> return (EAX = that

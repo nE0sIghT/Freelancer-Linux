@@ -463,7 +463,7 @@ struct FIkEvent : IChannelOwner
     FIkEvent& operator=(const FIkEvent&) = delete;
 
     // LAB_065fb540 (vtable +0x00).
-    int DACOM_API Apply(float* Sampled, unsigned long ChannelKey, void* BindDesc,
+    int DACOM_API Apply(float* Sampled, unsigned long ChannelKey, const FAnimBindOut* BindDesc,
                         float Time) override;
 
     // Engine handles and borrowed target coordinates from FDeformAimDesc.

@@ -1088,7 +1088,7 @@ static unsigned long DACOM_API AnimationHasObject(FAnimationObject* This, unsign
 
 static unsigned long DACOM_API AnimationGetFirstInstanceField(FAnimationObject* This,
                                                             unsigned long PlaybackId,
-                                                            unsigned long* Out)
+                                                            const char** Out)
 {
     FAnimPlaybackMap::iterator It = This->Playbacks->find((long)PlaybackId);
     if (It == This->Playbacks->end())
@@ -1099,7 +1099,7 @@ static unsigned long DACOM_API AnimationGetFirstInstanceField(FAnimationObject* 
     {
         if (&Cursor->second == It->second.Name)
         {
-            *Out = (unsigned long)((size_t)(Cursor->second.Name));
+            *Out = Cursor->second.Name;
             return 1;
         }
         ++Cursor;
@@ -1138,13 +1138,13 @@ static unsigned long DACOM_API AnimationGetNamedDurationOut(FAnimationObject* Th
 }
 
 static unsigned long DACOM_API AnimationFindObject(FAnimationObject* This, unsigned long PlaybackId,
-                                                  void* Query)
+                                                  const FAnimBindOut* Query)
 {
     FAnimPlayback* Playback = nullptr;
     if (FindPlaybackRecord(This, PlaybackId, &Playback) == 0)
         return 0xFFFFFFFF;
-    return (unsigned long)(
-        PlaybackFindTypedByHeader(Playback, (const FAnimBindOut*)Query));
+    return static_cast<unsigned long>(reinterpret_cast<std::uintptr_t>(
+        PlaybackFindTypedByHeader(Playback, Query)));
 }
 
 static unsigned long DACOM_API AnimationAddScriptNames(FAnimationObject* This, FAnimScript* Script,
@@ -2783,7 +2783,7 @@ static unsigned long DACOM_API ChannelGetObject(void* ChannelThis, unsigned long
 
 // FUN_06616640 / IChannel+0x2C RET 0xC: the dword goes to typed +0x2C (Scale). Key -1 or a
 // miss writes nothing.
-static GENRESULT DACOM_API ChannelSetUser(void* ChannelThis, unsigned long Key, unsigned long User)
+static GENRESULT DACOM_API ChannelSetUser(void* ChannelThis, unsigned long Key, std::uint32_t User)
 {
     FTypedChannel* Typed = FindTypedChannel(AnimationFromNested(ChannelThis, 8), Key);
     if (Typed == nullptr)
@@ -2827,8 +2827,12 @@ static FAnimBindOut* DACOM_API ChannelGetHeader(void* ChannelThis, FAnimBindOut*
                                                 unsigned long Key)
 {
     const FTypedChannel* Typed = FindTypedChannel(AnimationFromNested(ChannelThis, 8), Key);
-    *Out = Typed ? Typed->Binding : FAnimBindOut{2, nullptr, nullptr,
-                                                 reinterpret_cast<FEngineInstance*>(-1)};
+    const FAnimBindOut Empty{2, nullptr, nullptr, reinterpret_cast<FEngineInstance*>(-1)};
+    const FAnimBindOut& Binding = Typed != nullptr ? Typed->Binding : Empty;
+    Out->Kind = Binding.Kind;
+    Out->Extra = Binding.Extra;
+    Out->Typed = Binding.Typed;
+    Out->Instance = Binding.Instance;
     return Out;
 }
 
@@ -7276,7 +7280,7 @@ unsigned long DACOM_API FAnimationChannelFacet::Blend(unsigned long Key, float D
 {
     return ChannelBlend(this, Key, Duration);
 }
-GENRESULT DACOM_API FAnimationChannelFacet::SetUser(unsigned long Key, unsigned long User)
+GENRESULT DACOM_API FAnimationChannelFacet::SetUser(unsigned long Key, std::uint32_t User)
 {
     return ChannelSetUser(this, Key, User);
 }
@@ -7878,7 +7882,7 @@ unsigned long DACOM_API FAnimation2Facet::AddOverlayPos(unsigned long PlaybackId
     return AnimationAddOverlayPos((FAnimationObject*)this, PlaybackId, Delta);
 }
 unsigned long DACOM_API FAnimationObject::GetFirstInstanceField(unsigned long PlaybackId,
-                                                               unsigned long* Out)
+                                                               const char** Out)
 {
     return AnimationGetFirstInstanceField(this, PlaybackId, Out);
 }
@@ -7890,7 +7894,7 @@ unsigned long DACOM_API FAnimationObject::GetNamedDurationOut(void* Script, cons
 {
     return AnimationGetNamedDurationOut(this, (FAnimScript*)Script, Name, Out);
 }
-unsigned long DACOM_API FAnimationObject::FindObject(unsigned long PlaybackId, void* Query)
+unsigned long DACOM_API FAnimationObject::FindObject(unsigned long PlaybackId, const FAnimBindOut* Query)
 {
     return AnimationFindObject(this, PlaybackId, Query);
 }

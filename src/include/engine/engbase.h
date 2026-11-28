@@ -216,6 +216,8 @@ inline void* AsOpaqueDword(const char* Value)
     return (char*)Value; // Borrowed read-only string token; the carrier drops const.
 }
 
+struct FAnimBindOut;
+
 struct IAnimation2 : IDAComponent
 {
     virtual void* DACOM_API OpenScript(void* FileSystem) = 0;                            // 3
@@ -248,13 +250,15 @@ struct IAnimation2 : IDAComponent
     virtual unsigned long DACOM_API TouchMapped(unsigned long PlaybackId, float* Pos,
                                                float* Extra) = 0;                      // 21
     virtual unsigned long DACOM_API AddOverlayPos(unsigned long PlaybackId, float* Delta) = 0; // 22
+    // On a hit, Out receives the borrowed playback name.
     virtual unsigned long DACOM_API GetFirstInstanceField(unsigned long PlaybackId,
-                                                      unsigned long* Out) = 0;         // 23
+                                                           const char** Out) = 0;       // 23
     virtual unsigned long DACOM_API GetDurationIfNamed(unsigned long PlaybackId,
                                                      float* Out) = 0;                  // 24
     virtual unsigned long DACOM_API GetNamedDurationOut(void* Script, const char* Name,
                                                          float* Out) = 0;              // 25
-    virtual unsigned long DACOM_API FindObject(unsigned long PlaybackId, void* Query) = 0; // 26
+    virtual unsigned long DACOM_API FindObject(unsigned long PlaybackId,
+                                                const FAnimBindOut* Query) = 0;        // 26
     virtual unsigned long DACOM_API MixerWalk(unsigned long PlaybackId, float Time) = 0; // 27
     virtual unsigned long DACOM_API MixerWalkAll(float Time) = 0;                      // 28
     virtual void* DACOM_API CreateEmptyScript() = 0;                                      // 29
@@ -289,7 +293,7 @@ struct IMountedAnimation : IDAComponent
 // Owner callbacks receive samples, channel key, bind descriptor and time.
 struct IChannelOwner
 {
-    virtual int DACOM_API Apply(float* Sampled, unsigned long ChannelKey, void* BindDesc,
+    virtual int DACOM_API Apply(float* Sampled, unsigned long ChannelKey, const FAnimBindOut* BindDesc,
                                 float Time) = 0; // +0x00
 };
 // The runtime key points into the archetype's frame data.
@@ -323,13 +327,14 @@ struct FEngineInstance;
 // Channel bind descriptor shared by EngBase and its callers.
 struct FAnimBindOut
 {
-    unsigned long Kind;
+    std::uint32_t Kind;
     void* Extra;
     void* Typed;
     FEngineInstance* Instance;
 };
 
 static_assert(sizeof(FAnimBindOut) == 4 * sizeof(void*));
+static_assert(offsetof(FAnimBindOut, Extra) == sizeof(void*));
 
 // Parameters shared by direct channel playback and script playback.
 struct FAnimPlayHeader
@@ -358,7 +363,7 @@ struct IChannel : IDAComponent
     virtual unsigned long DACOM_API StopGraph(unsigned long Key) = 0;                  // 8
     virtual float DACOM_API GetDuration(unsigned long Key) = 0;                         // 9
     virtual unsigned long DACOM_API Blend(unsigned long Key, float Duration) = 0;        // 10
-    virtual GENRESULT DACOM_API SetUser(unsigned long Key, unsigned long User) = 0;         // 11
+    virtual GENRESULT DACOM_API SetUser(unsigned long Key, std::uint32_t User) = 0;      // 11
     virtual float DACOM_API GetUser(unsigned long Key) = 0;                            // 12
     virtual GENRESULT DACOM_API SetOverlayPos(unsigned long Key, float* Pos) = 0;         // 13
     virtual GENRESULT DACOM_API SetOverlayExtra(unsigned long Key, float* Extra) = 0;  // 14
