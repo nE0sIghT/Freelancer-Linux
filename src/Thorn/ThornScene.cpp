@@ -7284,26 +7284,6 @@ namespace
         return SaveBufAppendInteger(Buf, Format, IntegerWord);
     }
 
-    int SaveBufAppendIntegerAsDouble(FThornSaveBuf* Buf, unsigned int IntegerWord,
-                                    const FThornEntitySnap* SecondaryDesc)
-    {
-        // Preserve the word order and the low 32 bits of the descriptor pointer.
-        const unsigned int Words[2] = {IntegerWord,
-            static_cast<unsigned int>(reinterpret_cast<ULONG_PTR>(SecondaryDesc))};
-        double Payload;
-        std::memcpy(&Payload, Words, sizeof(Payload));
-        char Temporary[512];
-#if defined(_M_IX86) || defined(__i386__)
-        // Let the CRT read the assembled bits without an intermediate x87 load/store.
-        va_list Args = reinterpret_cast<va_list>(&Payload);
-        std::vsprintf(Temporary, "%.6f", Args);
-        va_end(Args);
-#else
-        std::sprintf(Temporary, "%.6f", Payload);
-#endif
-        return SaveBufAppendText(Buf, Temporary);
-    }
-
     int SaveBufAppendStringValue(FThornSaveBuf* Buf, const char* Format, const char* Value)
     {
         // 2cc90: dynamic scalar scratch; format and value lengths are DWORDs.
@@ -8207,10 +8187,8 @@ GENRESULT FThornScene::SaveToFileSystem(void* FileSystem, IThornComContext* ComC
                 SaveBufAppendStringValue(&Buf, "%s = ", AudioKeys[Audio]);
                 if (Audio == 4 || Audio == 5)
                 {
-                    const FThornEntitySnap* SecondaryDesc = Secondary != nullptr
-                        ? Secondary : nullptr;
-                    SaveBufAppendIntegerAsDouble(&Buf, static_cast<unsigned int>(Audio == 4 ? Packet->Target.Ain : Packet->Target.Aout),
-                                                 SecondaryDesc);
+                    const int Angle = Audio == 4 ? Packet->Target.Ain : Packet->Target.Aout;
+                    SaveBufAppendInteger(&Buf, "%d", Angle);
                 }
                 else
                 {

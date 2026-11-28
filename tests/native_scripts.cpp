@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <string_view>
 #include <unistd.h>
 
 static int checks;
@@ -37,7 +38,9 @@ int main(int argc,char** argv)
               << "entities = { camera = { type = CAMERA }, monitor = { type = MONITOR } }\n"
               << "events = { { 0.25, START_IK, { 'monitor', 'camera' },"
                  " { end_effector = 'HpHand', target_part = 'HpTarget',"
-                 " count_to_root = 2, ik_id = 7, pcurve_period = 13 } } }\n";
+                 " count_to_root = 2, ik_id = 7, pcurve_period = 13 } },\n"
+                 " { 0.5, START_AUDIO_PROP_ANIM, { 'monitor', 'camera' },"
+                 " { audioprops = { ain = 123, aout = 321 } } } }\n";
     }
     FFileSystemDesc file{};
     file.Size = kFileSystemDescExtendedSize;
@@ -57,8 +60,8 @@ int main(int argc,char** argv)
     IScriptEngine* engine = nullptr;
     require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&script_desc),
                 reinterpret_cast<void**>(&engine)) == GR_OK && engine, "real Thorn engine");
-    require(engine->Slot4Load(filesystem) == GR_OK && engine->Slot14EventCount() == 2,
-            "scene has the scripted IK and default camera events");
+    require(engine->Slot4Load(filesystem) == GR_OK && engine->Slot14EventCount() == 3,
+            "scene has the scripted IK, audio and default camera events");
     const auto* event = static_cast<const FThornEventDesc*>(engine->Slot15EventByIndex(0));
     require(event && event->Type == kThornTypeSetCamera && event->StartMs == 0 && event->ParamCurve == nullptr &&
                 event->Field28 == 0, "default camera event uses a complete native descriptor");
@@ -74,8 +77,28 @@ int main(int argc,char** argv)
     require(ik->EndEffector && std::strcmp(ik->EndEffector, "HpHand") == 0 &&
                 ik->TargetPart && std::strcmp(ik->TargetPart, "HpTarget") == 0,
             "IK event owns both name strings after parsing");
-    engine->Release();
     filesystem->Release();
+
+    char saved[4096]{};
+    FFileSystemDesc output{};
+    output.Size = kFileSystemDescMemorySize;
+    output.ComponentName = "FileSystem";
+    output.Implementation = "MEM";
+    output.Access = GENERIC_WRITE;
+    output.Creation = CREATE_ALWAYS;
+    output.MemBuffer = saved;
+    output.MemSize = sizeof(saved);
+    output.MemFlags = 1;
+    filesystem = nullptr;
+    require(manager->CreateInstance(reinterpret_cast<AGGDESC*>(&output),
+                reinterpret_cast<void**>(&filesystem)) == GR_OK && filesystem,
+            "open scene output through ReadFile");
+    require(engine->Slot5Save(filesystem) == GR_OK, "save the audio animation event");
+    filesystem->Release();
+    engine->Release();
+    require(std::string_view(saved, sizeof(saved)).find("audioprops = {ain = 123, aout = 321}") !=
+                std::string_view::npos,
+            "audio animation saves integer cone angles");
 
     ILua* objects[2]{};
     for (int i=0;i<2;++i) {
