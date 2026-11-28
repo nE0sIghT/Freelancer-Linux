@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <new>
 
@@ -469,8 +470,10 @@ namespace
         GENRESULT DACOM_API GetOverrideMaterial(unsigned long Index, void** Out) override;
         GENRESULT DACOM_API DrawBackdrop(void* A, void* Extra) override;
         GENRESULT DACOM_API DrawStarsphere(void* A, void* Extra) override;
-        GENRESULT DACOM_API DrawFadingShadows(void* A, void* B, void* C, void* D) override;
-        GENRESULT DACOM_API DrawFixedShadows(void* A, void* B, void* C, void* D) override;
+        GENRESULT DACOM_API DrawFadingShadows(ICamera* Camera, const FShadowInstance* Instances,
+                                                             std::uint32_t Count, void* /*Unused*/) override;
+        GENRESULT DACOM_API DrawFixedShadows(ICamera* Camera, const FShadowInstance* Instances,
+                                                             std::uint32_t Count, void* /*Unused*/) override;
         GENRESULT DACOM_API CountVisibleGeometry(void* Camera, void* Instance,
                                                 FVisibleGeometryCounts* Out) override;
 
@@ -910,13 +913,6 @@ namespace
         IVertexBufferManager* Manager;
     };
 
-    struct FShadowInstance
-    {
-        void* Id;
-        float Radius;
-    };
-
-
     struct FShadowCorner
     {
         float X;
@@ -1006,18 +1002,20 @@ namespace
     }
 
     GENRESULT DrawShadowLike(FFLAppearanceBase* Appearance, unsigned char FlagA, unsigned char FlagB,
-                             unsigned char FlagC, unsigned char FlagD, void* A, void* B, void* C,
-                             void* D)
+                             unsigned char FlagC, unsigned char FlagD, ICamera* Camera,
+                             const FShadowInstance* Instances, std::uint32_t InstanceCount)
     {
-        (void)D;
         std::uint32_t Ability = 0;
         PipelineQueryDeviceAbility(Appearance->Pipeline_, 9, &Ability);
         if (Ability == 0)
             return (GENRESULT)-1;
-        const int InstanceCount = (int)((unsigned long)(C));
         if (InstanceCount == 0)
             return GR_OK;
 
+        constexpr std::uint32_t VerticesPerShadow = 6;
+        if (Camera == nullptr || Instances == nullptr ||
+            InstanceCount > std::numeric_limits<int>::max() / VerticesPerShadow)
+            return GR_INVALID_PARMS;
         FShadowTextureScope Texture((ITextureLibrary2*)Appearance->TextureLibrary_);
         unsigned long Handle = 0;
         const FTextureCrcQuery Query{"efxshadow", static_cast<std::uint32_t>(DACOM_CRC::GetCRC32("efxshadow"))};
@@ -1038,7 +1036,7 @@ namespace
             return (GENRESULT)-1;
 
         PipelineApplyRsTable(Appearance->Pipeline_, kShadowDrawRs);
-        PipelineSetModelview(Appearance->Pipeline_, ((ICamera*)A)->GetViewTransform());
+        PipelineSetModelview(Appearance->Pipeline_, Camera->GetViewTransform());
         FShadowRenderStateScope DepthFunction(Appearance->Pipeline_, D3DRS_ZFUNC, 4); // formerly Cull
         FShadowRenderStateScope CullMode(Appearance->Pipeline_, D3DRS_CULLMODE, 1); // formerly ZWrite
         FShadowRenderStateScope DepthBias(Appearance->Pipeline_, D3DRS_ZBIAS, 4); // formerly Fog
@@ -1049,30 +1047,34 @@ namespace
         PipelineApplyTssTable(Appearance->Pipeline_, 1, kShadowDrawTss1);
 
         FShadowInterfacesScope Interfaces(Appearance->Pipeline_, Appearance->VertexBuffers_);
-        const unsigned long QuadVertsBits = (unsigned long)InstanceCount * 4;
-        const int QuadVerts = (int)QuadVertsBits;
-        const unsigned long LockCount = QuadVertsBits + (unsigned long)(QuadVerts / 4) * 2;
-        if (QuadVerts != 0)
+        const std::uint32_t LockCount = InstanceCount * VerticesPerShadow;
+        if (LockCount != 0)
         {
             FVertexMemoryLock LockOut = {{nullptr, kShadowFvf, 0}, nullptr};
             if (Interfaces.Manager->LockVertexMemory(kShadowFvf, LockCount, &LockOut) == GR_OK)
             {
                 FShadowVertWriter Writer;
                 ShadowWriterReset(&Writer, (char*)LockOut.Vertices, (int)LockCount, LockOut.Listing.Fvf);
-                const FShadowInstance* Instances = (const FShadowInstance*)B;
-                for (int Index = 0; Index < InstanceCount; ++Index)
+                for (std::uint32_t Index = 0; Index < InstanceCount; ++Index)
                 {
                     IEngine* Engine = (IEngine*)Appearance->Engine_;
-                    float* Transform = Engine->GetInstanceTransform(Instances[Index].Id);
+                    if (Instances[Index].Id == nullptr || Instances[Index].Id == G_InvalidEngineHandle)
+                        continue;
+                    const float* Transform = Engine->GetInstanceTransform(Instances[Index].Id);
+                    if (Transform == nullptr)
+                        continue;
                     float PosX = Transform[9];
                     float PosY = Transform[10];
                     float PosZ = Transform[11];
                     void* Archetype = Engine->GetInstanceArchetype(Instances[Index].Id);
-                    Engine->ReleaseHandle(Archetype);
                     float Extents[6];
                     bool bUsedFallback = true;
-                    if (FlagD != 0 && Archetype != (void*)((unsigned long)-1))
-                        bUsedFallback = Appearance->Renderer_->GetBounds(Archetype, 1.0f, Extents) < 0;
+                    if (Archetype != nullptr && Archetype != G_InvalidEngineHandle)
+                    {
+                        if (FlagD != 0)
+                            bUsedFallback = Appearance->Renderer_->GetBounds(Archetype, 1.0f, Extents) < 0;
+                        Engine->ReleaseHandle(Archetype);
+                    }
                     if (bUsedFallback)
                     {
                         Extents[0] = kShadowExtentX;
@@ -1227,15 +1229,17 @@ namespace
         return GR_OK;
     }
 
-    GENRESULT DACOM_API FFLAppearanceBase::DrawFadingShadows(void* A, void* B, void* C, void* D)
+    GENRESULT DACOM_API FFLAppearanceBase::DrawFadingShadows(ICamera* Camera, const FShadowInstance* Instances,
+                                                             std::uint32_t Count, void* /*Unused*/)
     {
-        DrawShadowLike(this, G_Slot11FlagA, G_Slot11FlagB, G_Slot11FlagC, G_Slot11FlagD, A, B, C, D);
+        DrawShadowLike(this, G_Slot11FlagA, G_Slot11FlagB, G_Slot11FlagC, G_Slot11FlagD, Camera, Instances, Count);
         return GR_OK;
     }
 
-    GENRESULT DACOM_API FFLAppearanceBase::DrawFixedShadows(void* A, void* B, void* C, void* D)
+    GENRESULT DACOM_API FFLAppearanceBase::DrawFixedShadows(ICamera* Camera, const FShadowInstance* Instances,
+                                                             std::uint32_t Count, void* /*Unused*/)
     {
-        DrawShadowLike(this, G_Slot12FlagA, G_Slot12FlagB, G_Slot12FlagC, G_Slot12FlagD, A, B, C, D);
+        DrawShadowLike(this, G_Slot12FlagA, G_Slot12FlagB, G_Slot12FlagC, G_Slot12FlagD, Camera, Instances, Count);
         return GR_OK;
     }
 

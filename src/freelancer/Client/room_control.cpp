@@ -2589,7 +2589,7 @@ void RoomControlDrawObject(FRoomRuntime* Room, FRoomObject* Object)
         Appearance->Release();
 }
 
-void RoomControlDrawShadow(FRoomRuntime* Room, unsigned long A, unsigned long B,
+void RoomControlDrawShadow(FRoomRuntime* Room, void* Instance, float Radius,
                            unsigned char bFlag)
 {
     // FUN_0044b370. 0x0044b389..0x0044b3be: the SHADOWS option (0x2b), "shadow_glare" and the
@@ -2606,12 +2606,12 @@ void RoomControlDrawShadow(FRoomRuntime* Room, unsigned long A, unsigned long B,
     {
         // 0x0044b3eb..0x0044b41f: {A, B} on the stack; slot 12 (+0x30) with bFlag, else
         // slot 11 (+0x2c), both (camera, &pair, 1, -1).
-        unsigned long Pair[2] = {A, B};
+        const FShadowInstance Shadow{Instance, Radius};
         if (bFlag != 0)
-            Appearance->DrawFixedShadows(Room->Camera, Pair, reinterpret_cast<void*>(1),
+            Appearance->DrawFixedShadows(Room->Camera, &Shadow, 1,
                                reinterpret_cast<void*>(static_cast<intptr_t>(-1)));
         else
-            Appearance->DrawFadingShadows(Room->Camera, Pair, reinterpret_cast<void*>(1),
+            Appearance->DrawFadingShadows(Room->Camera, &Shadow, 1,
                                reinterpret_cast<void*>(static_cast<intptr_t>(-1)));
     }
     if (Appearance != nullptr)

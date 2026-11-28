@@ -6,10 +6,20 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "dacom.h"
 #include "engine/engbase.h"
+
+struct ICamera;
+
+struct FShadowInstance
+{
+    void* Id;
+    float Radius;
+};
+static_assert(offsetof(FShadowInstance, Radius) == sizeof(void*));
 
 struct FVisibleGeometryCounts
 {
@@ -33,8 +43,10 @@ struct IFLAppearance : IDAComponent
     // Backdrop (066fe270) / Starsphere (066fe570) override material.
     virtual GENRESULT DACOM_API DrawBackdrop(void* A, void* Extra) = 0;
     virtual GENRESULT DACOM_API DrawStarsphere(void* A, void* Extra) = 0;
-    virtual GENRESULT DACOM_API DrawFadingShadows(void* A, void* B, void* C, void* D) = 0;
-    virtual GENRESULT DACOM_API DrawFixedShadows(void* A, void* B, void* C, void* D) = 0;
+    virtual GENRESULT DACOM_API DrawFadingShadows(ICamera* Camera, const FShadowInstance* Instances,
+                                              std::uint32_t Count, void* Unused) = 0;
+    virtual GENRESULT DACOM_API DrawFixedShadows(ICamera* Camera, const FShadowInstance* Instances,
+                                              std::uint32_t Count, void* Unused) = 0;
     virtual GENRESULT DACOM_API CountVisibleGeometry(void* Camera, void* Instance,
                                                      FVisibleGeometryCounts* Out) = 0;
 };

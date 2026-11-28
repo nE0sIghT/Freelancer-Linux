@@ -90,7 +90,7 @@ void RoomControlDrawObject(FRoomRuntime* Room, FRoomObject* Object);
 
 // FUN_0044b370 (thiscall on the room, RET 0xc) -- the SHADOWS option and "shadow_glare" with
 // the room's shadow light on: appearance slot 12 (bFlag) or 11 with the camera and {A, B}.
-void RoomControlDrawShadow(FRoomRuntime* Room, unsigned long A, unsigned long B,
+void RoomControlDrawShadow(FRoomRuntime* Room, void* Instance, float Radius,
                            unsigned char bFlag);
 
 // FUN_00449260 + camera install from RoomData (FUN_00449796 / FUN_00556be0).

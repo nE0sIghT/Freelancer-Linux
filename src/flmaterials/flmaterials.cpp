@@ -107,6 +107,8 @@ namespace
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
             // LAB_066f5220: validate size/name, construct controller, then Slot22.
+            if (Desc == nullptr || Desc->interface_name == nullptr || Instance == nullptr)
+                return GR_INVALID_PARMS;
             if (Desc->size != sizeof(FMaterialAggregateDesc))
             {
                 *Instance = nullptr;
@@ -186,6 +188,8 @@ namespace
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
             // LAB_066fd830: descriptor and result pointer are mandatory.
+            if (Desc == nullptr || Desc->interface_name == nullptr || Instance == nullptr)
+                return GR_INVALID_PARMS;
             if (Desc->size != sizeof(FEngineComponentDesc))
             {
                 *Instance = nullptr;

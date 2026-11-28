@@ -538,11 +538,7 @@ void FObjectShip::DrawOpaque(ICamera* Camera)
     // 0x0044753b..0x00447556: with +0x68, FUN_0044b370 (model, slot 4's float, 0).
     if (bShadow != 0)
     {
-        float const Height = GetFloat1C();
-        std::uint32_t HeightBits = 0;
-        memcpy(&HeightBits, &Height, sizeof(HeightBits));
-        RoomControlDrawShadow(Owner, static_cast<unsigned long>(reinterpret_cast<uintptr_t>(Instance)),
-                              HeightBits, 0);
+        RoomControlDrawShadow(Owner, Instance, GetFloat1C(), 0);
     }
     // 0x0044755b..0x0044755f: FUN_0044af60.
     RoomControlDrawObject(Owner, this);
@@ -945,11 +941,7 @@ void FDealerShipObject::DrawOpaque(ICamera* /*Camera*/)
     // float, 0).
     if (bShadow != 0)
     {
-        float const Height = GetFloat1C();
-        std::uint32_t HeightBits = 0;
-        memcpy(&HeightBits, &Height, sizeof(HeightBits));
-        RoomControlDrawShadow(Owner, static_cast<unsigned long>(reinterpret_cast<uintptr_t>(Instance)),
-                              HeightBits, 0);
+        RoomControlDrawShadow(Owner, Instance, GetFloat1C(), 0);
     }
     // 0x00443a51..0x00443a55: FUN_0044af60.
     RoomControlDrawObject(Owner, this);

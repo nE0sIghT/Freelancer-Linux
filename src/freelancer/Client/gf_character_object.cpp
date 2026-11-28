@@ -838,11 +838,7 @@ void FCharacterObject::DrawOpaque(ICamera* Camera)
     DALib::Deform->SetLod(Lod.Instance, FrameTime, LodIds);
 
     // 0x0044522c..0x0044523d: the shadow (FUN_0044b370 with the instance, the height and 1).
-    float const Height = GetFloat1C();
-    std::uint32_t HeightBits = 0;
-    memcpy(&HeightBits, &Height, sizeof(HeightBits));
-    RoomControlDrawShadow(Owner, static_cast<unsigned long>(reinterpret_cast<uintptr_t>(Instance)),
-                          HeightBits, 1);
+    RoomControlDrawShadow(Owner, Instance, GetFloat1C(), 1);
     // 0x00445242..0x00445246: FUN_0044ae80.
     RoomControlLightObject(Owner, this);
     // 0x0044524b..0x00445264: IDeformable slot 16 (camera, LODs, 0, &out, 0). The out int is

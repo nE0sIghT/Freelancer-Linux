@@ -17,6 +17,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
+#include <memory>
 #include <new>
 
 namespace
@@ -473,6 +475,8 @@ namespace
             const size_t Len = std::strlen(NewStr) + 1;
             void* Copy = HeapAlloc(GetProcessHeap(), 0, Len);
             Slot.Payload0 = (unsigned long)(Copy);
+            if (Copy == nullptr)
+                throw std::bad_alloc();
             std::memcpy(Copy, NewStr, Len);
         }
     }
@@ -666,15 +670,14 @@ namespace
         return Desc;
     }
 
-    unsigned long FsOpen(void* FileSystem, const char* Path)
+    int FsOpen(void* FileSystem, const char* Path)
     {
         FFileSystemDesc Desc;
         FlmBuildFileSystemDesc(&Desc, Path);
-        return (unsigned long)(((IFileSystem*)(FileSystem))
-            ->OpenByDesc(&Desc)); // +0x7C
+        return static_cast<IFileSystem*>(FileSystem)->OpenByDesc(&Desc);
     }
 
-    bool FsRead(void* FileSystem, unsigned long Handle, void* Buffer, unsigned long Size)
+    bool FsRead(void* FileSystem, int Handle, void* Buffer, unsigned long Size)
     {
         unsigned long BytesRead = 0;
         const int Result = ((IFileSystem*)(FileSystem))
@@ -682,75 +685,9 @@ namespace
         return Result != 0 && BytesRead == Size;
     }
 
-    void FsClose(void* FileSystem, unsigned long Handle)
+    void FsClose(void* FileSystem, int Handle)
     {
         ((IFileSystem*)(FileSystem))->CloseFile(Handle); // +0x10
-    }
-
-    unsigned long FsGetSize(void* FileSystem, unsigned long Handle)
-    {
-        if (FileSystem == nullptr)
-            return 0;
-        return ((IFileSystem*)(FileSystem))->GetSize(Handle, 0); // +0x28
-    }
-
-    // Load one property by path through the supplied file system.
-    bool FlmLoadParameterFromFileSystem(void* FileSystem, const char* Path, unsigned long Type,
-                                        void* OutValue)
-    {
-        if (FileSystem == nullptr || Path == nullptr || OutValue == nullptr)
-            return false;
-
-        unsigned long ReadSize = 0;
-        switch (Type)
-        {
-        case 1:
-        case 2:
-        case 8:
-        case 10:
-            ReadSize = 4;
-            break;
-        case 3:
-            ReadSize = 0xC;
-            break;
-        case 4:
-            ReadSize = 0x10;
-            break;
-        default:
-            return false; // 5/7 (string) handled below; 9 goes through FlmReadPackedWord / FlmUnpackTwoBitField
-        }
-
-        if (Type == 5 || Type == 7)
-        {
-            const unsigned long Handle = FsOpen(FileSystem, Path);
-            if (Handle == (unsigned long)(-1))
-                return false;
-            const unsigned long Size = FsGetSize(FileSystem, Handle);
-            char* Buffer = (char*)(std::malloc((size_t)(Size) + 1));
-            bool bOk = false;
-            if (Buffer != nullptr)
-            {
-                bOk = FsRead(FileSystem, Handle, Buffer, Size);
-                if (bOk)
-                    Buffer[Size] = '\0';
-            }
-            FsClose(FileSystem, Handle);
-            if (!bOk)
-            {
-                std::free(Buffer);
-                return false;
-            }
-            *(char**)(OutValue) = Buffer; // caller owns; matches slot 18's
-                                                            // HeapAlloc'd-string ownership model
-            return true;
-        }
-
-        const unsigned long Handle = FsOpen(FileSystem, Path);
-        if (Handle == (unsigned long)(-1))
-            return false;
-        const bool bOk = FsRead(FileSystem, Handle, OutValue, ReadSize);
-        FsClose(FileSystem, Handle);
-        return bOk;
     }
 
     // FUN_066f30a0: required filesystem; only a successful four-byte read
@@ -760,8 +697,8 @@ namespace
     {
         FFileSystemDesc Desc;
         FlmBuildFileSystemDesc(&Desc, Path);
-        const unsigned long Handle = FileSystem->OpenByDesc(&Desc);
-        if (Handle == (unsigned long)(-1))
+        const int Handle = FileSystem->OpenByDesc(&Desc);
+        if (Handle == -1)
             return GR_GENERIC;
         std::uint32_t RawValue;
         unsigned long BytesRead = 0;
@@ -815,15 +752,14 @@ namespace
         Desc->Field30 = 0xFFFFFFFF;
     }
 
-    unsigned long FsOpenForWrite(void* FileSystem, const char* Path)
+    int FsOpenForWrite(void* FileSystem, const char* Path)
     {
         FFileSystemDesc Desc;
         FlmBuildFileSystemDescForWrite(&Desc, Path);
-        return (unsigned long)(((IFileSystem*)(FileSystem))
-            ->OpenByDesc(&Desc)); // +0x7C
+        return static_cast<IFileSystem*>(FileSystem)->OpenByDesc(&Desc);
     }
 
-    bool FsWrite(void* FileSystem, unsigned long Handle, const void* Buffer, unsigned long Size)
+    bool FsWrite(void* FileSystem, int Handle, const void* Buffer, unsigned long Size)
     {
         unsigned long BytesWritten = 0;
         // +0x18: typed source, byte-count output, optional position override.
@@ -837,8 +773,8 @@ namespace
     GENRESULT FlmWriteSmallConfigValue(void* FileSystem, const char* Path,
                                             const std::uint32_t* Value)
     {
-        const unsigned long Handle = FsOpenForWrite(FileSystem, Path);
-        if (Handle == (unsigned long)(-1))
+        const int Handle = FsOpenForWrite(FileSystem, Path);
+        if (Handle == -1)
             return GR_GENERIC;
         const bool bOk = FsWrite(FileSystem, Handle, Value, 4);
         FsClose(FileSystem, Handle);
@@ -879,24 +815,22 @@ namespace
             FFileSystemDesc Desc;
             FlmBuildFileSystemDesc(&Desc, Path);
             IFileSystem* Fs = (IFileSystem*)FileSystem;
-            const unsigned long Handle = Fs->OpenByDesc(&Desc);
-            if (Handle == (unsigned long)-1)
+            const int Handle = Fs->OpenByDesc(&Desc);
+            if (Handle == -1)
                 return false;
             if (Type == 5 || Type == 7)
             {
-                const unsigned long Size = Fs->GetSize(Handle, 0);
-                char* Buffer = new (std::nothrow) char[Size];
-                if (Buffer == nullptr)
-                {
-                    Fs->CloseFile(Handle);
-                    return false;
-                }
-                const bool bOk = FsRead(Fs, Handle, Buffer, Size);
+                const unsigned long Size = Fs->GetSize(Handle, nullptr);
+                std::unique_ptr<char[]> Buffer;
+                if (Size < std::numeric_limits<std::uint32_t>::max() &&
+                    Size < std::numeric_limits<std::size_t>::max())
+                    Buffer.reset(new (std::nothrow) char[static_cast<std::size_t>(Size) + 1]);
+                const bool Read = Buffer && (Size == 0 || FsRead(Fs, Handle, Buffer.get(), Size));
                 Fs->CloseFile(Handle);
-                if (!bOk)
-                    return false; // Retail 066f2272 branches before buffer delete.
-                FlmAssignString(Value, Buffer);
-                delete[] Buffer;
+                if (!Read)
+                    return false;
+                Buffer[Size] = '\0';
+                FlmAssignString(Value, Buffer.get());
             }
             else
             {
@@ -945,8 +879,8 @@ namespace
         if (Type == 8)
         {
             std::uint32_t Packed = 0;
-            const unsigned long Handle = FsOpen(FileSystem, Path);
-            if (Handle != (unsigned long)(-1))
+            const int Handle = FsOpen(FileSystem, Path);
+            if (Handle != -1)
             {
                 std::uint32_t ReadValue;
                 if (FsRead(FileSystem, Handle, &ReadValue, 4))
@@ -975,12 +909,14 @@ namespace
         if (Type == 5 || Type == 7)
         {
             Buffer = reinterpret_cast<const char*>(Value.Payload0);
+            if (Buffer == nullptr)
+                Buffer = "";
             Size = std::strlen(static_cast<const char*>(Buffer)) + 1;
         }
         else
             Value.WritePackedWords(Words);
-        const unsigned long Handle = FsOpenForWrite(FileSystem, Path);
-        if (Handle == (unsigned long)(-1))
+        const int Handle = FsOpenForWrite(FileSystem, Path);
+        if (Handle == -1)
             return false;
         const bool bOk = FsWrite(FileSystem, Handle, Buffer, Size);
         FsClose(FileSystem, Handle);
@@ -1211,7 +1147,7 @@ namespace
             const unsigned char* NrmBase = Mesh->Normal.Base;
             const FRpVertexIndex* PosIndex = Mesh->Position.IndexArray + Start;
             const FRpVertexIndex* NrmIndex = Mesh->Normal.IndexArray + Start;
-            const FRpVertexIndex* UvIndex = Mesh->Tex[0].IndexArray + Start;
+            const FRpVertexIndex* UvIndex = Stage > 1 ? Mesh->Tex[0].IndexArray + Start : nullptr;
             const unsigned long UvStride = Mesh->Tex[0].Stride;
             const unsigned char* UvBase = Mesh->Tex[0].Base;
             for (unsigned long Index = 0; Index < Count; ++Index)
@@ -1229,7 +1165,7 @@ namespace
         const unsigned long Offset = Start * SrcStride;
         const unsigned char* PosBase = Mesh->Position.Base + Offset;
         const unsigned char* NrmBase = Mesh->Normal.Base + Offset;
-        const unsigned char* UvBase = Mesh->Tex[0].Base + Offset;
+        const unsigned char* UvBase = Stage > 1 ? Mesh->Tex[0].Base + Offset : nullptr;
         for (unsigned long Index = 0; Index < Count; ++Index)
         {
             const float* Position = (const float*)(PosBase + Index * SrcStride);
@@ -1278,10 +1214,7 @@ namespace
         if (!FlmLookupIdValue(reinterpret_cast<std::intptr_t>(Root), &Found))
             return Default;
 
-        float Value = Default;
-        const unsigned long Bits = (unsigned long)((intptr_t)(Found));
-        std::memcpy(&Value, &Bits, sizeof(Value));
-        return Value;
+        return FloatFromOpaqueDword(Found);
     }
 
     // 066f8c84..066f8cbd: preserve the engine captured before root lookup;
@@ -1304,8 +1237,17 @@ namespace
                           unsigned long Prim, unsigned long Start, unsigned long Count,
                           unsigned long IbStart, unsigned long IndexSpan)
     {
-        const double Fade = NomadFadeFromValue(NomadFadeLookup(Context));
         auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
+        if (Submit == nullptr || Submit->SourceVertices == nullptr || Submit->Indices == nullptr || Stage > 2 ||
+            Count > UINT32_MAX || Start > UINT32_MAX || IbStart > UINT32_MAX || IndexSpan > UINT32_MAX)
+            return GR_INVALID_PARMS;
+        const auto& Mesh = *Submit->SourceVertices;
+        if (Mesh.Position.Base == nullptr || Mesh.Normal.Base == nullptr ||
+            (Stage > 1 && Mesh.Tex[0].Base == nullptr) ||
+            ((Mesh.Flags & 4) != 0 && (Mesh.Position.IndexArray == nullptr ||
+                Mesh.Normal.IndexArray == nullptr || (Stage > 1 && Mesh.Tex[0].IndexArray == nullptr))))
+            return GR_GENERIC;
+        const double Fade = NomadFadeFromValue(NomadFadeLookup(Context));
         unsigned long Color;
         float Phase;
         if (bSecondTexture == 0)
@@ -1375,34 +1317,15 @@ namespace
         if (Result < 0)
             return Result;
 
-        const unsigned long GrantedFvf = LockOut.Listing.Fvf;
-        unsigned long TextureBytes = 0;
-        unsigned long TextureCount = (GrantedFvf >> 8) & 0xf;
-        unsigned long Shift = 16;
-        while (TextureCount != 0)
-        {
-            // 066f6182 SHR EAX,CL masks the shift to five bits on x86.
-            const unsigned long Lane = (GrantedFvf >> (Shift & 31)) & 3;
-            if (Lane == 0)
-                TextureBytes += 8;
-            else if (Lane == 1)
-                TextureBytes += 12;
-            else if (Lane == 2)
-                TextureBytes += 16;
-            else
-                TextureBytes += 4;
-            Shift += 2;
-            --TextureCount;
-        }
-        const unsigned long Stride = (unsigned long)(FvfXyzSize(GrantedFvf) +
-            FvfNormalSize(GrantedFvf) + FvfColorSize(GrantedFvf)) + TextureBytes;
-        void* DestBase = (void*)((uintptr_t)(LockOut.Vertices) -
-            Stride * Start);
-        Manager->CopyVertexData(DestBase, GrantedFvf, Submit->SourceVertices,
-            Start, Count);
-        Manager->UnlockVertexMemory(&LockOut);
-        void* Indices = (void*)((uintptr_t)(Submit->Indices) +
-            IbStart * 2);
+        const auto Fvf = LockOut.Listing.Fvf;
+        const auto Offset = static_cast<std::size_t>(FvfStride(Fvf)) * Start;
+        // RP8's converter uses the same start index for source and destination.
+        auto* Destination = reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(LockOut.Vertices) - Offset);
+        const GENRESULT Copy = Manager->CopyVertexData(Destination, Fvf, Submit->SourceVertices, Start, Count);
+        const GENRESULT Unlock = Manager->UnlockVertexMemory(&LockOut);
+        if (Copy < 0 || Unlock < 0)
+            return Copy < 0 ? Copy : Unlock;
+        const auto* Indices = Submit->Indices + IbStart;
         return Pipeline->DrawIndexedPrimitiveVb(Prim, LockOut.Listing.VertexBuffer, LockOut.Listing.BaseVertex,
             Count, Indices, IndexSpan, 0);
     }
@@ -1413,7 +1336,11 @@ namespace
                               unsigned long IbStart, unsigned long IndexSpan, unsigned long Flags)
     {
         auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
-        if ((Flags & 0x100) != 0)
+        if (Submit == nullptr || Start > UINT32_MAX || Count > UINT32_MAX ||
+            IbStart > UINT32_MAX || IndexSpan > UINT32_MAX)
+            return GR_INVALID_PARMS;
+        if ((Flags & 0x100) != 0 && Submit->IbScratch != nullptr &&
+            IbStart <= UINT32_MAX - Submit->IbScratch->Bias)
         {
             const auto IbBase = Submit->IbScratch->Bias;
             const GENRESULT Result = RpDraw->DrawIndexedPrimitive(Prim, Start, Count,
@@ -1424,12 +1351,14 @@ namespace
 
         // Every listing explicitly discards a failed RpDraw result here.
         GENRESULT Result = (GENRESULT)(-1);
-        if (Submit->VbListing != nullptr)
+        if (Submit->Indices == nullptr)
+            return Result;
+        if (Submit->VbListing != nullptr && Start <= UINT32_MAX - Submit->VbListing->BaseVertex)
         {
             const FVbListing* Listing = Submit->VbListing;
             Result = Pipeline->DrawIndexedPrimitiveVb(Prim, Listing->VertexBuffer,
                 Listing->BaseVertex + Start, Count,
-                (void*)((uintptr_t)(Submit->Indices) + IbStart * 2),
+                Submit->Indices + IbStart,
                 IndexSpan, 0);
         }
         if (Result >= 0 || Submit->SourceVertices == nullptr || Count == 0 || IndexSpan == 0)
@@ -1547,19 +1476,22 @@ namespace
     };
 
     // Fetch color/value and position channel arrays and their independent indices.
-    void MeshFetchEdgeArrays(IMesh* Mesh, FMeshEdgeArrays& Arrays)
+    bool MeshFetchEdgeArrays(IMesh* Mesh, FMeshEdgeArrays& Arrays)
     {
+        void* Values = nullptr;
+        void* Positions = nullptr;
         void* UnusedB;
         void* UnusedC;
         void* UnusedD;
-        std::uint32_t UnusedCount;
-        Mesh->GetFaceGroupData(0x100, (void**)(&Arrays.Values),
-            &UnusedB, &UnusedC, &UnusedD);
-        Mesh->GetFaceGroupIndices(0x100, &Arrays.ValueIndices, &UnusedCount);
-        Mesh->GetFaceGroupData(0x80, (void**)(&Arrays.Positions),
-            &UnusedB, &UnusedC, &UnusedD);
-        Arrays.IndexCount = 0;
-        Mesh->GetFaceGroupIndices(0x80, &Arrays.PositionIndices, &Arrays.IndexCount);
+        std::uint32_t ValueCount = 0;
+        const bool Read = Mesh->GetFaceGroupData(0x100, &Values, &UnusedB, &UnusedC, &UnusedD) >= 0 &&
+            Mesh->GetFaceGroupIndices(0x100, &Arrays.ValueIndices, &ValueCount) >= 0 &&
+            Mesh->GetFaceGroupData(0x80, &Positions, &UnusedB, &UnusedC, &UnusedD) >= 0 &&
+            Mesh->GetFaceGroupIndices(0x80, &Arrays.PositionIndices, &Arrays.IndexCount) >= 0;
+        Arrays.Values = static_cast<float*>(Values);
+        Arrays.Positions = static_cast<float*>(Positions);
+        return Read && Values != nullptr && Positions != nullptr && Arrays.ValueIndices != nullptr &&
+            Arrays.PositionIndices != nullptr && ValueCount >= Arrays.IndexCount / 2;
     }
 
     void MeshFinalizeIteration(IMesh* Mesh)
@@ -1574,17 +1506,21 @@ namespace
     GENRESULT WireDrawEdges(IRenderPipeline* Pipeline, IVertexBufferManager* VertexBufferManager,
                            IMesh* Mesh, const unsigned long& Color0, const unsigned long& Color1, bool bWire2)
     {
-        if (Mesh->OpenFaceGroupChannels(0x180) == -8)
+        if (Mesh->OpenFaceGroupChannels(0x180) < 0)
         {
             Mesh->CloseFaceGroup();
             return GR_OK;
         }
-        Mesh->LockFaceGroupChannels(0x180);
-        FMeshEdgeArrays Arrays;
-        MeshFetchEdgeArrays(Mesh, Arrays);
+        FMeshEdgeArrays Arrays{};
+        if (Mesh->LockFaceGroupChannels(0x180) < 0 || !MeshFetchEdgeArrays(Mesh, Arrays) ||
+            Arrays.IndexCount == 0 || (bWire2 && Arrays.IndexCount > UINT32_MAX / 6))
+        {
+            MeshFinalizeIteration(Mesh);
+            return GR_OK;
+        }
         FVertexMemoryLock LockOut;
         IVertexBufferManager* Manager = VertexBufferManager;
-        const unsigned long ReservationCount = bWire2 ? Arrays.IndexCount * 6UL : Arrays.IndexCount;
+        const std::uint32_t ReservationCount = bWire2 ? Arrays.IndexCount * 6 : Arrays.IndexCount;
         if (Manager->LockVertexMemory(0x42, ReservationCount, &LockOut) >= 0)
         {
             const unsigned long Stride = (unsigned long)(FvfStride(LockOut.Listing.Fvf));
@@ -3620,10 +3556,9 @@ GENRESULT FMaterialImpl::BindShadow(void* Context)
         auto* const Submit = static_cast<FMaterialSubmitContext*>(Context);
         if (Submit->ReplacedMaterial != nullptr)
         {
-            int LayerCount = (int)((intptr_t)(Context));
-            Submit->ReplacedMaterial->GetPassCount(&LayerCount);
-            if ((unsigned long)(LayerCount) != ShadowLayerCount_)
-                ShadowLayerCount_ = (unsigned long)(LayerCount);
+            int LayerCount = 0;
+            if (Submit->ReplacedMaterial->GetPassCount(&LayerCount) >= 0 && LayerCount >= 0)
+                ShadowLayerCount_ = static_cast<unsigned long>(LayerCount);
             FShadowBatchedReference Batched;
             if (Submit->ReplacedMaterial->QueryInterface(Iids::BatchedMaterial, &Batched.Object) >= 0)
                 ((IBatchedMaterial*)(Batched.Object))->Bind(Context);
@@ -3639,8 +3574,8 @@ GENRESULT FMaterialImpl::DrawShadow(void* Context, unsigned long Prim, unsigned 
                                     unsigned long IndexSpan, unsigned long Flags)
 {
     // FUN_066fa5c0. Only the held batched reference is EH-owned; state resets are normal-path work.
-    int SavedCull;
-    Pipeline_->GetRenderState(D3DRS_ZFUNC, &SavedCull);
+    int SavedDepthFunction = 0;
+    const bool RestoreDepth = Pipeline_->GetRenderState(D3DRS_ZFUNC, &SavedDepthFunction) >= 0;
     const unsigned long Stage = ShadowLayerCount_ < 2 ? 1 : 0;
     Pipeline_->SetTextureStageTexture((int)(Stage), (void*)(ShadowResolvedHandle_));
     if (Stage == 1)
@@ -3669,49 +3604,14 @@ GENRESULT FMaterialImpl::DrawShadow(void* Context, unsigned long Prim, unsigned 
     {
         Pipeline_->SetRenderState(D3DRS_LIGHTING, 0);
         Pipeline_->SetRenderState(D3DRS_ZFUNC, 4);
-        bool bDrawn = false;
-        if ((Flags & 0x100) != 0)
-        {
-            const auto IbBase = Submit->IbScratch->Bias;
-            Result = RpDraw_->DrawIndexedPrimitive(Prim, Start, Count,
-                IbBase + IbStart, IndexSpan);
-            bDrawn = Result >= 0;
-        }
-        if (!bDrawn)
-        {
-            Result = (GENRESULT)(-1);
-            if (Submit->VbListing != nullptr)
-            {
-                Result = Pipeline_->DrawIndexedPrimitiveVb(Prim, Submit->VbListing->VertexBuffer,
-                    Submit->VbListing->BaseVertex + Start, Count,
-                    (void*)((uintptr_t)(Submit->Indices) + IbStart * 2),
-                    IndexSpan, 0);
-            }
-            if (Result < 0 && Submit->SourceVertices != nullptr && Count != 0 && IndexSpan != 0)
-            {
-                const unsigned long RequestedFvf = Submit->SourceVertices->SrcFvf;
-                FVertexMemoryLock LockOut;
-                Result = VertexBufferManager_->LockVertexMemory(
-                    RequestedFvf, Count, &LockOut);
-                if (Result >= 0)
-                {
-                    const unsigned long GrantedFvf = LockOut.Listing.Fvf;
-                    const unsigned long Stride = (unsigned long)(FvfStride(GrantedFvf));
-                    void* DestBase = (void*)((uintptr_t)(LockOut.Vertices) - Stride * Start);
-                    VertexBufferManager_->CopyVertexData(DestBase,
-                        GrantedFvf, Submit->SourceVertices,
-                        Start, Count);
-                    VertexBufferManager_->UnlockVertexMemory(&LockOut);
-                    Result = Pipeline_->DrawIndexedPrimitiveVb(Prim, LockOut.Listing.VertexBuffer, LockOut.Listing.BaseVertex,
-                        Count, (void*)((uintptr_t)(Submit->Indices) + IbStart * 2),
-                        IndexSpan, 0);
-                }
-            }
-        }
+        if (Submit != nullptr)
+            Result = FlmMeshDrawPass(Pipeline_, RpDraw_, VertexBufferManager_, Submit,
+                Prim, Start, Count, IbStart, IndexSpan, Flags);
     }
     Pipeline_->SetTextureStageState(Stage, D3DTSS_TEXCOORDINDEX, Stage);
     Pipeline_->SetTextureStageState(Stage, D3DTSS_TEXTURETRANSFORMFLAGS, 0);
-    Pipeline_->SetRenderState(D3DRS_ZFUNC, SavedCull);
+    if (RestoreDepth)
+        Pipeline_->SetRenderState(D3DRS_ZFUNC, SavedDepthFunction);
     Pipeline_->SetRenderState(D3DRS_LIGHTING, 1);
     return Result;
 }

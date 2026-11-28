@@ -147,8 +147,7 @@ void FObjectProp::DrawOpaque(ICamera* /*Camera*/)
     // slot-6 instance, 0, 0).
     if (Type == 5)
     {
-        RoomControlDrawShadow(Owner, reinterpret_cast<unsigned long>(GetEngineInstance()), 0,
-                              0);
+        RoomControlDrawShadow(Owner, GetEngineInstance(), 0.0f, 0);
     }
     // 0x00446b2c..0x00446b30: FUN_0044af60.
     RoomControlDrawObject(Owner, this);
