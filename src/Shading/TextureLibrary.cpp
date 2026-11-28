@@ -350,6 +350,8 @@ namespace
         return false;
     }
 
+    constexpr unsigned int TgaHeaderSize = 18;
+
     bool GetTgaSourceFormat(const unsigned char* Blob, std::uint32_t* OutFormat)
     {
         const unsigned char Type = Blob[2] & 7;
@@ -383,7 +385,7 @@ namespace
         if (Type == 1)
         {
             const unsigned int EntryBytes = Blob[7] >> 3;
-            const unsigned char* SourcePalette = Blob + Blob[0] + 18;
+            const unsigned char* SourcePalette = Blob + Blob[0] + TgaHeaderSize;
             for (unsigned int Entry = 0; Entry < 256; ++Entry)
             {
                 for (unsigned int Byte = 0; Byte < EntryBytes; ++Byte)
@@ -396,7 +398,7 @@ namespace
         const unsigned long Pitch = ((TextureFormatDescriptor(*OutFormat)->BitsPerPixel + 7) >> 3) * Width;
         unsigned char* Pixels = new unsigned char[Height * Pitch];
         *OutPixels = Pixels;
-        const unsigned char* Source = Blob + Blob[0] + 18;
+        const unsigned char* Source = Blob + Blob[0] + TgaHeaderSize;
         if (Type == 1)
             Source += ((short)ReadU16(Blob, 3) +
                        (short)ReadU16(Blob, 5)) * 3;
@@ -877,8 +879,7 @@ namespace
             {
                 Size = FileSystem->GetSize(File, 0);
                 Mapping = FileSystem->CreateMapping(File, 0, 2, 0, 0, 0);
-                if (Mapping != -1)
-                    View = (unsigned char*)FileSystem->MapFileView(Mapping, 4, 0, 0, 0);
+                View = static_cast<unsigned char*>(FileSystem->MapReadOnlyView(Mapping));
             }
         }
 
@@ -887,10 +888,10 @@ namespace
             // FUN_06ec02b0: mapping and file handles are both CloseFile resources.
             if (File != -1)
             {
-                if (Mapping != -1)
+                if (Mapping != -1 && Mapping != 0)
                 {
                     if (View != nullptr)
-                        FileSystem->UnmapFileView((unsigned long)View);
+                        FileSystem->UnmapFileView(View);
                     FileSystem->CloseFile(Mapping);
                 }
                 FileSystem->CloseFile(File);
@@ -1107,11 +1108,11 @@ namespace
         {
             if (File != -1)
             {
-                if (Mapping != -1)
+                if (Mapping != -1 && Mapping != 0)
                 {
                     if (View != nullptr)
                     {
-                        FileSystem->UnmapFileView((unsigned long)View);
+                        FileSystem->UnmapFileView(View);
                         View = nullptr;
                     }
                     FileSystem->CloseFile(Mapping);
@@ -1148,8 +1149,7 @@ namespace
             {
                 Size = FileSystem->GetSize(File, 0);
                 Mapping = FileSystem->CreateMapping(File, 0, 2, 0, 0, 0);
-                if (Mapping != -1)
-                    View = (unsigned char*)FileSystem->MapFileView(Mapping, 4, 0, 0, 0);
+                View = static_cast<unsigned char*>(FileSystem->MapReadOnlyView(Mapping));
             }
         }
     };
@@ -1213,7 +1213,8 @@ GENRESULT FTextureLibrary::LoadTgaTexture(IFileSystem* FileSystem, const char* N
     unsigned long Skip = 0;
     int Levels = 0;
     const unsigned char* Header = Maps[0].View;
-    if (GetTgaSourceFormat(Header, &SourceFormat))
+    if (Header != nullptr && Maps[0].Size >= TgaHeaderSize &&
+        GetTgaSourceFormat(Header, &SourceFormat))
     {
         unsigned long Width = (short)ReadU16(Header, 12);
         unsigned long Height = (short)ReadU16(Header, 14);
@@ -1241,7 +1242,7 @@ GENRESULT FTextureLibrary::LoadTgaTexture(IFileSystem* FileSystem, const char* N
     for (int Level = 0; Level < Levels; ++Level, ++Skip)
     {
         const unsigned char* Blob = Maps[Skip].View;
-        if (Blob == nullptr)
+        if (Blob == nullptr || Maps[Skip].Size < TgaHeaderSize)
             continue;
         if (!IsTgaHeaderSupported(Blob))
         {
@@ -1262,11 +1263,7 @@ GENRESULT FTextureLibrary::LoadTgaTexture(IFileSystem* FileSystem, const char* N
             TextureTgaWarning(0x125, "load_tga_mips: %s: dx couldnt load mip %d !", Name, Skip);
     }
     for (int Index = 0; Index < 10; ++Index)
-    {
-        // Normal completion cleans only mapped records; atexit handles failed records.
-        if (Maps[Index].View != nullptr)
-            Maps[Index].CloseResources();
-    }
+        Maps[Index].CloseResources();
     *OutHandle = Handle;
     return Handle != nullptr ? GR_OK : GR_GENERIC;
 }

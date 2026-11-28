@@ -75,7 +75,7 @@ struct IFileSystem : IComponentFactory
     // hands out ids for them (handle_value.h).
     virtual std::intptr_t DACOM_API MapFileView(unsigned long A1, unsigned long A2, unsigned long A3,
                                                 unsigned long A4, unsigned long A5) = 0; // formerly Slot40
-    virtual int DACOM_API UnmapFileView(unsigned long A1) = 0; // formerly Slot44
+    virtual int DACOM_API UnmapFileView(const void* View) = 0; // formerly Slot44
     virtual int DACOM_API FindFirst(const char* Pattern, WIN32_FIND_DATAA* FindData) = 0; // formerly Slot48
     virtual int DACOM_API FindNext(unsigned long Handle, WIN32_FIND_DATAA* FindData) = 0; // formerly Slot4C
     virtual int DACOM_API FindClose(unsigned long Handle) = 0; // formerly Slot50
@@ -103,6 +103,14 @@ struct IFileSystem : IComponentFactory
     virtual int DACOM_API InvokeLockedCallback(unsigned long A1, unsigned long A2, unsigned long A3) = 0; // formerly SlotA0
     virtual int DACOM_API ResolvePath(char* Dest, const char* Src,
                                  unsigned long DestChars) = 0; // formerly SlotA4
+
+    void* MapReadOnlyView(std::uint32_t Mapping)
+    {
+        if (Mapping == 0 || Mapping == UINT32_MAX)
+            return nullptr;
+        const std::intptr_t Address = MapFileView(Mapping, FILE_MAP_READ, 0, 0, 0);
+        return Address == 0 || Address == -1 ? nullptr : reinterpret_cast<void*>(Address);
+    }
 };
 
 // Access to a memory file system's underlying buffer.

@@ -1207,11 +1207,11 @@ static void CloseMappedFileNode(FMappedFileNode* Node)
 {
     if (Node->Handle != -1)
     {
-        if (Node->Mapping != -1)
+        if (Node->Mapping != -1 && Node->Mapping != 0)
         {
             if (Node->View != nullptr)
             {
-                Node->Fs->UnmapFileView((unsigned long)((uintptr_t)Node->View));
+                Node->Fs->UnmapFileView(Node->View);
                 Node->View = nullptr;
             }
             Node->Fs->CloseFile((unsigned long)Node->Mapping);
@@ -1234,10 +1234,7 @@ static void OpenMappedFileNode(FMappedFileNode* Node, const char* NodeName)
         return;
     Node->Size = Node->Fs->GetSize((unsigned long)Node->Handle, 0);
     Node->Mapping = Node->Fs->CreateMapping((unsigned long)Node->Handle, 0, 2, 0, 0, 0);
-    if (Node->Mapping == -1)
-        return;
-    Node->View = (void*)((uintptr_t)(
-        Node->Fs->MapFileView((unsigned long)Node->Mapping, 4, 0, 0, 0)));
+    Node->View = Node->Fs->MapReadOnlyView(Node->Mapping);
 }
 
 // FUN_065f8360 (thiscall RET 4: Fs): +0x10 = Fs, AddRef when non-null; Handle = -1, Size = 0,
@@ -1261,10 +1258,9 @@ static int MapFileNode(FMappedFileNode* Node, const char* NodeName, unsigned lon
         return -8;
     Node->Size = Node->Fs->GetSize((unsigned long)Node->Handle, 0);
     Node->Mapping = Node->Fs->CreateMapping((unsigned long)Node->Handle, 0, 2, 0, 0, 0);
-    if (Node->Mapping == -1)
+    if (Node->Mapping == -1 || Node->Mapping == 0)
         return -6;
-    Node->View = (void*)((uintptr_t)(
-        Node->Fs->MapFileView((unsigned long)Node->Mapping, 4, 0, 0, 0)));
+    Node->View = Node->Fs->MapReadOnlyView(Node->Mapping);
     if (Node->View != nullptr)
         return 0;
     return -1;

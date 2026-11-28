@@ -272,7 +272,7 @@ int main(int argc, char** argv)
     require(file->GetSize(0, nullptr) == 19, "DOS file size");
     require(file->Read(0, data, 19, &read, 0) == 1 && read == 19 &&
             std::strcmp(data, "native core fixture") == 0, "DOS file contents");
-    const unsigned long mapping = static_cast<unsigned long>(file->CreateMapping(0, 0, 0, 0, 0, 0));
+    const std::uint32_t mapping = static_cast<std::uint32_t>(file->CreateMapping(0, 0, 0, 0, 0, 0));
     require(mapping != 0 && mapping != 0xffffffffUL, "actual DOS mapping handle");
     const std::intptr_t view = file->MapFileView(mapping, 4, 0, 0, 19);
     require(view != 0 && view != -1 &&
@@ -281,10 +281,16 @@ int main(int argc, char** argv)
     require(file->MapFileView(mapping, 4, 0, 7, 4) == view + 7 &&
             std::memcmp(reinterpret_cast<const void*>(view + 7), "core", 4) == 0,
             "mapping view offset preserves pointer bits");
-    require(file->UnmapFileView(mapping) == 1 && file->CloseFile(mapping) == 1,
-            "mapping token lifetime cleanup");
+    require(file->MapReadOnlyView(mapping) == reinterpret_cast<void*>(view),
+            "read-only mapping preserves the complete address");
+    require(file->UnmapFileView(reinterpret_cast<const void*>(view)) == 1 &&
+                file->CloseFile(mapping) == 1, "mapping token lifetime cleanup");
     require(file->MapFileView(mapping, 4, 0, 0, 1) == -1,
             "released mapping token is rejected");
+    require(file->MapReadOnlyView(mapping) == nullptr &&
+                file->MapReadOnlyView(0) == nullptr &&
+                file->MapReadOnlyView(UINT32_MAX) == nullptr,
+            "read-only mapping converts failure results to null");
     require(file->AddRef() == 2, "hold independent parent reference");
     FFileSystemDesc nested_desc = file_desc;
     nested_desc.Parent = file;

@@ -6718,7 +6718,7 @@ namespace
         int Handle;
         int Mapping;
         unsigned long Size;
-        std::intptr_t View;
+        const void* View;
     };
 
     // Handle = -1, Size = 0, View = 0, hr = -1; +0x7C OpenByDesc -> -1 gives -8; else +0x28
@@ -6728,7 +6728,7 @@ namespace
     {
         Map->Handle = -1;
         Map->Size = 0;
-        Map->View = 0;
+        Map->View = nullptr;
         FFileSystemDesc Desc;
         InitTextureFileDesc(&Desc, Name, "FileSystem");
         Map->Handle = Map->FileSystem->OpenByDesc(&Desc);
@@ -6740,14 +6740,8 @@ namespace
         Map->Mapping = Map->FileSystem->CreateMapping(Handle, 0, 2, 0, 0, 0);
         if (Map->Mapping == -1)
             return (HRESULT)(-6);
-        if (Map->Mapping == 0)
-            return (HRESULT)(-1);
-        const auto View = Map->FileSystem->MapFileView(
-            static_cast<std::uint32_t>(Map->Mapping), 4, 0, 0, 0);
-        if (View == 0 || View == -1)
-            return (HRESULT)(-1);
-        Map->View = View;
-        return 0;
+        Map->View = Map->FileSystem->MapReadOnlyView(static_cast<std::uint32_t>(Map->Mapping));
+        return Map->View != nullptr ? 0 : (HRESULT)(-1);
     }
 
     // Handle != -1: mapping != -1 -> (view != 0 -> +0x44 unmap(view), view = 0) and +0x10
@@ -6758,10 +6752,10 @@ namespace
             return;
         if (Map->Mapping != -1 && Map->Mapping != 0)
         {
-            if (Map->View != 0)
+            if (Map->View != nullptr)
             {
-                Map->FileSystem->UnmapFileView((unsigned long)(Map->View));
-                Map->View = 0;
+                Map->FileSystem->UnmapFileView(Map->View);
+                Map->View = nullptr;
             }
             Map->FileSystem->CloseFile(static_cast<std::uint32_t>(Map->Mapping));
         }
@@ -6812,8 +6806,7 @@ GENRESULT DACOM_API FDirectX8::LoadTexture(IFileSystem* FileSystem, const char* 
         // dx8\lib\d3dx8.lib, which this module links) on (device, view, size, &texture).
         IDirect3DTexture8* Texture = nullptr;
         Hr = D3DXCreateTextureFromFileInMemory(Device_,
-                                               (const void*)(
-                                                   (uintptr_t)(Map.View)),
+                                               Map.View,
                                                Map.Size, &Texture);
         if (Hr < 0)
             FdumpHr("load_texture: %s", Hr, 0x1278);
@@ -6932,8 +6925,7 @@ GENRESULT DACOM_API FDirectX8::LoadCubemap(IFileSystem* FileSystem, const char* 
         // _D3DXCreateCubeTextureFromFileInMemory@16); failure -> "load_texture: %s" at 0x129d.
         IDirect3DCubeTexture8* CubeTexture = nullptr;
         Hr = D3DXCreateCubeTextureFromFileInMemory(Device_,
-                                                   (const void*)(
-                                                       (uintptr_t)(Map.View)),
+                                                   Map.View,
                                                    Map.Size, &CubeTexture);
         if (Hr < 0)
             FdumpHr("load_texture: %s", Hr, 0x129d);

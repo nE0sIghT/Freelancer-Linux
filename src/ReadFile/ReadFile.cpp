@@ -1327,7 +1327,7 @@ namespace
 
         // DOS LAB_06b75350: always 1. Does not UnmapViewOfFile.
         // formerly Slot44
-        int DACOM_API UnmapFileView(unsigned long) override
+        int DACOM_API UnmapFileView(const void*) override
         {
             return 1;
         }
@@ -2637,7 +2637,7 @@ namespace
 
         // UTF LAB_06b739e0: 1 if parent UTF at +0x230, else error 5 / 0.
         // formerly Slot44
-        int DACOM_API UnmapFileView(unsigned long) override
+        int DACOM_API UnmapFileView(const void*) override
         {
             if (ArchiveOwner != nullptr)
                 return 1;
@@ -2922,7 +2922,7 @@ namespace
         int DACOM_API CloseFile(unsigned long) override { return 0; }
 
         // formerly Slot44
-        int DACOM_API UnmapFileView(unsigned long) override { return 0; }
+        int DACOM_API UnmapFileView(const void*) override { return 0; }
 
         // formerly Slot58
         int DACOM_API RejectOperation58(unsigned long) override { return 0; }

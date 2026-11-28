@@ -330,10 +330,9 @@ namespace
         if (Map == 0 || Map == 0xFFFFFFFFu)
             return 0;
         Stream->MapHandle = Map;
-        const auto View = Fs->MapFileView(Map, 4, 0, 0, 0);
-        if (View == 0 || View == -1)
+        Stream->MappedView = static_cast<unsigned char*>(Fs->MapReadOnlyView(Map));
+        if (Stream->MappedView == nullptr)
             return 0;
-        Stream->MappedView = reinterpret_cast<unsigned char*>(View);
         Stream->MappedSize = Fs->GetSize(Stream->FileHandle, 0);
         Stream->ReadCursor = 0;
         return 1;

@@ -637,10 +637,9 @@ namespace
             return 0;
         }
         const auto Token = static_cast<std::uint32_t>(Map.Handle);
-        const auto View = FileSystem->MapFileView(Token, 4, 0, 0, 0);
-        if (View == 0 || View == -1)
+        Map.View = static_cast<const unsigned char*>(FileSystem->MapReadOnlyView(Token));
+        if (Map.View == nullptr)
             return 0;
-        Map.View = reinterpret_cast<const unsigned char*>(View);
         Map.Size = FileSystem->GetSize(0, 0);
         Map.Cursor = 0;
         const unsigned char* Riff = Map.Range(0, 0xC);

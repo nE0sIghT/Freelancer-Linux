@@ -156,10 +156,9 @@ namespace
             Mapping = static_cast<std::uint32_t>(Fs->CreateMapping(Handle, 0, 2, 0, 0, 0));
             if (Mapping == 0 || Mapping == InvalidHandle)
                 return -6;
-            const std::intptr_t Address = Fs->MapFileView(Mapping, 4, 0, 0, 0);
-            if (Address == 0 || Address == -1)
+            View = static_cast<unsigned char const*>(Fs->MapReadOnlyView(Mapping));
+            if (View == nullptr)
                 return -1;
-            View = reinterpret_cast<unsigned char const*>(Address);
 #if defined(__linux__) && defined(MADV_POPULATE_READ)
             // Prefault the pixels on the file worker. On kernels without this
             // advice, the same mapping remains usable by the texture upload.
@@ -178,7 +177,7 @@ namespace
                 {
                     if (View != nullptr)
                     {
-                        Fs->UnmapFileView(reinterpret_cast<std::uintptr_t>(View));
+                        Fs->UnmapFileView(View);
                         View = nullptr;
                     }
                     Fs->CloseFile(Mapping); // +0x10

@@ -6989,7 +6989,7 @@ namespace
         int Handle;
         int Mapping;
         unsigned long Size;
-        std::intptr_t View;
+        const void* View;
     };
 
     // Handle = -1, Size = 0, View = 0, hr = -1; +0x7C OpenByDesc -> -1 gives -8; else +0x28
@@ -6999,10 +6999,9 @@ namespace
     {
         Map->Handle = -1;
         Map->Size = 0;
-        Map->View = 0;
+        Map->View = nullptr;
         FFileSystemDesc Desc;
         InitTextureFileDesc(&Desc, Name, "FileSystem");
-        HRESULT Hr = (HRESULT)(-1);
         Map->Handle = Map->FileSystem->OpenByDesc(&Desc);
         if (Map->Handle == -1)
             return (HRESULT)(-8);
@@ -7010,10 +7009,8 @@ namespace
         Map->Mapping = Map->FileSystem->CreateMapping((unsigned long)(Map->Handle), 0, 2, 0, 0, 0);
         if (Map->Mapping == -1)
             return (HRESULT)(-6);
-        Map->View = Map->FileSystem->MapFileView((unsigned long)(Map->Mapping), 4, 0, 0, 0);
-        if (Map->View != 0)
-            Hr = 0;
-        return Hr;
+        Map->View = Map->FileSystem->MapReadOnlyView(static_cast<std::uint32_t>(Map->Mapping));
+        return Map->View != nullptr ? 0 : (HRESULT)(-1);
     }
 
     // Handle != -1: mapping != -1 -> (view != 0 -> +0x44 unmap(view), view = 0) and +0x10
@@ -7022,12 +7019,12 @@ namespace
     {
         if (Map->Handle == -1)
             return;
-        if (Map->Mapping != -1)
+        if (Map->Mapping != -1 && Map->Mapping != 0)
         {
-            if (Map->View != 0)
+            if (Map->View != nullptr)
             {
-                Map->FileSystem->UnmapFileView((unsigned long)(Map->View));
-                Map->View = 0;
+                Map->FileSystem->UnmapFileView(Map->View);
+                Map->View = nullptr;
             }
             Map->FileSystem->CloseFile((unsigned long)(Map->Mapping));
         }
@@ -7081,8 +7078,7 @@ GENRESULT DACOM_API FDirectX9::LoadTexture(IFileSystem* FileSystem, const char* 
         // D3DX9 function of the same name and arguments.
         IDirect3DTexture9* Texture = nullptr;
         Hr = D3DXCreateTextureFromFileInMemory(Device_,
-                                               (const void*)(
-                                                   (uintptr_t)(Map.View)),
+                                               Map.View,
                                                Map.Size, &Texture);
         if (Hr < 0)
             FdumpHr("load_texture: %s", Hr, 0x1278);
@@ -7204,8 +7200,7 @@ GENRESULT DACOM_API FDirectX9::LoadCubemap(IFileSystem* FileSystem, const char* 
         // _D3DXCreateCubeTextureFromFileInMemory@16); failure -> "load_texture: %s" at 0x129d.
         IDirect3DCubeTexture9* CubeTexture = nullptr;
         Hr = D3DXCreateCubeTextureFromFileInMemory(Device_,
-                                                   (const void*)(
-                                                       (uintptr_t)(Map.View)),
+                                                   Map.View,
                                                    Map.Size, &CubeTexture);
         if (Hr < 0)
             FdumpHr("load_texture: %s", Hr, 0x129d);
