@@ -101,13 +101,22 @@ The probe prints the loaded systems and bases and checks connect, login and
 shutdown through the native local server. It creates a temporary profile so
 the test account stays separate from your saves.
 
-Build the server-side RPC module separately with
-`cmake --build --preset linux-core --target RemoteClient`. This produces
-`libRemoteClient.so`. The Linux COM layer provides the DirectPlay address
-objects used by DALib for discovery, connection and hosting. The server-side
-provider runs the native DPNet session over IPv4 UDP and is pumped by DALib.
-The game's multiplayer client provider and the dedicated server executable
-are still under development.
+## Dedicated server
+
+Build and run the headless server from the native i686 build directory.
+
+```sh
+cmake --build --preset linux-core --target flserverd
+build/linux-core/bin/flserverd --data /path/to/game/DATA --name "My server"
+```
+
+The server listens on IPv4 UDP port 14041 by default. Use `--help` for
+options including the port, player limit, description and password. Stop the
+server with Ctrl+C or SIGTERM. The server uses the build's bundled
+`freelancer.ini` by default. Use `--ini FILE` for a different configuration.
+The game client’s multiplayer integration is in progress.
+
+## Component checks
 
 To check character transform lifetime with installed game data, run the
 component fixture with the optional character directory. It checks twelve
