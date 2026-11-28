@@ -10,6 +10,7 @@
 #include "alchemy_common.h"
 #include "alchemy_genericfx.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -749,7 +750,7 @@ namespace AlchemyImpl
     GENRESULT DACOM_API FAlchemy::EnqueueAppearance(void* ListIndexRaw, void* AppearanceRaw)
     {
         const unsigned long ListIndex =
-            static_cast<unsigned long>(reinterpret_cast<unsigned int>(ListIndexRaw));
+            static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(ListIndexRaw));
         return EnqueueAppearanceToList(ListIndex, static_cast<IDAComponent*>(AppearanceRaw));
     }
 

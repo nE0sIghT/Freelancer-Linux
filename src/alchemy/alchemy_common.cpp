@@ -1126,9 +1126,9 @@ namespace AlchemyImpl
         return Left >= Right ? Left : Right;
     }
 
-    static unsigned long MaxSignedDword(unsigned long Left, unsigned long Right)
+    static std::uint32_t MaxSignedDword(std::uint32_t Left, std::uint32_t Right)
     {
-        return static_cast<long>(Left) > static_cast<long>(Right) ? Left : Right;
+        return static_cast<std::int32_t>(Left) > static_cast<std::int32_t>(Right) ? Left : Right;
     }
 
     // FUN_06202260: the VB hint and draw-context limit have distinct initial values.
@@ -1149,18 +1149,18 @@ namespace AlchemyImpl
     // Basic/Rect/Perp/Oriented/Dust use *4/*6; Beam uses *5/*0x18.
     void ComputeDrawBufferHints()
     {
-        unsigned long Vertices = G_Defaults.BasicPoolSize * 4;
-        unsigned long Indices = G_Defaults.BasicPoolSize * 6;
-        Vertices = MaxSignedDword(Vertices, G_Defaults.RectPoolSize * 4);
-        Indices = MaxSignedDword(Indices, G_Defaults.RectPoolSize * 6);
-        Vertices = MaxSignedDword(Vertices, G_Defaults.PerpPoolSize * 4);
-        Indices = MaxSignedDword(Indices, G_Defaults.PerpPoolSize * 6);
-        Vertices = MaxSignedDword(Vertices, G_Defaults.OrientedPoolSize * 4);
-        Indices = MaxSignedDword(Indices, G_Defaults.OrientedPoolSize * 6);
-        Vertices = MaxSignedDword(Vertices, G_Defaults.DustPoolSize * 4);
-        Indices = MaxSignedDword(Indices, G_Defaults.DustPoolSize * 6);
-        Vertices = MaxSignedDword(Vertices, G_Defaults.BeamPoolSize * 5);
-        Indices = MaxSignedDword(Indices, G_Defaults.BeamPoolSize * 0x18);
+        std::uint32_t Vertices = static_cast<std::uint32_t>(G_Defaults.BasicPoolSize) * 4u;
+        std::uint32_t Indices = static_cast<std::uint32_t>(G_Defaults.BasicPoolSize) * 6u;
+        Vertices = MaxSignedDword(Vertices, static_cast<std::uint32_t>(G_Defaults.RectPoolSize) * 4u);
+        Indices = MaxSignedDword(Indices, static_cast<std::uint32_t>(G_Defaults.RectPoolSize) * 6u);
+        Vertices = MaxSignedDword(Vertices, static_cast<std::uint32_t>(G_Defaults.PerpPoolSize) * 4u);
+        Indices = MaxSignedDword(Indices, static_cast<std::uint32_t>(G_Defaults.PerpPoolSize) * 6u);
+        Vertices = MaxSignedDword(Vertices, static_cast<std::uint32_t>(G_Defaults.OrientedPoolSize) * 4u);
+        Indices = MaxSignedDword(Indices, static_cast<std::uint32_t>(G_Defaults.OrientedPoolSize) * 6u);
+        Vertices = MaxSignedDword(Vertices, static_cast<std::uint32_t>(G_Defaults.DustPoolSize) * 4u);
+        Indices = MaxSignedDword(Indices, static_cast<std::uint32_t>(G_Defaults.DustPoolSize) * 6u);
+        Vertices = MaxSignedDword(Vertices, static_cast<std::uint32_t>(G_Defaults.BeamPoolSize) * 5u);
+        Indices = MaxSignedDword(Indices, static_cast<std::uint32_t>(G_Defaults.BeamPoolSize) * 0x18u);
         SetAlchemyMaxVertices(Vertices);
         SetAlchemyMaxIndices(Indices);
     }
