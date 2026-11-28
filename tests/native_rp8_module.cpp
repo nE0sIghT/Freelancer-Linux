@@ -303,6 +303,15 @@ int main(int argc, char** argv)
                 "GetModeBlob writes one 32-bit adapter index");
         require(mode_words[2] == 64 && mode_words[3] == 64,
                 "GetModeBlob returns active back buffer dimensions");
+        D3DLIGHT8 light{};
+        light.Type = D3DLIGHT_DIRECTIONAL;
+        light.Direction.z = 1.0f;
+        D3DLIGHT8 reported_light{};
+        require(pipeline->SetLight(&light, &light) == GR_OK &&
+                pipeline->GetLight(&light, &reported_light) == GR_OK &&
+                reported_light.Type == light.Type && reported_light.Direction.z == 1.0f &&
+                pipeline->DestroyLight(&light) == GR_OK,
+                "light lookup uses the same handle as registration");
         movie_frame_pixels(pipeline);
         require(pipeline->SetPipelineState(8,0xff123456)==GR_OK,"actual RP8 clear color state");
         require(pipeline->ClearBuffers(1,nullptr)==GR_OK,"actual RP8 ClearBuffers");

@@ -4255,15 +4255,21 @@ GENRESULT DACOM_API FDirectX8::DestroyLight(void* Handle)
 }
 GENRESULT DACOM_API FDirectX8::GetLight(void* Handle, D3DLIGHT8* OutLight)
 {
-    // FUN_06d0d044 (RET 0xC): no device -> 0xbad, -1. Else Device +0xB4 GetLight with the first
-    // argument passed through unchanged as the D3D light index; returns that hr.
     const GENRESULT Ready = NeedDeviceLifetime(
         "get_light() called outside of device lifetime", 0xbad);
     if (Ready != GR_OK)
         return Ready;
-    return (GENRESULT)(
-        Device_->GetLight((DWORD)((uintptr_t)Handle),
-                          OutLight));
+    const auto Key = reinterpret_cast<std::uintptr_t>(Handle);
+#if defined(__linux__)
+    // SetLight and AddLight register the full handle and assign a separate D3D index.
+    if (const auto* Record = LightFind(Key))
+        return static_cast<GENRESULT>(Device_->GetLight(static_cast<DWORD>(Record->D3dIndex),
+                                                       OutLight));
+    if (Key != static_cast<DWORD>(Key))
+        return GR_INVALID_PARMS;
+#endif
+    // Retain support for a raw D3D index, as in FUN_06d0d044.
+    return static_cast<GENRESULT>(Device_->GetLight(static_cast<DWORD>(Key), OutLight));
 }
 GENRESULT DACOM_API FDirectX8::SetLightEnable(void* Handle, int Enable)
 {
