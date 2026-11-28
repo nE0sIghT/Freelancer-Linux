@@ -11,6 +11,28 @@ static unsigned failures;
 static void check(bool ok,const char* text) {
  std::printf("%s %s\n",ok?"OK":"FAIL",text);failures+=!ok;
 }
+
+class ControlsBackend : public fl_port::NullAudioBackend {
+public:
+ int play_pcm_ring(std::shared_ptr<fl_port::AudioRingSource> ring, std::size_t initial_byte,
+                   std::uint32_t block_align, float volume, float pan, bool loop,
+                   std::uint32_t rate) override {
+  last_gain = volume;
+  last_pan = pan;
+  return NullAudioBackend::play_pcm_ring(std::move(ring), initial_byte, block_align,
+                                         volume, pan, loop, rate);
+ }
+
+ bool update_pcm(int handle, float volume, float pan, std::uint32_t rate) override {
+  last_gain = volume;
+  last_pan = pan;
+  return NullAudioBackend::update_pcm(handle, volume, pan, rate);
+ }
+
+ float last_gain{};
+ float last_pan{};
+};
+
 int main(int argc,char** argv) {
  if (argc==2 && std::strcmp(argv[1],"mono")==0) {
   fl_port::NullAudioBackend backend;
@@ -20,7 +42,7 @@ int main(int argc,char** argv) {
   backend.shutdown();return failures?1:0;
  }
  CoInitialize(nullptr);
- fl_port::NullAudioBackend backend;fl_port::AudioConfig cfg{};cfg.buffer_frames=2;
+ ControlsBackend backend;fl_port::AudioConfig cfg{};cfg.buffer_frames=2;
  check(backend.init(cfg),"initialize deterministic real mixer");
  fl_port::set_default_audio_backend(&backend);
  IDirectSound* sound=nullptr;
@@ -32,6 +54,28 @@ int main(int argc,char** argv) {
  DSBUFFERDESC desc{};desc.dwSize=sizeof(desc);desc.dwFlags=DSBCAPS_CTRLPOSITIONNOTIFY;
  desc.dwBufferBytes=16;desc.lpwfxFormat=&wave;
  IDirectSoundBuffer* buffer=nullptr;check(sound->CreateSoundBuffer(&desc,&buffer,nullptr)>=0 && buffer,"create actual ring buffer");if(!buffer)return 2;
+ DSBUFFERDESC primary_desc{};
+ primary_desc.dwSize = sizeof(primary_desc);
+ primary_desc.dwFlags = DSBCAPS_PRIMARYBUFFER | DSBCAPS_CTRL3D;
+ IDirectSoundBuffer* primary = nullptr;
+ check(sound->CreateSoundBuffer(&primary_desc, &primary, nullptr) == DS_OK && primary,
+       "create primary buffer with a 3D listener");
+ if (!primary) return 2;
+ IDirectSound3DListener* listener = nullptr;
+ check(primary->QueryInterface(IID_IDirectSound3DListener,
+       reinterpret_cast<void**>(&listener)) == DS_OK && listener, "get primary listener");
+ if (!listener) return 2;
+ check(listener->SetPosition(100.0f, 0.0f, 0.0f, DS3D_IMMEDIATE) == DS_OK,
+       "move the listener away from the origin");
+ check(buffer->Play(0, 0, DSBPLAY_LOOPING) == DS_OK &&
+       backend.last_gain == 1.0f && backend.last_pan == 0.0f,
+       "2D playback ignores the 3D listener position");
+ check(buffer->SetPan(2500) == DS_OK && backend.last_pan == 0.25f &&
+       backend.last_gain == 1.0f, "2D playback honors explicit pan changes");
+ buffer->Stop();
+ buffer->SetCurrentPosition(0);
+ listener->Release();
+ primary->Release();
  if(argc==2 && std::strcmp(argv[1],"seek")==0) {
   check(buffer->Play(0,0,DSBPLAY_LOOPING)>=0,"play buffer without notifications");
   check(buffer->SetCurrentPosition(8)>=0,"seek does not require notification registration");

@@ -67,5 +67,21 @@ int main() {
     return 11;
   }
 
+  fl_port::AudioMixer ramp(2, 1.0f, 48000);
+  const float constant = 0.5f;
+  const int ramp_handle = ramp.play(&constant, 1, 1, true);
+  ramp.mix(live_out, 1);
+  if (!ramp.set_voice(ramp_handle, 0.5f, 1.0f)) return 12;
+  std::vector<float> transition(241 * 2);
+  ramp.mix(transition.data(), 120);
+  ramp.set_voice(ramp_handle, 0.5f, 1.0f);
+  ramp.mix(transition.data() + 240, 121);
+  if (!near(transition[0], 0.5f) || !near(transition[1], 0.5f) ||
+      !near(transition[240], 0.1875f) || !near(transition[241], 0.375f) ||
+      !near(transition[480], 0.0f) || !near(transition[481], 0.25f)) {
+    std::cerr << "live gain and pan should ramp across callbacks without restarting\n";
+    return 13;
+  }
+
   return 0;
 }

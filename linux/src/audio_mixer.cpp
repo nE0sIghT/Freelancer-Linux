@@ -30,8 +30,8 @@ int AudioMixer::play(const float* samples, std::size_t frames, unsigned source_c
   voice.channels = source_channels;
   voice.loop = loop;
   voice.playing = true;
-  voice.gain = clamp_gain(gain);
-  voice.pan = clamp_pan(pan);
+  voice.gain = voice.target_gain = clamp_gain(gain);
+  voice.pan = voice.target_pan = clamp_pan(pan);
   voice.samples.assign(samples, samples + frames * source_channels);
 
   std::lock_guard<std::mutex> lock(mutex_);
@@ -55,8 +55,8 @@ int AudioMixer::play_ring_source(std::shared_ptr<AudioRingSource> ring, std::siz
   voice.channels = channels;
   voice.loop = loop;
   voice.playing = true;
-  voice.gain = clamp_gain(gain);
-  voice.pan = clamp_pan(pan);
+  voice.gain = voice.target_gain = clamp_gain(gain);
+  voice.pan = voice.target_pan = clamp_pan(pan);
   voice.block_align = block_align;
   voice.cursor = ring_bytes ? static_cast<double>(initial_byte % ring_bytes) / block_align : 0.0;
   voice.total_frames = voice.cursor;
@@ -77,11 +77,22 @@ void AudioMixer::stop(int handle) {
 }
 
 bool AudioMixer::set_voice(int handle, float gain, float pan, std::uint32_t source_sample_rate) {
+  gain = clamp_gain(gain);
+  pan = clamp_pan(pan);
   std::lock_guard<std::mutex> lock(mutex_);
   for (auto& voice : voices_) {
     if (voice.handle == handle && voice.playing) {
-      voice.gain = clamp_gain(gain);
-      voice.pan = clamp_pan(pan);
+      if (gain != voice.target_gain || pan != voice.target_pan) {
+        voice.target_gain = gain;
+        voice.target_pan = pan;
+        if (voice.has_mixed) {
+          // Ramp over 5 ms to avoid discontinuities at audio callback boundaries.
+          voice.ramp_frames_left = std::max(1u, output_sample_rate_ / 200);
+        } else {
+          voice.gain = gain;
+          voice.pan = pan;
+        }
+      }
       if (source_sample_rate) voice.sample_rate = source_sample_rate;
       return true;
     }
@@ -230,6 +241,13 @@ void AudioMixer::mix(float* output, std::size_t frames) {
         const float right_scale = voice.pan < 0.0f ? 1.0f + voice.pan : 1.0f;
         output[frame * output_channels_] += left * left_scale;
         output[frame * output_channels_ + 1] += right * right_scale;
+      }
+      voice.has_mixed = true;
+      if (voice.ramp_frames_left != 0) {
+        const float remaining = static_cast<float>(voice.ramp_frames_left);
+        voice.gain += (voice.target_gain - voice.gain) / remaining;
+        voice.pan += (voice.target_pan - voice.pan) / remaining;
+        --voice.ramp_frames_left;
       }
       const double step = static_cast<double>(voice.sample_rate) / output_sample_rate_;
       voice.cursor += step;

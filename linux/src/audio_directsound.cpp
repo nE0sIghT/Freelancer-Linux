@@ -266,6 +266,7 @@ class NativeSoundBuffer final : public IDirectSoundBuffer,
   void commit_listener_and_propagate();
   void commit_source_settings();
   void commit_listener_settings();
+  bool spatialization_enabled() const;
   float distance_gain() const;
   float spatial_pan() const;
   std::vector<float> decoded_pcm() const;
@@ -437,7 +438,8 @@ HRESULT NativeSoundBuffer::QueryInterface(REFGUID riid, void** ppvObject) {
   }
   if (guid_equal(riid, IID_IUnknown) || guid_equal(riid, IID_IDirectSoundBuffer)) {
     *ppvObject = static_cast<IDirectSoundBuffer*>(this);
-  } else if (!primary_buffer() && guid_equal(riid, IID_IDirectSound3DBuffer)) {
+  } else if (!primary_buffer() && (flags_ & DSBCAPS_CTRL3D) != 0 &&
+             guid_equal(riid, IID_IDirectSound3DBuffer)) {
     *ppvObject = static_cast<IDirectSound3DBuffer*>(this);
   } else if (primary_buffer() && guid_equal(riid, IID_IDirectSound3DListener)) {
     *ppvObject = static_cast<IDirectSound3DListener*>(this);
@@ -608,8 +610,9 @@ HRESULT NativeSoundBuffer::Play(DWORD dwReserved1, DWORD dwReserved2, DWORD dwFl
     return DSERR_BADFORMAT;
   }
   update_ring_format();
-  const float gain = gain_for_volume(volume_) * distance_gain();
-  const float pan = mode_ == DS3DMODE_DISABLE ? static_cast<float>(pan_) / 10000.0f : spatial_pan();
+  const bool spatial = spatialization_enabled();
+  const float gain = gain_for_volume(volume_) * (spatial ? distance_gain() : 1.0f);
+  const float pan = spatial ? spatial_pan() : static_cast<float>(pan_) / 10000.0f;
   const std::uint32_t rate = frequency_ ? frequency_ : format_.nSamplesPerSec;
   const std::uint32_t align = ring_source_->block_align();
   if (align == 0) return DSERR_BADFORMAT;
@@ -1196,12 +1199,15 @@ void NativeSoundBuffer::refresh_voice() {
   if (voice_ < 0) return;
   fl_port::AudioBackend* backend = fl_port::default_audio_backend();
   if (!backend || !backend->is_initialized()) return;
-  const float gain = gain_for_volume(volume_) * distance_gain();
-  const float pan = mode_ == DS3DMODE_DISABLE
-                        ? static_cast<float>(pan_) / 10000.0f
-                        : spatial_pan();
+  const bool spatial = spatialization_enabled();
+  const float gain = gain_for_volume(volume_) * (spatial ? distance_gain() : 1.0f);
+  const float pan = spatial ? spatial_pan() : static_cast<float>(pan_) / 10000.0f;
   const std::uint32_t rate = frequency_ ? frequency_ : format_.nSamplesPerSec;
   backend->update_pcm(voice_, gain, pan, rate);
+}
+
+bool NativeSoundBuffer::spatialization_enabled() const {
+  return (flags_ & DSBCAPS_CTRL3D) != 0 && mode_ != DS3DMODE_DISABLE;
 }
 
 float NativeSoundBuffer::distance_gain() const {

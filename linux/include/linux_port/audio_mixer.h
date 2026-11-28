@@ -50,6 +50,10 @@ class AudioMixer {
     bool playing{};
     float gain{};
     float pan{};
+    float target_gain{};
+    float target_pan{};
+    std::uint32_t ramp_frames_left{};
+    bool has_mixed{};
     std::uint32_t block_align{};
     double total_frames{};
     std::shared_ptr<AudioNotifyGroup> notify_group;
