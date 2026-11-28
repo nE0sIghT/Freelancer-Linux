@@ -36,8 +36,7 @@ namespace AlchemyImpl
     __declspec(noinline) double ComputeAlchemyFpuCosineAndClear(const double& Angle, float& ZeroOut)
     {
         const double Result = std::cos(Angle);
-        volatile unsigned long* const ZeroBits = reinterpret_cast<volatile unsigned long*>(&ZeroOut);
-        *ZeroBits = 0;
+        static_cast<volatile float&>(ZeroOut) = 0.0f;
         return Result;
     }
 
