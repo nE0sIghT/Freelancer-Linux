@@ -91,9 +91,7 @@
 // derivation lives on SystemManagerTimerTable's MERGE NOTE.
 // ============================================================================
 
-// sizeof(FAiTarget) == 0x88. Kept as a named constant because retail's own
-// pointer arithmetic is written in raw bytes throughout this cluster.
-inline constexpr std::size_t kElemStride = 0x88;
+inline constexpr std::size_t kElemStride = sizeof(FAiTarget);
 
 // ----------------------------------------------------------------------------
 // The object at SystemManager+0x34. FAiTargetVector and every field this
@@ -115,12 +113,12 @@ FAiTargetList* GetAiTargetList(SystemManager* Sys);
 // `(End - Begin) / 0x88`, i.e. size(), with retail's null-Begin early-out.
 // The IMUL-by-0x78787879/SAR-6/sign-correct sequence is the standard MSVC
 // signed-divide-by-0x88 reciprocal idiom.
-unsigned ElemVectorSize(void const* VectorHeader);
+unsigned ElemVectorSize(const FAiTargetVector* Vector);
 
 // Common.dll.c 0x062ed100 (FUN_062ed100), item 1883. __stdcall, 3 stack args
 // (RET 0xc). Element-wise `rep movsd` copy of [SrcBegin, SrcEnd) into
-// DestBegin at the 0x88 stride.
-void CopyElemRange(void const* SrcBegin, void const* SrcEnd, void* DestBegin);
+// DestBegin. The native stride includes both interface pointers.
+void CopyElemRange(const FAiTarget* SrcBegin, const FAiTarget* SrcEnd, FAiTarget* DestBegin);
 
 // The destroy-a-range helper at 0x0628f050 that Ghidra mislabels
 // `JustifyNode::Execute` (ICF fold). thiscall(this=the vector) plus (First,

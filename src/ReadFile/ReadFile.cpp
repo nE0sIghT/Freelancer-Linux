@@ -3032,6 +3032,15 @@ namespace
             return (int)(MappedPos);
         }
 
+        static std::uint32_t ReadPositionOverride(const void* PositionOverride)
+        {
+            // The legacy override record stores the low offset as its third DWORD.
+            std::uint32_t Offset;
+            std::memcpy(&Offset, static_cast<const unsigned char*>(PositionOverride) +
+                                     2 * sizeof(Offset), sizeof(Offset));
+            return Offset;
+        }
+
         // MEM vtable06b792f0+0x18 = LAB_06b77330, not the DOS failure stub.
         // formerly Slot18
         int DACOM_API Write(unsigned long Handle, const void* Buffer, unsigned long Size,
@@ -3040,8 +3049,7 @@ namespace
             if (Handle != 0 || (Access & kGenericWrite) == 0)
                 return 0;
             if (PositionOverride != nullptr)
-                std::memcpy(&MappedPos, (const char*)(PositionOverride) + 8,
-                            sizeof(MappedPos));
+                MappedPos = ReadPositionOverride(PositionOverride);
             unsigned long ToWrite = Size;
             const unsigned long End = MappedPos + Size;
             if (End > AllocSize)
@@ -3163,7 +3171,7 @@ namespace
             if (Handle != 0)
                 return 0;
             if (Extra != 0)
-                MappedPos = *(unsigned long*)(Extra + 8);
+                MappedPos = ReadPositionOverride(reinterpret_cast<const void*>(Extra));
             if (MappedPos > LogicalSize)
                 MappedPos = LogicalSize;
             unsigned long Remain = 0;

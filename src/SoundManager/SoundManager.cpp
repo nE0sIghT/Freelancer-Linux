@@ -796,9 +796,9 @@ namespace
     }
 
     // MSVCRT ftol: truncate toward zero into a 64-bit integer; the callers keep EAX.
-    unsigned long Ftol32(double Value)
+    DWORD Ftol32(double Value)
     {
-        return static_cast<unsigned long>(static_cast<long long>(Value));
+        return static_cast<DWORD>(static_cast<long long>(Value));
     }
 
     // FUN_06ee16c0 cdecl (archetype, play-key): archetype null -> 0; DurationMs (+0x1C) if
@@ -2460,7 +2460,7 @@ unsigned char FSoundManager::MixerApplyInstance(FSoundInstanceNode* Node)
                 const double Dot = (static_cast<double>(Node->Direction.Z) * RightZ +
                                     static_cast<double>(Node->Direction.Y) * RightY) +
                                    static_cast<double>(Node->Direction.X) * RightX;
-                const long WantPan = static_cast<long>(Ftol32(Dot * Max3dPan));
+                const LONG WantPan = static_cast<LONG>(Ftol32(Dot * Max3dPan));
                 LONG CurrentPan = 0;
                 Node->Buffer->GetPan(&CurrentPan);
                 if (WantPan != CurrentPan)
@@ -2535,7 +2535,7 @@ unsigned char FSoundManager::MixerApplyInstance(FSoundInstanceNode* Node)
         Volume = 0.0;
     else if (Volume < -10000.0)
         Volume = -10000.0;
-    const long WantVolume = static_cast<long>(Ftol32(Volume));
+    const LONG WantVolume = static_cast<LONG>(Ftol32(Volume));
     LONG CurrentVolume = 0;
     Node->Buffer->GetVolume(&CurrentVolume);
     if (WantVolume != CurrentVolume)
@@ -2560,8 +2560,8 @@ unsigned char FSoundManager::OneShotAlreadyExpired(ISoundSource* PlayKey)
     FSoundArchetype* Archetype = LookupArchetype(ArchId);
     if (Archetype == nullptr)
         return 1;
-    const unsigned long DurationMs = ScaledDurationMs(Archetype, PlayKey);
-    const unsigned long StartTick = PlayKey->GetStartTick();
+    const DWORD DurationMs = ScaledDurationMs(Archetype, PlayKey);
+    const DWORD StartTick = static_cast<DWORD>(PlayKey->GetStartTick());
     Archetype->Release();
     return Field4C > (DurationMs + StartTick) ? 1 : 0;
 }
@@ -2606,15 +2606,15 @@ unsigned char FSoundManager::MixerSetStartOffset(FSoundInstanceNode* Node)
     // FUN_06ee6b70 thiscall RET 4 (sole caller 06ee528c). Payload = node+8. AL gates the
     // mixer's Play. No null checks in retail.
     ISoundSource* PlayKey = Node->PlayKey;
-    unsigned long Tick;
+    DWORD Tick;
     if ((Node->StatusFlags & 0x40) == 0)
     {
         PlayKey->Slot3();
-        Tick = PlayKey->GetStartTick();
+        Tick = static_cast<DWORD>(PlayKey->GetStartTick());
     }
     else
     {
-        Tick = PlayKey->GetStartTick();
+        Tick = static_cast<DWORD>(PlayKey->GetStartTick());
         if (Node->LastStartTick == Tick)
             return 0;
     }
@@ -2624,7 +2624,7 @@ unsigned char FSoundManager::MixerSetStartOffset(FSoundInstanceNode* Node)
     FSoundArchetype* Archetype = LookupArchetype(PlayKey->GetArchId());
     if (Archetype == nullptr)
         return 0;
-    unsigned long Delta = Field4C - Tick;
+    DWORD Delta = static_cast<DWORD>(Field4C) - Tick;
     if ((Node->StatusFlags & 0x20) != 0)
     {
         // 06ee6bfa: GetPitch (+0x28) into its own slot; 0 -> FUN_06ee1670(pitch), else clear
@@ -3718,7 +3718,7 @@ GENRESULT DACOM_API FSoundManager::MixerTick(ISoundListenerPose* ListenerPose)
                 bSkip = 1;
             else if (OneShotAlreadyExpired(PlayKey) != 0)
                 bSkip = 1;
-            else if (Field4C < PlayKey->GetStartTick())
+            else if (Field4C < static_cast<DWORD>(PlayKey->GetStartTick()))
                 bSkip = 1;
 
             if (bSkip != 0)

@@ -30,7 +30,7 @@ namespace
     unsigned G_FpsWindowFrames = 0; // DAT_00667d6c
     // DAT_00667d20 — timeGetTime() of the current frame; seeded at load by the XC entry
     // LAB_0042d650 (0x0060f188: CALL timeGetTime / MOV [0x667d20],EAX).
-    unsigned long G_LastTickMs = timeGetTime();
+    DWORD G_LastTickMs = timeGetTime();
     bool G_bNetworkStalled = false; // DAT_00667d58
     int G_PauseDepth = 0;         // DAT_00667d68 — frame-time getters (0042d680/6a0)
     int G_ServerTickPauseDepth = 0; // DAT_00667d54 — FUN_0042d740 skips IServer::Update
@@ -86,7 +86,7 @@ namespace
         // > 0x3e8, unsigned (JBE). GetLastMsgTimestamp is the DALib import (DALib .text:065c2bc0).
         if (!SinglePlayer())
         {
-            if (G_LastTickMs - CDPClient::GetLastMsgTimestamp() > 1000)
+            if (G_LastTickMs - static_cast<DWORD>(CDPClient::GetLastMsgTimestamp()) > 1000)
                 G_bNetworkStalled = true;
         }
     }

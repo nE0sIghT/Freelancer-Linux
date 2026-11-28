@@ -116,33 +116,19 @@ FAiTargetList* GetAiTargetList(SystemManager* Sys)
 
 // Common.dll.c 0x062ed0d0 (FUN_062ed0d0), item 1882. Unchanged from the
 // earlier pass apart from the doc comment.
-unsigned ElemVectorSize(void const* VectorHeader)
+unsigned ElemVectorSize(const FAiTargetVector* Vector)
 {
-    unsigned char const* const H = static_cast<unsigned char const*>(VectorHeader);
-
-    int const Begin = *reinterpret_cast<int const*>(H + 0x4);
-    if (Begin == 0)
-        return 0;
-
-    int const Used = *reinterpret_cast<int const*>(H + 0x8);
-    return static_cast<unsigned>((Used - Begin) / static_cast<int>(kElemStride));
+    return Vector->Begin == nullptr ? 0 : static_cast<unsigned>(Vector->End - Vector->Begin);
 }
 
-// Common.dll.c 0x062ed100 (FUN_062ed100), item 1883. Retail's
-// `TEST EAX,EAX; JZ` (skip the byte copy but still advance both pointers)
-// only matters if DestBegin starts null -- reproduced as-is.
-void CopyElemRange(void const* SrcBegin, void const* SrcEnd, void* DestBegin)
+// Common.dll.c 0x062ed100 (FUN_062ed100), item 1883.
+void CopyElemRange(const FAiTarget* SrcBegin, const FAiTarget* SrcEnd, FAiTarget* DestBegin)
 {
-    unsigned char const* Src = static_cast<unsigned char const*>(SrcBegin);
-    unsigned char const* const End = static_cast<unsigned char const*>(SrcEnd);
-    unsigned char* Dest = static_cast<unsigned char*>(DestBegin);
-
-    while (Src != End)
+    while (SrcBegin != SrcEnd)
     {
-        if (Dest != nullptr)
-            std::memcpy(Dest, Src, kElemStride);
-        Src += kElemStride;
-        Dest += kElemStride; // unconditional in retail, even on the null-Dest iteration
+        std::memcpy(DestBegin, SrcBegin, sizeof(FAiTarget));
+        ++SrcBegin;
+        ++DestBegin;
     }
 }
 
@@ -193,23 +179,13 @@ void ResetAiTargetList(FAiTargetList* Self)
 void InsertAiTargets(FAiTargetVector* Self, FAiTarget* Where, unsigned Count, FAiTarget const& Value)
 {
     // Count is retail's size_type: every compare against it is unsigned (JNC / JC / JBE).
-    int const CapacityRoom = (int)(Self->Cap - Self->End);
+    const auto CapacityRoom = Self->Begin != nullptr ? Self->Cap - Self->End : 0;
 
     if ((unsigned)CapacityRoom < Count)                        // 0x062ed166 CMP EDX,ESI; JNC
     {
         // --- Branch 1 (0x062ed172): reallocate. ---
-        unsigned Size = 0;
-        unsigned Growth = Count;
-        if (Self->Begin != nullptr)
-        {
-            Size = (unsigned)(Self->End - Self->Begin);
-            // 0x062ed18e `CMP ESI,EDX; MOV ECX,EDX; JC` -- keep Size when
-            // Count < Size, else take Count. i.e. max(Size, Count).
-            if (Count < Size)
-            {
-                Growth = Size;
-            }
-        }
+        const unsigned Size = ElemVectorSize(Self);
+        const unsigned Growth = Size > Count ? Size : Count;
 
         int const NewCapacity = (int)(Size + Growth);
         int const AllocCount = (NewCapacity >= 0) ? NewCapacity : 0;
@@ -238,17 +214,13 @@ void InsertAiTargets(FAiTargetVector* Self, FAiTarget* Where, unsigned Count, FA
         ::operator delete(Self->Begin);
 
         Self->Cap = NewBuf + NewCapacity;
-        // 0x062ed295: recomputed from the OLD Begin/End, which are still in
-        // place at this point.
-        unsigned OldSize = 0;
-        if (Self->Begin != nullptr)
-        {
-            OldSize = (unsigned)(Self->End - Self->Begin);
-        }
         Self->Begin = NewBuf;
-        Self->End = NewBuf + (OldSize + Count);
+        Self->End = NewBuf + (Size + Count);
         return;
     }
+
+    if (Count == 0)
+        return;
 
     unsigned const TailLength = (unsigned)(Self->End - Where);
 
@@ -279,11 +251,6 @@ void InsertAiTargets(FAiTargetVector* Self, FAiTarget* Where, unsigned Count, FA
     }
 
     // --- Branch 3 (0x062ed3ae): in place, enough existing tail elements. ---
-    if (Count == 0)
-    {
-        return; // retail's `TEST ESI,ESI; JBE` straight to the epilogue
-    }
-
     // Move the last Count elements past End, then shift the remainder of the
     // tail right (backwards, to stay overlap-safe), then fill the hole.
     FAiTarget* Dest = Self->End;
@@ -385,13 +352,12 @@ FAiTargetVector* BuildAiTargetList(FAiTargetList* Self)
         FAiTarget* const NewBuf = static_cast<FAiTarget*>(
             ::operator new(static_cast<std::size_t>(AllocCount) * kElemStride));
 
+        const unsigned OldSize = ElemVectorSize(Vec);
         CopyElemRange(Vec->Begin, Vec->End, NewBuf);
         DestroyAiTargetRange(Vec, Vec->Begin, Vec->End);
         ::operator delete(Vec->Begin);
 
         Vec->Cap = NewBuf + Wanted;
-        // 0x062e770c: ElemVectorSize still sees the OLD Begin/End here.
-        unsigned const OldSize = ElemVectorSize(Vec);
         Vec->End = NewBuf + OldSize;
         Vec->Begin = NewBuf;
     }
