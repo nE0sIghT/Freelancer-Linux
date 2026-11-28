@@ -61,6 +61,7 @@ struct FAGGDESC14
 
 // ICOManager::EnumerateComponents callback. Retail 065b24e0 calls it cdecl as
 // (factory, registration name, priority, context); a zero return stops the walk.
+// Priority is an unsigned 32-bit value carried in the legacy pointer argument.
 typedef int(__cdecl* FComponentEnumCallback)(IDAComponent* Factory, const char* Name, void* Priority,
                                              void* Context);
 

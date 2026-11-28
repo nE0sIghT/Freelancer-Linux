@@ -1066,7 +1066,7 @@ namespace
     {
         IComponentFactory* Factory;
         char* Name;
-        unsigned long Priority;
+        std::uint32_t Priority;
         char* LibraryName;
     };
 
@@ -1216,7 +1216,7 @@ namespace
             return GR_INVALID_PARMS;
 
         FFactoryLinkList& Links = Registry[DACOM_CRC::GetCRC32(Name)];
-        const unsigned long NewPriority = (unsigned long)((uintptr_t)Priority);
+        const auto NewPriority = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(Priority));
         FFactoryLinkList::iterator Position = Links.begin();
         while (Position != Links.end() && NewPriority < Position->Priority)
             ++Position;
@@ -1288,8 +1288,8 @@ namespace
             FFactoryLinkList& Links = Bucket->second;
             for (FFactoryLinkList::iterator It = Links.begin(); It != Links.end(); ++It)
             {
-                if (Callback((IDAComponent*)(It->Factory), It->Name,
-                             (void*)((uintptr_t)(It->Priority)), Context) == 0)
+                const auto Priority = reinterpret_cast<void*>(static_cast<std::uintptr_t>(It->Priority));
+                if (Callback(It->Factory, It->Name, Priority, Context) == 0)
                     return GR_OK;
             }
         }

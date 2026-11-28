@@ -26,6 +26,28 @@ static int __cdecl count_factory(IDAComponent*, const char*, void*, void* contex
     return 1;
 }
 
+static void check_factory_priority(ICOManager* manager)
+{
+    IDAComponent* factory = nullptr;
+    const auto firstFactory = [](IDAComponent* entry, const char*, void*, void* context) {
+        *static_cast<IDAComponent**>(context) = entry;
+        return 0;
+    };
+    require(manager->EnumerateComponents("3DMathEngine", firstFactory, &factory) == GR_OK &&
+            factory, "find registered factory");
+    const char* name = "TestFactoryPriority";
+    require(manager->RegisterComponent(factory, name, reinterpret_cast<void*>(std::intptr_t{-1}))
+                == GR_OK, "register maximum DWORD priority");
+    std::uintptr_t priority = 0;
+    const auto readPriority = [](IDAComponent*, const char*, void* value, void* context) {
+        *static_cast<std::uintptr_t*>(context) = reinterpret_cast<std::uintptr_t>(value);
+        return 0;
+    };
+    require(manager->EnumerateComponents(name, readPriority, &priority) == GR_OK &&
+            priority == UINT32_MAX, "factory priority is one unsigned DWORD");
+    require(manager->UnregisterComponent(factory, name) == GR_OK, "unregister priority fixture");
+}
+
 static void check_channel_binding(IChannel* channel)
 {
     struct Owner final : IChannelOwner
@@ -210,6 +232,7 @@ int main(int argc, char** argv)
         require(manager->EnumerateComponents(name, count_factory, &count) >= 0 && count > 0,
                 name);
     }
+    check_factory_priority(manager);
     AGGDESC unknown{sizeof(AGGDESC), "NoSuchComponent"};
     void* absent = nullptr;
     require(manager->CreateInstance(&unknown, &absent) < 0 && !absent, "unknown factory rejection");
