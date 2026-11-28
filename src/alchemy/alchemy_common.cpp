@@ -25,6 +25,7 @@
 #include "alchemy_ramp.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -48,6 +49,8 @@ namespace AlchemyImpl
     const GENRESULT GR_ALE_LOAD_FAIL = static_cast<GENRESULT>(0xFFFFFFFA);
     const GENRESULT GR_ALE_CREATE_FAIL = static_cast<GENRESULT>(0xFFFFFFF8);
     const void* kRegisterPriority = reinterpret_cast<void*>(0x80000000);
+    // RP8 compares the scratch buffer handle to a pointer-sized -1.
+    static void* const kScratchIndexBuffer = reinterpret_cast<void*>(std::intptr_t{-1});
 
     const char kAleNodeName[] = "ALEffectLib";
     const char kNodeLibName[] = "AlchemyNodeLibrary";
@@ -1546,8 +1549,7 @@ namespace AlchemyImpl
             G_DrawVbHandle, &Context.VbOffset, &Context.LockedVerts, VertCount);
         const GENRESULT IbLock =
             static_cast<IRPIndexBuffer*>(G_RpIndexBuffer)
-                ->LockIb(reinterpret_cast<void*>(static_cast<unsigned int>(-1)),
-                         &Context.IbOffset, &Context.LockedIndices, IndexCount);
+                ->LockIb(kScratchIndexBuffer, &Context.IbOffset, &Context.LockedIndices, IndexCount);
         return VbLock >= 0 && IbLock >= 0;
     }
 
@@ -1565,7 +1567,7 @@ namespace AlchemyImpl
             return 0;
         }
         CallUnlockVb(G_RpVertexBuffer, G_DrawVbHandle);
-        CallUnlockIb(G_RpIndexBuffer, reinterpret_cast<void*>(static_cast<unsigned int>(-1)));
+        CallUnlockIb(G_RpIndexBuffer, kScratchIndexBuffer);
         if (static_cast<long>(Context.RequestedVerts) < static_cast<long>(Context.VertCount))
         {
             FdumpDrawContextError(0xA9, kMsgMoreVerts);
@@ -1595,8 +1597,7 @@ namespace AlchemyImpl
         }
         if (CallSelectVb(G_RpVertexBuffer, G_DrawVbHandle) < 0)
             return GR_OK;
-        if (CallSelectIb(G_RpIndexBuffer, reinterpret_cast<void*>(static_cast<unsigned int>(-1)),
-                         Context.VbOffset) < 0)
+        if (CallSelectIb(G_RpIndexBuffer, kScratchIndexBuffer, Context.VbOffset) < 0)
             return GR_OK;
         CallDrawIndexed(G_RpDraw, Context.Prim, 0, Context.VertCount, Context.IbOffset,
                         Context.IndexCount);
