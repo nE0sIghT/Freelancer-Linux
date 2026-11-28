@@ -3031,8 +3031,7 @@ struct FTimerNode {
     // +0x0c/+0x10 are pub::Controller::TimerExpired's two dwords, copied verbatim by
     // pub::SetTimer (retail 0x06d5ee78..0x06d5ee84) and handed back to the controller
     // as the message payload when the timer fires (retail 0x06d5e00a-0x06d5e014).
-    unsigned int Param1;          // +0x0C
-    unsigned int Param2;          // +0x10
+    pub::Controller::TimerExpired Message;
     float RemainingTime;          // +0x14  countdown
 };
 
@@ -3058,7 +3057,7 @@ typedef decltype(&::CreateInstance) FControllerCreateInstanceFn;
 typedef decltype(&::DestroyInstance) FControllerDestroyInstanceFn;
 
 // Timer list for FUN_06d5df60
-static FTimerNode g_TimerListSentinel = { &g_TimerListSentinel, &g_TimerListSentinel, 0, 0, 0, 0.0f };
+static FTimerNode g_TimerListSentinel = { &g_TimerListSentinel, &g_TimerListSentinel, 0, {}, 0.0f };
 static unsigned int g_TimerCount = 0;            // DAT_06d9046c
 
 // Retail 0x06d5df00 -- the timer list's destructor, registered through _onexit by the
@@ -3228,8 +3227,7 @@ extern "C" int __cdecl Server_ControllerSetTimer(unsigned int Flid, unsigned int
     if (Timeout < 0.0f) return -4;
     FTimerNode* node = (FTimerNode*)malloc(sizeof(FTimerNode));
     node->TargetController = Flid;
-    node->Param1 = Param1;
-    node->Param2 = Param2;
+    node->Message = {Param1, Param2};
     node->RemainingTime = Timeout;
     TimerListInsertBefore(&g_TimerListSentinel, node);
     g_TimerCount++;
@@ -3535,21 +3533,9 @@ static void StarSystem_UpdateNearShips(StarSystem* Sys, float Step)
     if (Bucket == nullptr)
         return;
 
-    struct FScanList {
-        unsigned int Capacity;          // ESP+0x94
-        unsigned int Count;             // ESP+0x98
-        void* Items[0x800];             // ESP+0x9c
-    };
-    struct FScanSphere {
-        Vector Center;                  // ESP+0x68
-        float Radius;                   // ESP+0x74
-    };
-    FScanList Scan;                     // retail's own 0x20a0-byte frame holds it
+    FSpatialQueryResult Scan;
     Scan.Capacity = 0x800;
     Scan.Count = 0;
-
-    // ISpatialPartition +0x1c (sphere query); FScanSphere / FScanList have the layouts of
-    // Geometry::Sphere and FSpatialQueryResult.
     ISpatialPartition* const Partition = static_cast<ISpatialPartition*>(Bucket);
 
     for (SystemPlayerNode* Node = Sys->PlayerListHead->Next;
@@ -3560,11 +3546,10 @@ static void StarSystem_UpdateNearShips(StarSystem* Sys, float Step)
         GameObject* const Ship = Server_LookupGameObject(ShipId);
         if (Ship == nullptr)
             continue;
-        FScanSphere Sphere;
+        Geometry::Sphere Sphere;
         Sphere.Radius = 10000.0f;       // DAT_06d88af0 = 0x461c4000
         Sphere.Center = Ship->get_position();
-        Partition->QuerySphere(reinterpret_cast<Geometry::Sphere const*>(&Sphere),
-                               reinterpret_cast<FSpatialQueryResult*>(&Scan));
+        Partition->QuerySphere(&Sphere, &Scan);
     }
 
     FSystemListNode* It = nullptr;
@@ -4352,7 +4337,7 @@ static void Server_TimerFiring(float dt) {
         // i.e. the expiry is delivered to that one controller, not broadcast. The port
         // used to route it through the empty Common.dll dispatcher instead.
         Server_ControllerDispatch(timer->TargetController, pub::Controller::EMessage::TimerExpired,
-                                  &timer->Param1);
+                                  &timer->Message);
         // Unlink and free
         TimerListRemove(timer);
         g_TimerCount--;

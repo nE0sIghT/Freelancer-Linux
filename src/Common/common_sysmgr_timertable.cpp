@@ -239,31 +239,15 @@ void AppendSystemManagerTimerListEntry(SystemManagerTimerTable* Self, void* Sour
     ++Self->ListCount;
 }
 
-// FUN_062e86d0, item 1807. Common.dll.c 118521-118534 / raw disasm
-// Common.dll.txt (adjacent to 1808's listing). "this" = &Timers (Owner is
-// Timers' own back-pointer). Candidate is an unidentified per-object record
-// accessed via raw offsets, consistent with this cluster's established
-// "smart-handle-minus-8 / GetId-at-vtable+0x20" idiom.
-void AccumulateSystemManagerTimerLevel(SystemManagerTimerTable* Self, void* Candidate)
+// FUN_062e86d0: accumulate damage to this object from the matching causes.
+void AccumulateSystemManagerTimerLevel(SystemManagerTimerTable* Self, const FBehaviorDamageEvent* Event)
 {
-    // .text:062e86d1-062e86da: only the param is tested. Owner ([EDI+4]) and
-    // its +0x1580 ExternalIface are dereferenced blind (.text:062e86dc-062e86ee).
-    if (Candidate == nullptr)
+    if (Event == nullptr)
         return;
 
-    int const CurrentId = static_cast<int>(Self->Owner->SelfTarget.Iface->get_id());
-
-    int CandidateId;
-    std::memcpy(&CandidateId, static_cast<unsigned char*>(Candidate) + 0x08, sizeof(int));
-    int CandidateState;
-    std::memcpy(&CandidateState, static_cast<unsigned char*>(Candidate) + 0x14, sizeof(int));
-
-    if (CandidateId == CurrentId && 1 < CandidateState && CandidateState < 8)
-    {
-        float Value;
-        std::memcpy(&Value, static_cast<unsigned char*>(Candidate) + 0x18, sizeof(float));
-        Self->Level += Value;
-    }
+    if (Event->ObjId == Self->Owner->SelfTarget.Iface->get_id() &&
+        1 < Event->Cause && Event->Cause < 8)
+        Self->Level += Event->Damage;
 }
 
 // FUN_062e8870, item 1815. Common.dll.txt 062e8870-062e8903. Before each of the three

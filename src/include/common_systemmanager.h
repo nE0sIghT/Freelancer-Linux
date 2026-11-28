@@ -20,6 +20,7 @@ class SystemManager;    // forward decl: SystemManagerTimerTable::Owner back-poi
 class IBehaviorManager; // forward decl: SystemManager::Owner back-pointer (pointer-only use here)
 struct IObjDB;          // common_cobjdb.h -- SystemManager::ObjectDb (pointer-only use here)
 struct IObjInspect;     // common_iface.h -- FAiTarget's two interface pointers
+struct FBehaviorDamageEvent;
 
 // ============================================================================
 // FAiTarget -- the 0x88-byte AI-target cache record. One instance is embedded in
@@ -668,7 +669,7 @@ void AppendSystemManagerTimerListEntry(SystemManagerTimerTable* Self, void* Sour
 // owning SystemManager's current ExternalIface id, and Candidate's state
 // (+0x14) is in the open range (1,8), accumulates Candidate's value (+0x18)
 // into Self->Level.
-void AccumulateSystemManagerTimerLevel(SystemManagerTimerTable* Self, void* Candidate);
+void AccumulateSystemManagerTimerLevel(SystemManagerTimerTable* Self, const FBehaviorDamageEvent* Event);
 
 // FUN_062e8870, item 1815. True if the current best-candidate distance
 // (Self->BestValueSoFar) falls under any of the owning SystemManager's

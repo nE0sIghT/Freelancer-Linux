@@ -13,14 +13,10 @@
 // round-trip inside the LP64 record including empty-slot detection. Clearly
 // labeled synthetic: it exercises the LAYOUT, not the production algorithm.
 //
-// Layer 3 (FL_SPATIAL_BEHAVIOR, i686 only today): behavior of the REAL
+// Layer 3 (FL_SPATIAL_BEHAVIOR): behavior of the
 // production Common implementation -- NewSpatial("BSP"/"Linear"), Add,
 // AddArray, QuerySphere, Remove, Clear, AppendResult capacity semantics --
 // against brute-force ground-truth hit sets with exact set equality.
-// On amd64 the behavior target is not linked because compiling
-// src/Common/common_spatial.cpp still fails on the SECOND, separate layout
-// family (common_misc.h File/Heap, sizeof(File)==0x8C / sizeof(Heap)==0x10
-// pins with pointer members), out of scope for this slice. See the README.
 //
 // All synthetic data; no game DATA, no gameplay. Coordinates are dyadic
 // (exact IEEE-754) so the strict Reach*Reach > DistSq boundary is exact.
@@ -250,6 +246,21 @@ static void CheckProductionBehavior()
     CHECK(Linear != nullptr);
     Linear->AddArray(Entries, Probe::N);
     CheckQuery(Linear, 0.0f, 2.5f, "Linear/AddArray");
+
+    for (ISpatialPartition* Partition : {Bsp, Linear})
+    {
+        struct
+        {
+            std::uint32_t Words[6];
+            std::uint32_t Following[6];
+        } Status;
+        std::memset(&Status, 0xa5, sizeof(Status));
+        Partition->Slot24(Status.Words);
+        for (std::uint32_t Word : Status.Words)
+            CHECK(Word == 0);
+        for (std::uint32_t Word : Status.Following)
+            CHECK(Word == 0xa5a5a5a5u);
+    }
 
     // -- AppendResult capacity semantics: cap 1 keeps exactly one pointer
     //    (from the ground-truth set) and a repeated query never resets Count.

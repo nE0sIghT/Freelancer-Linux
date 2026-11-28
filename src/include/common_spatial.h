@@ -10,6 +10,7 @@
 #include "common_ini.h" // Vector
 
 #include <cstddef>
+#include <cstdint>
 
 // Common.dll spatial partitions: NewSpatial / FreeSpatial and the two concrete partitions
 // behind them, BspPartition ("BSP") and LinearPartition ("Linear"). The implementation is
@@ -60,6 +61,8 @@ struct FSpatialQueryResult
     unsigned Count;     // +0x04
     void* Items[0x800]; // +0x08
 };
+static_assert(offsetof(FSpatialQueryResult, Items) == 8);
+static_assert(sizeof(FSpatialQueryResult) == 8 + 0x800 * sizeof(void*));
 
 // The segment the ray query (+0x20) takes: BspPartition reads the origin at +0x00, the
 // direction at +0x0c and the length at +0x18 (FUN_063310c0, FUN_063311e0).
@@ -86,7 +89,7 @@ struct ISpatialPartition
     virtual int QueryFrustum(Geometry::Frustum const* Frustum, FSpatialQueryResult* Result) = 0; // +0x18
     virtual int QuerySphere(Geometry::Sphere const* Sphere, FSpatialQueryResult* Result) = 0;    // +0x1c
     virtual int QueryRay(FSpatialRay const* Ray, FSpatialQueryResult* Result) = 0;           // +0x20
-    virtual void Slot24(unsigned long Out[6]) = 0;                                           // +0x24 both: zero 6 dwords
+    virtual void Slot24(std::uint32_t Out[6]) = 0;                                           // +0x24 both: zero 6 dwords
 };
 
 // Call helpers kept for the existing callers (SYSTEM zone tree, client object DB, HUD).

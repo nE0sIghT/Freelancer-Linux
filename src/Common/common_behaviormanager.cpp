@@ -2160,7 +2160,7 @@ void IBehaviorManager::Slot00(FBehaviorManagerEvent const* Event)
     {
     case 0:
         // 062d4271-062d4284: FUN_062e86d0(Sys+0x34, Data).
-        AccumulateSystemManagerTimerLevel(&Sys->Timers, Data);
+        AccumulateSystemManagerTimerLevel(&Sys->Timers, static_cast<const FBehaviorDamageEvent*>(Event->Data));
         return;
 
     case 1:

@@ -6657,25 +6657,13 @@ unsigned int StarSystem::scan_objects(unsigned int* OutIds, unsigned int MaxCoun
     // result block at S+0x24 {capacity 0x800, count 0, 0x800 slots}, handed to
     // the partition's vtable +0x1c (Fill, thiscall). Its return value is not
     // used; the count is read back from the block.
-    struct FBucketQuery
-    {
-        Vector Pos;
-        float Radius;
-    } Sphere;
-    Sphere.Pos = *Pos;
+    Geometry::Sphere Sphere;
+    Sphere.Center = *Pos;
     Sphere.Radius = Radius;
-    struct FBucketResult
-    {
-        unsigned int Capacity;
-        unsigned int Count;
-        IObjRW* Data[0x800];
-    } Found;
+    FSpatialQueryResult Found;
     Found.Capacity = 0x800u;
     Found.Count = 0u;
-    // ISpatialPartition +0x1c (sphere query); the stack sphere and result have the layouts of
-    // Geometry::Sphere and FSpatialQueryResult.
-    static_cast<ISpatialPartition*>(Bucket)->QuerySphere(reinterpret_cast<Geometry::Sphere const*>(&Sphere),
-                                                         reinterpret_cast<FSpatialQueryResult*>(&Found));
+    static_cast<ISpatialPartition*>(Bucket)->QuerySphere(&Sphere, &Found);
 
     // .text:06d0bd9b .. 06d0be00 -- each hit while the buffer has room (the
     // unsigned Count < MaxCount test runs before each element): the element (the
@@ -6686,7 +6674,7 @@ unsigned int StarSystem::scan_objects(unsigned int* OutIds, unsigned int MaxCoun
     {
         if (Count >= MaxCount)
             return Count;
-        IObjRW* const Hit = (Index < Found.Count) ? Found.Data[Index] : nullptr;
+        IObjRW* const Hit = static_cast<IObjRW*>(Found.Items[Index]);
         unsigned int HitType;
         if (Hit->get_type(HitType) != 0)
             continue;

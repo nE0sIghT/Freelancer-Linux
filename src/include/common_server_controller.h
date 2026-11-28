@@ -140,6 +140,7 @@ struct FPlayerLoadMessage
 struct CreateParms { virtual ~CreateParms() = default; };
 struct FStoryCreateParms final : CreateParms { unsigned int PlayerId; };
 struct TimerExpired { unsigned int Param1; unsigned int Param2; };
+static_assert(sizeof(TimerExpired) == 8);
 
 // In-process callback payload for PhantomEnter and PhantomExit.
 struct FPhantomTouch

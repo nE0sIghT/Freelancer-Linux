@@ -825,7 +825,7 @@ target_include_directories(native-spatial-layout PRIVATE "${PROJECT_SOURCE_DIR}/
 target_compile_options(native-spatial-layout PRIVATE -fms-extensions -fdeclspec)
 add_test(NAME native-spatial-layout COMMAND native-spatial-layout)
 
-if(TARGET Common AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+if(TARGET Common)
   add_executable(native-spatial-behavior native_spatial_layout.cpp)
   target_include_directories(native-spatial-behavior PRIVATE "${PROJECT_SOURCE_DIR}/src/include")
   target_compile_options(native-spatial-behavior PRIVATE -fms-extensions -fdeclspec)
