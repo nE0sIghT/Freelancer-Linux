@@ -17,7 +17,7 @@ and native implementations.
 | Draw distance | **Draw distance…** in the launcher controls small objects and particle or beam detail independently. |
 | Postprocessing | Separate switches for colour saturation, Fake HDR, bloom, tonemap, CAS sharpening and debanding. |
 | Widescreen | Aspect-aware cameras/HUD and live resolution changes. Individual scene assets can have their own aspect-ratio limits. |
-| HD assets | **HD Edition graphics**, **HQ Music**, **HD Movies**, **Maximized Draw Distances** and **English Text Strings Revision** in the launcher. |
+| HD assets | **HD Edition graphics**, **HQ Music**, **HD Movies**, **HD Menu Scene Fix**, **Maximized Draw Distances** and **English Text Strings Revision** in the launcher. |
 | FLSharp | [Optional interface and effects settings](#flsharp) in the launcher. |
 | Screenshots | Native PNG output through the Linux renderer. |
 
@@ -88,11 +88,14 @@ native code, not a reconstructed retail interface or an imported HD plugin.
 
 `linux/tools/install_hd_pack.py` implements pinned downloads, original-file
 backups, receipts and restoration. The launcher offers HD Edition graphics,
-HQ Music, HD Movies, draw-distance data and English text corrections. Shared visual/music assets
+HQ Music, HD Movies, the Gas Miner menu scene, draw-distance data and English text corrections. Shared visual/music assets
 also update installed language DATA trees; the English text revision overlays
 only root native `.flres` resources, preserving other languages and non-text
 entries. Movies retain localized intro audio through native remuxing and keep
 the New Disc publisher bumper.
+
+**HD Menu Scene Fix** applies the HD Edition 0.7.1 Gas Miner scene changes,
+including the ultrawide framing fix, to the installed language versions.
 
 **HD Edition 0.7.1 graphics** downloads the pinned upstream archive and
 installs its texture, model, material and effect files. This includes

@@ -14095,6 +14095,21 @@
       ]
     },
     {
+      "id": "hd-menu-scene",
+      "repository": "FLHDE/freelancer-hd-edition",
+      "commit": "45145d95bf1c675772373e510e1d535eedfdee37",
+      "attribution": "Freelancer: HD Edition v0.7.1 Gas Miner menu scene by BC46 and contributors, with THN fixes credited to IrateRedKite by HD Edition. Downloaded directly on request. Source and credits: https://github.com/FLHDE/freelancer-hd-edition/tree/45145d95bf1c675772373e510e1d535eedfdee37",
+      "localized_assets": true,
+      "files": [
+        {
+          "path": "DATA/SCRIPTS/INTRO/gasminer3.thn",
+          "target": "DATA/SCRIPTS/INTRO/gasminer3.thn",
+          "size": 48308,
+          "blob": "ea4ca3c13fbea9d96c7b56857b6e811fa2801ddb"
+        }
+      ]
+    },
+    {
       "id": "hd-movies",
       "repository": "FLHDE/freelancer-hd-edition",
       "commit": "45145d95bf1c675772373e510e1d535eedfdee37",
