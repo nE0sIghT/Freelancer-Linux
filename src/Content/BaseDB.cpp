@@ -670,7 +670,7 @@ FBarCharacterDesc::FBarCharacterDesc()
 
 // FUN_06ea9340 06ea9361-06ea93af.
 FBarCharacter::FBarCharacter()
-    : UseCount(1), Behavior(0xffffffff), CharacterId(0), RoomId(0), Affiliation(0xffffffff),
+    : UseCount(1), Behavior(pub::GF::InvalidRecordHandle), CharacterId(0), RoomId(0), Affiliation(0xffffffff),
       Placement(-1), PlayerId(0), Gender(-1), Voice(0), TalkCount(0)
 {
     Role.Length = 0;
@@ -725,7 +725,7 @@ void FBarCharacter::Create(FBarCharacterDesc const* Desc)
     {
         // 06ea7ddc-06ea7e02: the posture goes to the stack slot of the Desc argument and
         // the call's result is ignored -- a failed lookup leaves the pointer bits.
-        unsigned long Posture = static_cast<unsigned long>(reinterpret_cast<uintptr_t>(Desc));
+        auto Posture = static_cast<pub::GF::PlacementPosture>(reinterpret_cast<std::uintptr_t>(Desc));
         pub::GF::GetCharacterPlacementPosture(Desc->RoomId, Desc->Placement, Posture);
         Character.Script = PickFidgetScript(Gender, static_cast<int>(Posture));
     }
@@ -754,9 +754,9 @@ void FBarCharacter::Create(FBarCharacterDesc const* Desc)
 }
 
 // FUN_06ea7ce0 (06ea7ce0-06ea7d11).
-void FBarCharacter::SetBehavior(unsigned long NewBehavior)
+void FBarCharacter::SetBehavior(pub::GF::RecordHandle NewBehavior)
 {
-    if (Behavior != 0xffffffff)
+    if (Behavior != pub::GF::InvalidRecordHandle)
         pub::GF::CharacterBehaviorDestroy(&Behavior);
     pub::GF::CharacterSetBehavior(CharacterId, NewBehavior);
     Behavior = NewBehavior;
@@ -930,10 +930,10 @@ void FContentBase::RemoveBarCharacter(int /*Unused*/, FBarCharacterList::iterato
     FBaseRoomState& State = RoomStates.find(Character->RoomId)->second;
     if (Character->Offer.Kind != BAR_OFFER_NONE)
     {
-        if (Character->Behavior != 0xffffffff)
+        if (Character->Behavior != pub::GF::InvalidRecordHandle)
             pub::GF::CharacterBehaviorDestroy(&Character->Behavior);
-        pub::GF::CharacterSetBehavior(Character->CharacterId, 0xffffffff);
-        Character->Behavior = 0xffffffff;
+        pub::GF::CharacterSetBehavior(Character->CharacterId, pub::GF::InvalidRecordHandle);
+        Character->Behavior = pub::GF::InvalidRecordHandle;
     }
     unsigned int CharacterId = Character->CharacterId;
     pub::GF::CharacterDestroy(&CharacterId);
@@ -965,10 +965,10 @@ void FBarScene::Release(std::vector<FRtcScriptRole> const* KeepRoles)
     if (Characters.begin() != Characters.end() && !bKeepFirst)
     {
         FBarCharacter& First = **Characters.begin();
-        if (First.Behavior != 0xffffffff)
+        if (First.Behavior != pub::GF::InvalidRecordHandle)
             pub::GF::CharacterBehaviorDestroy(&First.Behavior);
-        pub::GF::CharacterSetBehavior(First.CharacterId, 0xffffffff);
-        First.Behavior = 0xffffffff;
+        pub::GF::CharacterSetBehavior(First.CharacterId, pub::GF::InvalidRecordHandle);
+        First.Behavior = pub::GF::InvalidRecordHandle;
     }
 
     // 06eac3b7-06eac3d8: FUN_06ea94c0(SceneId, character, KeepRoles) for each.
@@ -1119,14 +1119,14 @@ int FContentBase::CreateBarScene(FCharacterEncounter const* Script, unsigned int
         {
             // 06ea9c23-06ea9c97: the scene's behavior goes to the first role's character,
             // whose offer is dropped (FUN_06ea8cd0 from a kind-0 temporary).
-            unsigned long const Handle = pub::GF::CharacterBehaviorCreate(Behavior);
+            const auto Handle = pub::GF::CharacterBehaviorCreate(Behavior);
             Character->Offer = FBarOffer();
             Character->SetBehavior(Handle);                                 // FUN_06ea7ce0 inlined
         }
         else if (Character->Offer.Kind == BAR_OFFER_NONE)
         {
             // 06ea9e10-06ea9e39.
-            Character->SetBehavior(0xffffffff);                             // FUN_06ea7ce0 inlined
+            Character->SetBehavior(pub::GF::InvalidRecordHandle);                             // FUN_06ea7ce0 inlined
         }
         // 06ea9e46-06ea9e56: FUN_06f937c0 insert(begin, 1, &Character).
         Scene.Characters.insert(Scene.Characters.begin(), Character);

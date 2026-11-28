@@ -2405,7 +2405,7 @@ bool ActLightFuse::Execute()
 // vptr 06fb5bc8.
 ActAddAmbient::ActAddAmbient(FMissionScript* InMission)
     : Act(InMission)
-    , Handle(pub::GF::InvalidAmbientScriptHandle)
+    , Handle(pub::GF::InvalidRecordHandle)
     , RoomId(0)
     , BaseId(0)
 {

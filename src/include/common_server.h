@@ -280,16 +280,17 @@ SERVER_API int __cdecl GetAccessory(char const* Name);
 // Content.dll FUN_06f32950 (base_appr). Body: src/Server/server_pub.cpp.
 SERVER_API void __cdecl GetCostumeByID(int Id, Costume& OutCostume);
 
+// Fixed-width BaseDB keys, preserving the Win32 export signatures.
+using RecordHandle = std::conditional_t<sizeof(unsigned long) == 4, unsigned long, std::uint32_t>;
+inline constexpr RecordHandle InvalidRecordHandle = UINT32_MAX;
+
 // pub::GF::AmbientScriptDestroy — Server.dll BaseDB destroy.
 // Content.dll FUN_06eb9ef0 walk at 06eb9fd2. Body: src/Server/server_pub.cpp.
-using AmbientScriptHandle = std::conditional_t<sizeof(unsigned long) == 4,
-                                               unsigned long, std::uint32_t>;
-inline constexpr AmbientScriptHandle InvalidAmbientScriptHandle = UINT32_MAX;
-SERVER_API void __cdecl AmbientScriptDestroy(AmbientScriptHandle* Handle);
+SERVER_API void __cdecl AmbientScriptDestroy(RecordHandle* Handle);
 
 // ?AmbientScriptCreate@GF@pub@@YAKABUAmbientScriptDescription@@@Z -- Server.dll 0x384e0.
 // Content.dll FUN_06eb9dc0 (06eb9e5e). Body: src/Server/server_pub.cpp:5798.
-SERVER_API AmbientScriptHandle __cdecl AmbientScriptCreate(AmbientScriptDescription const& Description);
+SERVER_API RecordHandle __cdecl AmbientScriptCreate(AmbientScriptDescription const& Description);
 
 // Bar characters -- Content.dll TU17 FUN_06ea7d20 / FUN_06ea94c0 / FUN_06ea7ce0.
 // Bodies: src/Server/server_pub.cpp (5504-5557, 5631, 5601).
@@ -300,32 +301,32 @@ SERVER_API unsigned int __cdecl CharacterCreate(CharacterDescription const& Desc
 // ?CharacterDestroy@GF@pub@@YAXPAI@Z -- Server.dll .text:06d17fb0.
 SERVER_API void __cdecl CharacterDestroy(unsigned int* Handle);
 // ?CharacterSetBehavior@GF@pub@@YAXIK@Z -- Server.dll .text:06d17fe0.
-SERVER_API void __cdecl CharacterSetBehavior(unsigned int CharacterId, unsigned long BehaviorHandle);
-constexpr unsigned long kInvalidCharacterBehavior = 0xffffffffUL;
+SERVER_API void __cdecl CharacterSetBehavior(unsigned int CharacterId, RecordHandle BehaviorHandle);
 // ?CharacterBehaviorCreate@GF@pub@@YAKABUCharacterBehaviorDescription@@@Z -- Server.dll
 // .text:06d18000 (common_iface.h has the struct). Content.dll callers: the bar scene
 // creator FUN_06ea9640 (06ea9c2b), FUN_06f00b90. Body: src/Server/server_pub.cpp:5544.
-SERVER_API unsigned long __cdecl CharacterBehaviorCreate(CharacterBehaviorDescription const& Description);
+SERVER_API RecordHandle __cdecl CharacterBehaviorCreate(CharacterBehaviorDescription const& Description);
 // ?CharacterBehaviorDestroy@GF@pub@@YAXPAK@Z -- Server.dll .text:06d18090.
-SERVER_API void __cdecl CharacterBehaviorDestroy(unsigned long* Handle);
+SERVER_API void __cdecl CharacterBehaviorDestroy(RecordHandle* Handle);
 // ?GetNumCharacterPlacements@GF@pub@@YAHI@Z -- Server.dll 0x380e0. Body: server_pub.cpp.
 SERVER_API int __cdecl GetNumCharacterPlacements(unsigned int LocationId);
 // ?GetCharacterPlacementName@GF@pub@@YAPBDIH@Z -- Server.dll 0x38140.
 SERVER_API char const* __cdecl GetCharacterPlacementName(unsigned int LocationId, int Index);
 // ?GetCharacterPlacementPosture@GF@pub@@YAHIHAAK@Z -- Server.dll 0x381a0.
+using PlacementPosture = std::conditional_t<sizeof(unsigned long) == 4, unsigned long, std::uint32_t>;
 SERVER_API int __cdecl GetCharacterPlacementPosture(unsigned int LocationId, int Index,
-                                                    unsigned long& OutPosture);
+                                                    PlacementPosture& OutPosture);
 // News and mission vendor -- Content.dll TU19 BaseSupport (LAB_06eb4ba0) and TU35
 // FUN_06f04a40. Bodies: src/Server/server_pub.cpp (5739, 5754, 5778, 5786).
 // ?NewsBroadcastCreate@GF@pub@@YAKABUNewsBroadcastDescription@@@Z (IAT 06fb3674).
-SERVER_API unsigned long __cdecl NewsBroadcastCreate(NewsBroadcastDescription const& Description);
+SERVER_API RecordHandle __cdecl NewsBroadcastCreate(NewsBroadcastDescription const& Description);
 // ?NewsBroadcastDestroy@GF@pub@@YAXPAK@Z (IAT 06fb367c).
-SERVER_API void __cdecl NewsBroadcastDestroy(unsigned long* Handle);
+SERVER_API void __cdecl NewsBroadcastDestroy(RecordHandle* Handle);
 // ?MissionVendorOfferCreate@GF@pub@@YAKABUMissionVendorOfferDescription@@@Z (IAT 06fb36b0;
 // Content.dll caller TU35 FUN_06f047e0 06f049a6). Body: server_pub.cpp:5731.
-SERVER_API unsigned long __cdecl MissionVendorOfferCreate(MissionVendorOfferDescription const& Description);
+SERVER_API RecordHandle __cdecl MissionVendorOfferCreate(MissionVendorOfferDescription const& Description);
 // ?MissionVendorOfferDestroy@GF@pub@@YAXPAK@Z (IAT 06fb3668).
-SERVER_API void __cdecl MissionVendorOfferDestroy(unsigned long* Handle);
+SERVER_API void __cdecl MissionVendorOfferDestroy(RecordHandle* Handle);
 // ?ReportWhyMissionVendorEmpty@GF@pub@@YAHIW4MVEmptyReason@@@Z (IAT 06fb36ac). Body:
 // server_pub.cpp:5760. Content.dll TU35 FUN_06f047e0 passes the PLAYER id (State +0xc,
 // 06f0484d / 06f048ca) and the reason of FUN_06f04450 (0 offers made, 1 no faction to offer
@@ -333,7 +334,7 @@ SERVER_API void __cdecl MissionVendorOfferDestroy(unsigned long* Handle);
 // forwards both to IClient slot 42.
 SERVER_API int __cdecl ReportWhyMissionVendorEmpty(unsigned int ClientId, MVEmptyReason Reason);
 // ?MissionVendorAcceptance@GF@pub@@YAXK_NABUFmtStr@@I@Z (IAT 06fb3670).
-SERVER_API void __cdecl MissionVendorAcceptance(unsigned long Handle, bool bAccepted,
+SERVER_API void __cdecl MissionVendorAcceptance(RecordHandle Handle, bool bAccepted,
                                                 FmtStr const& Reason, unsigned int PlayerId);
 } // namespace GF
 } // namespace pub

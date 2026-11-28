@@ -577,7 +577,7 @@ void RemoveMissionRtc(FMissionScript* Script, TString<0x80> const* Path)
                 if (Room->FindCharacter(GetFirstRtcRole(It->Field_0x90), Script->PlayerId,
                                         &Character))
                 {
-                    Character->SetBehavior(pub::GF::kInvalidCharacterBehavior);
+                    Character->SetBehavior(pub::GF::InvalidRecordHandle);
                 }
             }
         }
@@ -1383,7 +1383,7 @@ void FMissionScript::OnCharacterSelect(void const* MessageParms)
             continue;
         if (Character->CharacterId != *static_cast<unsigned int const*>(MessageParms))
             continue;
-        Character->SetBehavior(pub::GF::kInvalidCharacterBehavior);
+        Character->SetBehavior(pub::GF::InvalidRecordHandle);
         It->Field_0x94 = 1;
     }
     EMessage EventId = EMessage::GFObjSelect;

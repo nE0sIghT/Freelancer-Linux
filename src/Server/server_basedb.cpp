@@ -645,7 +645,7 @@ unsigned int FBaseEntry::create_mission_vendor(MissionVendorProperties const& Pr
 // local MissionVendorAcceptance {Key = handle, TargetId = this base's id,
 // bAccepted, Reason}, marshalled into the default buffer and sent through
 // IClient +0xa4 (sid, buffer base, NumWritten).
-void FBaseEntry::mission_vendor_acceptance(unsigned long Handle, bool bAccepted, FmtStr const& Reason,
+void FBaseEntry::mission_vendor_acceptance(unsigned int Handle, bool bAccepted, FmtStr const& Reason,
                                            unsigned int SessionId)
 {
     MissionVendorAcceptance Acceptance;
@@ -1138,7 +1138,7 @@ void BaseDB::destroy_character(unsigned int Handle)
 // 0x720, return; null room -> return; the first character record matching
 // the handle (null when none -- retail writes through it regardless):
 // Props.BehaviorId = behaviour, bDirty = 1.
-void BaseDB::set_character_behavior(unsigned int Handle, unsigned long Behavior)
+void BaseDB::set_character_behavior(unsigned int Handle, unsigned int Behavior)
 {
     std::map<unsigned int, FRoomEntry*>::iterator It = CharacterMap.find(Handle);
     if (It == CharacterMap.end())
@@ -1159,7 +1159,7 @@ void BaseDB::set_character_behavior(unsigned int Handle, unsigned long Behavior)
             break;
         }
     }
-    Record->Props.BehaviorId = (unsigned int)Behavior;
+    Record->Props.BehaviorId = Behavior;
     Record->bDirty = true;
 }
 
@@ -1180,23 +1180,22 @@ unsigned int BaseDB::create_behavior(ScriptBehavior const& Props, unsigned int R
 
 // FUN_06d14cc0: FUN_06d149c0 for behaviours -- "Could not find behavior %u"
 // (0x774 / 0x78d), FUN_06d16500 (Behaviors.remove), pool bit = the handle.
-void BaseDB::destroy_behavior(unsigned long Handle)
+void BaseDB::destroy_behavior(unsigned int Handle)
 {
-    unsigned int const Key = (unsigned int)Handle;
-    std::map<unsigned int, FRoomEntry*>::iterator It = BehaviorMap.find(Key);
+    std::map<unsigned int, FRoomEntry*>::iterator It = BehaviorMap.find(Handle);
     if (It == BehaviorMap.end())
     {
-        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find behavior %u\n", GBaseDBFile, 0x774, Key);
+        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find behavior %u\n", GBaseDBFile, 0x774, Handle);
     }
     else if (It->second != nullptr)
     {
-        It->second->Behaviors.remove(Key);
-        GBehaviorHandles.set(Key, false);
+        It->second->Behaviors.remove(Handle);
+        GBehaviorHandles.set(Handle, false);
     }
-    It = BehaviorMap.find(Key);
+    It = BehaviorMap.find(Handle);
     if (It == BehaviorMap.end())
     {
-        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find behavior %u\n", GBaseDBFile, 0x78d, Key);
+        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find behavior %u\n", GBaseDBFile, 0x78d, Handle);
         return;
     }
     BehaviorMap.erase(It);
@@ -1219,23 +1218,22 @@ unsigned int BaseDB::create_mission_vendor(MissionVendorProperties const& Props,
 
 // FUN_06d14f10: "Could not find mission vendor offer %u" (0x7b2 / 0x7cb),
 // FUN_06d16a30 (MissionVendors.remove), pool DAT_06d8dd10 bit = the handle.
-void BaseDB::destroy_mission_vendor(unsigned long Handle)
+void BaseDB::destroy_mission_vendor(unsigned int Handle)
 {
-    unsigned int const Key = (unsigned int)Handle;
-    std::map<unsigned int, FBaseEntry*>::iterator It = MissionVendorMap.find(Key);
+    std::map<unsigned int, FBaseEntry*>::iterator It = MissionVendorMap.find(Handle);
     if (It == MissionVendorMap.end())
     {
-        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find mission vendor offer %u\n", GBaseDBFile, 0x7b2, Key);
+        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find mission vendor offer %u\n", GBaseDBFile, 0x7b2, Handle);
     }
     else if (It->second != nullptr)
     {
-        It->second->MissionVendors.remove(Key);
-        GMissionVendorHandles.set(Key, false);
+        It->second->MissionVendors.remove(Handle);
+        GMissionVendorHandles.set(Handle, false);
     }
-    It = MissionVendorMap.find(Key);
+    It = MissionVendorMap.find(Handle);
     if (It == MissionVendorMap.end())
     {
-        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find mission vendor offer %u\n", GBaseDBFile, 0x7cb, Key);
+        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find mission vendor offer %u\n", GBaseDBFile, 0x7cb, Handle);
         return;
     }
     MissionVendorMap.erase(It);
@@ -1265,10 +1263,10 @@ int BaseDB::count_mission_vendors(unsigned int Id, unsigned int SessionFilter)
 
 // FUN_06d150a0 (handle, accepted, reason, sid; RET 0x10): find the handle in
 // MissionVendorMap; a non-null base -> FUN_06d13270; a miss -> FDUMP 0x7b2.
-void BaseDB::mission_vendor_acceptance(unsigned long Handle, bool bAccepted, FmtStr const& Reason,
+void BaseDB::mission_vendor_acceptance(unsigned int Handle, bool bAccepted, FmtStr const& Reason,
                                        unsigned int SessionId)
 {
-    std::map<unsigned int, FBaseEntry*>::iterator It = MissionVendorMap.find((unsigned int)Handle);
+    std::map<unsigned int, FBaseEntry*>::iterator It = MissionVendorMap.find(Handle);
     if (It == MissionVendorMap.end())
     {
         FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find mission vendor offer %u\n", GBaseDBFile, 0x7b2,
@@ -1296,23 +1294,22 @@ unsigned int BaseDB::create_news_broadcast(NewsBroadcastProperties const& Props,
 
 // FUN_06d15290: "Could not find news broadcast %u" (0x809 / 0x822),
 // FUN_06d16c60 (NewsBroadcasts.remove), pool DAT_06d8db08 bit = the handle.
-void BaseDB::destroy_news_broadcast(unsigned long Handle)
+void BaseDB::destroy_news_broadcast(unsigned int Handle)
 {
-    unsigned int const Key = (unsigned int)Handle;
-    std::map<unsigned int, FBaseEntry*>::iterator It = NewsMap.find(Key);
+    std::map<unsigned int, FBaseEntry*>::iterator It = NewsMap.find(Handle);
     if (It == NewsMap.end())
     {
-        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find news broadcast %u\n", GBaseDBFile, 0x809, Key);
+        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find news broadcast %u\n", GBaseDBFile, 0x809, Handle);
     }
     else if (It->second != nullptr)
     {
-        It->second->NewsBroadcasts.remove(Key);
-        GNewsHandles.set(Key, false);
+        It->second->NewsBroadcasts.remove(Handle);
+        GNewsHandles.set(Handle, false);
     }
-    It = NewsMap.find(Key);
+    It = NewsMap.find(Handle);
     if (It == NewsMap.end())
     {
-        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find news broadcast %u\n", GBaseDBFile, 0x822, Key);
+        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find news broadcast %u\n", GBaseDBFile, 0x822, Handle);
         return;
     }
     NewsMap.erase(It);

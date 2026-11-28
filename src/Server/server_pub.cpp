@@ -5513,7 +5513,7 @@ SERVER_API void __cdecl CharacterDestroy(unsigned int* handle) {
 
 // pub::GF::CharacterSetBehavior -- retail .text:06d17fe0 .. .text:06d17ff6: an
 // unconditional FUN_06d14ac0(BaseDB, param_1, param_2).
-SERVER_API void __cdecl CharacterSetBehavior(unsigned int character_id, unsigned long behavior_handle) {
+SERVER_API void __cdecl CharacterSetBehavior(unsigned int character_id, RecordHandle behavior_handle) {
     GetBaseDB()->set_character_behavior(character_id, behavior_handle);
 }
 
@@ -5522,7 +5522,7 @@ SERVER_API void __cdecl CharacterSetBehavior(unsigned int character_id, unsigned
 // pub::GF::CharacterBehaviorCreate -- retail .text:06d18000 .. .text:06d18089: a
 // local ScriptBehavior, init(description), FUN_06d14b70(BaseDB, &sb,
 // description+0x25c = the session filter), the destructor, the handle.
-SERVER_API unsigned long __cdecl CharacterBehaviorCreate(const CharacterBehaviorDescription& description) {
+SERVER_API RecordHandle __cdecl CharacterBehaviorCreate(const CharacterBehaviorDescription& description) {
     ScriptBehavior Behavior;
     Behavior.init(description);
     return GetBaseDB()->create_behavior(Behavior, description.Filter);
@@ -5530,10 +5530,10 @@ SERVER_API unsigned long __cdecl CharacterBehaviorCreate(const CharacterBehavior
 
 // pub::GF::CharacterBehaviorDestroy -- retail .text:06d18090 .. .text:06d180b0:
 // `CMP [param_1],-1 / JZ out`, FUN_06d14cc0(BaseDB, *param_1), *param_1 = -1.
-SERVER_API void __cdecl CharacterBehaviorDestroy(unsigned long* handle) {
-    if (*handle != kInvalidCharacterBehavior) {
+SERVER_API void __cdecl CharacterBehaviorDestroy(RecordHandle* handle) {
+    if (*handle != InvalidRecordHandle) {
         GetBaseDB()->destroy_behavior(*handle);
-        *handle = kInvalidCharacterBehavior;
+        *handle = InvalidRecordHandle;
     }
 }
 
@@ -5612,7 +5612,7 @@ SERVER_API unsigned long __cdecl GetCharacterPlacementOccupancy(unsigned int loc
 // pub::GF::GetCharacterPlacementPosture — retail 0x381a0
 // FUN_06d127b0 + offset 0x38: reads posture from placement struct
 // CharPlaceInfo+0x38 is Posture (0=stand, 1=sitlow, 2=sithigh, 3=special, -1=unset).
-SERVER_API int __cdecl GetCharacterPlacementPosture(unsigned int location_id, int index, unsigned long& out_posture) {
+SERVER_API int __cdecl GetCharacterPlacementPosture(unsigned int location_id, int index, PlacementPosture& out_posture) {
     // Retail 0x06d181a0-0x06d181d5 has no guard on param_3; the port's
     // `if (!out_posture) return -2;` tested the REFERENCE'S VALUE (same defect as
     // GetCharacterPlacementByName above) and short-circuited every zero-initialised
@@ -5624,7 +5624,7 @@ SERVER_API int __cdecl GetCharacterPlacementPosture(unsigned int location_id, in
     FRoomEntry* Entry = GetBaseDB()->find_location(location_id);
     if (!Entry) return -2;
     RoomData* room = Entry->Data;
-    out_posture = (unsigned long)room->CharacterPlacements[index]->Posture;
+    out_posture = static_cast<PlacementPosture>(room->CharacterPlacements[index]->Posture);
     return 0;
 }
 
@@ -5709,7 +5709,7 @@ SERVER_API const char* __cdecl FormCharacterPlacementName(SetpointProperties con
 // pub::GF::MissionVendorOfferCreate -- retail .text:06d18310 .. .text:06d18384:
 // local MissionVendorProperties, init(description), FUN_06d14dc0(BaseDB, &props,
 // description+0x5c = the session filter), the destructor, the handle.
-SERVER_API unsigned long __cdecl MissionVendorOfferCreate(const MissionVendorOfferDescription& description) {
+SERVER_API RecordHandle __cdecl MissionVendorOfferCreate(const MissionVendorOfferDescription& description) {
     MissionVendorProperties Props;
     Props.init(description);
     return GetBaseDB()->create_mission_vendor(Props, description.Filter);
@@ -5717,10 +5717,10 @@ SERVER_API unsigned long __cdecl MissionVendorOfferCreate(const MissionVendorOff
 
 // pub::GF::MissionVendorOfferDestroy -- retail .text:06d18390: `CMP [p],-1`,
 // FUN_06d14f10(BaseDB, *p), *p = -1.
-SERVER_API void __cdecl MissionVendorOfferDestroy(unsigned long* handle) {
-    if (*handle != 0xFFFFFFFF) {
+SERVER_API void __cdecl MissionVendorOfferDestroy(RecordHandle* handle) {
+    if (*handle != InvalidRecordHandle) {
         GetBaseDB()->destroy_mission_vendor(*handle);
-        *handle = 0xFFFFFFFF;
+        *handle = InvalidRecordHandle;
     }
 }
 
@@ -5732,7 +5732,7 @@ SERVER_API int __cdecl GetMissionVendorOfferCount(unsigned int base_id, unsigned
 
 // pub::GF::MissionVendorAcceptance -- retail .text:06d183e0 .. .text:06d18400: an
 // unconditional FUN_06d150a0(BaseDB, param_1, param_2, param_3, param_4).
-SERVER_API void __cdecl MissionVendorAcceptance(unsigned long handle, bool accepted, const FmtStr& reason_fmtstr, unsigned int session_id) {
+SERVER_API void __cdecl MissionVendorAcceptance(RecordHandle handle, bool accepted, const FmtStr& reason_fmtstr, unsigned int session_id) {
     GetBaseDB()->mission_vendor_acceptance(handle, accepted, reason_fmtstr, session_id);
 }
 
@@ -5758,7 +5758,7 @@ SERVER_API int __cdecl ReportWhyMissionVendorEmpty(unsigned int client_id, MVEmp
 // pub::GF::NewsBroadcastCreate -- retail .text:06d18430: local
 // NewsBroadcastProperties, init(description), FUN_06d15140(BaseDB, &props,
 // description+0x5c = the session filter), the destructor, the handle.
-SERVER_API unsigned long __cdecl NewsBroadcastCreate(const NewsBroadcastDescription& description) {
+SERVER_API RecordHandle __cdecl NewsBroadcastCreate(const NewsBroadcastDescription& description) {
     NewsBroadcastProperties Props;
     Props.init(description);
     return GetBaseDB()->create_news_broadcast(Props, description.Filter);
@@ -5766,10 +5766,10 @@ SERVER_API unsigned long __cdecl NewsBroadcastCreate(const NewsBroadcastDescript
 
 // pub::GF::NewsBroadcastDestroy -- retail .text:06d184b0: `CMP [p],-1`,
 // FUN_06d15290(BaseDB, *p), *p = -1.
-SERVER_API void __cdecl NewsBroadcastDestroy(unsigned long* handle) {
-    if (*handle != 0xFFFFFFFF) {
+SERVER_API void __cdecl NewsBroadcastDestroy(RecordHandle* handle) {
+    if (*handle != InvalidRecordHandle) {
         GetBaseDB()->destroy_news_broadcast(*handle);
-        *handle = 0xFFFFFFFF;
+        *handle = InvalidRecordHandle;
     }
 }
 
@@ -5778,7 +5778,7 @@ SERVER_API void __cdecl NewsBroadcastDestroy(unsigned long* handle) {
 // pub::GF::AmbientScriptCreate -- retail .text:06d184e0 .. .text:06d18554: local
 // AmbientScriptProperties, init(description), FUN_06d15390(BaseDB, &props,
 // description+0x10 = the session filter), the destructor, the handle.
-SERVER_API AmbientScriptHandle __cdecl AmbientScriptCreate(const AmbientScriptDescription& description) {
+SERVER_API RecordHandle __cdecl AmbientScriptCreate(const AmbientScriptDescription& description) {
     AmbientScriptProperties Props;
     Props.init(description);
     return GetBaseDB()->create_ambient_script(Props, description.Filter);
@@ -5786,10 +5786,10 @@ SERVER_API AmbientScriptHandle __cdecl AmbientScriptCreate(const AmbientScriptDe
 
 // pub::GF::AmbientScriptDestroy -- retail .text:06d18560 .. .text:06d18580:
 // `CMP [p],-1`, FUN_06d15510(BaseDB, *p), *p = -1.
-SERVER_API void __cdecl AmbientScriptDestroy(AmbientScriptHandle* handle) {
-    if (*handle != InvalidAmbientScriptHandle) {
+SERVER_API void __cdecl AmbientScriptDestroy(RecordHandle* handle) {
+    if (*handle != InvalidRecordHandle) {
         GetBaseDB()->destroy_ambient_script(*handle);
-        *handle = InvalidAmbientScriptHandle;
+        *handle = InvalidRecordHandle;
     }
 }
 

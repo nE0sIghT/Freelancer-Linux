@@ -105,7 +105,7 @@ struct FStoryMissionListNode_0x2f4
 struct FMissionAmbientScene
 {
     TString<0x80> Path;                 // +0x00
-    pub::GF::AmbientScriptHandle Handle = pub::GF::InvalidAmbientScriptHandle; // +0x84
+    pub::GF::RecordHandle Handle = pub::GF::InvalidRecordHandle; // +0x84
     unsigned int RoomId;                // +0x88
     unsigned int BaseId;                // +0x8c
 };
