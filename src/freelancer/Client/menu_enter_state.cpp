@@ -323,16 +323,18 @@ namespace
             // +0x344 = 0, +0x378 = 0) -- the text comes from slot 42 below.
             NnTextControl* const VersionText = static_cast<NnTextControl*>(VersionWin);
 #ifdef __linux__
-            // Give the longer caption room on both sides of the original center.
-            float const VersionWidth = 0.45f;
+            // Keep the right edge at the original caption's center and let the text grow left.
+            float const VersionWidth = 0.5f;
+            float const VersionX = kVersionPosX + kMainColumnBoxWidth * 0.5f - VersionWidth;
+            int const VersionAlignment = 2; // right
 #else
             float const VersionWidth = kMainColumnBoxWidth;
+            float const VersionX = kVersionPosX;
+            int const VersionAlignment = 1; // center
 #endif
-            float const VersionPos[3] = {
-                kVersionPosX + (kMainColumnBoxWidth - VersionWidth) * 0.5f,
-                kVersionPosY, kVersionPosZ};
+            float const VersionPos[3] = {VersionX, kVersionPosY, kVersionPosZ};
             VersionText->Init("Normal", VersionPos, nullptr, VersionWidth, BoxHeight, 1.0f,
-                              0u, 1, 0, 0);
+                              0u, VersionAlignment, 0, 0);
 
             wchar_t Format[0x100];
             GetIdsStringWWithRawFallback(0x4f7u, Format, 0x100);
