@@ -743,6 +743,10 @@ bool HUD_Status::Create(Win3D* NewParent, void* Data)
                                             1.0f, 0x514, 0, 0, 1);
         AmmoText[Index]->SetProperty(0x24, 1, 0);
 
+        static_cast<NnTextControl*>(WeaponNumberText[Index])->FitSingleLine = true;
+        static_cast<NnTextControl*>(WeaponText[Index])->FitSingleLine = true;
+        static_cast<NnTextControl*>(AmmoText[Index])->FitSingleLine = true;
+
         WeaponNumberText[Index]->SetProperty(1, 1, 0);
         WeaponText[Index]->SetProperty(1, 1, 0);
         AmmoText[Index]->SetProperty(1, 1, 0);

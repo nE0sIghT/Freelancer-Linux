@@ -534,6 +534,7 @@ void FontStringChild::Paint(void* Origin, void* DrawCtx, void* DrawArg)
     // signed CMP / SETG), else 1; FILD / FSTP float.
     float const Scale =
         static_cast<float>(static_cast<int>(G_RenderSurfaceWidth) > 0x320 ? 2 : 1);
+    float const ShadowOffsetY = Scale * Org->GlyphScaleY;
     // 0x00412eb3..0x00412ed0: floor(x), floor(y) stored as floats.
     float OriginX = static_cast<float>(std::floor(static_cast<double>(Org->X)));
     float const OriginY = static_cast<float>(std::floor(static_cast<double>(Org->Y)));
@@ -590,7 +591,8 @@ void FontStringChild::Paint(void* Origin, void* DrawCtx, void* DrawArg)
             float const X0 = static_cast<float>(
                 static_cast<double>(static_cast<unsigned>(Col->SrcX)) + OriginX - 0.5);
             float const Y0 = static_cast<float>(
-                static_cast<double>(static_cast<unsigned>(Col->SrcY)) + OriginY - 0.5);
+                static_cast<double>(static_cast<unsigned>(Col->SrcY)) * Org->GlyphScaleY
+                + OriginY - 0.5);
             // 0x004130e5..0x0041310c: UVs {0, 0} .. {UsedW / PageW, UsedH / PageH} (FIDIV by
             // the signed page size).
             float U0 = 0.0f;
@@ -609,11 +611,11 @@ void FontStringChild::Paint(void* Origin, void* DrawCtx, void* DrawArg)
             float ClipX0 = X0;
             float ClipY0 = Y0;
             float X1 = static_cast<float>(static_cast<double>(Col->UsedW) + X0);
-            float Y1 = static_cast<float>(static_cast<double>(Col->UsedH) + Y0);
+            float Y1 = static_cast<float>(static_cast<double>(Col->UsedH) * Org->GlyphScaleY + Y0);
             float ShadowX0 = static_cast<float>(static_cast<double>(X0) + Scale);
-            float ShadowY0 = static_cast<float>(static_cast<double>(Y0) + Scale);
+            float ShadowY0 = static_cast<float>(static_cast<double>(Y0) + ShadowOffsetY);
             float ShadowX1 = static_cast<float>(static_cast<double>(X1) + Scale);
-            float ShadowY1 = static_cast<float>(static_cast<double>(Y1) + Scale);
+            float ShadowY1 = static_cast<float>(static_cast<double>(Y1) + ShadowOffsetY);
             // 0x004131a6..0x004131d3: FUN_00404670 on x against the window, span (x1 - x0) + 1;
             // a page clipped away goes on to the next one.
             if (ScreenQuadClip1D(&ClipX0, &X1, &U0, &U1, ClipLeftF, ClipRightF,
@@ -1125,7 +1127,7 @@ namespace
 // FUN_004142f0 (thiscall ECX = the draw origin, RET 0xc): the child's size, the box alignment,
 // then the child's vt+0x24 with a local origin.
 void DrawChildAligned(FFontStringDrawOrigin const* Origin, FontStringElement* Child,
-                      void* DrawCtx, void* DrawArg)
+                      void* DrawCtx, void* DrawArg, bool FitSingleLine)
 {
     // 004142fb..00414304: vt+0x18 into the local {w, h}.
     int Size[2] = {0, 0};
@@ -1151,26 +1153,35 @@ void DrawChildAligned(FFontStringDrawOrigin const* Origin, FontStringElement* Ch
     {
         Local.X = Origin->X;
     }
+    if (FitSingleLine)
+    {
+        // Allow for pixel rounding and the font's drop shadow inside the row.
+        const int Shadow = G_RenderSurfaceWidth > 800 ? 2 : 1;
+        const float FullHeight = static_cast<float>(Size[1] + Shadow + 1);
+        if (FullHeight > Origin->Height)
+            Local.GlyphScaleY = Origin->Height / FullHeight;
+    }
     // 00414353..00414399: the same on y with [+0x14] and the height at +0xc.
     unsigned const VMode = Origin->Field14;
     if (VMode == 1u)
     {
         double const Span =
-            static_cast<double>(Origin->Height) - static_cast<double>(static_cast<unsigned>(Size[1]));
+            static_cast<double>(Origin->Height) -
+            static_cast<double>(static_cast<unsigned>(Size[1])) * Local.GlyphScaleY;
         Local.Y = static_cast<float>(Span * 0.5 + static_cast<double>(Origin->Y));
     }
     else if (VMode == 2u)
     {
         Local.Y = static_cast<float>(static_cast<double>(Origin->Height) +
                                      static_cast<double>(Origin->Y) -
-                                     static_cast<double>(Size[1]));
+                                     static_cast<double>(Size[1]) * Local.GlyphScaleY);
     }
     else
     {
         Local.Y = Origin->Y;
     }
     // The local origin is {x, y} followed on the stack by the {w, h} pair; the child paints
-    // read only x and y.
+    // also read GlyphScaleY for constrained HUD rows.
     std::memcpy(&Local.Scale, &Size[0], sizeof(float));
     std::memcpy(&Local.Height, &Size[1], sizeof(float));
     Local.Field10 = 0;
@@ -1183,11 +1194,11 @@ void DrawChildAligned(FFontStringDrawOrigin const* Origin, FontStringElement* Ch
 } // namespace
 
 void FontStringDrawChildren(FFontStringDrawOrigin* Origin, FFontString* Self, void* DrawCtx,
-                            void* DrawArg)
+                            void* DrawArg, bool FitSingleLine)
 {
     // FUN_004143c0 — thiscall ECX = Origin, args (Font::String*, DrawCtx, DrawArg), RET 0xc.
     // 004143cc..004143d0: a null string draws nothing.
-    if (Self == nullptr)
+    if (Self == nullptr || (FitSingleLine && Origin->Height <= 0))
     {
         return;
     }
@@ -1214,6 +1225,8 @@ void FontStringDrawChildren(FFontStringDrawOrigin* Origin, FFontString* Self, vo
     {
         Count = static_cast<int>(Self->ChildEnd - Self->ChildBegin);
     }
+    if (FitSingleLine && Count > 1)
+        Count = 1;
     for (int I = 0; I < Count; ++I)
     {
         if (Self->ChildBegin == nullptr ||
@@ -1234,7 +1247,7 @@ void FontStringDrawChildren(FFontStringDrawOrigin* Origin, FFontString* Self, vo
         Origin->X = SavedX;
         Origin->Y = static_cast<float>(static_cast<double>(LineOffset) + static_cast<double>(SavedY));
         // 0041448a: FUN_004142f0(child, DrawCtx, DrawArg) on this origin.
-        DrawChildAligned(Origin, Child, DrawCtx, DrawArg);
+        DrawChildAligned(Origin, Child, DrawCtx, DrawArg, FitSingleLine);
     }
 }
 
@@ -1803,6 +1816,7 @@ void NumberStringChild::Paint(void* Origin, void* DrawCtx, void* DrawArg)
     float const Scale = static_cast<float>(ScaleInt);
     // 004138e4..00413919: floor(x) - 0.5, floor(y) - 0.5 (DAT_005c75e8, a double).
     FFontStringDrawOrigin const* const Org = static_cast<FFontStringDrawOrigin const*>(Origin);
+    const float ShadowOffsetY = Scale * Org->GlyphScaleY;
     float const X0 = static_cast<float>(std::floor(static_cast<double>(Org->X)) - 0.5);
     float const Y0 = static_cast<float>(std::floor(static_cast<double>(Org->Y)) - 0.5);
     // 0041390c..00413925: FUN_00402e30(frame, 2, 1) with the page texture in the frame's first
@@ -1824,7 +1838,7 @@ void NumberStringChild::Paint(void* Origin, void* DrawCtx, void* DrawArg)
     float const X1 = static_cast<float>(
         static_cast<double>(static_cast<unsigned>(Size[0])) + X0 + Scale);
     float const Y1 = static_cast<float>(
-        static_cast<double>(static_cast<unsigned>(Size[1])) + Y0 + Scale);
+        static_cast<double>(static_cast<unsigned>(Size[1])) * Org->GlyphScaleY + Y0 + ShadowOffsetY);
     float ClipX0 = X0;
     float ClipY0 = Y0;
     float ClipX1 = X1;
@@ -1888,7 +1902,7 @@ void NumberStringChild::Paint(void* Origin, void* DrawCtx, void* DrawArg)
         if (bShadow_ != 0)
         {
             float ShadowX0 = static_cast<float>(static_cast<double>(GlyphX0) + Scale);
-            float const ShadowY0 = static_cast<float>(static_cast<double>(ClipY0) + Scale);
+            float const ShadowY0 = static_cast<float>(static_cast<double>(ClipY0) + ShadowOffsetY);
             float ShadowX1 = static_cast<float>(static_cast<double>(PenX) + Scale);
             float ShadowU0 = Uv.U0;
             float ShadowU1 = Uv.U1;
@@ -1918,7 +1932,7 @@ void NumberStringChild::Paint(void* Origin, void* DrawCtx, void* DrawArg)
         // 00413c6d..00413dc1: the glyph quad from the clipped box top to its bottom - scale,
         // skipped when that is above the top (TEST AH,1 / JNZ: less or unordered); colour =
         // the tint (DAT_00616674..77) with the same byte order.
-        float const GlyphY1 = static_cast<float>(static_cast<double>(ClipY1) - Scale);
+        float const GlyphY1 = static_cast<float>(static_cast<double>(ClipY1) - ShadowOffsetY);
         if (!(GlyphY1 >= ClipY0))
         {
             continue;

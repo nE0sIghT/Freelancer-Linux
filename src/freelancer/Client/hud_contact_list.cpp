@@ -599,6 +599,7 @@ bool HUD_ContactList::Create(Win3D* NewParent, void* Data)
         RangeTexts[Index] = CreateTextControl(ControlName, "HudSmall", RangePos, nullptr, 0.043f,
                                               0.015f, 0.9f, 0, 1, 0, 0);
         RangeTexts[Index]->SetProperty(0x24, 1, 0);
+        static_cast<NnTextControl*>(RangeTexts[Index])->FitSingleLine = true;
 
         _snprintf(ControlName, 0x100, "ContactListNameText%d", Index);
         float const NamePos[3] = {-0.107f,
@@ -610,6 +611,7 @@ bool HUD_ContactList::Create(Win3D* NewParent, void* Data)
         NameTexts[Index]->HomeOffset[1] = NamePos[1];
         NameTexts[Index]->HomeOffset[2] = NamePos[2];
         NameTexts[Index]->SetProperty(0x24, 1, 0);
+        static_cast<NnTextControl*>(NameTexts[Index])->FitSingleLine = true;
         static_cast<NnTextControl*>(NameTexts[Index])->SetFontStringField08(1); // FUN_0058b770
     }
 

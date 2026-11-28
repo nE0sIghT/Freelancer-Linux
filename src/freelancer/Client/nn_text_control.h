@@ -161,7 +161,8 @@ public:
     unsigned char Pad396[2];
     unsigned CachedSurfaceWidth;    // +0x398 -- DAT_00610850 when the cache was filled
     unsigned char bInCaptureList;   // +0x39c -- dtor unlinks through FUN_0059d960 when set
-    unsigned char Pad39d[3];
+    bool FitSingleLine = false;
+    unsigned char Pad39e[2];
 };
 
 static_assert(offsetof(NnTextControl, Width) == (sizeof(void*) == 4 ? 0x32c : 0x364));

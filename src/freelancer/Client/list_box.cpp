@@ -160,7 +160,7 @@ void ListBox::Draw()
 
     // The row origin lives on the stack as {x, y, x, y}; Paint reads the first two, and y
     // advances by the line height per row.
-    float Origin[4] = {ScreenX, ScreenY, ScreenX, ScreenY};
+    FFontStringDrawOrigin Origin{ScreenX, ScreenY, 0.0f, 0.0f, 0, 0};
 
     int Index = FirstVisible;
     int End = FirstVisible + VisibleRows;
@@ -203,17 +203,15 @@ void ListBox::Draw()
                 float const OverflowF = static_cast<float>(Overflow);
                 void* OverflowArg = nullptr;
                 memcpy(&OverflowArg, &OverflowF, sizeof(OverflowF));
-                Row->Paint(Origin, nullptr, OverflowArg);
+                Row->Paint(&Origin, nullptr, OverflowArg);
             }
         }
 
         // 0x005a24c1: the line height read as an unsigned dword (FILD qword with a zero high
         // half).
         unsigned const LineHeight = static_cast<unsigned>(Font->GetLineHeight());
-        Origin[1] = static_cast<float>(static_cast<double>(LineHeight) + Origin[1]);
+        Origin.Y = static_cast<float>(static_cast<double>(LineHeight) + Origin.Y);
     }
-    Origin[0] = Origin[2];
-    Origin[1] = Origin[3];
 
     // 0x005a24f8: glMatrixMode(0x1701) is the empty RET at 0x00401e90.
     Win3DPushProjection(); // FUN_00422a70
@@ -222,8 +220,8 @@ void ListBox::Draw()
     float FrameWidth = 0.0f;
     float FrameHeight = 0.0f;
     TextWinProjectExtent(Width, Height, Position[2], &FrameWidth, &FrameHeight);
-    float const Left = Origin[0];
-    float const Top = Origin[1];
+    float const Left = ScreenX;
+    float const Top = ScreenY;
     float const Right = static_cast<float>(static_cast<double>(FrameWidth) + Left);
     float Bottom = static_cast<float>(static_cast<double>(FrameHeight) + Top);
 
