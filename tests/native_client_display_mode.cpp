@@ -158,12 +158,14 @@ int main(int argc, char** argv)
                 ability[0] != 0 && ability[1] == guard,
         "hardware transform capability occupies one word");
     const auto* textureDetail = FindPerfOption("high_detail_textures");
-    unsigned long textureLimit = 0;
+    std::uint32_t textureLimit[]{0, guard};
     textureDetail->Apply(0.f);
-    require(DALib::TextureLib->GetGenericSlot(4, &textureLimit) == GR_OK && textureLimit == 128,
+    require(DALib::TextureLib->GetGenericSlot(4, textureLimit) == GR_OK &&
+                textureLimit[0] == 128 && textureLimit[1] == guard,
         "low texture detail keeps the mip limit");
     textureDetail->Apply(1.f);
-    require(DALib::TextureLib->GetGenericSlot(4, &textureLimit) == GR_OK && textureLimit == 0,
+    require(DALib::TextureLib->GetGenericSlot(4, textureLimit) == GR_OK &&
+                textureLimit[0] == 0 && textureLimit[1] == guard,
         "unknown native video memory keeps the selected high texture detail");
     DisplaySettings mode{};
     require(SelectInitialRenderMode(window, &mode, 0), "original initial windowed mode ladder");

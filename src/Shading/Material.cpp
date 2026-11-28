@@ -2534,7 +2534,7 @@ GENRESULT DACOM_API FMaterial::GetPassCount(int* Out)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterial::GetRenderFlags(unsigned long* Out)
+GENRESULT DACOM_API FMaterial::GetRenderFlags(std::uint32_t* Out)
 {
     if (BindKind == BindAtmosphere)
         *Out = 0xA2;
@@ -2554,15 +2554,15 @@ GENRESULT DACOM_API FMaterial::GetRenderFlags(unsigned long* Out)
     {
         const bool bTwo = FactoryName != nullptr &&
                           std::strcmp(FactoryName, "BtDetailMapTwoMaterial") == 0;
-        const unsigned long Base = bTwo ? 0x41UL : 0x48UL;
-        *Out = Base | (bAlphablend ? 2UL : 0UL); // LAB_06eb5590 / LAB_06eb6150
+        const std::uint32_t Base = bTwo ? 0x41u : 0x48u;
+        *Out = Base | (bAlphablend ? 2u : 0u); // LAB_06eb5590 / LAB_06eb6150
     }
     else
         *Out = (BindKind == BindLightMap) ? 0xA : (bAlphablend ? 0xA : 8);
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterial::GetParameterCount(unsigned long* OutCount)
+GENRESULT DACOM_API FMaterial::GetParameterCount(std::uint32_t* OutCount)
 {
     // LAB_06eb1b50 RET 0x8: slot 27 (PUSH 0) → *OutCount.
     *OutCount = GetParameterTable(nullptr);
@@ -3525,7 +3525,7 @@ GENRESULT DACOM_API FBatchedMaterial::ApplyVerify(void* Context, void* Extra)
     // successful verification.  BatchBin==-1 is the one-shot sentinel.
     if (BatchBin == 0xFFFFFFFF && Result >= 0)
     {
-        unsigned long Flags = 0;
+        std::uint32_t Flags = 0;
         Inner->GetRenderFlags(&Flags);
         BatchBin = ((unsigned char)Flags >> 1) & 1;
     }
@@ -3611,18 +3611,18 @@ GENRESULT DACOM_API FBatchedMaterial::GetPassCount(int* Out)
     return Inner->GetPassCount(Out);
 }
 
-GENRESULT DACOM_API FBatchedMaterial::GetRenderFlags(unsigned long* Out)
+GENRESULT DACOM_API FBatchedMaterial::GetRenderFlags(std::uint32_t* Out)
 {
     if (Inner == nullptr)
         return GR_GENERIC;
-    unsigned long Value = 0;
+    std::uint32_t Value = 0;
     if (Inner->GetRenderFlags(&Value) < GR_OK)
         return GR_GENERIC;
     *Out = Value | 0x10;
     return GR_OK;
 }
 
-GENRESULT DACOM_API FBatchedMaterial::GetParameterCount(unsigned long* OutCount)
+GENRESULT DACOM_API FBatchedMaterial::GetParameterCount(std::uint32_t* OutCount)
 {
     if (Inner == nullptr)
         return GR_GENERIC;

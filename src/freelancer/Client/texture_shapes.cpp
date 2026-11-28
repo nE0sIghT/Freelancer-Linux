@@ -310,7 +310,7 @@ int FShapeDB::Load(char const* Path, IFileSystem* BaseDir)
     ITextureLibrary2* const Library = DALib::TextureLib;
 
     // 00425ba9: generic slot 4 is saved, cleared for the load and restored at the end.
-    unsigned long SavedSlot4 = 0;
+    std::uint32_t SavedSlot4 = 0;
     Library->GetGenericSlot(4, &SavedSlot4);
     Library->SetGenericSlot(4, 0);
 

@@ -90,8 +90,8 @@ public:
     unsigned long DACOM_API AddRef() override;
     unsigned long DACOM_API Release() override;
 
-    GENRESULT DACOM_API SetGenericSlot(int Index, unsigned long Value) override;
-    GENRESULT DACOM_API GetGenericSlot(int Index, unsigned long* Out) override;
+    GENRESULT DACOM_API SetGenericSlot(int Index, std::uint32_t Value) override;
+    GENRESULT DACOM_API GetGenericSlot(int Index, std::uint32_t* Out) override;
     GENRESULT DACOM_API LoadTextureGroup(void* FileSystem, int* OutGroupId) override;
     GENRESULT DACOM_API LoadTextureLibrary(void* FileSystem, const char* Name) override;
     GENRESULT DACOM_API GarbageCollect(int GroupId) override;
@@ -151,7 +151,7 @@ public:
     std::map<int, FTexturePlayback*> ActivePlayback;
     int NextPlaybackId; // retail +0x90, independent of group counter +0x50
     int NextId;
-    unsigned long GenericSlots[7]; // slots 3/4 — this+0x10 generic dword array
+    std::uint32_t GenericSlots[7]; // slots 3/4 — this+0x10 generic dword array
 
     GENRESULT RefreshDeviceAbilities();
     FTexturePlayback* FindPlayback(int Id);

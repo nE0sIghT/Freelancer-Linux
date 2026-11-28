@@ -218,8 +218,8 @@ static_assert(offsetof(FTextureCrcQuery, Crc) == sizeof(const char*));
 struct ITextureLibrary2 : IDAComponent
 {
     // 3/4 +0x0C/+0x10 LAB_06ec0d10/0d30: generic dword-slot array at this+0x10 (7 words).
-    virtual GENRESULT DACOM_API SetGenericSlot(int Index, unsigned long Value) = 0;
-    virtual GENRESULT DACOM_API GetGenericSlot(int Index, unsigned long* Out) = 0;
+    virtual GENRESULT DACOM_API SetGenericSlot(int Index, std::uint32_t Value) = 0;
+    virtual GENRESULT DACOM_API GetGenericSlot(int Index, std::uint32_t* Out) = 0;
     // LAB_06ec1c40: load every child below "Texture library" and return the
     // id of the resulting texture group.
     virtual GENRESULT DACOM_API LoadTextureGroup(void* FileSystem, int* OutGroupId) = 0; // 5 +0x14 RET 0xC

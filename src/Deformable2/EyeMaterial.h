@@ -120,7 +120,7 @@ public:
     GENRESULT DACOM_API GetName(char* Out, unsigned long Size) override;      // LAB_065fec80
     GENRESULT DACOM_API CopyClassName(char* Out, unsigned long Size) override; // FUN_065fecc0
     GENRESULT DACOM_API GetPassCount(int* Out) override;                            // LAB_065fed00
-    GENRESULT DACOM_API GetParameterCount(unsigned long* OutCount) override;  // LAB_065fed10
+    GENRESULT DACOM_API GetParameterCount(std::uint32_t* OutCount) override;  // LAB_065fed10
     GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc) override; // LAB_065fed30
     GENRESULT DACOM_API GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc) override;    // FUN_065ff060
     GENRESULT DACOM_API SetParameterValue(unsigned long Index, FShadingPropertyValue* Value) override;        // LAB_065ff1f0
@@ -180,7 +180,7 @@ public:
     unsigned long DACOM_API Release() override;                               // LAB_06600a20
     GENRESULT DACOM_API Bind(void* Context) override;                         // LAB_065fff20
     GENRESULT DACOM_API Teardown(void* Context) override;                     // LAB_06600270
-    GENRESULT DACOM_API GetRenderFlags(unsigned long* Out) override;          // LAB_065ffef0
+    GENRESULT DACOM_API GetRenderFlags(std::uint32_t* Out) override;          // LAB_065ffef0
     const char* __thiscall ClassName() override;                              // LAB_065fff10
     unsigned long __thiscall GetParameterTable(void** OutBase) override;      // LAB_065ff750
     void* __thiscall GetParameterAddress(unsigned long Index) override;       // LAB_065ffe60

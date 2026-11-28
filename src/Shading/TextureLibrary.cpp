@@ -955,7 +955,7 @@ unsigned long FTextureLibrary::SelectTextureMipLevels(unsigned long* Width, unsi
 {
     // FUN_06ec1110, unused argument omitted from this internal native helper.
     unsigned long Count = 0;
-    const unsigned long Limit = GenericSlots[4];
+    const std::uint32_t Limit = GenericSlots[4];
     if (Limit != 0)
     {
         while (*Width > Limit || *Height > Limit)
@@ -1538,14 +1538,14 @@ GENRESULT DACOM_API FTextureLibrary::PickGpuFormat(const std::uint32_t* Src, std
 
 // --- Cycle 6 high-confidence accessors -----------------
 
-GENRESULT DACOM_API FTextureLibrary::SetGenericSlot(int Index, unsigned long Value)
+GENRESULT DACOM_API FTextureLibrary::SetGenericSlot(int Index, std::uint32_t Value)
 {
     // LAB_06ec0d10: no bounds branch in the indexed write.
     GenericSlots[Index] = Value;
     return GR_OK;
 }
 
-GENRESULT DACOM_API FTextureLibrary::GetGenericSlot(int Index, unsigned long* Out)
+GENRESULT DACOM_API FTextureLibrary::GetGenericSlot(int Index, std::uint32_t* Out)
 {
     // LAB_06ec0d30: no bounds or output-null branch.
     *Out = GenericSlots[Index];

@@ -56,8 +56,8 @@ public:
     GENRESULT DACOM_API GetName(char* Out, unsigned long Size) override;
     GENRESULT DACOM_API CopyClassName(char* Out, unsigned long Size) override;
     GENRESULT DACOM_API GetPassCount(int* Out) override;
-    GENRESULT DACOM_API GetRenderFlags(unsigned long* Out) override;
-    GENRESULT DACOM_API GetParameterCount(unsigned long* OutCount) override;
+    GENRESULT DACOM_API GetRenderFlags(std::uint32_t* Out) override;
+    GENRESULT DACOM_API GetParameterCount(std::uint32_t* OutCount) override;
     GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc) override;
     GENRESULT DACOM_API GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc) override;
     GENRESULT DACOM_API SetParameterValue(unsigned long Index, FShadingPropertyValue* Value) override;
@@ -210,8 +210,8 @@ public:
     GENRESULT DACOM_API GetName(char* Out, unsigned long Size) override;
     GENRESULT DACOM_API CopyClassName(char* Out, unsigned long Size) override;
     GENRESULT DACOM_API GetPassCount(int* Out) override;
-    GENRESULT DACOM_API GetRenderFlags(unsigned long* Out) override;
-    GENRESULT DACOM_API GetParameterCount(unsigned long* OutCount) override;
+    GENRESULT DACOM_API GetRenderFlags(std::uint32_t* Out) override;
+    GENRESULT DACOM_API GetParameterCount(std::uint32_t* OutCount) override;
     GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc) override;
     GENRESULT DACOM_API GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc) override;
     GENRESULT DACOM_API SetParameterValue(unsigned long Index, FShadingPropertyValue* Value) override;

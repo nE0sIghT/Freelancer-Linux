@@ -127,6 +127,16 @@ static void check_material_group_width(ICOManager* manager, IMaterialLibrary* ma
             "restore the global material flag");
 }
 
+static void check_material_result_width(IMaterial* material)
+{
+    constexpr std::uint32_t guard = 0x12345678;
+    std::uint32_t result[]{0, guard};
+    require(material->GetRenderFlags(result) == GR_OK && result[0] != 0 && result[1] == guard,
+            "material render flags occupy one word");
+    require(material->GetParameterCount(result) == GR_OK && result[0] == 10 && result[1] == guard,
+            "material parameter count occupies one word");
+}
+
 static void write_boned_part_without_fractions(const std::filesystem::path& path)
 {
     // UTF archive containing a bone and an empty MultiLevel directory.
@@ -348,9 +358,15 @@ int main(int argc, char** argv) {
                         reinterpret_cast<void**>(&library)) == GR_OK && library,
                     "material library");
             check_material_group_width(manager, library);
+            IMaterial* singlePass = nullptr;
+            require(library->FindOrCreate("material_result_test", "DcDt", nullptr, &singlePass) ==
+                        GR_OK && singlePass, "create single-pass material");
+            check_material_result_width(singlePass);
+            singlePass->Release();
             IMaterial* eye = nullptr;
             require(library->FindOrCreate("eye_amd64_test", "EyeMaterial", nullptr, &eye) ==
                         GR_OK && eye, "create EyeMaterial through the material library");
+            check_material_result_width(eye);
             FShadingPropertyRecord descriptor{};
             require(eye->GetParameterDescriptor(6, &descriptor) == GR_OK &&
                         std::strcmp(descriptor.Name, "Dt_name") == 0 &&

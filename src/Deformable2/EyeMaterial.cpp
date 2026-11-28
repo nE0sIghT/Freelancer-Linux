@@ -838,7 +838,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::GetPassCount(int* Out)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FEyeMaterialImpl::GetParameterCount(unsigned long* OutCount)
+GENRESULT DACOM_API FEyeMaterialImpl::GetParameterCount(std::uint32_t* OutCount)
 {
     // LAB_065fed10 (RET 8): slot 27 with a null out-pointer.
     *OutCount = GetParameterTable(nullptr);
@@ -1330,7 +1330,7 @@ GENRESULT DACOM_API FEyeMaterial::Teardown(void* Context)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FEyeMaterial::GetRenderFlags(unsigned long* Out)
+GENRESULT DACOM_API FEyeMaterial::GetRenderFlags(std::uint32_t* Out)
 {
     // LAB_065ffef0 (RET 8): NEG/SBB -> 0xA when translucent, else 8.
     *Out = bTranslucent != 0 ? 0xAu : 0x8u;

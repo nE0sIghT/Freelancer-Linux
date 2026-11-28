@@ -116,7 +116,7 @@ FBatchBin::FBatchBin() : Pad0(0), SortKind(0), RecordCount(0) {}
 // Dispatch layout consumed by FUN_06ec9f10; the face is borrowed after flattening.
 struct FBatchDispatch
 {
-    unsigned long MaterialFlags;
+    std::uint32_t MaterialFlags;
     float Key;
     FBatchRecord* Record;
     IBatchedMaterial* Batched;
@@ -204,7 +204,7 @@ void FMaterialBatcher::BuildBatchDispatch(FBatchBin* Bin, FBatchDispatch* Dispat
          Group != Bin->Queue.end(); ++Group)
     {
         IMaterial* Material = Group->first;
-        unsigned long MaterialFlags = 0;
+        std::uint32_t MaterialFlags = 0;
         Material->GetRenderFlags(&MaterialFlags);
         IBatchedMaterial* Batched = nullptr;
         if (Material->QueryInterface(Iids::BatchedMaterial,

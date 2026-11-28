@@ -131,7 +131,7 @@ bool FSwappedMaterial::CaptureOriginal()
         return false; // 0x0042cda9
 
     // 0x0042cdc4..0x0042cf7e: every parameter; the string Dt_name is kept.
-    unsigned long ParameterCount = 0;
+    std::uint32_t ParameterCount = 0;
     Material->GetParameterCount(&ParameterCount); // slot 16 (+0x40)
     bool bFound = false;
     for (unsigned long Parameter = 0; Parameter < ParameterCount; ++Parameter)
@@ -173,7 +173,7 @@ void FSwappedMaterial::SetDtName(char const* TextureName)
 
     // 0x0042d2be..0x0042d472: every string Dt_name parameter becomes a ProcessHeap copy of
     // TextureName (none when TextureName is null) and is written back through slot 19.
-    unsigned long ParameterCount = 0;
+    std::uint32_t ParameterCount = 0;
     Material->GetParameterCount(&ParameterCount);
     bool bFound = false;
     for (unsigned long Parameter = 0; Parameter < ParameterCount; ++Parameter)

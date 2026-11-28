@@ -688,7 +688,7 @@ int DACOM_API FTriMeshArch::FHookFacet::HookUpMaterials()
         Group->Bucket = 4;
         if (Group->Material != nullptr)
         {
-            unsigned long RenderFlags = 0;
+            std::uint32_t RenderFlags = 0;
             Group->Material->GetRenderFlags(&RenderFlags);
             const unsigned char Low = (unsigned char)RenderFlags;
             if ((Low & 0x1) != 0)

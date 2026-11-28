@@ -34,8 +34,8 @@ struct IMaterial : IDAComponent
     virtual GENRESULT DACOM_API GetName(char* Out, unsigned long Size) = 0;
     virtual GENRESULT DACOM_API CopyClassName(char* Out, unsigned long Size) = 0;
     virtual GENRESULT DACOM_API GetPassCount(int* Out) = 0;
-    virtual GENRESULT DACOM_API GetRenderFlags(unsigned long* Out) = 0;
-    virtual GENRESULT DACOM_API GetParameterCount(unsigned long* OutCount) = 0;
+    virtual GENRESULT DACOM_API GetRenderFlags(std::uint32_t* Out) = 0;
+    virtual GENRESULT DACOM_API GetParameterCount(std::uint32_t* OutCount) = 0;
     // OutDesc receives a native property descriptor.
     virtual GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc) = 0;
     virtual GENRESULT DACOM_API GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc) = 0;

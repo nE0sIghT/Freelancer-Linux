@@ -1184,7 +1184,7 @@ public:
                     Candidate->CopyClassName(Buffer, 0x80);
                     if (std::strcmp(Buffer, "AtmosphereMaterial") == 0)
                     {
-                        unsigned long Count = 0;
+                        std::uint32_t Count = 0;
                         Candidate->GetParameterCount(&Count);
                         if (Count > 8)
                         {

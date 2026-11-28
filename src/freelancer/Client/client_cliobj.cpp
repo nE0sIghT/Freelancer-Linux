@@ -762,7 +762,7 @@ namespace Archetype
         bool LoadMaterialTextures(IFileSystem* Filesys, FCliMaterialEntry* Entry, unsigned Arg)
         {
             // 0x0041ad38: the saved group starts at 0.
-            unsigned long SavedGroup = 0;
+            std::uint32_t SavedGroup = 0;
             bool bRestoreGroup = false;
             int GroupOverride = static_cast<int>(Arg);
 
@@ -783,7 +783,7 @@ namespace Archetype
                 // 0x0041ad84 slot 4 (+0x10) GetGenericSlot(4, &saved); 0x0041ad94 slot 3 (+0x0c)
                 // SetGenericSlot(4, group).
                 DALib::TextureLib->GetGenericSlot(4, &SavedGroup);
-                DALib::TextureLib->SetGenericSlot(4, static_cast<unsigned long>(GroupOverride));
+                DALib::TextureLib->SetGenericSlot(4, static_cast<std::uint32_t>(GroupOverride));
             }
 
             // 0x0041adab: slot 5 (+0x14) with the entry's +0x04.

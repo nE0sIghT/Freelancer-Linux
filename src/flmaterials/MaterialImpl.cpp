@@ -2667,9 +2667,9 @@ GENRESULT DACOM_API FMaterialImpl::GetPassCount(int* Out)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialImpl::GetRenderFlags(unsigned long* Out)
+GENRESULT DACOM_API FMaterialImpl::GetRenderFlags(std::uint32_t* Out)
 {
-    unsigned long Mask = 8;
+    std::uint32_t Mask = 8;
     if (Kind_ == KindColorize)
     {
         // 066f4a90: TEST AH,05 / JP skips the extra bit on >= or unordered;
@@ -2694,7 +2694,7 @@ GENRESULT DACOM_API FMaterialImpl::GetRenderFlags(unsigned long* Out)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialImpl::GetParameterCount(unsigned long* OutCount)
+GENRESULT DACOM_API FMaterialImpl::GetParameterCount(std::uint32_t* OutCount)
 {
     // 066f1770: virtual Slot27(null), then mandatory output publication.
     *OutCount = GetParameterTable(nullptr);
