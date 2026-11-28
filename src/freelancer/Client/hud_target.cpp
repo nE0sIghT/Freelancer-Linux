@@ -701,7 +701,7 @@ namespace
             GetIdsStringWWithRawFallback(0x561, G_NnTextScratchA, G_NnTextScratchCapacity);
             wcscat(G_NnTextScratchB, G_NnTextScratchA);
         }
-        NavMapSectorName(&Object->WorldPosition, G_NnTextScratchA); // FUN_0048dc10
+        NavMapSectorName(&Object->WorldPosition, G_NnTextScratchA, G_NnTextScratchCapacity);
         wcscat(G_NnTextScratchB, G_NnTextScratchA);
     }
 
@@ -833,7 +833,7 @@ unsigned GetFullShipPilotName(CObject const* Object, FHudWideText* Out)
     return GetShipPilotName(Object, Out);
 }
 
-void NavMapSectorName(Vector const* Pos, wchar_t* Out)
+void NavMapSectorName(Vector const* Pos, wchar_t* Out, unsigned Capacity)
 {
     // FUN_0048dc10 (cdecl).
     // 0x0048dc16..0x0048dc3a: the system's NavMapScale (slot 20, +0x50), 1.0 without a system.
@@ -875,13 +875,13 @@ void NavMapSectorName(Vector const* Pos, wchar_t* Out)
         Bound += 33333.0f;
     }
 
-    // 0x0048dcbd..0x0048dd09: the row and column captions (0x10 chars each), then the legacy
-    // two-argument swprintf of msvcrt (no bound on Out) -- Format(RowText, ColumnText).
+    // 0x0048dcbd..0x0048dd09: format the row and column captions.
     wchar_t RowText[0x10];
     wchar_t ColumnText[0x10];
     GetIdsStringWWithRawFallback(0x515 + Row, RowText, 0x10);
     GetIdsStringWWithRawFallback(0x506 + Column, ColumnText, 0x10);
-    _swprintf(Out, Format, RowText, ColumnText);
+    if (Capacity != 0 && _snwprintf(Out, Capacity, Format, RowText, ColumnText) < 0)
+        Out[0] = L'\0';
 }
 
 unsigned HudObjectKindIds(unsigned TypeBits)

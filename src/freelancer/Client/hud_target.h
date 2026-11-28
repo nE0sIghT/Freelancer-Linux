@@ -227,9 +227,9 @@ unsigned GetFullShipPilotName(CObject const* Object, FHudWideText* Out);
 // FUN_0048dc10 (cdecl; retail NavMap) -- the nav-map sector of Pos into Out: the system's
 // NavMapScale (ISystem slot 20, 1.0 without a system) scales Pos; row = bands of 33333 from
 // -99999 over z * scale + 2700, column = the same over x * scale (0..8 each); ids 0x515 + row
-// and 0x506 + column (0x10 chars) formatted into ids 0x54d (0x40 chars). Out has no bound.
+// and 0x506 + column (0x10 chars) formatted into ids 0x54d (0x40 chars).
 // Callers: 0x0047522c, 0x0049f89c, 0x004e8990, 0x004e8cbf.
-void NavMapSectorName(Vector const* Pos, wchar_t* Out);
+void NavMapSectorName(Vector const* Pos, wchar_t* Out, unsigned Capacity);
 
 // FUN_004e8060 (cdecl) -- the object-kind ids of TypeBits, first match: 1 -> 0x563, 2 -> 0x44b,
 // 4 -> 0x564, 8 -> 0x565, 0x8010 -> 0x566, 0x20 -> 0x567, 0x40 -> 0x568, 0x80 -> 0x4fa,

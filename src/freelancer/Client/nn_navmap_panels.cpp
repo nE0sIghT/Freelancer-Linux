@@ -334,7 +334,7 @@ void NeuroNetNavMap::RefreshObjectives()
                 GetIdsStringWWithRawFallback(0x54b, G_NnTextScratchA, G_NnTextScratchCapacity);
                 _swprintf(G_NnTextScratchB, G_NnTextScratchA, Record->AutoId);
                 wchar_t Sector[0x100];
-                NavMapSectorName(&Record->Pos, Sector);
+                NavMapSectorName(&Record->Pos, Sector, sizeof(Sector) / sizeof(*Sector));
                 Universe::ISystem const* const System =
                     Universe::get_system(Record->SystemId);
                 if (System != nullptr)
@@ -345,8 +345,10 @@ void NeuroNetNavMap::RefreshObjectives()
                     wchar_t SystemName[0x100];
                     GetIdsStringWWithRawFallback(static_cast<unsigned>(System->GetStridName()),
                                                  SystemName, 0x100);
-                    _swprintf(G_NnTextScratchB + wcslen(G_NnTextScratchB), G_NnTextScratchA,
-                              SystemName);
+                    const size_t Used = wcslen(G_NnTextScratchB);
+                    if (_snwprintf(G_NnTextScratchB + Used, G_NnTextScratchCapacity - Used,
+                                  G_NnTextScratchA, SystemName) < 0)
+                        G_NnTextScratchB[Used] = L'\0';
                 }
                 wcscat(G_NnTextScratchB, L"\n");
                 wcscat(G_NnTextScratchB, Sector);

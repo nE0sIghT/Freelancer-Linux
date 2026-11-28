@@ -1,4 +1,4 @@
-#include "linux_port/msvcrt_wide_format.h"
+#include "linux_port/win32_string.h"
 #include <cstdio>
 #include <cstdlib>
 
@@ -20,6 +20,12 @@ static int Format(wchar_t (&output)[N], const wchar_t* format, ...)
 int main()
 {
     wchar_t text[128];
+    Check(_swprintf(text, L"%s,  система %s .", L"Питтсбург", L"Нью-Йорк") > 0 &&
+          std::wcscmp(text, L"Питтсбург,  система Нью-Йорк .") == 0,
+          "the docked location format preserves both Russian names");
+    Check(_snwprintf(text, 128, L"%s, %s System.", L"Pittsburgh", L"New York") > 0 &&
+          std::wcscmp(text, L"Pittsburgh, New York System.") == 0,
+          "bounded formatting preserves both wide names");
     Check(Format(text, L"%s - %d%%", L"Charging", 37) == 14 &&
           std::wcscmp(text, L"Charging - 37%") == 0, "Windows wide string with number/percent");
     Check(Format(text, L"%S %hs %ls %ws", "date", "time", L"wide", L"also") >= 0 &&

@@ -122,10 +122,11 @@ inline errno_t strcpy_s(char (&dest)[N], const char* source) {
 #include "linux_port/msvcrt_numeric.h"
 #endif
 
-inline int _swprintf(wchar_t* buffer, const wchar_t* format, ...) {
+template<std::size_t Capacity>
+inline int _swprintf(wchar_t (&buffer)[Capacity], const wchar_t* format, ...) {
   va_list args;
   va_start(args, format);
-  int r = vswprintf(buffer, 1024, format, args);
+  int r = FlMsvcVswprintf(buffer, Capacity, format, args);
   va_end(args);
   return r;
 }
@@ -145,7 +146,7 @@ inline int _wcsicmp(const wchar_t* a, const wchar_t* b) {
 inline int _snwprintf(wchar_t* buffer, size_t count, const wchar_t* format, ...) {
   va_list args;
   va_start(args, format);
-  int r = vswprintf(buffer, count, format, args);
+  int r = FlMsvcVswprintf(buffer, count, format, args);
   va_end(args);
   return r;
 }

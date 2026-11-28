@@ -156,7 +156,8 @@ namespace
     // machine drops a '%' followed by a character that is no conversion and writes that
     // character, so retail prints the number and a line break -- no percent sign. The port's
     // CRT rejects "%\n" as an invalid conversion, so the same output is spelled "%d\n".
-    void FormatPercentLine(wchar_t* Out, int Value)
+    template<std::size_t Capacity>
+    void FormatPercentLine(wchar_t (&Out)[Capacity], int Value)
     {
         _swprintf(Out, L"%d\n", Value);
     }
@@ -549,7 +550,7 @@ bool NnHelp::Create(Win3D* NewParent, void* Data)
                 wcscat(G_NnTextScratchB, G_NnTextScratchA);
                 // 0x00475221..0x0047522c: retail also pushes the capacity as a third argument;
                 // FUN_0048dc10 reads only the first two.
-                NavMapSectorName(&Player->get_position(), G_NnTextScratchA);
+                NavMapSectorName(&Player->get_position(), G_NnTextScratchA, G_NnTextScratchCapacity);
                 wcscat(G_NnTextScratchB, G_NnTextScratchA);
                 AppendScratchB(Card);
 
