@@ -2405,7 +2405,7 @@ bool ActLightFuse::Execute()
 // vptr 06fb5bc8.
 ActAddAmbient::ActAddAmbient(FMissionScript* InMission)
     : Act(InMission)
-    , Handle(-1)
+    , Handle(pub::GF::InvalidAmbientScriptHandle)
     , RoomId(0)
     , BaseId(0)
 {
@@ -2431,7 +2431,7 @@ bool ActAddAmbient::Execute()
     Desc.Flags = 0;
     Desc.Name = Path.Data;
     Desc.Filter = Mission->PlayerId;
-    Handle = static_cast<int>(pub::GF::AmbientScriptCreate(Desc));
+    Handle = pub::GF::AmbientScriptCreate(Desc);
     FMissionAmbientScene Scene;
     Scene.Path = Path;
     Scene.Handle = Handle;
@@ -2463,8 +2463,7 @@ bool ActRemoveAmbient::Execute()
     {
         if (_stricmp(It->Path.Data, Path.Data) != 0)
             continue;
-        unsigned long SceneHandle = static_cast<unsigned long>(It->Handle);
-        pub::GF::AmbientScriptDestroy(&SceneHandle);
+        pub::GF::AmbientScriptDestroy(&It->Handle);
         Mission->AmbientScenes.erase(It);
         return true;
     }

@@ -40,6 +40,7 @@
 #include <map>
 #include <list>
 #include <set>
+#include <type_traits>
 
 // ===========================================================================
 // Forward declarations and type definitions for Server.dll export signatures
@@ -281,11 +282,14 @@ SERVER_API void __cdecl GetCostumeByID(int Id, Costume& OutCostume);
 
 // pub::GF::AmbientScriptDestroy — Server.dll BaseDB destroy.
 // Content.dll FUN_06eb9ef0 walk at 06eb9fd2. Body: src/Server/server_pub.cpp.
-SERVER_API void __cdecl AmbientScriptDestroy(unsigned long* Handle);
+using AmbientScriptHandle = std::conditional_t<sizeof(unsigned long) == 4,
+                                               unsigned long, std::uint32_t>;
+inline constexpr AmbientScriptHandle InvalidAmbientScriptHandle = UINT32_MAX;
+SERVER_API void __cdecl AmbientScriptDestroy(AmbientScriptHandle* Handle);
 
 // ?AmbientScriptCreate@GF@pub@@YAKABUAmbientScriptDescription@@@Z -- Server.dll 0x384e0.
 // Content.dll FUN_06eb9dc0 (06eb9e5e). Body: src/Server/server_pub.cpp:5798.
-SERVER_API unsigned long __cdecl AmbientScriptCreate(AmbientScriptDescription const& Description);
+SERVER_API AmbientScriptHandle __cdecl AmbientScriptCreate(AmbientScriptDescription const& Description);
 
 // Bar characters -- Content.dll TU17 FUN_06ea7d20 / FUN_06ea94c0 / FUN_06ea7ce0.
 // Bodies: src/Server/server_pub.cpp (5504-5557, 5631, 5601).

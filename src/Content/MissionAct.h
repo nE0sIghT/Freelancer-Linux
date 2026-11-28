@@ -744,7 +744,7 @@ public:
     bool Execute() override;                 // LAB_06ec7c30
 
     TString<0x80> Path;      // +0x0c s0
-    int Handle;              // +0x90 (ctor -1)
+    pub::GF::AmbientScriptHandle Handle; // +0x90 (ctor -1)
     unsigned int RoomId;     // +0x94 (ctor 0) pub::GF::FindLocation(base, s1)
     unsigned int BaseId;     // +0x98 (ctor 0) pub::GetBaseID(s2)
 };

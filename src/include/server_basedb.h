@@ -465,7 +465,7 @@ public:
     void destroy_news_broadcast(unsigned long Handle);
     // FUN_06d15390 / FUN_06d15510.
     unsigned int create_ambient_script(AmbientScriptProperties const& Props, unsigned int RecordFilter);
-    void destroy_ambient_script(unsigned long Handle);
+    void destroy_ambient_script(unsigned int Handle);
 
     FBaseEntry* Bases;                                    // +0x00  new[] with a count prefix
     int NumBases;                                         // +0x04

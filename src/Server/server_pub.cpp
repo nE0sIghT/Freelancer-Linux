@@ -5778,7 +5778,7 @@ SERVER_API void __cdecl NewsBroadcastDestroy(unsigned long* handle) {
 // pub::GF::AmbientScriptCreate -- retail .text:06d184e0 .. .text:06d18554: local
 // AmbientScriptProperties, init(description), FUN_06d15390(BaseDB, &props,
 // description+0x10 = the session filter), the destructor, the handle.
-SERVER_API unsigned long __cdecl AmbientScriptCreate(const AmbientScriptDescription& description) {
+SERVER_API AmbientScriptHandle __cdecl AmbientScriptCreate(const AmbientScriptDescription& description) {
     AmbientScriptProperties Props;
     Props.init(description);
     return GetBaseDB()->create_ambient_script(Props, description.Filter);
@@ -5786,10 +5786,10 @@ SERVER_API unsigned long __cdecl AmbientScriptCreate(const AmbientScriptDescript
 
 // pub::GF::AmbientScriptDestroy -- retail .text:06d18560 .. .text:06d18580:
 // `CMP [p],-1`, FUN_06d15510(BaseDB, *p), *p = -1.
-SERVER_API void __cdecl AmbientScriptDestroy(unsigned long* handle) {
-    if (*handle != 0xFFFFFFFF) {
+SERVER_API void __cdecl AmbientScriptDestroy(AmbientScriptHandle* handle) {
+    if (*handle != InvalidAmbientScriptHandle) {
         GetBaseDB()->destroy_ambient_script(*handle);
-        *handle = 0xFFFFFFFF;
+        *handle = InvalidAmbientScriptHandle;
     }
 }
 

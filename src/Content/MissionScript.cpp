@@ -680,14 +680,7 @@ FMissionScript::~FMissionScript()
     // 06eb7e36-06eb7e88: every ambient scene with a handle is destroyed, then erased.
     std::list<FMissionAmbientScene>::iterator SceneIt = AmbientScenes.begin();
     for (; SceneIt != AmbientScenes.end(); ++SceneIt)
-    {
-        if (SceneIt->Handle != -1)
-        {
-            unsigned long Handle = static_cast<unsigned long>(SceneIt->Handle);
-            pub::GF::AmbientScriptDestroy(&Handle);
-            SceneIt->Handle = -1;
-        }
-    }
+        pub::GF::AmbientScriptDestroy(&SceneIt->Handle);
     AmbientScenes.clear();
 }
 
@@ -1311,7 +1304,7 @@ void FMissionScript::OnBaseEnter(void const* MessageParms)
         Desc.Flags = 0;
         Desc.Name = SceneIt->Path.Data;
         Desc.Filter = PlayerId;
-        SceneIt->Handle = static_cast<int>(pub::GF::AmbientScriptCreate(Desc));
+        SceneIt->Handle = pub::GF::AmbientScriptCreate(Desc);
     }
     // 06eb9e7c-06eb9eb1.
     if (Field_0x2ec != 0)
@@ -1359,14 +1352,7 @@ void FMissionScript::OnBaseExit(void const* MessageParms)
     // 06eb9fa9-06eb9fe5: every ambient scene's handle is destroyed.
     std::list<FMissionAmbientScene>::iterator SceneIt = AmbientScenes.begin();
     for (; SceneIt != AmbientScenes.end(); ++SceneIt)
-    {
-        if (SceneIt->Handle != -1)
-        {
-            unsigned long Handle = static_cast<unsigned long>(SceneIt->Handle);
-            pub::GF::AmbientScriptDestroy(&Handle);
-            SceneIt->Handle = -1;
-        }
-    }
+        pub::GF::AmbientScriptDestroy(&SceneIt->Handle);
     EMessage EventId = EMessage::BaseExit;
     DispatchMissionTriggerEvent(this, &EventId, MessageParms);
 }
@@ -1799,7 +1785,6 @@ void FMissionScript::LoadMissionState(INI_Reader* Reader)
                     FMissionAmbientScene Scene;
                     Scene.Path.Length = 0;
                     Scene.Path.Data[0] = '\0';
-                    Scene.Handle = -1;
                     Scene.RoomId = 0;
                     Scene.BaseId = 0;
                     Scene.Path = Reader->get_value_string(0);

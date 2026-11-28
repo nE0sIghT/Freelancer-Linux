@@ -1,5 +1,6 @@
 #include "server_iserverimpl.h"
 #include "server_cobject.h"
+#include "server_basedb.h"
 #include "content.h"
 #include "common_server.h"
 #include "DALib.h"
@@ -60,6 +61,35 @@ static void check_external_equipment_connector()
     CHECK(!equipment.IsConnected());
 }
 
+static void check_ambient_script_handle()
+{
+    using namespace pub::GF;
+    constexpr unsigned room_id = 0x58270ba1;
+    BaseDB* const database = GetBaseDB();
+    FRoomEntry room;
+    room.RoomId = room_id;
+
+    const AmbientScriptDescription description{room_id, 1, 0, "fixture.thn", 0};
+    struct
+    {
+        AmbientScriptHandle Handle;
+        std::uint32_t Guard;
+    } record{AmbientScriptCreate(description), 0x12340678};
+    CHECK(record.Handle == InvalidAmbientScriptHandle);
+    AmbientScriptDestroy(&record.Handle);
+    CHECK(record.Handle == InvalidAmbientScriptHandle && record.Guard == 0x12340678);
+
+    database->LocationMap.emplace(room_id, &room);
+    record.Handle = AmbientScriptCreate(description);
+    CHECK(record.Handle != InvalidAmbientScriptHandle);
+    const auto handle = record.Handle;
+    CHECK(database->AmbientScriptMap.count(handle) == 1);
+    AmbientScriptDestroy(&record.Handle);
+    CHECK(record.Handle == InvalidAmbientScriptHandle && record.Guard == 0x12340678);
+    CHECK(database->AmbientScriptMap.count(handle) == 0);
+    database->LocationMap.erase(room_id);
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2) return 1;
@@ -86,6 +116,7 @@ int main(int argc, char** argv)
         "\n[Libraries]\nReadFile.dll\nx86math.dll\nEngBase.dll\nsystem.dll\n";
     CHECK(manager->SetINIConfig(config.c_str(),2) >= 0);
     check_external_equipment_connector();
+    check_ambient_script_handle();
     const Transform base{Matrix(1, 0, 0, 0, 1, 0, 0, 0, 1), Vector{10, -20, 30}};
     constexpr float radius = 100.0f;
     std::srand(17);

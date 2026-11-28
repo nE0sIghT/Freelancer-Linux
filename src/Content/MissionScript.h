@@ -105,10 +105,11 @@ struct FStoryMissionListNode_0x2f4
 struct FMissionAmbientScene
 {
     TString<0x80> Path;                 // +0x00
-    int Handle;                         // +0x84
+    pub::GF::AmbientScriptHandle Handle = pub::GF::InvalidAmbientScriptHandle; // +0x84
     unsigned int RoomId;                // +0x88
     unsigned int BaseId;                // +0x8c
 };
+static_assert(sizeof(FMissionAmbientScene) == 0x90);
 
 // The TU21 script mission (see the file comment). Offsets are retail object offsets.
 struct FMissionScript : FMissionObject

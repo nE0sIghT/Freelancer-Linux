@@ -1340,23 +1340,22 @@ unsigned int BaseDB::create_ambient_script(AmbientScriptProperties const& Props,
 
 // FUN_06d15510: "Could not find ambient script %u" (0x84a / 0x863),
 // FUN_06d16800 (AmbientScripts.remove), pool DAT_06d8df18 bit = the handle.
-void BaseDB::destroy_ambient_script(unsigned long Handle)
+void BaseDB::destroy_ambient_script(unsigned int Handle)
 {
-    unsigned int const Key = (unsigned int)Handle;
-    std::map<unsigned int, FRoomEntry*>::iterator It = AmbientScriptMap.find(Key);
+    std::map<unsigned int, FRoomEntry*>::iterator It = AmbientScriptMap.find(Handle);
     if (It == AmbientScriptMap.end())
     {
-        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find ambient script %u\n", GBaseDBFile, 0x84a, Key);
+        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find ambient script %u\n", GBaseDBFile, 0x84a, Handle);
     }
     else if (It->second != nullptr)
     {
-        It->second->AmbientScripts.remove(Key);
-        GAmbientScriptHandles.set(Key, false);
+        It->second->AmbientScripts.remove(Handle);
+        GAmbientScriptHandles.set(Handle, false);
     }
-    It = AmbientScriptMap.find(Key);
+    It = AmbientScriptMap.find(Handle);
     if (It == AmbientScriptMap.end())
     {
-        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find ambient script %u\n", GBaseDBFile, 0x863, Key);
+        FDUMP(0x100001, "%s(%d) : *** ERROR: Could not find ambient script %u\n", GBaseDBFile, 0x863, Handle);
         return;
     }
     AmbientScriptMap.erase(It);
