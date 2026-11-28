@@ -238,6 +238,20 @@ int main(int argc, char** argv) {
             IMaterial* eye = nullptr;
             require(library->FindOrCreate("eye_amd64_test", "EyeMaterial", nullptr, &eye) ==
                         GR_OK && eye, "create EyeMaterial through the material library");
+            FShadingPropertyRecord descriptor{};
+            require(eye->GetParameterDescriptor(6, &descriptor) == GR_OK &&
+                        std::strcmp(descriptor.Name, "Dt_name") == 0 &&
+                        descriptor.Current.Type == 7, "shared EyeMaterial texture descriptor");
+            descriptor.Current.ReleaseOwnedPayload();
+            descriptor.Default.ReleaseOwnedPayload();
+            descriptor.Saved.ReleaseOwnedPayload();
+            FShadingPropertyValue texture{};
+            texture.Assign(7, "eye_test_texture");
+            require(eye->SetParameterValue(6, &texture) == GR_OK &&
+                        eye->GetParameterValue(6, &texture) == GR_OK &&
+                        std::strcmp(reinterpret_cast<const char*>(texture.Payload0),
+                                    "eye_test_texture") == 0, "round trip EyeMaterial texture");
+            texture.ReleaseOwnedPayload();
             eye->Release();
             library->Release();
             check_part_load_recovery(static_cast<IDeformable*>(held[1]));

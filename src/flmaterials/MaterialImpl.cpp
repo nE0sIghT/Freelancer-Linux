@@ -2703,7 +2703,7 @@ GENRESULT DACOM_API FMaterialImpl::GetParameterCount(unsigned long* OutCount)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialImpl::GetParameterDescriptor(unsigned long Index, void* OutDesc)
+GENRESULT DACOM_API FMaterialImpl::GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc)
 {
     // Copy the indexed declared-property descriptor including its owned typed values.
     void* Base;
@@ -2712,7 +2712,7 @@ GENRESULT DACOM_API FMaterialImpl::GetParameterDescriptor(unsigned long Index, v
         return (GENRESULT)-1;
 
     const FShadingPropertyRecord* Entry = (const FShadingPropertyRecord*)Base + Index;
-    FShadingPropertyRecord* Out = (FShadingPropertyRecord*)OutDesc;
+    FShadingPropertyRecord* Out = OutDesc;
     // Preserve the four ordered stores even when the output aliases the source.
     Out->Flags = Entry->Flags;
     Out->Name = Entry->Name;
@@ -2725,7 +2725,7 @@ GENRESULT DACOM_API FMaterialImpl::GetParameterDescriptor(unsigned long Index, v
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialImpl::GetParameterValue(unsigned long Index, void* InOutDesc)
+GENRESULT DACOM_API FMaterialImpl::GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc)
 {
     // Read the live property into the caller's typed value with ownership preserved.
     void* Base;
@@ -2736,7 +2736,7 @@ GENRESULT DACOM_API FMaterialImpl::GetParameterValue(unsigned long Index, void* 
     const FShadingPropertyRecord* Entry = (const FShadingPropertyRecord*)Base + Index;
     const unsigned long RealType = Entry->Current.Type;
 
-    FShadingPropertyValue* Result = (FShadingPropertyValue*)InOutDesc;
+    FShadingPropertyValue* Result = InOutDesc;
     if (Result->Type != RealType)
         FlmReleaseTypedValue(*Result);
     Result->Type = RealType;
@@ -2765,7 +2765,7 @@ GENRESULT DACOM_API FMaterialImpl::GetParameterValue(unsigned long Index, void* 
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterialImpl::SetParameterValue(unsigned long Index, void* Value)
+GENRESULT DACOM_API FMaterialImpl::SetParameterValue(unsigned long Index, FShadingPropertyValue* Value)
 {
     // Validate before storing the indexed property.
     void* Base;

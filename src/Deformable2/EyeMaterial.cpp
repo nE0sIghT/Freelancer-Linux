@@ -308,162 +308,43 @@ static int MaterialAddressModeWhich(unsigned long Flags)
 // FMaterialParamValue
 // =============================================================================================
 
-FMaterialParamValue::FMaterialParamValue()
-    : Type(0)
+FMaterialParamValue::FMaterialParamValue(unsigned long InType)
+    : FShadingPropertyValue{InType, 0, 0, 0, 0}
 {
-    Value[0] = 0;
-}
-
-FMaterialParamValue::FMaterialParamValue(int InType)
-    : Type(0)
-{
-    Value[0] = 0;
-    if (InType != 0)
-        Clear();
-    Type = InType;
 }
 
 FMaterialParamValue::~FMaterialParamValue()
 {
-    Clear();
+    ReleaseOwnedPayload();
 }
 
-void FMaterialParamValue::Clear()
+void FMaterialParamValue::Set(unsigned long InType, unsigned long Arg)
 {
-    // FUN_065fe5c0, 065fe5c0..e613.
-    if (Type == 5 || Type == 7)
+    if (InType >= 2 && InType <= 4)
     {
-        if (Value[0] != 0)
-        {
-            HeapFree(GetProcessHeap(), 0, DwordToPointer(Value[0]));
-            Value[0] = 0;
-        }
-        Value[0] = 0;
-        return;
+        SetType(InType);
+        ReadPackedWords(DwordToPointer(Arg));
     }
-    if (Type == 6)
+    else
+        Assign(InType, DwordToPointer(Arg));
+}
+
+static void CopyEyeProperty(FShadingPropertyValue& Out, const FShadingPropertyValue& Source)
+{
+    switch (Source.Type)
     {
-        IDAComponent* const Com = (IDAComponent*)(DwordToPointer(Value[0]));
-        Value[0] = 0;
-        if (Com != nullptr)
-        {
-            Com->Release();
-            Value[0] = 0;
-        }
-        return;
-    }
-    Value[0] = 0;
-}
-
-void FMaterialParamValue::DupString(const char* Src)
-{
-    // FUN_065fe620, 065fe620..e67d.
-    if (Value[0] != 0)
-    {
-        HeapFree(GetProcessHeap(), 0, DwordToPointer(Value[0]));
-        Value[0] = 0;
-    }
-    if (Src == nullptr)
-        return;
-    const size_t Length = std::strlen(Src) + 1;
-    char* const Copy = (char*)(HeapAlloc(GetProcessHeap(), 0, Length));
-    Value[0] = PointerToDword(Copy);
-    std::memcpy(Copy, Src, Length);
-}
-
-void FMaterialParamValue::SwapCom(IDAComponent* NewCom)
-{
-    // FUN_065fe930, 065fe930..e950.
-    IDAComponent* const Old = (IDAComponent*)(DwordToPointer(Value[0]));
-    Value[0] = PointerToDword(NewCom);
-    if (NewCom != nullptr)
-        NewCom->AddRef();
-    if (Old != nullptr)
-        Old->Release();
-}
-
-FMaterialParamValue& FMaterialParamValue::operator=(const FMaterialParamValue& Src)
-{
-    // FUN_065fef00, 065fef00..f026 (jump table 065ff02c): the old value is cleared by the OLD
-    // type when the types differ, then copied by the new one.
-    if (Src.Type != Type)
-        Clear();
-    Type = Src.Type;
-    switch (Src.Type)
-    {
-    case 1:
-    case 2:
-    case 8:
-    case 9:
-    case 10:
-        Value[0] = Src.Value[0];
-        break;
-    case 4:
-        Value[3] = Src.Value[3];
-        // fall through (065fef72 -> ef78)
-    case 3:
-        Value[2] = Src.Value[2];
-        Value[1] = Src.Value[1];
-        Value[0] = Src.Value[0];
-        break;
-    case 5:
-    case 7:
-        DupString((const char*)(DwordToPointer(Src.Value[0])));
-        break;
-    case 6:
-        SwapCom((IDAComponent*)(DwordToPointer(Src.Value[0])));
-        break;
-    default:
-        break;
-    }
-    return *this;
-}
-
-void FMaterialParamValue::ReadFloatWords(const void* Source)
-{
-    const int Count = Type == 2 ? 1 : Type;
-    std::uint32_t Words[4];
-    std::memcpy(Words, Source, Count * sizeof(Words[0]));
-    for (int Index = 0; Index < Count; ++Index)
-        Value[Index] = Words[Index];
-}
-
-void FMaterialParamValue::WriteFloatWords(void* Destination) const
-{
-    const int Count = Type == 2 ? 1 : Type;
-    std::uint32_t Words[4];
-    for (int Index = 0; Index < Count; ++Index)
-        Words[Index] = static_cast<std::uint32_t>(Value[Index]);
-    std::memcpy(Destination, Words, Count * sizeof(Words[0]));
-}
-
-void FMaterialParamValue::Set(int InType, unsigned long Arg)
-{
-    // FUN_065ffab0, 065ffab0..fbed (jump table 065ffbf0).
-    if (InType != Type)
-        Clear();
-    Type = InType;
-    switch (InType)
-    {
-    case 1:
-    case 8:
-    case 9:
-    case 10:
-        Value[0] = Arg;
-        break;
     case 2:
     case 3:
     case 4:
-        ReadFloatWords(DwordToPointer(Arg));
+    {
+        std::uint32_t Words[4];
+        Source.WritePackedWords(Words);
+        Out.SetType(Source.Type);
+        Out.ReadPackedWords(Words);
         break;
-    case 5:
-    case 7:
-        DupString((const char*)(DwordToPointer(Arg)));
-        break;
-    case 6:
-        SwapCom((IDAComponent*)(DwordToPointer(Arg)));
-        break;
+    }
     default:
+        Out.Assign(Source.Type, DwordToPointer(Source.Payload0));
         break;
     }
 }
@@ -616,7 +497,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::Initialize(IDAComponent* Outer)
     Index = 0;
     while (Index < Count)
     {
-        StoreParameterValue(Index, &Table[Index], &Table[Index].Value);
+        StoreParameterValue(Index, &Table[Index], static_cast<FShadingPropertyValue*>(&Table[Index].Value));
         Index += 1;
     }
     return GR_OK;
@@ -639,7 +520,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::LoadFromFileSystem(void* FileSystem)
             {
             case 1:
                 // 065fe3a2..e41b: FUN_066003a0's body inline, FUN_065f3e80 building the desc.
-                Result = MaterialFsReadDword(Fs, Entry->Key, &Cell.Value[0]);
+                Result = MaterialFsReadDword(Fs, Entry->Key, &Cell.Payload0);
                 break;
             case 2:
             case 3:
@@ -649,7 +530,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::LoadFromFileSystem(void* FileSystem)
                 Result = Cell.Type == 2 ? MaterialFsReadFloat(Fs, Entry->Key, Words)
                     : MaterialFsReadFloats(Fs, Entry->Key, Cell.Type, Words, nullptr);
                 if (Result >= 0)
-                    Cell.ReadFloatWords(Words);
+                    Cell.ReadPackedWords(Words);
                 break;
             }
             case 5:
@@ -659,7 +540,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::LoadFromFileSystem(void* FileSystem)
                 Result = MaterialFsReadBlock(Fs, Entry->Key, 0, &Text);
                 if (Result >= 0)
                 {
-                    Cell.DupString(Text);
+                    Cell.Assign(Cell.Type, Text);
                     delete[] Text;
                 }
                 break;
@@ -669,7 +550,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::LoadFromFileSystem(void* FileSystem)
                 unsigned long Raw;
                 Result = MaterialFsReadDword(Fs, Entry->Key, &Raw);
                 if (Result >= 0)
-                    Cell.Value[0] = (Raw >> 4) & 0xF;
+                    Cell.Payload0 = (Raw >> 4) & 0xF;
                 break;
             }
             case 9:
@@ -677,7 +558,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::LoadFromFileSystem(void* FileSystem)
                 unsigned long Raw;
                 Result = MaterialFsReadDword(Fs, Entry->Key, &Raw);
                 if (Result >= 0)
-                    Cell.Value[0] = MaterialAddressModeBits(Raw,
+                    Cell.Payload0 = MaterialAddressModeBits(Raw,
                                                             MaterialAddressModeWhich(Entry->Flags));
                 break;
             }
@@ -685,7 +566,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::LoadFromFileSystem(void* FileSystem)
                 break;
             }
             if (Result >= 0)
-                StoreParameterValue(Index, Entry, &Cell);
+                StoreParameterValue(Index, Entry, static_cast<FShadingPropertyValue*>(&Cell));
         }
         Index += 1;
     }
@@ -716,7 +597,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::SaveProperties(void* FileSystem)
                 {
                 case 1:
                 {
-                    const auto Word = static_cast<std::uint32_t>(Cell.Value[0]);
+                    const auto Word = static_cast<std::uint32_t>(Cell.Payload0);
                     WriteResult = MaterialFsWriteDword(Fs, Entry->Key, &Word);
                     break;
                 }
@@ -725,15 +606,15 @@ GENRESULT DACOM_API FEyeMaterialImpl::SaveProperties(void* FileSystem)
                 case 4:
                 {
                     std::uint32_t Words[4];
-                    Cell.WriteFloatWords(Words);
+                    Cell.WritePackedWords(Words);
                     WriteResult = MaterialFsWriteFloats(Fs, Entry->Key,
-                                                        Cell.Type == 2 ? 1 : Cell.Type, Words);
+                                                        Cell.PackedWordCount(), Words);
                     break;
                 }
                 case 5:
                 case 7:
                 {
-                    const char* const Text = (const char*)(DwordToPointer(Cell.Value[0]));
+                    const char* const Text = (const char*)(DwordToPointer(Cell.Payload0));
                     WriteResult = MaterialFsWriteBlock(
                         Fs, Entry->Key, (unsigned long)(std::strlen(Text) + 1), Text);
                     break;
@@ -744,7 +625,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::SaveProperties(void* FileSystem)
                     // bits 4..7 replaced.
                     unsigned long Raw = 0;
                     MaterialFsReadDword(Fs, Entry->Key, &Raw);
-                    Raw ^= ((Cell.Value[0] << 4) ^ Raw) & 0xF0u;
+                    Raw ^= ((Cell.Payload0 << 4) ^ Raw) & 0xF0u;
                     WriteResult = MaterialFsWriteDword(Fs, Entry->Key, &Raw);
                     break;
                 }
@@ -755,7 +636,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::SaveProperties(void* FileSystem)
                     unsigned long Raw = 0;
                     MaterialFsReadDword(Fs, Entry->Key, &Raw);
                     const int Which = MaterialAddressModeWhich(Entry->Flags);
-                    const unsigned long Mode = Cell.Value[0];
+                    const unsigned long Mode = Cell.Payload0;
                     if (Which == 0)
                         Raw ^= (Raw ^ Mode) & 3u;
                     if (Which == 0 || Which == 1)
@@ -964,35 +845,31 @@ GENRESULT DACOM_API FEyeMaterialImpl::GetParameterCount(unsigned long* OutCount)
     return GR_OK;
 }
 
-GENRESULT DACOM_API FEyeMaterialImpl::GetParameterDescriptor(unsigned long Index, void* OutDesc)
+GENRESULT DACOM_API FEyeMaterialImpl::GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc)
 {
     FMaterialParamDesc* Table = nullptr;
     if (GetParameterTable((void**)(&Table)) <= Index)
         return GR_GENERIC;
-    const FMaterialParamDesc* const Entry = &Table[Index];
-    FMaterialParamDesc* const Out = (FMaterialParamDesc*)(OutDesc);
-    Out->Flags = Entry->Flags;
-    Out->Key = Entry->Key;
-    Out->Name = Entry->Name;
-    Out->Description = Entry->Description;
-    Out->Value = Entry->Value;
-    Out->Min = Entry->Min;
-    Out->Max = Entry->Max;
+    const FMaterialParamDesc& Entry = Table[Index];
+    OutDesc->Flags = Entry.Flags;
+    OutDesc->Name = Entry.Key;
+    OutDesc->Description = Entry.Name;
+    OutDesc->Callback = const_cast<char*>(Entry.Description);
+    CopyEyeProperty(OutDesc->Current, Entry.Value);
+    CopyEyeProperty(OutDesc->Default, Entry.Min);
+    CopyEyeProperty(OutDesc->Saved, Entry.Max);
     return GR_OK;
 }
 
-GENRESULT DACOM_API FEyeMaterialImpl::GetParameterValue(unsigned long Index, void* InOutDesc)
+GENRESULT DACOM_API FEyeMaterialImpl::GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc)
 {
     // FUN_065ff060 (RET 0xC), jump table 065ff1c8. InOutDesc is one value cell: retyped to the
     // parameter's type (old value cleared by its old type), then filled from slot 28's address.
     FMaterialParamDesc* Table = nullptr;
     if (GetParameterTable((void**)(&Table)) <= Index)
         return GR_GENERIC;
-    FMaterialParamValue* const Out = (FMaterialParamValue*)(InOutDesc);
-    const int Type = Table[Index].Value.Type;
-    if (Out->Type != Type)
-        Out->Clear();
-    Out->Type = Type;
+    auto* const Out = InOutDesc;
+    Out->SetType(Table[Index].Value.Type);
     const unsigned long* const Address = (const unsigned long*)(GetParameterAddress(Index));
     if (Address == nullptr)
         return GR_GENERIC;
@@ -1002,19 +879,19 @@ GENRESULT DACOM_API FEyeMaterialImpl::GetParameterValue(unsigned long Index, voi
     case 8:
     case 9:
     case 10:
-        Out->Value[0] = Address[0];
+        Out->Payload0 = Address[0];
         break;
     case 2:
     case 3:
     case 4:
-        Out->ReadFloatWords(Address);
+        Out->ReadPackedWords(Address);
         break;
     case 5:
     case 7:
-        Out->DupString((const char*)(DwordToPointer(Address[0])));
+        Out->Assign(Out->Type, *reinterpret_cast<const char* const*>(Address));
         break;
     case 6:
-        Out->SwapCom((IDAComponent*)(DwordToPointer(Address[0])));
+        Out->Assign(Out->Type, *reinterpret_cast<IDAComponent* const*>(Address));
         break;
     default:
         break;
@@ -1022,7 +899,7 @@ GENRESULT DACOM_API FEyeMaterialImpl::GetParameterValue(unsigned long Index, voi
     return GR_OK;
 }
 
-GENRESULT DACOM_API FEyeMaterialImpl::SetParameterValue(unsigned long Index, void* Value)
+GENRESULT DACOM_API FEyeMaterialImpl::SetParameterValue(unsigned long Index, FShadingPropertyValue* Value)
 {
     // LAB_065ff1f0 (RET 0xC): Index >= count or slot 25 false -> -1; else slot 26, 0.
     FMaterialParamDesc* Table = nullptr;
@@ -1133,23 +1010,21 @@ bool __thiscall FEyeMaterialImpl::ValueWithinDeclaredRange(unsigned long /*Index
                                                         void* Value)
 {
     const FMaterialParamDesc* const Desc = (const FMaterialParamDesc*)(Entry);
-    const FMaterialParamValue* const Cell = (const FMaterialParamValue*)(Value);
+    const auto* const Cell = static_cast<const FShadingPropertyValue*>(Value);
     if (Cell->Type != Desc->Value.Type)
         return false;
-    int Components = 0;
-    if (Desc->Value.Type == 2)
-        Components = 1;
-    else if (Desc->Value.Type == 3)
-        Components = 3;
-    else if (Desc->Value.Type == 4)
-        Components = 4;
-    else
+    if (Cell->Type < 2 || Cell->Type > 4)
         return true;
-    for (int Component = 0; Component < Components; ++Component)
+
+    std::uint32_t TestWords[4], MinWords[4], MaxWords[4];
+    Cell->WritePackedWords(TestWords);
+    Desc->Min.WritePackedWords(MinWords);
+    Desc->Max.WritePackedWords(MaxWords);
+    for (unsigned int Component = 0; Component < Cell->PackedWordCount(); ++Component)
     {
-        const auto Test = FloatFromMaterialWord(Cell->Value[Component]);
-        const auto Min = FloatFromMaterialWord(Desc->Min.Value[Component]);
-        const auto Max = FloatFromMaterialWord(Desc->Max.Value[Component]);
+        const auto Test = FloatFromMaterialWord(TestWords[Component]);
+        const auto Min = FloatFromMaterialWord(MinWords[Component]);
+        const auto Max = FloatFromMaterialWord(MaxWords[Component]);
         if (static_cast<double>(Max) + G_ParamRangeSlack <= Test)
             return false;
         if (static_cast<double>(Min) - G_ParamRangeSlack >= Test)
@@ -1161,7 +1036,7 @@ bool __thiscall FEyeMaterialImpl::ValueWithinDeclaredRange(unsigned long /*Index
 GENRESULT __thiscall FEyeMaterialImpl::StoreParameterValue(unsigned long Index, void* Entry,
                                                         void* Value)
 {
-    const FMaterialParamValue* const Cell = (const FMaterialParamValue*)(Value);
+    const auto* const Cell = static_cast<const FShadingPropertyValue*>(Value);
     unsigned long* const Address = (unsigned long*)(GetParameterAddress(Index));
     if (Address != nullptr)
     {
@@ -1171,12 +1046,12 @@ GENRESULT __thiscall FEyeMaterialImpl::StoreParameterValue(unsigned long Index, 
         case 8:
         case 9:
         case 10:
-            Address[0] = Cell->Value[0];
+            Address[0] = Cell->Payload0;
             break;
         case 2:
         case 3:
         case 4:
-            Cell->WriteFloatWords(Address);
+            Cell->WritePackedWords(Address);
             break;
         case 5:
         case 7:
@@ -1187,7 +1062,7 @@ GENRESULT __thiscall FEyeMaterialImpl::StoreParameterValue(unsigned long Index, 
                 delete[] *Text;
                 *Text = nullptr;
             }
-            const char* const Source = (const char*)(DwordToPointer(Cell->Value[0]));
+            const char* const Source = (const char*)(DwordToPointer(Cell->Payload0));
             if (Source != nullptr)
             {
                 const size_t Length = std::strlen(Source) + 1;
@@ -1200,7 +1075,7 @@ GENRESULT __thiscall FEyeMaterialImpl::StoreParameterValue(unsigned long Index, 
         {
             IDAComponent** const Slot = (IDAComponent**)(Address);
             IDAComponent* const Old = *Slot;
-            IDAComponent* const NewCom = (IDAComponent*)(DwordToPointer(Cell->Value[0]));
+            IDAComponent* const NewCom = (IDAComponent*)(DwordToPointer(Cell->Payload0));
             *Slot = NewCom;
             if (NewCom != nullptr)
                 NewCom->AddRef();

@@ -2615,10 +2615,10 @@ static void CopyPropertyValue(FShadingPropertyValue* Destination, const FShading
     }
 }
 
-GENRESULT DACOM_API FMaterial::GetParameterDescriptor(unsigned long Index, void* OutDesc)
+GENRESULT DACOM_API FMaterial::GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc)
 {
     // LAB_06eb1b70: index is checked before the mandatory schema/output is used.
-    FShadingPropertyRecord* Destination = (FShadingPropertyRecord*)OutDesc;
+    FShadingPropertyRecord* Destination = OutDesc;
     void* Base;
     const unsigned long Count = GetParameterTable(&Base);
     if (Index >= Count)
@@ -2635,9 +2635,9 @@ GENRESULT DACOM_API FMaterial::GetParameterDescriptor(unsigned long Index, void*
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterial::GetParameterValue(unsigned long Index, void* InOutDesc)
+GENRESULT DACOM_API FMaterial::GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc)
 {
-    FShadingPropertyValue* Result = (FShadingPropertyValue*)InOutDesc;
+    FShadingPropertyValue* Result = InOutDesc;
     void* Base;
     const unsigned long Count = GetParameterTable(&Base);
     if (Index >= Count)
@@ -2704,7 +2704,7 @@ GENRESULT DACOM_API FMaterial::GetParameterValue(unsigned long Index, void* InOu
     return GR_OK;
 }
 
-GENRESULT DACOM_API FMaterial::SetParameterValue(unsigned long Index, void* Value)
+GENRESULT DACOM_API FMaterial::SetParameterValue(unsigned long Index, FShadingPropertyValue* Value)
 {
     void* Base;
     const unsigned long Count = GetParameterTable(&Base);
@@ -3629,21 +3629,21 @@ GENRESULT DACOM_API FBatchedMaterial::GetParameterCount(unsigned long* OutCount)
     return Inner->GetParameterCount(OutCount);
 }
 
-GENRESULT DACOM_API FBatchedMaterial::GetParameterDescriptor(unsigned long Index, void* OutDesc)
+GENRESULT DACOM_API FBatchedMaterial::GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc)
 {
     if (Inner == nullptr)
         return GR_GENERIC;
     return Inner->GetParameterDescriptor(Index, OutDesc);
 }
 
-GENRESULT DACOM_API FBatchedMaterial::GetParameterValue(unsigned long Index, void* InOutDesc)
+GENRESULT DACOM_API FBatchedMaterial::GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc)
 {
     if (Inner == nullptr)
         return GR_GENERIC;
     return Inner->GetParameterValue(Index, InOutDesc);
 }
 
-GENRESULT DACOM_API FBatchedMaterial::SetParameterValue(unsigned long Index, void* Value)
+GENRESULT DACOM_API FBatchedMaterial::SetParameterValue(unsigned long Index, FShadingPropertyValue* Value)
 {
     if (Inner == nullptr)
         return GR_GENERIC;

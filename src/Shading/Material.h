@@ -58,9 +58,9 @@ public:
     GENRESULT DACOM_API GetPassCount(int* Out) override;
     GENRESULT DACOM_API GetRenderFlags(unsigned long* Out) override;
     GENRESULT DACOM_API GetParameterCount(unsigned long* OutCount) override;
-    GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, void* OutDesc) override;
-    GENRESULT DACOM_API GetParameterValue(unsigned long Index, void* InOutDesc) override;
-    GENRESULT DACOM_API SetParameterValue(unsigned long Index, void* Value) override;
+    GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc) override;
+    GENRESULT DACOM_API GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc) override;
+    GENRESULT DACOM_API SetParameterValue(unsigned long Index, FShadingPropertyValue* Value) override;
     const char* __thiscall ClassName() override;
     void* __thiscall ScalarDeletingDestructor(unsigned char bDelete) override;
     GENRESULT __thiscall InitializeFromDescriptor(void* Arg) override;
@@ -212,9 +212,9 @@ public:
     GENRESULT DACOM_API GetPassCount(int* Out) override;
     GENRESULT DACOM_API GetRenderFlags(unsigned long* Out) override;
     GENRESULT DACOM_API GetParameterCount(unsigned long* OutCount) override;
-    GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, void* OutDesc) override;
-    GENRESULT DACOM_API GetParameterValue(unsigned long Index, void* InOutDesc) override;
-    GENRESULT DACOM_API SetParameterValue(unsigned long Index, void* Value) override;
+    GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc) override;
+    GENRESULT DACOM_API GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc) override;
+    GENRESULT DACOM_API SetParameterValue(unsigned long Index, FShadingPropertyValue* Value) override;
     const char* __thiscall ClassName() override;
     void* __thiscall ScalarDeletingDestructor(unsigned char bDelete) override;
     GENRESULT __thiscall InitializeFromDescriptor(void* Arg) override;

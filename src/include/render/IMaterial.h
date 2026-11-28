@@ -12,6 +12,8 @@
 #include <cstddef>
 
 struct FRpVertexSrcDesc;
+struct FShadingPropertyRecord;
+struct FShadingPropertyValue;
 
 // Shared material contract. Keep the declared calling conventions and slot order.
 struct IMaterial : IDAComponent
@@ -34,10 +36,10 @@ struct IMaterial : IDAComponent
     virtual GENRESULT DACOM_API GetPassCount(int* Out) = 0;
     virtual GENRESULT DACOM_API GetRenderFlags(unsigned long* Out) = 0;
     virtual GENRESULT DACOM_API GetParameterCount(unsigned long* OutCount) = 0;
-    // OutDesc receives one kMaterialParamDescSize-byte property descriptor.
-    virtual GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, void* OutDesc) = 0;
-    virtual GENRESULT DACOM_API GetParameterValue(unsigned long Index, void* InOutDesc) = 0;
-    virtual GENRESULT DACOM_API SetParameterValue(unsigned long Index, void* Value) = 0;
+    // OutDesc receives a native property descriptor.
+    virtual GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc) = 0;
+    virtual GENRESULT DACOM_API GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc) = 0;
+    virtual GENRESULT DACOM_API SetParameterValue(unsigned long Index, FShadingPropertyValue* Value) = 0;
     virtual const char* __thiscall ClassName() = 0;
     virtual void* __thiscall ScalarDeletingDestructor(unsigned char bDelete) = 0;
     virtual GENRESULT __thiscall InitializeFromDescriptor(void* Arg) = 0;
@@ -55,7 +57,6 @@ struct IMaterial : IDAComponent
     virtual unsigned long DACOM_API InnerAddRef() = 0;
     virtual unsigned long DACOM_API InnerRelease() = 0;
 };
-static const unsigned long kMaterialParamDescSize = 0x4C;
 // Descriptor shared by material factories and their controlling outer component.
 struct FMaterialAggregateDesc
 {

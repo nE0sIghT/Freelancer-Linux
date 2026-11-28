@@ -10,44 +10,20 @@
 
 #include "Deformable2.h"
 
-// Values retain their tagged DWORD representation.
-// String cells use the process heap; component cells hold references.
-struct FMaterialParamValue
+// Keep the interface's property representation and release owned payloads on scope exit.
+struct FMaterialParamValue : FShadingPropertyValue
 {
-    int Type;                // +0x00
-    unsigned long Value[4];  // +0x04
-
-    // FUN_065ffc20 per cell / the inline pattern at 065fe373: Type = 0, Value[0] = 0 (the other
-    // three dwords are left as they were).
-    FMaterialParamValue();
-    // 065fe373..e391 / 065fe6cb..e6ee: default construction, then Clear() when the wanted type
-    // is not 0, then Type = InType. Value[0] is 0 either way.
-    explicit FMaterialParamValue(int InType);
-    // FUN_065fe5c0 at every scope exit (065fe52e, 065fe8c2, ...), and per cell in FUN_066002c0.
+    explicit FMaterialParamValue(unsigned long InType = 0);
     ~FMaterialParamValue();
-
-    // FUN_065fef00 (thiscall RET 4); inlined twice in LAB_065fed30.
-    FMaterialParamValue& operator=(const FMaterialParamValue& Src);
     FMaterialParamValue(const FMaterialParamValue&) = delete;
+    FMaterialParamValue& operator=(const FMaterialParamValue&) = delete;
 
-    // FUN_065fe5c0: 5/7 HeapFree Value[0]; 6 Release; Value[0] = 0 in every case.
-    void Clear();
-    // FUN_065fe620 (thiscall RET 4): HeapFree Value[0], then a HeapAlloc copy of Src (null Src
-    // leaves 0).
-    void DupString(const char* Src);
-    // FUN_065fe930 (thiscall RET 4): Value[0] = NewCom, AddRef it, Release the old one.
-    void SwapCom(IDAComponent* NewCom);
-    // FUN_065ffab0 (thiscall RET 8: Type, Arg). Arg is the value itself for 1/8/9/10, a pointer
-    // to the value for 2/3/4, the string for 5/7 and the object for 6.
-    void Set(int InType, unsigned long Arg);
-    void ReadFloatWords(const void* Source);
-    void WriteFloatWords(void* Destination) const;
+    void Set(unsigned long InType, unsigned long Arg);
 };
 
-static_assert(sizeof(FMaterialParamValue) == (sizeof(void*) == 4 ? 0x14 : 0x28), "material parameter cell is 0x14 bytes");
+static_assert(sizeof(FMaterialParamValue) == sizeof(FShadingPropertyValue));
 
-// One entry of a material's parameter table (0x4C bytes, the stride of IMaterial slots
-// 17/18/19 and kMaterialParamDescSize).
+// EyeMaterial's private schema supplies defaults and range limits.
 struct FMaterialParamDesc
 {
     unsigned long Flags;      // +0x00 bit0 = skipped by Load/SaveProperties; 0x20000 / 0x40000
@@ -145,9 +121,9 @@ public:
     GENRESULT DACOM_API CopyClassName(char* Out, unsigned long Size) override; // FUN_065fecc0
     GENRESULT DACOM_API GetPassCount(int* Out) override;                            // LAB_065fed00
     GENRESULT DACOM_API GetParameterCount(unsigned long* OutCount) override;  // LAB_065fed10
-    GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, void* OutDesc) override; // LAB_065fed30
-    GENRESULT DACOM_API GetParameterValue(unsigned long Index, void* InOutDesc) override;    // FUN_065ff060
-    GENRESULT DACOM_API SetParameterValue(unsigned long Index, void* Value) override;        // LAB_065ff1f0
+    GENRESULT DACOM_API GetParameterDescriptor(unsigned long Index, FShadingPropertyRecord* OutDesc) override; // LAB_065fed30
+    GENRESULT DACOM_API GetParameterValue(unsigned long Index, FShadingPropertyValue* InOutDesc) override;    // FUN_065ff060
+    GENRESULT DACOM_API SetParameterValue(unsigned long Index, FShadingPropertyValue* Value) override;        // LAB_065ff1f0
     void* __thiscall ScalarDeletingDestructor(unsigned char bDelete) override; // FUN_06600a30
     GENRESULT __thiscall InitializeFromDescriptor(void* Arg) override;                           // FUN_06600ba0
     GENRESULT __thiscall ApplyInitialRenderStates(void* Arg) override;                           // FUN_06600ba0
