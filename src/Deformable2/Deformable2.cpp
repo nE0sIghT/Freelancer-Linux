@@ -6087,29 +6087,29 @@ GENRESULT DACOM_API FDeformable::GetBoundSphere(void* Instance, float* OutRadius
         return GR_GENERIC;
 
     float BestRadius = 0.0f;
-    float FirstCenter[3];
-    FirstCenter[0] = 0.0f;
-    FirstCenter[1] = 0.0f;
-    FirstCenter[2] = 0.0f;
-    PartBoundSphere(&DeformInstance->PartArray[0], &BestRadius, FirstCenter);
-
-    int Index = 0;
-    while (Index < DeformInstance->PartCount)
+    float FirstCenter[3] = {};
+    bool HasCenter = false;
+    for (int Index = 0; Index < DeformInstance->PartCount; ++Index)
     {
         float Radius = 0.0f;
-        float Center[3];
-        Center[0] = 0.0f;
-        Center[1] = 0.0f;
-        Center[2] = 0.0f;
-        PartBoundSphere(&DeformInstance->PartArray[Index], &Radius, Center);
+        float Center[3] = {};
+        if (!PartBoundSphere(&DeformInstance->PartArray[Index], &Radius, Center))
+            continue;
+        if (!HasCenter)
+        {
+            FirstCenter[0] = Center[0];
+            FirstCenter[1] = Center[1];
+            FirstCenter[2] = Center[2];
+            BestRadius = Radius;
+            HasCenter = true;
+            continue;
+        }
         const double Dx = (double)Center[0] - (double)FirstCenter[0];
         const double Dy = (double)Center[1] - (double)FirstCenter[1];
         const double Dz = (double)Center[2] - (double)FirstCenter[2];
         const double Reach = std::sqrt(Dz * Dz + Dy * Dy + Dx * Dx) + (double)Radius;
-        Radius = (float)Reach;
         if (Reach > (double)BestRadius)
-            BestRadius = Radius;
-        Index += 1;
+            BestRadius = (float)Reach;
     }
     if (!(BestRadius > 0.0f))
         return GR_GENERIC;

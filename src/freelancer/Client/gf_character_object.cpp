@@ -821,15 +821,15 @@ void FCharacterObject::DrawOpaque(ICamera* Camera)
     // (IDeformable slot 38) must touch the room camera's view (FUN_0041c8d0).
     ICamera* const RoomCamera = GetRoomRuntimeCamera(Owner);
     Hotspot->UpdateScreenRect(RoomCamera);
-    float Radius = 0.0f;
-    float Center[3];
-    DALib::Deform->GetBoundSphere(Lod.Instance, &Radius, Center);
-    if (!MiscUtilSphereInView(RoomCamera, Center, Radius))
-        return;
     if (Camera == nullptr)
         return;
     void* const Instance = GetEngineInstance();
     if (Instance == kNoInstance)
+        return;
+    float Radius = 0.0f;
+    float Center[3];
+    if (DALib::Deform->GetBoundSphere(Lod.Instance, &Radius, Center) == GR_OK &&
+        !MiscUtilSphereInView(RoomCamera, Center, Radius))
         return;
 
     // 0x004451fc..0x0044522c: the LODs, then IDeformable slot 15 with the frame time.
