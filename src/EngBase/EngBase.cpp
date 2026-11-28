@@ -569,6 +569,7 @@ struct FAnimHandleNode
 {
     FAnimHandleNode* Next;
     unsigned long Key;
+    unsigned int Claims;
 };
 
 static FAnimHandleNode* G_AnimHandleHead = nullptr;
@@ -1025,12 +1026,20 @@ static unsigned long RegisterAnimHandle(unsigned long Key)
 {
     if (Key == 0xFFFFFFFF)
         return 0xFFFFFFFF;
-    if (FindAnimHandle(Key))
-        return 0;
+    for (FAnimHandleNode* Existing = G_AnimHandleHead; Existing != nullptr; Existing = Existing->Next)
+    {
+        if (Existing->Key == Key)
+        {
+            // A new motion can share an existing claim until both owners stop.
+            ++Existing->Claims;
+            return 0;
+        }
+    }
     FAnimHandleNode* Node = (FAnimHandleNode*)(std::calloc(1, sizeof(FAnimHandleNode)));
     if (Node == nullptr)
         return 0xFFFFFFFF;
     Node->Key = Key;
+    Node->Claims = 1;
     Node->Next = G_AnimHandleHead;
     G_AnimHandleHead = Node;
     return 0;
@@ -1044,6 +1053,8 @@ static void UnregisterAnimHandle(unsigned long Key)
     {
         if (Node->Key == Key)
         {
+            if (--Node->Claims != 0)
+                return;
             if (Prev != nullptr)
                 Prev->Next = Node->Next;
             else

@@ -89,6 +89,7 @@ struct FThornDeformable : FThornComponent
     };
 
     GENRESULT StopAimSlot(FAimSlot& Aim);
+    void StopMotionSlot(int Slot);
 
     static const int kMotionSlots = 32;
     static const int kAimSlots = 32;
@@ -98,4 +99,5 @@ struct FThornDeformable : FThornComponent
     float FloorHeight;                 // +0x74 0
     FMotionSlot Motions[kMotionSlots]; // +0x78
     FAimSlot Aims[kAimSlots];          // +0x278
+    long MotionJointClaims[kMotionSlots]{}; // Native tail; zero denotes no owned claim.
 };

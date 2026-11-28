@@ -81,8 +81,6 @@ FThornDeformable::~FThornDeformable()
 //   A locked bone that resolves to a part is blocked through IAnimation2 slot 36 ("Failed to
 //   block bone" WARNING when that answers non-zero), and that answer is returned; otherwise
 //   slot 7's is.
-// RETAIL DEFECT KEPT: with no idle slot, slot 7 still gets &Motions[-1].Handle -- this + 0x68, the
-// reference byte and its padding.
 GENRESULT DACOM_API FThornDeformable::StartMotion(void* DescArg)
 {
     FThornMotionEventDesc const* Desc = static_cast<FThornMotionEventDesc const*>(DescArg);
@@ -97,13 +95,12 @@ GENRESULT DACOM_API FThornDeformable::StartMotion(void* DescArg)
         if (Motions[Index].bActive == 0)
         {
             Slot = Index;
-            Motions[Slot].EventId = EventId;
-            Motions[Slot].ScriptId = ScriptId;
-            Motions[Slot].bActive = 1;
             break;
         }
     }
 
+    if (Slot < 0)
+        return GR_GENERIC;
     void* const AnimScript = GetCharacterInfoDb()->AcquireScript(ScriptId);
     if (AnimScript == kDeformNoScript)
     {
@@ -112,6 +109,9 @@ GENRESULT DACOM_API FThornDeformable::StartMotion(void* DescArg)
         return GR_OK;
     }
 
+    Motions[Slot].EventId = EventId;
+    Motions[Slot].ScriptId = ScriptId;
+    Motions[Slot].bActive = 1;
     GENRESULT const PlayResult = DALib::Deform->Play(
         Character->Lod.Instance, &Motions[Slot].Handle, AnimScript,
         const_cast<char*>(Desc->Animation), AsOpaqueDword(Desc->StartTime),
@@ -120,10 +120,10 @@ GENRESULT DACOM_API FThornDeformable::StartMotion(void* DescArg)
         AsOpaqueDword(Desc->Heading), nullptr);
     Character->AddMotionHandle(Motions[Slot].Handle);
 
-    if (LockedBone == nullptr)
+    if (LockedBone == nullptr || Motions[Slot].Handle == -1)
         return PlayResult;
     long const Part = Character->FindPart(LockedBone);
-    if (Part == -1)
+    if (Part == -1 || Part == 0)
         return PlayResult;
     unsigned long const BlockResult =
         DALib::Anim->RegisterHandle(static_cast<unsigned long>(Part));
@@ -134,47 +134,39 @@ GENRESULT DACOM_API FThornDeformable::StartMotion(void* DescArg)
               "be locked\n",
               GScriptDeformableFile, 0x143, LockedBone, Desc->Animation);
     }
+    if (BlockResult == 0)
+        MotionJointClaims[Slot] = Part;
     return static_cast<GENRESULT>(BlockResult);
 }
 
-// LAB_004523a0 (stdcall facet, RET 8). The active slot with the event's id (-1 when none). A
-// locked bone that resolves is released through IAnimation2 slot 38 (answer ignored). The
-// character forgets the slot's handle (FUN_004456f0) either way; an active slot's handle is
-// destroyed (IDeformable slot 10), its script released (FUN_00434e20) and the slot reset.
-// Always 0.
+// LAB_004523a0: stop the motion associated with this script event.
 GENRESULT DACOM_API FThornDeformable::StopMotion(void* DescArg)
 {
-    FThornMotionEventDesc const* Desc = static_cast<FThornMotionEventDesc const*>(DescArg);
-    int Slot = -1;
-    int Index = 0;
-    for (; Index < kMotionSlots; ++Index)
+    const auto* Desc = static_cast<const FThornMotionEventDesc*>(DescArg);
+    for (int Slot = 0; Slot < kMotionSlots; ++Slot)
     {
-        if (Motions[Index].bActive != 0 && Motions[Index].EventId == Desc->Common.UniqueId)
+        if (Motions[Slot].bActive != 0 && Motions[Slot].EventId == Desc->Common.UniqueId)
         {
-            Slot = Index;
+            StopMotionSlot(Slot);
             break;
         }
     }
-
-    if (Desc->LockedBone != nullptr)
-    {
-        long const Part = Character->FindPart(Desc->LockedBone);
-        if (Part != -1)
-            DALib::Anim->HasAnyHandle(static_cast<unsigned long>(Part));
-    }
-
-    FMotionSlot& Motion = Motions[Slot];
-    Character->RemoveMotionHandle(Motion.Handle);
-    if (Motion.bActive != 0)
-    {
-        DALib::Deform->DestroyHandle(Character->Lod.Instance, Motion.Handle);
-        GetCharacterInfoDb()->ReleaseScript(Motion.ScriptId);
-        Motion.Handle = -1;
-        Motion.ScriptId = 0;
-        Motion.EventId = -1;
-        Motion.bActive = 0;
-    }
     return GR_OK;
+}
+
+void FThornDeformable::StopMotionSlot(int Slot)
+{
+    FMotionSlot& Motion = Motions[Slot];
+    if (MotionJointClaims[Slot] != 0)
+    {
+        DALib::Anim->HasAnyHandle(static_cast<unsigned long>(MotionJointClaims[Slot]));
+        MotionJointClaims[Slot] = 0;
+    }
+    Character->RemoveMotionHandle(Motion.Handle);
+    if (Motion.Handle != -1)
+        DALib::Deform->DestroyHandle(Character->Lod.Instance, Motion.Handle);
+    GetCharacterInfoDb()->ReleaseScript(Motion.ScriptId);
+    Motion = FMotionSlot{};
 }
 
 // LAB_00452d00 (stdcall facet, RET 8). The height is kept; the character gets the world y of
@@ -498,12 +490,7 @@ void FThornDeformable::Stop()
         FMotionSlot& Motion = Motions[Index];
         if (Motion.bActive == 0)
             continue;
-        DALib::Deform->DestroyHandle(Character->Lod.Instance, Motion.Handle);
-        GetCharacterInfoDb()->ReleaseScript(Motion.ScriptId);
-        Motion.Handle = -1;
-        Motion.ScriptId = 0;
-        Motion.EventId = -1;
-        Motion.bActive = 0;
+        StopMotionSlot(Index);
     }
     for (Index = 0; Index < kAimSlots; ++Index)
     {
