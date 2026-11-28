@@ -9,6 +9,13 @@
       "download_archive": true,
       "files": [
         {
+          "path": "DATA/mouse.ini",
+          "target": "DATA/mouse.ini",
+          "size": 3085,
+          "blob": "85569a4d49de82605ccb751fd9c33f65405ab4bf",
+          "supplement": true
+        },
+        {
           "path": "DATA/BASES/BRETONIA/br_01_avalon_cityscape.cmp",
           "target": "DATA/BASES/BRETONIA/br_01_avalon_cityscape.cmp",
           "size": 30409272,

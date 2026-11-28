@@ -390,13 +390,24 @@ std::filesystem::path hd_game_path(const std::filesystem::path& data) {
     return game.empty() ? "." : game;
 }
 bool hd_recovery_needed(const std::filesystem::path& game) {
+    const auto state = game / ".freelancer-hd";
     std::error_code error;
-    for (const auto& item : std::filesystem::directory_iterator(game / ".freelancer-hd", error)) {
+    for (const auto& item : std::filesystem::directory_iterator(state, error)) {
         const auto name = item.path().filename().string();
         if (name.rfind(".pending-", 0) == 0 || name.rfind(".disabling-", 0) == 0)
             return true;
     }
-    return false;
+    // Early graphics installs replaced the atlas without its matching layout.
+    const auto receipt = state / "hd-edition-graphics/receipt.json";
+    gchar* contents = nullptr;
+    gsize length = 0;
+    if (!g_file_get_contents(receipt.c_str(), &contents, &length, nullptr))
+        return false;
+    gchar* lower = g_ascii_strdown(contents, length);
+    const bool missingLayout = std::strstr(lower, "/mouse.ini\"") == nullptr;
+    g_free(lower);
+    g_free(contents);
+    return missingLayout;
 }
 std::string hd_installer(const Launcher& app) {
     return (std::filesystem::path(app.executable).parent_path().parent_path() /
@@ -911,7 +922,7 @@ void start(GtkButton*, gpointer opaque) {
     const auto game = hd_game_path(data);
     if (hd_recovery_needed(game)) {
         run_jobs(app, {{"python3", hd_installer(app), "--game", game.string(), "--recover"}},
-                 "HD component files recovered.");
+                 "HD component files updated.");
         app.launchAfterJob = app.installer != nullptr;
         return;
     }
