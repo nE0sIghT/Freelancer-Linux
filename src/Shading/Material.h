@@ -230,7 +230,7 @@ public:
     void ConfigureAggregation(FMaterialAggregateDesc* Desc);
     GENRESULT InitializeFromDescriptor(FMaterialAggregateDesc* Desc);
     FBatchedFace Batched; // +4  QI 1.11_IBatchedMaterial (vptr only)
-    unsigned long Field8; // +8  LAB_06eb4480 / FUN_06eb40f0 default -1
+    std::uint32_t BatchBin; // +8, serialized as a DWORD
     IDAComponent* InnerController; // +C retained nondelegating factory controller
     IMaterial* Inner;     // +10 LAB_06eb4380
     void* Batcher;        // +14 Initialize QI IMaterialBatcher

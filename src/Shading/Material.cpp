@@ -3327,14 +3327,14 @@ GENRESULT DACOM_API FBatchedFace::CreateInnerMaterial(void* Name)
 GENRESULT DACOM_API FBatchedFace::SetBatchBin(void* Value)
 {
     FBatchedMaterial* Owner = OwnerFromThis();
-    Owner->Field8 = (unsigned long)Value;
+    Owner->BatchBin = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(Value));
     return GR_OK;
 }
 
 GENRESULT DACOM_API FBatchedFace::GetBatchBin(void** Out)
 {
     FBatchedMaterial* Owner = OwnerFromThis();
-    *Out = (void*)(Owner->Field8);
+    *Out = reinterpret_cast<void*>(static_cast<std::uintptr_t>(Owner->BatchBin));
     return GR_OK;
 }
 
@@ -3365,7 +3365,7 @@ GENRESULT DACOM_API FBatchedFace::Submit(void* Context, unsigned long PrimType, 
 }
 
 FBatchedMaterial::FBatchedMaterial()
-    : Field8(0xFFFFFFFF), InnerController(nullptr), Inner(nullptr), Batcher(nullptr), RefCount(1), Outer(nullptr)
+    : BatchBin(0xFFFFFFFF), InnerController(nullptr), Inner(nullptr), Batcher(nullptr), RefCount(1), Outer(nullptr)
 {
 }
 
@@ -3386,7 +3386,7 @@ IMaterial* FBatchedMaterial::InnerMaterial() const
 }
 
 static_assert(offsetof(FBatchedMaterial, Batched) == (sizeof(void*) == 4 ? 0x04 : 0x08));
-static_assert(offsetof(FBatchedMaterial, Field8) == (sizeof(void*) == 4 ? 0x08 : 0x10));
+static_assert(offsetof(FBatchedMaterial, BatchBin) == (sizeof(void*) == 4 ? 0x08 : 0x10));
 static_assert(offsetof(FBatchedMaterial, InnerController) == (sizeof(void*) == 4 ? 0x0C : 0x18));
 static_assert(offsetof(FBatchedMaterial, Inner) == (sizeof(void*) == 4 ? 0x10 : 0x20));
 static_assert(offsetof(FBatchedMaterial, Batcher) == (sizeof(void*) == 4 ? 0x14 : 0x28));
@@ -3443,7 +3443,7 @@ GENRESULT FBatchedMaterial::InitializeFromDescriptor(FMaterialAggregateDesc* Des
     // FUN_06eb3e80, also called by factory4530 after controller publication.
     InnerController = nullptr;
     Inner = nullptr;
-    Field8 = 0xFFFFFFFFu;
+    BatchBin = 0xFFFFFFFFu;
     return GR_OK;
 }
 
@@ -3502,8 +3502,8 @@ GENRESULT DACOM_API FBatchedMaterial::LoadFromFileSystem(void* FileSystem)
 {
     if (Inner == nullptr)
         return GR_GENERIC;
-    if (!ReadNamedBytes(FileSystem, "Bin", &Field8, sizeof(Field8)))
-        Field8 = 0xFFFFFFFF;
+    if (!ReadNamedBytes(FileSystem, "Bin", &BatchBin, sizeof(BatchBin)))
+        BatchBin = 0xFFFFFFFF;
     return Inner->LoadFromFileSystem(FileSystem);
 }
 
@@ -3511,8 +3511,8 @@ GENRESULT DACOM_API FBatchedMaterial::SaveProperties(void* FileSystem)
 {
     if (Inner == nullptr)
         return GR_GENERIC;
-    if (!WriteNamedBytes(FileSystem, "Bin", &Field8, sizeof(Field8)))
-        Field8 = 0xFFFFFFFF;
+    if (!WriteNamedBytes(FileSystem, "Bin", &BatchBin, sizeof(BatchBin)))
+        BatchBin = 0xFFFFFFFF;
     return Inner->SaveProperties(FileSystem);
 }
 
@@ -3522,12 +3522,12 @@ GENRESULT DACOM_API FBatchedMaterial::ApplyVerify(void* Context, void* Extra)
         return GR_GENERIC;
     const GENRESULT Result = Inner->ApplyVerify(Context, Extra);
     // FUN_06eb40f0 caches bit 1 of the low render-flags byte after the first
-    // successful verification.  Field8==-1 is the one-shot sentinel.
-    if (Field8 == 0xFFFFFFFF && Result >= 0)
+    // successful verification.  BatchBin==-1 is the one-shot sentinel.
+    if (BatchBin == 0xFFFFFFFF && Result >= 0)
     {
         unsigned long Flags = 0;
         Inner->GetRenderFlags(&Flags);
-        Field8 = ((unsigned char)Flags >> 1) & 1;
+        BatchBin = ((unsigned char)Flags >> 1) & 1;
     }
     return Result;
 }
@@ -3559,7 +3559,7 @@ GENRESULT DACOM_API FBatchedMaterial::Submit(void* Context, unsigned long PrimTy
     if (Inner == nullptr)
         return GR_GENERIC;
 
-    ((IMaterialBatcher2*)Batcher)->SelectBin(Field8);
+    ((IMaterialBatcher2*)Batcher)->SelectBin(BatchBin);
 
     unsigned long DepthBits = 0;
     if ((Flags & 0x40) != 0)
