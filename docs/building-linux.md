@@ -317,7 +317,8 @@ of the checkout used to build the client.
 The GitHub Actions workflow **Linux AppImages** runs for version tags and
 can also be started manually. It produces `Freelancer-Linux-i686.AppImage`
 and `Freelancer-Linux-amd64-experimental.AppImage`. Artifact names match
-the files without the `.AppImage` extension.
+the files without the `.AppImage` extension. Pushing the `v0.9` tag publishes
+both builds as a GitHub pre-release with debug symbols, source and checksums.
 
 ```sh
 allowlist=linux/appimage/bookworm-host-libraries.txt

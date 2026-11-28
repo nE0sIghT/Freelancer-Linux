@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'linux/tools'))
-from install_hd_pack import install_pack, remove_pack
+from install_hd_pack import disable_pack, install_pack, remove_pack
 
 
 class PackInstall(unittest.TestCase):
@@ -81,12 +81,18 @@ class PackInstall(unittest.TestCase):
         remove_pack(self.game, 'second')
         self.assert_original()
 
-    def test_overlapping_packs_restore_in_reverse_order(self):
+    def test_overlapping_pack_requires_disabling_active_pack(self):
         install_pack(self.game, self.pack, opener=self.open)
         other = dict(self.pack, id='second')
+        with self.assertRaisesRegex(RuntimeError, 'Disable the overlapping pack'):
+            install_pack(self.game, other, opener=self.open)
+        self.assertEqual((self.game / 'data/images/a.txm').read_bytes(), b'new-a')
+        disable_pack(self.game, 'fixture')
+        self.assert_original()
         install_pack(self.game, other, opener=self.open)
         remove_pack(self.game, 'second')
-        self.assertEqual((self.game / 'data/images/a.txm').read_bytes(), b'new-a')
+        self.assert_original()
+        install_pack(self.game, self.pack, opener=self.open)
         remove_pack(self.game, 'fixture')
         self.assert_original()
 

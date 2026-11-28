@@ -805,8 +805,8 @@ using FRpcServerGfUpdateMissionComputerPacket = FRpcServerBlobPacket<0x2001du>;
 using FRpcServerGfUpdateNewsBroadcastPacket = FRpcServerBlobPacket<0x2001eu>;
 // 0x1f GFUPDATEAMBIENTSCRIPT RC 06b4c310/06b4c350, RS 06be6ed0/06be6f10.
 using FRpcServerGfUpdateAmbientScriptPacket = FRpcServerBlobPacket<0x2001fu, true>;
-static_assert(sizeof(FRpcServerGfScriptBehaviorPacket) == 0x28, "SERVER 0x1a size 0x28");
-static_assert(sizeof(FRpcServerGfUpdateAmbientScriptPacket) == 0x28, "SERVER 0x1f size 0x28");
+static_assert(sizeof(FRpcServerGfScriptBehaviorPacket) == (sizeof(void*) == 4 ? 0x28 : 0x40));
+static_assert(sizeof(FRpcServerGfUpdateAmbientScriptPacket) == (sizeof(void*) == 4 ? 0x28 : 0x40));
 
 // 0x04 FLPACKET_SERVER_CREATESHIP. RC factory 06b4a800 / ctor 06b4a840 / dtor 06b40320
 // (body 06b3f820), RS 06be5300 / 06be5340 / 06be54a0 (body 06bf0c10), operator
@@ -1227,7 +1227,7 @@ public:
     // TODO: meaning. bReceiverIsOwnShip's byte, raw; the codec sends the costume only when it is not 0.
     unsigned char Field_0x74;     // +0x74
 };
-static_assert(sizeof(FRpcServerSendCommPacket) == 0x78, "SERVER 0x4f size 0x78");
+static_assert(sizeof(FRpcServerSendCommPacket) == (sizeof(void*) == 4 ? 0x78 : 0x90));
 
 // 0x54 FLPACKET_SERVER_MISCOBJUPDATE (RS-P9). RC factory 06b4d070 / ctor 06b4d0b0 / deleting
 // dtor 06b45810 (body 06b457a0), RS 06be7c90 / 06be7cd0 / 06be7d40 (body 06bfa600). One packet
