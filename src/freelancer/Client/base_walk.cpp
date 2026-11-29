@@ -36,6 +36,7 @@
 #include "wincontrol_base.h"
 #include "win3d_engine_submit.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <windows.h>
@@ -415,6 +416,14 @@ namespace
 
 void BaseWalkTick(float DeltaSeconds)
 {
+#ifdef __linux__
+    static const bool Available = [] {
+        const char* const Value = std::getenv("FREELANCER_WALK_MODE");
+        return Value != nullptr && std::strcmp(Value, "1") == 0;
+    }();
+    if (!Available)
+        return;
+#endif
     if (!IsBase())
         return;
     G_BaseWalk.InterfaceFade.Tick(DeltaSeconds, G_BaseWalk.bLooking);

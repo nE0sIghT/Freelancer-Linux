@@ -260,7 +260,7 @@ if(FL_BUILD_LINUX_CORE)
   target_include_directories(fl-client-objects PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
     "${PROJECT_SOURCE_DIR}/src/IVP" "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
   target_compile_definitions(fl-client-objects
-    PUBLIC FREELANCER_WIDESCREEN_SUPPORT PRIVATE FREELANCER_EXPORTS)
+    PUBLIC FREELANCER_WIDESCREEN_SUPPORT PRIVATE FREELANCER_EXPORTS FREELANCER_WALK_MODE)
   target_compile_options(fl-client-objects PRIVATE -fms-extensions -fdeclspec)
   target_link_libraries(fl-client-objects PRIVATE fl-linux-platform PkgConfig::SDL3)
   add_executable(freelancer src/client_entry.cpp src/client_startup.cpp)

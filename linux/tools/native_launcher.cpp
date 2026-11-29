@@ -22,6 +22,7 @@
 namespace {
 struct Launcher {
     GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *anisotropy{}, *logging{}, *postprocessing{}, *vsync{}, *frameLimit{}, *status{};
+    GtkWidget* walkMode{};
     GKeyFile* config = g_key_file_new();
     GSubprocess* installer = nullptr;
     GtkWidget *progress{}, *playButton{}, *installButton{}, *packsButton{};
@@ -939,6 +940,8 @@ void start(GtkButton*, gpointer opaque) {
     app.set("data", data);
     app.set("language", gtk_combo_box_get_active(GTK_COMBO_BOX(app.language)) == 1 ? "ru" : "en");
     app.set("fullscreen", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app.fullscreen)) ? "true" : "false");
+    if (gtk_widget_get_sensitive(app.walkMode))
+        app.set("walk_mode", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app.walkMode)) ? "1" : "0");
     const gchar* mode = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.resolution));
     app.set("resolution", mode ? mode : "current");
     const gchar* samples = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.multisample));
@@ -1024,6 +1027,7 @@ int play_saved(Launcher& app) {
         setenv("FREELANCER_ANISOTROPY", saved_anisotropy(app).c_str(), 1);
     for (const auto& option : ui_improvements::options)
         setenv(option.environment, app.get(option.key, "0").c_str(), 0);
+    setenv("FREELANCER_WALK_MODE", app.get("walk_mode", "0").c_str(), 0);
     for (const auto& option : render_distance_options::options)
         setenv(option.environment, app.get(option.key, "100").c_str(), 0);
     configure_presentation(app);
@@ -1214,6 +1218,16 @@ int main(int argc, char** argv) {
     }
 
 
+
+    app.walkMode = gtk_check_button_new_with_label("Walk mode in bases (experimental)");
+    const char* explicitWalk = std::getenv("FREELANCER_WALK_MODE");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(app.walkMode),
+        explicitWalk ? std::strcmp(explicitWalk, "1") == 0 : app.get("walk_mode", "0") == "1");
+    gtk_widget_set_sensitive(app.walkMode, explicitWalk == nullptr);
+    gtk_widget_set_tooltip_text(app.walkMode, explicitWalk ?
+        "Controlled by FREELANCER_WALK_MODE." :
+        "Adds a button to toggle walking in supported base rooms.");
+    gtk_box_pack_start(GTK_BOX(box), app.walkMode, FALSE, FALSE, 0);
 
     app.status = gtk_label_new("Choose settings, then Play. Command-line options take priority.");
     gtk_label_set_line_wrap(GTK_LABEL(app.status), TRUE);
