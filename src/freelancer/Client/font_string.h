@@ -343,6 +343,8 @@ struct FFontStringDrawOrigin
     unsigned Field10; // +0x10 horizontal mode (FUN_004142f0): 1 centre, 2 right, else left
     unsigned Field14; // +0x14 vertical mode: 1 centre, 2 bottom, else top
     float GlyphScaleY = 1.0f;
+    float GlyphScaleX = 1.0f;
+    bool FitWidth = false;
 };
 
 void FontStringDrawChildren(FFontStringDrawOrigin* Origin, FFontString* Self, void* DrawCtx,

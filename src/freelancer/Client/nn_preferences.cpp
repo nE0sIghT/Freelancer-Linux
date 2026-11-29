@@ -3549,6 +3549,9 @@ bool NnPreferences::Create(Win3D* NewParent, void* Data)
                               NnFloatBits(0x3cf5c28f), NnFloatBits(0x3f8ccccd), 0, 0, 0, 0));
         CommandRows[Row]->SetProperty(0x24, 1, 0);
         CommandRows[Row]->Byte380 = 0;
+#ifdef __linux__
+        CommandRows[Row]->FitWidth = true;
+#endif
 
         // "ItemName" {0.17 / 0.316, float(double(0.133f) - offset), 0}, 0.145 x 0.017, scale
         // 1.1, 0, 1, 0, 0.

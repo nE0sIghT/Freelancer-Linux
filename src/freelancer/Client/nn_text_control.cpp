@@ -821,6 +821,7 @@ void NnTextControl::Draw()
     TextWinProjectExtent(Width, Height, World[2], &ScreenWidth, &ScreenHeight);
     Origin.Scale = ScreenWidth;
     Origin.Height = ScreenHeight;
+    Origin.FitWidth = FitWidth;
     if (Byte395 != 0)
     {
         // 0058ac74..0058ac82: a different surface width drops the cache.
