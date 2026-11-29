@@ -74,8 +74,7 @@ FFontAtlasPage* CreateAtlasPage(unsigned NeedW, unsigned NeedH)
 {
     // FUN_00412cc0 (thiscall on the pool DAT_00616640, RET 8).
     // 0x00412cc9..0x00412cee / 0x00412d7a..0x00412da7: the first free page whose size (+4 / +8,
-    // unsigned) covers the raw request is erased from the vector and returned as it is -- its
-    // offsets, used size and content height keep whatever its last string left there.
+    // unsigned) covers the raw request is erased from the vector and reused.
     for (std::vector<FFontAtlasPage*>::iterator It = G_AtlasFreePages.begin();
          It != G_AtlasFreePages.end(); ++It)
     {
@@ -83,6 +82,7 @@ FFontAtlasPage* CreateAtlasPage(unsigned NeedW, unsigned NeedH)
         if (Page->PageW >= NeedW && Page->PageH >= NeedH)
         {
             G_AtlasFreePages.erase(It);
+            Page->ContentH = 0;
             return Page;
         }
     }
@@ -345,10 +345,9 @@ unsigned char FontAtlasRasterize(FontStringChild* This, unsigned char bSkipSizeC
 
     // 0041292f..004129ee: an empty grid is built from the checked extents -- rows of at most
     // DAT_0061666c, columns of at most DAT_00616668 (unsigned clamps, signed loop tests, both
-    // limits re-read every step). Each page comes from the pool (FUN_00412cc0), its result not
-    // tested; the first page of a row is linked to the previous row's first page through +0x24,
-    // the others to their left neighbour through +0x20; +0x10 / +0x14 get the page's offset in
-    // the string. The head goes into +0x14 even when null, and a null head returns 0.
+    // limits re-read every step). The first page of a row is linked to the previous row's first
+    // page through +0x24, the others to their left neighbour through +0x20. The page offsets
+    // within the string are stored in +0x10 / +0x14.
     if (This->GlyphHead_ == nullptr)
     {
         FFontAtlasPage* Head = nullptr;    // [ESP+0x10]
@@ -372,6 +371,11 @@ unsigned char FontAtlasRasterize(FontStringChild* This, unsigned char bSkipSizeC
                     TileW = static_cast<unsigned>(LeftW);
                 }
                 FFontAtlasPage* const Page = CreateAtlasPage(TileW, TileH);
+                if (Page == nullptr)
+                {
+                    FontAtlasFreePages(Head);
+                    return 0;
+                }
                 if (Previous != nullptr)
                 {
                     Previous->NextX = Page;
@@ -452,9 +456,15 @@ unsigned char FontAtlasRasterize(FontStringChild* This, unsigned char bSkipSizeC
                 // 00412af9..00412b47: the scratch bitmap is deselected for GetDIBits over the
                 // full scratch height (DAT_0061666c) into the DIB block, then selected again.
                 SelectObject(G_AtlasDc, G_AtlasPrevObj);
-                GetDIBits(G_AtlasDc, G_AtlasBitmap, 0, G_AtlasMaxH, G_AtlasBits, G_AtlasBmi,
-                          DIB_RGB_COLORS);
+                int const ReadRows =
+                    GetDIBits(G_AtlasDc, G_AtlasBitmap, 0, G_AtlasMaxH, G_AtlasBits,
+                              G_AtlasBmi, DIB_RGB_COLORS);
                 SelectObject(G_AtlasDc, G_AtlasBitmap);
+                if (ReadRows != static_cast<int>(G_AtlasMaxH))
+                {
+                    FontAtlasFreePages(This->GlyphHead_);
+                    return 0;
+                }
                 unsigned short const* Source = G_AtlasBits;
 
                 // 00412b4f..00412b72: DALib::Pipeline vt+0xc0 LockTexture(page +0, 0, &out);
@@ -486,12 +496,18 @@ unsigned char FontAtlasRasterize(FontStringChild* This, unsigned char bSkipSizeC
                             Dest[Col] = static_cast<unsigned short>(
                                 ((Pixel != 0) ? 0x8000u : 0u) | Pixel);
                         }
+                        // Texture filtering can sample the padding next to the glyphs.
+                        std::memset(Dest + TileW, 0, (Page->PageW - TileW) * sizeof(*Dest));
                         Source += G_AtlasMaxW;
                         DestRow += Pitch;
                     }
-                    // 00412bed..00412bfd: DALib::Pipeline (re-read) vt+0xc4 UnlockTexture.
-                    DALib::Pipeline
-                        ->UnlockTexture(Page->Texture, 0);
+                    for (unsigned RowIndex = TileH; RowIndex < Page->PageH; ++RowIndex)
+                    {
+                        std::memset(DestRow, 0, Page->PageW * sizeof(unsigned short));
+                        DestRow += Pitch;
+                    }
+                    if (Pipeline->UnlockTexture(Page->Texture, 0) != GR_OK)
+                        bOk = 0;
                 }
             }
             // 00412c2f..00412c47
@@ -505,6 +521,10 @@ unsigned char FontAtlasRasterize(FontStringChild* This, unsigned char bSkipSizeC
     if (bOk != 0)
     {
         This->GlyphHead_->ContentH = static_cast<unsigned>(RawH);
+    }
+    else
+    {
+        FontAtlasFreePages(This->GlyphHead_);
     }
     // 00412c86..00412c96: the selection's destructor puts the previous font back; AL = the byte.
     return bOk;
