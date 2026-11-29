@@ -1129,7 +1129,7 @@ namespace
 // FUN_004142f0 (thiscall ECX = the draw origin, RET 0xc): the child's size, the box alignment,
 // then the child's vt+0x24 with a local origin.
 void DrawChildAligned(FFontStringDrawOrigin const* Origin, FontStringElement* Child,
-                      void* DrawCtx, void* DrawArg, bool FitSingleLine)
+                      void* DrawCtx, void* DrawArg)
 {
     // 004142fb..00414304: vt+0x18 into the local {w, h}.
     int Size[2] = {0, 0};
@@ -1165,14 +1165,6 @@ void DrawChildAligned(FFontStringDrawOrigin const* Origin, FontStringElement* Ch
     else
     {
         Local.X = Origin->X;
-    }
-    if (FitSingleLine)
-    {
-        // Allow for pixel rounding and the font's drop shadow inside the row.
-        const int Shadow = G_RenderSurfaceWidth > 800 ? 2 : 1;
-        const float FullHeight = static_cast<float>(Size[1] + Shadow + 1);
-        if (FullHeight * Local.GlyphScaleY > Origin->Height)
-            Local.GlyphScaleY = Origin->Height / FullHeight;
     }
     // 00414353..00414399: the same on y with [+0x14] and the height at +0xc.
     unsigned const VMode = Origin->Field14;
@@ -1264,7 +1256,7 @@ void FontStringDrawChildren(FFontStringDrawOrigin* Origin, FFontString* Self, vo
         Origin->X = SavedX;
         Origin->Y = static_cast<float>(static_cast<double>(LineOffset) + static_cast<double>(SavedY));
         // 0041448a: FUN_004142f0(child, DrawCtx, DrawArg) on this origin.
-        DrawChildAligned(Origin, Child, DrawCtx, DrawArg, FitSingleLine);
+        DrawChildAligned(Origin, Child, DrawCtx, DrawArg);
     }
 }
 

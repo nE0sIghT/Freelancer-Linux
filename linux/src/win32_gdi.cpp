@@ -1,5 +1,6 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_TRUETYPE_TABLES_H
 #include <fontconfig/fontconfig.h>
 #include "linux_port/win32_gdi.h"
 #include "linux_port/path_util.h"
@@ -33,6 +34,8 @@ struct Font final : Object {
     }
     FT_Library library = nullptr;
     FT_Face face = nullptr;
+    int ascent = 0;
+    int descent = 0;
     LOGFONTA description{};
     // Rendered-glyph memo for ExtTextOutW. FT_LOAD_RENDER output depends only
     // on (face, glyph index) and the face's fixed hinting/subpixel settings;
@@ -136,10 +139,27 @@ std::shared_ptr<Font> MakeFont(const LOGFONTA& desc) {
     std::int64_t height = desc.lfHeight;
     if (height < 0) height = -height;
     if (!height) height = 16;
-    if (desc.lfHeight > 0 && font->face->ascender > font->face->descender)
-        height = std::max<std::int64_t>(1, height * font->face->units_per_EM / (font->face->ascender - font->face->descender));
+    const auto* os2 = static_cast<const TT_OS2*>(FT_Get_Sfnt_Table(font->face, ft_sfnt_os2));
+    const bool hasWindowsMetrics = os2 && os2->version != 0xffff && os2->usWinAscent != 0;
+    const int designHeight = hasWindowsMetrics ? os2->usWinAscent + os2->usWinDescent
+                                               : font->face->ascender - font->face->descender;
+    if (desc.lfHeight > 0 && designHeight > 0 && font->face->units_per_EM) {
+        // Positive LOGFONT heights specify the GDI cell, including internal leading.
+        const auto scaledHeight = height * font->face->units_per_EM;
+        height = std::max<std::int64_t>(1, (scaledHeight + designHeight / 2) / designHeight);
+    }
     if (height > 65535 || FT_Set_Pixel_Sizes(font->face, 0, static_cast<FT_UInt>(height)) ||
         FT_Select_Charmap(font->face, FT_ENCODING_UNICODE)) { Fail(87); return {}; }
+
+    const auto& size = font->face->size->metrics;
+    if (hasWindowsMetrics) {
+        // Use the same cell metrics for measurement and glyph baseline placement.
+        font->ascent = int((FT_MulFix(os2->usWinAscent, size.y_scale) + 32) / 64);
+        font->descent = int((FT_MulFix(os2->usWinDescent, size.y_scale) + 32) / 64);
+    } else {
+        font->ascent = int((size.ascender + 63) / 64);
+        font->descent = int((size.ascender - size.descender + 63) / 64) - font->ascent;
+    }
     font->description = desc;
     return font;
 }
@@ -175,8 +195,8 @@ void Blend(DC& dc, const RECT& clip, std::int64_t x, std::int64_t y, unsigned al
     }
     pixel = blended;
 }
-int Height(const Font& font) { return int((font.face->size->metrics.ascender - font.face->size->metrics.descender + 63) / 64); }
-int Ascent(const Font& font) { return int((font.face->size->metrics.ascender + 63) / 64); }
+int Height(const Font& font) { return font.ascent + font.descent; }
+int Ascent(const Font& font) { return font.ascent; }
 bool Measure(Font& font, const wchar_t* text, int count, int maxWidth, int* fit, int* cumulative, SIZE& size) {
     if (count < 0 || (!text && count)) { Fail(); return false; }
     std::int64_t pen = 0;
