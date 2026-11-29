@@ -522,7 +522,6 @@ void FontStringChild::Paint(void* Origin, void* DrawCtx, void* DrawArg)
     float TrimRight = 0.0f;
     std::memcpy(&TrimLeft, &DrawCtx, sizeof(float));
     std::memcpy(&TrimRight, &DrawArg, sizeof(float));
-    FFontStringDrawOrigin const* const Org = static_cast<FFontStringDrawOrigin const*>(Origin);
 
     // 0x00412e5c..0x00412e85: FUN_005792b0(8) "TEXT", a null or empty text -- nothing.
     if (GetGameOption(kGameOptText) == 0)
@@ -535,8 +534,11 @@ void FontStringChild::Paint(void* Origin, void* DrawCtx, void* DrawArg)
     float const Scale =
         static_cast<float>(static_cast<int>(G_RenderSurfaceWidth) > 0x320 ? 2 : 1);
     // 0x00412eb3..0x00412ed0: floor(x), floor(y) stored as floats.
-    float OriginX = static_cast<float>(std::floor(static_cast<double>(Org->X)));
-    float const OriginY = static_cast<float>(std::floor(static_cast<double>(Org->Y)));
+    // ListBox supplies a pair of coordinates as the start of a float array.
+    float ScreenOrigin[2];
+    std::memcpy(ScreenOrigin, Origin, sizeof(ScreenOrigin));
+    float OriginX = static_cast<float>(std::floor(static_cast<double>(ScreenOrigin[0])));
+    float const OriginY = static_cast<float>(std::floor(static_cast<double>(ScreenOrigin[1])));
     // 0x00412ed7..0x00412ee1: this->vt+0x18 into {w, h}.
     int Size[2];
     GetSize(Size);
