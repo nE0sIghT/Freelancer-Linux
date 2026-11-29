@@ -1202,12 +1202,11 @@ void DrawChildAligned(FFontStringDrawOrigin const* Origin, FontStringElement* Ch
 } // namespace
 
 void FontStringDrawChildren(FFontStringDrawOrigin* Origin, FFontString* Self, void* DrawCtx,
-                            void* DrawArg, bool FitSingleLine)
+                            void* DrawArg)
 {
     // FUN_004143c0 — thiscall ECX = Origin, args (Font::String*, DrawCtx, DrawArg), RET 0xc.
     // 004143cc..004143d0: a null string draws nothing.
-    if (Self == nullptr || (FitSingleLine && Origin->Height <= 0) ||
-        (Origin->FitWidth && Origin->Scale <= 0))
+    if (Self == nullptr || (Origin->FitWidth && Origin->Scale <= 0))
     {
         return;
     }
@@ -1234,8 +1233,6 @@ void FontStringDrawChildren(FFontStringDrawOrigin* Origin, FFontString* Self, vo
     {
         Count = static_cast<int>(Self->ChildEnd - Self->ChildBegin);
     }
-    if (FitSingleLine && Count > 1)
-        Count = 1;
     for (int I = 0; I < Count; ++I)
     {
         if (Self->ChildBegin == nullptr ||

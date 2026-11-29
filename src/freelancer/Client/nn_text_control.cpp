@@ -856,7 +856,7 @@ void NnTextControl::Draw()
     }
     FontStringDrawChildren(&Origin, FontString,
                            reinterpret_cast<void*>(DrawContextArg),
-                           reinterpret_cast<void*>(DrawChildArg), FitSingleLine); // 0058ad52
+                           reinterpret_cast<void*>(DrawChildArg)); // 0058ad52
     Win3DDisable(kWin3DDepthTest); // 0058ad57
 }
 

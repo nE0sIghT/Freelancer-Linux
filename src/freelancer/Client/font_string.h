@@ -348,7 +348,7 @@ struct FFontStringDrawOrigin
 };
 
 void FontStringDrawChildren(FFontStringDrawOrigin* Origin, FFontString* Self, void* DrawCtx,
-                            void* DrawArg, bool FitSingleLine = false);
+                            void* DrawArg);
 
 // FUN_00414640 — find-or-create child at Index (Kind 0 = FontString).
 FontStringElement* FontStringEnsureChild(FFontString* Self, unsigned Index, unsigned char Kind);
