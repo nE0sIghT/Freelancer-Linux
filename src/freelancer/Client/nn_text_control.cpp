@@ -815,7 +815,7 @@ void NnTextControl::Draw()
     Origin.X = 0.0f;
     Origin.Y = 0.0f;
     Origin.Field10 = 0;
-    Origin.Field14 = 0;
+    Origin.Field14 = CenterTextVertically ? 1u : 0u;
     float ScreenWidth = 0.0f;
     float ScreenHeight = 0.0f;
     TextWinProjectExtent(Width, Height, World[2], &ScreenWidth, &ScreenHeight);

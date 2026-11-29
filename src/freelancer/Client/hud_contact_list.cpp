@@ -115,10 +115,13 @@ namespace
     float const kLabelScale = 0.16f;                // DAT_005d795c
     double const kGroupNameDrop = 0.004;            // DAT_005d7bf0 (double)
     float const kRowStep = 0.018f;                  // DAT_005d3ee8
-    float const kRowTop = -0.00199999847f;          // DAT_005d7bc4 (0xbb031268)
-    float const kRangeRowOffset = 0.0075f;          // DAT_005d7bc0
-    float const kNameRowOffset = 0.015f;            // DAT_005d1f04
     float const kIconRowTop = 0.00100000016f;       // DAT_005d7b90 (0x3a831270)
+
+    float ContactRowCenter(int Index)
+    {
+        return static_cast<float>(static_cast<double>(kIconRowTop) -
+                                  static_cast<double>(Index) * kRowStep);
+    }
 
     Watchable const* WatchableOf(IObjRW* Obj)
     {
@@ -590,22 +593,19 @@ bool HUD_ContactList::Create(Win3D* NewParent, void* Data)
     {
         char ControlName[0x100];
         _snprintf(ControlName, 0x100, "ContactListRangeText%d", Index);
-        // FILD / FMUL 0.018 / FSUBR -0.002: the row's top, kept unrounded for the range text
-        // and stored as a float (FST) for the name text.
-        double const RowTop = static_cast<double>(kRowTop) -
-                              static_cast<double>(Index) * static_cast<double>(kRowStep);
-        float const RowTopF = static_cast<float>(RowTop);
-        float const RangePos[3] = {-0.126f, static_cast<float>(RowTop + kRangeRowOffset), 0.0f};
+        const float RowCenter = ContactRowCenter(Index);
+        // The distance control uses a centered anchor. The name control takes its top edge.
+        float const RangePos[3] = {-0.126f, RowCenter, 0.0f};
         RangeTexts[Index] = CreateTextControl(ControlName, "HudSmall", RangePos, nullptr, 0.043f,
                                               0.015f, 0.9f, 0, 1, 0, 0);
         RangeTexts[Index]->SetProperty(0x24, 1, 0);
+        static_cast<NnTextControl*>(RangeTexts[Index])->CenterTextVertically = true;
 
         _snprintf(ControlName, 0x100, "ContactListNameText%d", Index);
-        float const NamePos[3] = {-0.107f,
-                                  static_cast<float>(static_cast<double>(RowTopF) + kNameRowOffset),
-                                  0.0f};
+        float const NamePos[3] = {-0.107f, RowCenter + kRowStep * 0.5f, 0.0f};
         NameTexts[Index] = CreateTextControl(ControlName, "HudSmall", NamePos, nullptr, kLabelScale,
                                              kRowStep, 0.9f, 0, 0, 0, 1);
+        static_cast<NnTextControl*>(NameTexts[Index])->CenterTextVertically = true;
         NameTexts[Index]->HomeOffset[0] = NamePos[0];
         NameTexts[Index]->HomeOffset[1] = NamePos[1];
         NameTexts[Index]->HomeOffset[2] = NamePos[2];
@@ -621,8 +621,7 @@ bool HUD_ContactList::Create(Win3D* NewParent, void* Data)
         _snprintf(ControlName, 0x100, "ContactListIcon%d", Index);
         float const IconPos[3] = {
             -0.17f,
-            static_cast<float>(static_cast<double>(kIconRowTop) -
-                               static_cast<double>(Index) * static_cast<double>(kRowStep)),
+            ContactRowCenter(Index),
             0.0f};
         Icons[Index] = CreateButtonControl(ControlName, "Interface\\hud\\HUD_contactwaypoint.3db",
                                            nullptr, "ui_select_item", nullptr, IconPos, nullptr,
