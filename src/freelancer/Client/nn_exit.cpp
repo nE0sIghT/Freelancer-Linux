@@ -107,7 +107,7 @@ bool NnExit::Create(Win3D* NewParent, void* Data)
                                                    BoxExtents, 0, 0, 0, 0, 0);
 
         sprintf(Name, "ExitButtonText%d", Index);
-        float CaptionPosition[3] = {Row + kCaptionOffset, BoxPosition[1], BoxPosition[2]};
+        float CaptionPosition[3] = {Row + kCaptionOffset, NnFloatBits(0xbd916873), -1.0f};
         ButtonText[Index] = CreateTextControl(Name, "ButtonText", CaptionPosition, nullptr,
                                               NnFloatBits(0x3e8a3d71), NnFloatBits(0x3cf5c28f),
                                               NnFloatBits(0x3fc00000), 0, 1, 0, 0);

@@ -592,17 +592,18 @@ bool HUD_ContactList::Create(Win3D* NewParent, void* Data)
     for (int Index = 0; Index < 8; ++Index)
     {
         char ControlName[0x100];
+        // Both text boxes use the same row bounds, centered on the icon.
+        float const RowTop = ContactRowCenter(Index) + kRowStep * 0.5f;
+        constexpr float RangeWidth = 0.043f;
         _snprintf(ControlName, 0x100, "ContactListRangeText%d", Index);
-        const float RowCenter = ContactRowCenter(Index);
-        // The distance control uses a centered anchor. The name control takes its top edge.
-        float const RangePos[3] = {-0.126f, RowCenter, 0.0f};
-        RangeTexts[Index] = CreateTextControl(ControlName, "HudSmall", RangePos, nullptr, 0.043f,
-                                              0.015f, 0.9f, 0, 1, 0, 0);
+        float const RangePos[3] = {-0.126f - RangeWidth * 0.5f, RowTop, 0.0f};
+        RangeTexts[Index] = CreateTextControl(ControlName, "HudSmall", RangePos, nullptr, RangeWidth,
+                                              kRowStep, 0.9f, 0, 1, 0, 1);
         RangeTexts[Index]->SetProperty(0x24, 1, 0);
         static_cast<NnTextControl*>(RangeTexts[Index])->CenterTextVertically = true;
 
         _snprintf(ControlName, 0x100, "ContactListNameText%d", Index);
-        float const NamePos[3] = {-0.107f, RowCenter + kRowStep * 0.5f, 0.0f};
+        float const NamePos[3] = {-0.107f, RowTop, 0.0f};
         NameTexts[Index] = CreateTextControl(ControlName, "HudSmall", NamePos, nullptr, kLabelScale,
                                              kRowStep, 0.9f, 0, 0, 0, 1);
         static_cast<NnTextControl*>(NameTexts[Index])->CenterTextVertically = true;
