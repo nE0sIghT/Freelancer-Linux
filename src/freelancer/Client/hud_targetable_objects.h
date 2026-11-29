@@ -163,6 +163,9 @@ public:
 
     // FUN_004f1da0 (thiscall, RET 4) -- copy the aim point at +0x91c into Out; returns Out.
     Vector* GetAimPoint(Vector* Out) const;
+#ifdef __linux__
+    void SelectGamepadTarget();
+#endif
 
     // FUN_004ec400's body on this instance: clear the low two bits of +0x6c on the four alerts.
     void HideAlerts();
@@ -183,6 +186,7 @@ private:
     // under the cursor taking over when it is nearer ("hostile pick assistance").
     // Callers: OnEvent 0x004ed955 (bQuiet 1), 0x004ed991 (bQuiet 0).
     bool PickUnderCursor(bool bQuiet);
+    bool SelectPickedTarget();
     // FUN_004edeb0 (thiscall, RET 0xc) -- the id and sub-object a camera ray hit selects: a
     // simple within the scanner's radar range of the player's ship (an object with none of the
     // type bits 7 always, others within 45 radii), a solar's parent for a solar with one; the

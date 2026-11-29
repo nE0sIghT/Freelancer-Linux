@@ -23,6 +23,7 @@ namespace {
 struct Launcher {
     GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *anisotropy{}, *logging{}, *postprocessing{}, *vsync{}, *frameLimit{}, *status{};
     GtkWidget* walkMode{};
+    GtkWidget* gamepad{};
     GKeyFile* config = g_key_file_new();
     GSubprocess* installer = nullptr;
     GtkWidget *progress{}, *playButton{}, *installButton{}, *packsButton{};
@@ -940,6 +941,8 @@ void start(GtkButton*, gpointer opaque) {
     app.set("data", data);
     app.set("language", gtk_combo_box_get_active(GTK_COMBO_BOX(app.language)) == 1 ? "ru" : "en");
     app.set("fullscreen", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app.fullscreen)) ? "true" : "false");
+    if (gtk_widget_get_sensitive(app.gamepad))
+        app.set("gamepad", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app.gamepad)) ? "1" : "0");
     if (gtk_widget_get_sensitive(app.walkMode))
         app.set("walk_mode", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app.walkMode)) ? "1" : "0");
     const gchar* mode = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.resolution));
@@ -1027,6 +1030,7 @@ int play_saved(Launcher& app) {
         setenv("FREELANCER_ANISOTROPY", saved_anisotropy(app).c_str(), 1);
     for (const auto& option : ui_improvements::options)
         setenv(option.environment, app.get(option.key, "0").c_str(), 0);
+    setenv("FREELANCER_GAMEPAD", app.get("gamepad", "0").c_str(), 0);
     setenv("FREELANCER_WALK_MODE", app.get("walk_mode", "0").c_str(), 0);
     for (const auto& option : render_distance_options::options)
         setenv(option.environment, app.get(option.key, "100").c_str(), 0);
@@ -1218,6 +1222,13 @@ int main(int argc, char** argv) {
     }
 
 
+
+    app.gamepad = gtk_check_button_new_with_label("Gamepad flight controls (experimental)");
+    const char* explicitGamepad = std::getenv("FREELANCER_GAMEPAD");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(app.gamepad),
+        explicitGamepad ? std::strcmp(explicitGamepad, "1") == 0 : app.get("gamepad", "0") == "1");
+    gtk_widget_set_sensitive(app.gamepad, explicitGamepad == nullptr);
+    gtk_box_pack_start(GTK_BOX(box), app.gamepad, FALSE, FALSE, 0);
 
     app.walkMode = gtk_check_button_new_with_label("Walk mode in bases (experimental)");
     const char* explicitWalk = std::getenv("FREELANCER_WALK_MODE");

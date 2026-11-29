@@ -7,6 +7,7 @@
 // FUN_0054baf0 and the player behaviour command family at 0x004c7950 .. 0x004c7b8b.
 
 #include "player_behavior.h"
+#include "client_gamepad.h"
 
 #include "player_spawn.h"
 
@@ -314,6 +315,20 @@ void UpdateMouseFlightDirection()
     }
 
     // 0x004c7e35: `DAT_00673555 || DAT_0067354c`.
+#ifdef __linux__
+    if (ClientGamepadFlightActive())
+    {
+        if (G_MouseFlightLocked)
+        {
+            float X = 0.0f;
+            float Y = 0.0f;
+            ClientGamepadAimDirection(X, Y);
+            SetPlayerBehaviorDirectionGated(X, Y, 0.0f);
+            G_MouseFlightEngaged = true;
+        }
+        return;
+    }
+#endif
     if (!(G_MouseFlightButtonTrigger || G_MouseFlightLocked))
         return;
 

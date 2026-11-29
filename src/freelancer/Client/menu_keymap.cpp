@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "menu_keymap_config.h"
+#include "client_gamepad.h"
 #ifdef FREELANCER_WALK_MODE
 #include "base_walk.h"
 #endif
@@ -610,6 +611,10 @@ void UnregisterAcceleratorGroup(char const* GroupNickname)
 
 bool KeyMapRouteInputMessage(unsigned Message, unsigned Wparam, unsigned Lparam)
 {
+#ifdef __linux__
+    if (Message == WM_KEYDOWN || Message == WM_SYSKEYDOWN)
+        ClientGamepadUseKeyboardMouse();
+#endif
 #ifdef FREELANCER_WALK_MODE
     if (BaseWalkHandleKey(Message, Wparam))
         return true;

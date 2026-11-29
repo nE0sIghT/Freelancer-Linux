@@ -13,6 +13,7 @@
 // rounds at the same stores; the two agree except in the last bits of a double.
 
 #include "input_manager.h"
+#include "client_gamepad.h"
 #ifdef FREELANCER_WALK_MODE
 #include "base_walk.h"
 #endif
@@ -823,7 +824,10 @@ namespace
                               G_CurrentCursor->Blend != 0 ? 1 : 0);
 
         float Quad[8];
-        if (CursorComputeQuad(G_CurrentCursor, Quad, G_CursorX, G_CursorY))
+        int CursorX = 0;
+        int CursorY = 0;
+        GetClientSoftwareCursor(&CursorX, &CursorY, nullptr);
+        if (CursorComputeQuad(G_CurrentCursor, Quad, CursorX, CursorY))
         {
             Win3DBegin(kWin3DQuads);
             Win3DTexCoord2f(Shape->U0, Shape->V0);
@@ -984,6 +988,9 @@ void ClientInputOnFocusGained()
 
 void ClientInputOnFocusLost()
 {
+#ifdef __linux__
+    ClientGamepadUseKeyboardMouse();
+#endif
 #ifdef FREELANCER_WALK_MODE
     BaseWalkFocusLost();
 #endif
@@ -1043,6 +1050,10 @@ void MouseDispatchEvents()
         }
         if (Event.Record.Key == 0)
             continue;
+#ifdef __linux__
+        if (Event.Record.Byte18 != 0)
+            ClientGamepadUseKeyboardMouse();
+#endif
         // 0x0041f106: an unclaimed left press goes to FUN_0045a270(WM_LBUTTONDOWN, 0, 0).
         if (!KeyMapRouteMouseEvent(&Event.Record) && Event.ButtonIndex == 0 &&
             Event.Record.Byte18 != 0)
@@ -1095,6 +1106,10 @@ void MouseFrameUpdate()
         int const Dx = G_CursorX - StartX;
         int const Dy = G_CursorY - StartY;
         int Wheel = G_CursorZ - StartZ;
+#ifdef __linux__
+        if (Dx != 0 || Dy != 0 || Wheel != 0)
+            ClientGamepadUseKeyboardMouse();
+#endif
 #ifdef FREELANCER_WALK_MODE
         bool const bWalkMouse = BaseWalkMouseFrame(bRead, Dx, Dy, StartX, StartY);
         if (bWalkMouse || (Dx == 0 && Dy == 0))
@@ -1120,6 +1135,9 @@ void MouseFrameUpdate()
             QueueButtonEvent(kMouseWheelButton, G_MouseWheel < 0, false);
     }
 
+#ifdef __linux__
+    ClientGamepadUpdate(static_cast<float>(GetClientFrameTimeCapped()));
+#endif
     DrawCursor();
 }
 
@@ -1272,10 +1290,15 @@ float GetClientMouseSpeed()
 
 void GetClientSoftwareCursor(int* OutX, int* OutY, int* OutZ)
 {
+    int X = G_CursorX;
+    int Y = G_CursorY;
+#ifdef __linux__
+    ClientGamepadAimPosition(X, Y);
+#endif
     if (OutX != nullptr)
-        *OutX = G_CursorX;
+        *OutX = X;
     if (OutY != nullptr)
-        *OutY = G_CursorY;
+        *OutY = Y;
     if (OutZ != nullptr)
         *OutZ = G_CursorZ;
 }

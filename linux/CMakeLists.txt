@@ -256,7 +256,7 @@ if(FL_BUILD_LINUX_CORE)
   target_link_libraries(imeui PRIVATE PkgConfig::SDL3)
   add_dependencies(imeui resource-data-imeui-data)
   fl_msbuild_sources(client_sources "${PROJECT_SOURCE_DIR}/src/freelancer/freelancer.vcxproj")
-  add_library(fl-client-objects OBJECT EXCLUDE_FROM_ALL ${client_sources})
+  add_library(fl-client-objects OBJECT EXCLUDE_FROM_ALL ${client_sources} src/client_gamepad.cpp)
   target_include_directories(fl-client-objects PRIVATE "${PROJECT_SOURCE_DIR}/src/include"
     "${PROJECT_SOURCE_DIR}/src/IVP" "${PROJECT_SOURCE_DIR}/src/freelancer/Client")
   target_compile_definitions(fl-client-objects

@@ -19,6 +19,7 @@
 // and the HUDCamera Event::Handler face (FUN_0051d7f0), then HUDCamera 0x6c (FUN_0051d070).
 
 #include "space_camera_game.h"
+#include "client_gamepad.h"
 
 #include "character_select_equip.h" // Get/SetPlayerVisitFlagsRetail, GetPlayerStarSystemIdRetail
 #include "cli_projectile_fx.h"  // FCliEquipFirePacket, CliShipHandleEquipUpdate (FUN_00544d70)
@@ -790,7 +791,17 @@ void HudCameraUpdate(FHudCamera* Cam, float DeltaSeconds)
     }
 
     // 0x0051d1d8..0x0051d2ed: firing while the latch is up.
-    if (G_bHudFireHeld != 0)
+    bool Fire = G_bHudFireHeld != 0;
+#ifdef __linux__
+    static bool LastGamepadFire = false;
+    bool const GamepadFire = ClientGamepadFireHeld() && Ship != nullptr &&
+        !Ship->is_control_excluded(4u) && !G_bNnScreenUp && !IsClientServerTickPaused();
+    if (GamepadFire && !LastGamepadFire)
+        G_HudFireChanged = 1;
+    LastGamepadFire = GamepadFire;
+    Fire = Fire || GamepadFire;
+#endif
+    if (Fire)
     {
         // 0x0051d1ee: FUN_0059df40(0x3006, 0, 0).
         Win3DBroadcast(0x3006u, 0u, 0u);

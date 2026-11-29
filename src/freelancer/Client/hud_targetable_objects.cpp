@@ -454,6 +454,19 @@ bool HudTargetableObjects::OnEvent(unsigned MsgId)
 
     // 0x004ed996..0x004ed9e1: "select target" (0x1c) for the picked object.
     bPickPending = 0;
+    return SelectPickedTarget();
+}
+
+#ifdef __linux__
+void HudTargetableObjects::SelectGamepadTarget()
+{
+    if (PickUnderCursor(false))
+        SelectPickedTarget();
+}
+#endif
+
+bool HudTargetableObjects::SelectPickedTarget()
+{
     if (PickId == 0)
         return false;
     FSpaceCommand Command;
