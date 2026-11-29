@@ -31,6 +31,7 @@
 #include "menu_sound_arch.h"        // TickClientSoundMixer (FUN_00428040)
 #include "menu_ui_widgets.h"
 #include "menu_universe_base.h"     // the LocationController (DAT_00668708)
+#include "nav_bar.h"
 #include "nn_arrival_text.h"        // NnArrivalTextShowBase (FUN_0045b2d0)
 #include "nn_modal.h"               // NnSystemInit / NnSystemShutdown (FUN_0045a100 / FUN_0045a140)
 #include "room_camera.h"             // FRoomCamera (FUN_0041a140's receiver)
@@ -125,10 +126,21 @@ namespace
         Out[1] = static_cast<int>(Packed >> 16);
     }
 
+    bool InterfaceOwnsHotspotInput()
+    {
+        if (!G_bNnScreenUp && !NavBarHasServiceWindow() && !Win3DAnyCaptured())
+            return false;
+
+        ReleaseHoveredHotspot();
+        return true;
+    }
+
     // FUN_00558e00 (cdecl) -- the tracking for a mouse move. Locked -> false. Otherwise record
     // Point, move the hover, and answer whether something is hovered.
     bool TrackHotspotMouseMove(int const* Point)
     {
+        if (InterfaceOwnsHotspotInput())
+            return false;
         if (G_HotspotInputLock != 0)
             return false;
         G_bHotspotTracking = true;
@@ -143,6 +155,8 @@ namespace
     // FUN_00555f00 ignores) for anything else; true when there was a hovered hotspot.
     bool TrackHotspotMouseButton(unsigned Message, int const* Point)
     {
+        if (InterfaceOwnsHotspotInput())
+            return false;
         if (G_HotspotInputLock != 0)
             return false;
         G_bHotspotTracking = true;
@@ -163,6 +177,8 @@ namespace
     void RefreshHoveredHotspot()
     {
         if (!G_bHotspotTracking)
+            return;
+        if (InterfaceOwnsHotspotInput())
             return;
         if (G_HotspotInputLock != 0)
             return;
@@ -187,6 +203,8 @@ namespace
         // LAB_005590c0 (thiscall, RET 4).
         bool OnEvent(unsigned MsgId) override
         {
+            if (InterfaceOwnsHotspotInput())
+                return false;
             // 0x005590c3..0x005590db: the software cursor DAT_00616840 / DAT_00616844.
             int Point[2] = {0, 0};
             int Wheel = 0;
