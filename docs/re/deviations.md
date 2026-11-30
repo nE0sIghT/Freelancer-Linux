@@ -320,6 +320,13 @@ DXVK handles swapchain changes during presentation. The client still pauses
 fullscreen rendering while inactive and uses its normal recovery path if
 rendering fails after focus returns. Windows retains its focus-driven reset.
 
+## Linux client: mouse wheel scrolling in menus
+
+The launcher can enable wheel scrolling over lists and scrollable text. The
+control under the cursor uses the same scrollbar and change notifications as
+the arrow buttons. Wheel events outside a scrollable control use the existing
+game bindings.
+
 ## Linux DALib: preflight configured render factories
 
 > **Status:** OPEN (native dependency failure reporting)

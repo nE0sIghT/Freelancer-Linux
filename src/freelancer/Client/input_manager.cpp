@@ -25,6 +25,7 @@
 #include "menu_keymap_config.h"
 #include "nn_modal.h" // NnMainButtonOnUnclaimedMouse (FUN_0045a270)
 #include "texture_shapes.h"
+#include "win3d.h"
 #include "win3d_immediate.h"
 
 #include "DALib.h"
@@ -1053,6 +1054,9 @@ void MouseDispatchEvents()
 #ifdef __linux__
         if (Event.Record.Byte18 != 0)
             ClientGamepadUseKeyboardMouse();
+        if (Event.ButtonIndex == kMouseWheelButton &&
+            Win3DScrollAtMouse(Event.Record.Byte18 != 0 ? -1 : 1))
+            continue;
 #endif
         // 0x0041f106: an unclaimed left press goes to FUN_0045a270(WM_LBUTTONDOWN, 0, 0).
         if (!KeyMapRouteMouseEvent(&Event.Record) && Event.ButtonIndex == 0 &&

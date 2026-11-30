@@ -321,6 +321,12 @@ bool NnNews::Create(Win3D* NewParent, void* Data)
     {
         float const Position[3] = {X + 0.09f, Y + 0.397f, Z};
         Scroll = CreateUIScroll("NewsHeadlineScroll", Position, 0.019f, 0.317f, 0, 5, 5, 0);
+        for (int Row = 0; Row < 5; ++Row)
+        {
+            for (WinControl* Area : {HeadlineIcons[Row], IconFrames[Row], HeadlineBoxes[Row],
+                                     Headlines[Row]})
+                Win3DSetWheelScrollTarget(Area, Scroll);
+        }
     }
     // 0x004a49d3..0x004a4a31: the ticker (style *DAT_00611d0c, Arg6 DAT_005d3fb0 = 2.7f).
     {

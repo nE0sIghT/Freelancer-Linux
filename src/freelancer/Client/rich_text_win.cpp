@@ -221,6 +221,11 @@ bool BaseRichTextWin::HitTest(float const* Ray)
     return true;
 }
 
+bool BaseRichTextWin::Slot18(int Notches)
+{
+    return ScrollBarV != nullptr && ScrollBarV->Slot18(Notches);
+}
+
 void BaseRichTextWin::SetPosition(float const* NewPosition)
 {
     // FUN_0057b0a0 (RET 4): the attach offset added, then WinControl's SetPosition

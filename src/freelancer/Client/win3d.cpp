@@ -36,7 +36,9 @@
 
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unordered_map>
 
 // ---------------------------------------------------------------------------------------
 // Manager state (Win3D.cpp .data / .bss)
@@ -80,6 +82,7 @@ namespace
     // DAT_0067dbe4 / dbe8 / dbec -- the registry, payload = Win3D*. Static init LAB_0059d460
     // zeroes it; atexit LAB_0059d480 frees the nodes (~FWin3DList).
     FWin3DList G_Registry = {0, nullptr, nullptr};
+    std::unordered_map<Win3D*, Win3D*> G_WheelScrollTargets;
     // DAT_0067dbd8 / dbdc / dbe0 -- nodes queued for removal, payload = registry node.
     // Static init LAB_0059d4d0, atexit LAB_0059d4f0 (~FWin3DList).
     FWin3DList G_PendingRemove = {0, nullptr, nullptr};
@@ -281,11 +284,6 @@ namespace
         return Object->MouseEvent(Event);
     }
 
-    bool WheelWidescreen(Win3D* Object, int Wheel)
-    {
-        FWidescreenHudShiftScope const Scope(WidescreenHudShiftPixelsFor(Object), false);
-        return Object->Slot18(Wheel);
-    }
 #endif
 
     void DrawChildrenSorted(Win3D* Parent)
@@ -750,6 +748,45 @@ Win3D* Win3DGetHover()
     return G_Hover;
 }
 
+void Win3DSetWheelScrollTarget(Win3D* Area, Win3D* Scrollbar)
+{
+    if (Area == nullptr)
+        return;
+    if (Scrollbar != nullptr)
+        G_WheelScrollTargets[Area] = Scrollbar;
+    else
+        G_WheelScrollTargets.erase(Area);
+}
+
+bool Win3DScrollAtMouse(int Notches)
+{
+#if defined(__linux__)
+    static bool const Enabled = [] {
+        const char* const Setting = getenv("FREELANCER_MOUSE_WHEEL_SCROLL");
+        return Setting == nullptr || strcmp(Setting, "0") != 0;
+    }();
+    if (!Enabled)
+        return false;
+
+    Win3D* const Capture = Win3DGetCapture();
+    Win3D* const Picked = Capture != nullptr ? Win3DPickWithin(Capture, G_MouseRay)
+                                             : Win3DPick(G_MouseRay);
+    for (Win3D* Area = Picked != nullptr ? Picked : Capture; Area != nullptr;
+         Area = Area->GetParent())
+    {
+        const auto Found = G_WheelScrollTargets.find(Area);
+        Win3D* const Target = Found != G_WheelScrollTargets.end() ? Found->second : Area;
+        if (Target->Slot18(Notches))
+            return true;
+        if (Area == Capture)
+            break;
+    }
+#else
+    (void)Notches;
+#endif
+    return false;
+}
+
 void Win3DRegister(Win3D* Object)
 {
     // FUN_0059dbf0.
@@ -762,6 +799,13 @@ bool Win3DUnregister(Win3D* Object)
     if ((Object->Flags & kWin3DUnregistered) != 0)
         return true;
     Object->Flags = static_cast<unsigned char>(Object->Flags | kWin3DUnregistered);
+    for (auto Entry = G_WheelScrollTargets.begin(); Entry != G_WheelScrollTargets.end();)
+    {
+        if (Entry->first == Object || Entry->second == Object)
+            Entry = G_WheelScrollTargets.erase(Entry);
+        else
+            ++Entry;
+    }
     if (G_KeyFocus == Object)
         G_KeyFocus = nullptr;
     if (G_CaptureHead == Object)
@@ -1394,6 +1438,7 @@ void Win3DShutdownManager()
     G_Registry.Count = 0;
     G_Registry.Tail = nullptr;
     G_Registry.Head = nullptr;
+    G_WheelScrollTargets.clear();
 
     // 0x0059d872..0x0059d889: FUN_0059e8d0 on the model cache DAT_0067dcf4.
     Win3DModelCacheClear();
@@ -1518,23 +1563,8 @@ namespace
 
         if (MsgId == 4)
         {
-            // 0059d2fe: the wheel. The capture head alone gets slot 18 with DAT_0061684c;
-            // otherwise the picked object does.
-#ifdef FREELANCER_WIDESCREEN_SUPPORT
-            if (G_CaptureHead != nullptr)
-                return WheelWidescreen(G_CaptureHead, GetClientMouseWheel());
-            Win3D* const Picked = Win3DPick(G_MouseRay);
-            if (Picked == nullptr)
-                return false;
-            return WheelWidescreen(Picked, GetClientMouseWheel());
-#else
-            if (G_CaptureHead != nullptr)
-                return G_CaptureHead->Slot18(GetClientMouseWheel());
-            Win3D* const Picked = Win3DPick(G_MouseRay);
-            if (Picked == nullptr)
-                return false;
-            return Picked->Slot18(GetClientMouseWheel());
-#endif
+            // Scrollable UI has first refusal before the remaining wheel bindings.
+            return false;
         }
 
         if (MsgId == 5)

@@ -96,6 +96,7 @@ public:
 
     // slot 4 LAB_0057aa80
     bool HitTest(float const* Ray) override;
+    bool Slot18(int Notches) override;
     // slot 5 FUN_0057b0a0
     void SetPosition(float const* NewPosition) override;
     // slot 9 FUN_0057a810

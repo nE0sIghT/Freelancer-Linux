@@ -3604,6 +3604,11 @@ void NnInventory::BindControls()
     {
         if (ItemGoodDeal[Row] != nullptr)
             ItemGoodDeal[Row]->HitPriority = 100;
+        WinControl* const Areas[] = {ItemName[Row], ItemView[Row], ItemPrice[Row], ItemQuantity[Row],
+                                     ItemButton[Row], ItemMesh[Row], ItemGoodDeal[Row],
+                                     ItemDamage[Row], EquipToggle[Row], CargoMissionText[Row]};
+        for (WinControl* Area : Areas)
+            Win3DSetWheelScrollTarget(Area, InventoryScroll);
         if (CargoMissionText[Row] != nullptr)
             CargoMissionText[Row]->HitPriority = 100;
         if (ItemDamage[Row] != nullptr)

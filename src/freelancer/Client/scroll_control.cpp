@@ -25,6 +25,7 @@
 #include "engine/engbase.h"
 #include "x86math.h"
 
+#include <algorithm>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -601,6 +602,23 @@ void ScrollControl::DragThumb(unsigned ScreenX, unsigned ScreenY)
     // 0x00581522..0x00581550: FUN_00580290, then FUN_00581560's body inlined.
     UpdateThumb();
     NotifyValue();
+}
+
+bool ScrollControl::Slot18(int Notches)
+{
+    constexpr unsigned VisibleAndActive = kWin3DVisible | kWin3DActive;
+    if (bSliderBehavior || (Flags & VisibleAndActive) != VisibleAndActive)
+        return false;
+    const int NewValue = static_cast<int>(std::clamp(
+        Value - static_cast<long long>(Notches) * Step,
+        static_cast<long long>(MinRange), static_cast<long long>(MaxRange)));
+    if (NewValue != Value)
+    {
+        Value = NewValue;
+        UpdateThumb();
+        NotifyValue();
+    }
+    return true;
 }
 
 void ScrollControl::NotifyValue()

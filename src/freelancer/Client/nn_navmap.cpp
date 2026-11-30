@@ -920,6 +920,11 @@ bool NeuroNetNavMap::Create(Win3D* NewParent, void* Data)
         float const Position[3] = {0.829f, -0.058f, 0.0f};
         BaseListScroll = CreateUIScroll("NavMapBaseListScroll", Position, 0.019f, 0.406f, 0, 5,
                                         3, 0);
+        for (int Row = 0; Row < 15; ++Row)
+        {
+            Win3DSetWheelScrollTarget(BaseTexts[Row], BaseListScroll);
+            Win3DSetWheelScrollTarget(BaseSystemTexts[Row], BaseListScroll);
+        }
     }
     {
         float const Position[3] = {-0.261f, 0.219f, 0.0f};

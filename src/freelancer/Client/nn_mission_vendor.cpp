@@ -366,6 +366,12 @@ bool NnMissionVendor::Create(Win3D* NewParent, void* Data)
         float const Position[3] = {X + 0.09f, Y + 0.397f, Z};
         SummaryScroll = CreateUIScroll("MissionVendorSummaryScroll", Position, 0.019f, 0.317f, 0, 5,
                                        5, 0);
+        for (int Row = 0; Row < 5; ++Row)
+        {
+            for (WinControl* Area : {SummaryIcons[Row], IconFrames[Row], SummaryBoxes[Row],
+                                     SummaryDests[Row], SummaryTitles[Row], SummaryRewards[Row]})
+                Win3DSetWheelScrollTarget(Area, SummaryScroll);
+        }
     }
     // 0x0048c0c4..0x0048c26f: the selected offer's lines (each name goes through sprintf into
     // the name buffer first; none has a conversion).

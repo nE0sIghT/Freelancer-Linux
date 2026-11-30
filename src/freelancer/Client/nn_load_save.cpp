@@ -362,6 +362,8 @@ bool NnLoadSave::Create(Win3D* NewParent, void* Data)
     float const ScrollPosition[3] = {NnFloatBits(0x3ecfdf3c), ScrollY, ZFar};
     Scroll = CreateUIScroll("LoadSave_Scroll", ScrollPosition, NnFloatBits(0x3ca3d70a),
                             ScrollHeight, 0, 100, VisibleRows, 0);
+    Win3DSetWheelScrollTarget(&NameList, Scroll);
+    Win3DSetWheelScrollTarget(&TimeList, Scroll);
 
     // 0x004868a2..0x00486914: FUN_005a0c90("LoadSave_Close", x.3db, 0, 0, 0,
     // {0.415, 0.26, -1.05}, 0, {0.02, 0.02, 0}, 0, 1, 0, 0, 0x409, 0, 0) -> +0x1788;

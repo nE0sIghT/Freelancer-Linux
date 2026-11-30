@@ -416,6 +416,7 @@ bool PageServerSelect::Create(Win3D* NewParent, void* /*Payload*/)
     SetFilter = static_cast<UiTextMsgButton*>(FindWidget("SetFilter"));
     ServerTable = static_cast<UiFastTable*>(FindWidget(kServerTableKey));
     ServerScroll = static_cast<UiScroll*>(FindWidget("ServerScroll"));
+    Win3DSetWheelScrollTarget(ServerTable, ServerScroll);
     ServerDetails = static_cast<UiRichTextWin*>(FindWidget("ServerDetails"));
     ListServerStatus = static_cast<UiRichTextWin*>(FindWidget("ListServerStatus"));
     Refresh = static_cast<UiTextMsgButton*>(FindWidget("Refresh"));

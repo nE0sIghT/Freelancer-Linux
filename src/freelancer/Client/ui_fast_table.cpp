@@ -1352,6 +1352,7 @@ bool UiScrollTable::Create(Win3D* NewParent, void* Data)
     if (!UiFastTable::Create(NewParent, Data))
         return false;
     ScrollBar = CreateScrollBarV();   // FUN_00579aa0
+    Win3DSetWheelScrollTarget(this, ScrollBar);
     SetItemCount(static_cast<unsigned>(RowEdges.size()), 0);
     ScrollBar->SetValue(0.0f);
     return true;

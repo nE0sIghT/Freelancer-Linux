@@ -84,6 +84,7 @@ public:
     void MouseOver(float const* Ray) override;
     // slot 16 (+0x40) — LAB_00596d20 (RET 4).
     void MouseLeave(float const* Ray) override;
+    bool Slot18(int Notches) override;
     // slot 19 (+0x4c) — LAB_00596d30 (RET 4).
     bool MouseEvent(FWin3DMouseEvent const* Event) override;
     // slot 42 (+0xa8) — LAB_00597350 (RET 0xc).

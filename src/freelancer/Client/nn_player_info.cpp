@@ -299,6 +299,12 @@ bool NnPlayerInfo::Create(Win3D* NewParent, void* Data)
     {
         float const Position[3] = {-0.045f, 0.176f, 0.0f}; // 0xbd3851ec, 0x3e343958
         Scroll = CreateUIScroll("PlayerInfoScroll", Position, 0.019f, 0.412f, 0, 5, 6, 0);
+        for (int Row = 0; Row < 6; ++Row)
+        {
+            for (WinControl* Area : {FactionFrames[Row], FactionNames[Row],
+                                     UnfriendlyBars[Row], FriendlyBars[Row]})
+                Win3DSetWheelScrollTarget(Area, Scroll);
+        }
     }
 
     // 0x004a7e48..0x004a805f: the heading / value pairs, top down from 0.19; a 1 in the table

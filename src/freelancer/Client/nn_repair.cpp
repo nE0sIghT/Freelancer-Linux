@@ -260,6 +260,13 @@ bool NnRepair::Create(Win3D* NewParent, void* Data)
     {
         float const Position[3] = {0.19f, 0.14f, -1.0f};
         Scroll = CreateUIScroll("RepairScroll", Position, 0.018f, 0.23f, 0, 5, 9, 0);
+        for (int Row = 0; Row < 9; ++Row)
+        {
+            for (WinControl* Area : {CheckBoxes[Row], CheckBoxFrames[Row], IconFrames[Row],
+                                     SmallIcons[Row], TextAreas[Row], ItemNames[Row], ItemPrices[Row],
+                                     ItemDamages[Row]})
+                Win3DSetWheelScrollTarget(Area, Scroll);
+        }
     }
     // 0x004b32be..0x004b3309
     {

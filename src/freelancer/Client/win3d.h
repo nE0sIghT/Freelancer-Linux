@@ -208,6 +208,9 @@ FSpaceCamera* Win3DGetCamera();
 void Win3DSetViewportSize(int Width, int Height);
 // FUN_0059daa0 -- the object under the mouse (DAT_0067dcd8).
 Win3D* Win3DGetHover();
+// Associate a pickable area with the scrollbar that owns its content.
+void Win3DSetWheelScrollTarget(Win3D* Area, Win3D* Scrollbar);
+bool Win3DScrollAtMouse(int Notches);
 // FUN_0059dbf0 -- append Object to the registry (DAT_0067dbe4, FUN_0059e810).
 void Win3DRegister(Win3D* Object);
 // FUN_0059dc00 -- latch bit2, drop focus/capture/hover references, unlink from the parent and

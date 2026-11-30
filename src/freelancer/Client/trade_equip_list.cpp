@@ -469,6 +469,13 @@ CTradeEquipList::CTradeEquipList(WinControl* NewParent, char const* RowsHp,
         PrevMouse, false, kScrollHandleMesh, ThumbOffset0, ThumbOffset1, ThumbTopHp,
         ThumbBottomHp, ThumbMouse, false, 0, 0, VisibleRows, false, false);
     ScrollBar->Field2f0 = static_cast<int>(HandleValue::Of(this));
+    for (const CTradeEquipListLine* Row : Lines)
+    {
+        WinControl* const Areas[] = {Row->IconFrame, Row->InfoFrame, Row->InfoCard, Row->IconMesh,
+                                     Row->ItemName, Row->ItemCount, Row->HealthBar};
+        for (WinControl* Area : Areas)
+            Win3DSetWheelScrollTarget(Area, ScrollBar);
+    }
 
     Refresh(-1);
 }

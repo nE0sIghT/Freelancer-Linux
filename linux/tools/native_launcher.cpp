@@ -24,6 +24,7 @@ struct Launcher {
     GtkWidget *window{}, *data{}, *language{}, *fullscreen{}, *resolution{}, *multisample{}, *anisotropy{}, *logging{}, *postprocessing{}, *vsync{}, *frameLimit{}, *status{};
     GtkWidget* walkMode{};
     GtkWidget* gamepad{};
+    GtkWidget* mouseWheelScroll{};
     GKeyFile* config = g_key_file_new();
     GSubprocess* installer = nullptr;
     GtkWidget *progress{}, *playButton{}, *installButton{}, *packsButton{};
@@ -945,6 +946,9 @@ void start(GtkButton*, gpointer opaque) {
         app.set("gamepad", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app.gamepad)) ? "1" : "0");
     if (gtk_widget_get_sensitive(app.walkMode))
         app.set("walk_mode", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(app.walkMode)) ? "1" : "0");
+    if (gtk_widget_get_sensitive(app.mouseWheelScroll))
+        app.set("mouse_wheel_scroll", gtk_toggle_button_get_active(
+            GTK_TOGGLE_BUTTON(app.mouseWheelScroll)) ? "1" : "0");
     const gchar* mode = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.resolution));
     app.set("resolution", mode ? mode : "current");
     const gchar* samples = gtk_combo_box_get_active_id(GTK_COMBO_BOX(app.multisample));
@@ -1032,6 +1036,7 @@ int play_saved(Launcher& app) {
         setenv(option.environment, app.get(option.key, "0").c_str(), 0);
     setenv("FREELANCER_GAMEPAD", app.get("gamepad", "0").c_str(), 0);
     setenv("FREELANCER_WALK_MODE", app.get("walk_mode", "0").c_str(), 0);
+    setenv("FREELANCER_MOUSE_WHEEL_SCROLL", app.get("mouse_wheel_scroll", "1").c_str(), 0);
     for (const auto& option : render_distance_options::options)
         setenv(option.environment, app.get(option.key, "100").c_str(), 0);
     configure_presentation(app);
@@ -1239,6 +1244,14 @@ int main(int argc, char** argv) {
         "Controlled by FREELANCER_WALK_MODE." :
         "Adds a button to toggle walking in supported base rooms.");
     gtk_box_pack_start(GTK_BOX(box), app.walkMode, FALSE, FALSE, 0);
+
+    app.mouseWheelScroll = gtk_check_button_new_with_label("Mouse wheel scrolling in menus");
+    const char* explicitWheelScroll = std::getenv("FREELANCER_MOUSE_WHEEL_SCROLL");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(app.mouseWheelScroll),
+        explicitWheelScroll ? std::strcmp(explicitWheelScroll, "0") != 0
+                            : app.get("mouse_wheel_scroll", "1") != "0");
+    gtk_widget_set_sensitive(app.mouseWheelScroll, explicitWheelScroll == nullptr);
+    gtk_box_pack_start(GTK_BOX(box), app.mouseWheelScroll, FALSE, FALSE, 0);
 
     app.status = gtk_label_new("Choose settings, then Play. Command-line options take priority.");
     gtk_label_set_line_wrap(GTK_LABEL(app.status), TRUE);

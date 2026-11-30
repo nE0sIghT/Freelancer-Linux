@@ -501,6 +501,18 @@ FVector UiScroll::RayToLocalViaHud(float const* Ray) const
     return Local;
 }
 
+bool UiScroll::Slot18(int Notches)
+{
+    constexpr unsigned VisibleAndActive = kWin3DVisible | kWin3DActive;
+    if (!bActive_ || bHorizontal_ || (Flags & VisibleAndActive) != VisibleAndActive)
+        return false;
+    const float Previous = Value_;
+    SetValue(Value_ - Notches * (Step_ > 0.0f ? Step_ : 1.0f));
+    if (Value_ != Previous)
+        NotifyParent();
+    return true;
+}
+
 void UiScroll::NotifyParent()
 {
     // 0x00596b31..0x00596b66 (and the same block in slot 14, slot 19 and UICycle): the parent's

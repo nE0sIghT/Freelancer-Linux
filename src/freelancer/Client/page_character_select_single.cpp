@@ -209,6 +209,8 @@ bool PageCharacterSelectSingle::Create(Win3D* NewParent, void* /*Payload*/)
     CharScroll = static_cast<UiScroll*>(FindWidget("CharScroll"));
     CharSelDesc = static_cast<UiListBox*>(FindWidget("CharSelDesc"));
     CharSelTime = static_cast<UiListBox*>(FindWidget("CharSelTime"));
+    Win3DSetWheelScrollTarget(CharSelDesc, CharScroll);
+    Win3DSetWheelScrollTarget(CharSelTime, CharScroll);
     MoneyLabel = static_cast<UiRichTextWin*>(FindWidget("MoneyLabel"));
     RankLabel = static_cast<UiRichTextWin*>(FindWidget("RankLabel"));
     LocationLabel = static_cast<UiRichTextWin*>(FindWidget("LocationLabel"));
