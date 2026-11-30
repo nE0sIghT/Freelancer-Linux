@@ -313,6 +313,13 @@ working Vulkan device remains available. The data-free original-client fixture
 first reproduces the failed 16-bit fullscreen ladder, then verifies windowed
 recovery and dimensions through actual RP8/DXVK buffers.
 
+## Linux client: keep fullscreen render resources across focus changes
+
+The native client keeps its graphics resources when fullscreen loses focus.
+DXVK handles swapchain changes during presentation. The client still pauses
+fullscreen rendering while inactive and uses its normal recovery path if
+rendering fails after focus returns. Windows retains its focus-driven reset.
+
 ## Linux DALib: preflight configured render factories
 
 > **Status:** OPEN (native dependency failure reporting)

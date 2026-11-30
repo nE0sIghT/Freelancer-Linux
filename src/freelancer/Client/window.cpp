@@ -127,6 +127,7 @@ void ApplyGameWindowLayout(HWND Hwnd, bool bFullscreen, unsigned Width, unsigned
 
 namespace
 {
+#if !defined(__linux__)
     void ReleaseRenderDeviceForDeactivate()
     {
         // DALib::Pipeline slot 14 (+0x38) — what LAB_005b26b0 calls before handing the
@@ -135,6 +136,7 @@ namespace
             return;
         DALib::Pipeline->DestroyGpuResources();
     }
+#endif
 
     // LAB_005b2570 state.
     //
@@ -178,11 +180,11 @@ namespace
         else
             G_bPresentAllowed = bActive;
 
-        // FUN_00424c60: a fullscreen surface (DAT_006679f0, 0x00424c60) re-activated after it
-        // was inactive clears the post-create flag DAT_00610864; then DAT_00610865 latches the
-        // new state and FUN_00420350(bActive, w, h, fullscreen) takes or releases the mouse.
+#if !defined(__linux__)
+        // FUN_00424c60: retail restores the fullscreen buffers after reactivation.
         if (G_bRenderSurfaceFullscreen && !G_bAppActive && bActive)
             G_bRenderPostCreate = false;
+#endif
         G_bAppActive = bActive;
         MouseSetEnabled(bActive, static_cast<int>(G_RenderSurfaceWidth),
                         static_cast<int>(G_RenderSurfaceHeight), G_bRenderSurfaceFullscreen);
@@ -280,11 +282,13 @@ LRESULT CALLBACK ClientWndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
     // (LAB_005b277e). No BeginPaint/EndPaint / ValidateRect here — those were a port scaffold.
     case WM_ACTIVATEAPP:
         OnActivateApp(wparam == 1);
+#if !defined(__linux__)
         if (!G_bAppActive && g_display.fullscreen != 0)
         {
             // DALib::Pipeline slot 14 (+0x38) — release the device while minimised.
             ReleaseRenderDeviceForDeactivate();
         }
+#endif
         break;
     case WM_NCHITTEST:
         // LAB_005b26fb — a fullscreen window claims every pixel as client area.
